@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class PlaceWorldsTest {
 
     private static final PlaceSheet MOON = place("test:moon");
-    private static final PlaceSheet MARS = place("test:mars");
+    private static final PlaceSheet MARS = place("test:green");
 
     private final List<String> asked = new ArrayList<>();
     private CompletableFuture<Void> answer = new CompletableFuture<>();
@@ -100,7 +100,7 @@ class PlaceWorldsTest {
             public void disputed(Set<String> worlds) {}
         };
         PlaceWorlds taken = new PlaceWorlds(
-                new Places(() -> new PlaceCatalog(List.of(), List.of()), other),
+                new Places(() -> new PlaceCatalog(List.of(MOON), List.of()), other),
                 place -> {
                     asked.add(place.id());
                     return answer;

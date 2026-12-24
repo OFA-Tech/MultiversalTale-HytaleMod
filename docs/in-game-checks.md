@@ -395,3 +395,11 @@ These need a small test mod that adds a place and calls `travel` from a block.
 | M3 | Stand in a block that calls `travel` every tick, without a suit, towards the Moon | One question, repeated at most every 5 seconds, and no trip |
 | M4 | Step off the block and on again within 30 seconds | You travel |
 | M5 | Give a player only `ofatech.multiversaltale.travel.<mod>.<name>` | That place opens for them and the Moon does not |
+
+## World owner files
+
+Our folder and owner file are now written before Hytale makes a new world.
+
+- [ ] A new place of ours (the Moon, on a server without it) still opens the first time.
+- [ ] A new place of another mod still opens the first time, and again after a restart.
+- [ ] An ordinary world with the world name of a mod's place still loads; `/places reload` says why the place is off.

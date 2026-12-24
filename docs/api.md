@@ -77,13 +77,16 @@ Each danger can have one `opposite`; ours keep each other.
 
 `places().register(modId, priority, sheet)` adds a place from the JSON text of a place sheet, the same text as a file
 in `places/`. A wrong sheet is refused and the message starts with the field. Ids starting with `multiversaltale` are
-ours. Register in your setup, before Hytale opens saved worlds; its terrain and weather come from your asset pack.
+ours. An id has at most 64 characters and `modId` no control characters. The `modId` is only what the caller says, not
+proof of who calls. Register in your setup, before Hytale opens saved worlds; its terrain and weather come from your
+asset pack.
 Admins change your place with `places/<mod>.<name>.json`.
 
 A world stays with the mod and id it was made for, also while that mod is away. Another mod giving the same id, or
 another id with the same world name (`a_b:c` and `a:b_c`), is off and `places().problems()` says why. While no world
 exists, the higher priority wins, then the mod that comes first in the alphabet. Closing the returned handle takes the
-place out, sends the players there back and leaves the world's files.
+place out, sends the players there back and leaves the world's files. A world that already exists and does not say
+whose it is goes to no mod: your place is off, the world loads as it always did, and `places().problems()` says why.
 
 `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
 same right as `/places reload`.

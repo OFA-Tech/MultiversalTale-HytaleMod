@@ -7,11 +7,15 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,8 +30,24 @@ class PlacesFromModsTest {
 
     private OwnerFiles owners;
 
+    /** Worlds whose folder cannot be read at the moment. */
+    private final Set<String> locked = new HashSet<>();
+
+    private final Set<String> loaded = new HashSet<>();
+
+    private Path folderOf(String world) {
+        if (locked.contains(world)) {
+            throw new IllegalStateException("locked: " + world);
+        }
+        return folder.resolve("worlds").resolve(world);
+    }
+
+    private Path ownerFile(String world) {
+        return folder.resolve("worlds").resolve(world).resolve(OwnerFiles.FILE);
+    }
+
     private Places places() {
-        owners = new OwnerFiles(world -> folder.resolve("worlds").resolve(world));
+        owners = new OwnerFiles(this::folderOf, loaded::contains);
         return new Places(new PlaceFiles(PlaceFiles.shipped(), folder.resolve("places"), log), owners);
     }
 
@@ -250,6 +270,158 @@ class PlacesFromModsTest {
         assertThat(places.problems())
                 .extracting(PlaceCatalog.Problem::reason)
                 .noneMatch(reason -> reason.contains("no place with this file name"));
+    }
+
+    @Test
+    void anOrdinaryWorldWithTheNameOfAPlaceIsNotTakenAndTheAdminIsToldWhy() {
+        write(folder.resolve("worlds/twilight_forest/config.json"), "{}");
+        Places places = places();
+
+        places.register("twilight", 100, sheet("twilight:forest", "Trees"));
+
+        assertThat(places.get("twilight:forest")).isEmpty();
+        assertThat(places.problems())
+                .anySatisfy(problem -> assertThat(problem.reason()).contains("twilight_forest", OwnerFiles.FILE));
+        assertThat(ownerFile("twilight_forest")).doesNotExist();
+    }
+
+    @Test
+    void aSheetThatIsNotAPlaceNowClaimsNoWorld() {
+        Places places = places();
+        Subscription zed = places.register("zed", 0, sheet("x:rock", "Zed"));
+        PlaceSheet rock = places.get("x:rock").orElseThrow();
+        zed.close();
+
+        assertThatThrownBy(() -> places.claimWorld(rock)).isInstanceOf(IllegalStateException.class);
+        assertThat(ownerFile("x_rock")).doesNotExist();
+    }
+
+    @Test
+    void aSheetThatBreaksTheLoadingIsTakenBack() {
+        PlaceSource real = new PlaceFiles(PlaceFiles.shipped(), folder.resolve("places"), log);
+        Places places = Places.withoutOwners(new PlaceSource() {
+            @Override
+            public PlaceCatalog load() {
+                return real.load();
+            }
+
+            @Override
+            public String idOf(String sheet) {
+                return real.idOf(sheet);
+            }
+
+            @Override
+            public PlaceCatalog load(List<String> added, Set<String> off, boolean reportUnknown) {
+                if (added.stream().anyMatch(sheet -> sheet.contains("Poison"))) {
+                    throw new IllegalStateException("cannot load");
+                }
+                return real.load(added, off, reportUnknown);
+            }
+        });
+
+        assertThatThrownBy(() -> places.register("bad", 0, sheet("bad:rock", "Poison")))
+                .isInstanceOf(IllegalStateException.class);
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+
+        assertThat(places.get("x:rock")).isPresent();
+    }
+
+    @Test
+    void aWorldThatCannotBeReadKeepsOnlyItsOwnPlaceOff() {
+        locked.add("x_rock");
+        Places places = places();
+
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+        places.register("mars", 0, sheet("mars:mars", "Red"));
+
+        assertThat(places.get("x:rock")).isEmpty();
+        assertThat(owners.isDisputed("x_rock")).isTrue();
+        assertThat(places.get("mars:mars")).isPresent();
+    }
+
+    @Test
+    void aPlaceThatIsOnStaysOnWhileItsWorldCannotBeRead() {
+        Places places = places();
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+        make(places, "x:rock");
+        locked.add("x_rock");
+
+        places.register("abc", 100, sheet("x:rock", "Abc"));
+
+        assertThat(terrain(places, "x:rock")).isEqualTo("Zed");
+        assertThat(owners.isDisputed("x_rock")).isFalse();
+        assertThatThrownBy(() -> places.claimWorld(places.get("x:rock").orElseThrow()))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void anIdOfMoreThan64CharactersIsRefused() {
+        Places places = places();
+        places.register("mod", 0, sheet("mod:" + "a".repeat(60), "One"));
+
+        assertThatThrownBy(() -> places.register("mod", 0, sheet("mod:" + "a".repeat(61), "Two")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("id");
+    }
+
+    @Test
+    void aModIdWithAControlCharacterIsRefused() {
+        Places places = places();
+
+        for (String modId : List.of("a\rb", "a\nb", "a\tb", "a\0b")) {
+            assertThatThrownBy(() -> places.register(modId, 0, sheet("x:rock", "Zed")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void claimingAgainWritesNothing() throws IOException {
+        Places places = places();
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+        make(places, "x:rock");
+        FileTime before = FileTime.fromMillis(1_000_000);
+        Files.setLastModifiedTime(ownerFile("x_rock"), before);
+
+        places.claimWorld(places.get("x:rock").orElseThrow());
+
+        assertThat(Files.getLastModifiedTime(ownerFile("x_rock"))).isEqualTo(before);
+        try (var files = Files.list(ownerFile("x_rock").getParent())) {
+            assertThat(files.map(file -> file.getFileName().toString()))
+                    .containsExactlyInAnyOrder("config.json", OwnerFiles.FILE);
+        }
+    }
+
+    @Test
+    void anEmptyOrCutOwnerFileSaysNothingAndIsNamedToTheAdmin() {
+        Places places = places();
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+        make(places, "x:rock");
+
+        for (String cut : List.of("", "zed\n", "zed\nx:ro")) {
+            write(ownerFile("x_rock"), cut);
+            places.reload();
+
+            assertThat(places.get("x:rock")).as(cut).isEmpty();
+            assertThat(places.problems())
+                    .as(cut)
+                    .singleElement()
+                    .satisfies(problem -> assertThat(problem.reason())
+                            .contains(OwnerFiles.FILE, "does not say whose")
+                            .doesNotContain("x:ro of"));
+        }
+    }
+
+    @Test
+    void aLoadedWorldCountsAsSavedBeforeItHasAFile() {
+        Places places = places();
+        Subscription zed = places.register("zed", 0, sheet("x:rock", "Zed"));
+        places.claimWorld(places.get("x:rock").orElseThrow());
+        loaded.add("x_rock");
+
+        places.register("abc", 0, sheet("x:rock", "Abc"));
+        zed.close();
+
+        assertThat(places.get("x:rock")).isEmpty();
     }
 
     @Test

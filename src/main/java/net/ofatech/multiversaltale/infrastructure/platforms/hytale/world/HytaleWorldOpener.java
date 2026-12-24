@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.WorldGate;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
@@ -59,13 +60,13 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
     public void keepBrokenWorldsClosed(EventRegistry events) {
         events.registerGlobal(AddWorldEvent.class, (AddWorldEvent event) -> {
             World world = event.getWorld();
-            boolean disputed = owners.isDisputed(world.getName());
-            if (!disputed && !world.getName().startsWith(OUR_WORLDS) && !OwnerFiles.isIn(world.getSavePath())) {
-                return;
-            }
-            Optional<String> found = disputed
-                    ? Optional.of("two or more places want it and nothing says whose it is")
-                    : problemWith(world.getWorldConfig());
+            WorldConfig config = world.getWorldConfig();
+            Optional<String> found = WorldGate.closed(
+                    world.getName().startsWith(OUR_WORLDS),
+                    OwnerFiles.isIn(world.getSavePath()),
+                    listsUs(config),
+                    owners.isDisputed(world.getName()),
+                    () -> problemWith(config));
             found.ifPresent(problem -> {
                 event.setCancelled(true);
                 log.warn("Kept the world " + world.getName() + " closed: " + problem);
@@ -190,6 +191,15 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
                     : Optional.empty();
         } catch (RuntimeException | LinkageError e) {
             return Optional.of("it could not be checked: " + e);
+        }
+    }
+
+    /** An error in the listener would let Hytale open the world. */
+    private boolean listsUs(WorldConfig config) {
+        try {
+            return ours(config);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 

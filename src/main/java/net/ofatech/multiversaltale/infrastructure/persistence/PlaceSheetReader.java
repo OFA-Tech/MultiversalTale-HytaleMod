@@ -123,6 +123,7 @@ final class PlaceSheetReader {
     static String idIn(JsonObject parent, String key, String field) {
         String id = text(parent, key, field);
         check(id.matches(ID), field + " must look like mod:name, in small letters");
+        check(id.length() <= 64, field + " must have at most 64 characters");
         return id;
     }
 

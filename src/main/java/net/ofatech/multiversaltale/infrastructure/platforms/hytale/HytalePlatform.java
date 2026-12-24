@@ -95,7 +95,9 @@ public final class HytalePlatform implements Platform {
         binder.bind(Thrusters.class, new HytaleThrusters(plugin));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
         binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
-        OwnerFiles owners = new OwnerFiles(world -> Universe.get().validateWorldPath(world));
+        OwnerFiles owners = new OwnerFiles(
+                world -> Universe.get().validateWorldPath(world),
+                world -> Universe.get().getWorld(world) != null);
         binder.bind(WorldOwners.class, owners);
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), owners, log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());

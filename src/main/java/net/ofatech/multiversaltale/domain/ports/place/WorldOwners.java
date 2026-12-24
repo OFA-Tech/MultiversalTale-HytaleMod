@@ -11,6 +11,9 @@ public interface WorldOwners {
 
     record Owner(String modId, String placeId) {}
 
+    /** The file in a world's folder that says whose it is. */
+    String FILE = "multiversaltale_place.txt";
+
     /** Knows of no world. */
     WorldOwners NONE = new WorldOwners() {
         @Override
@@ -25,6 +28,7 @@ public interface WorldOwners {
         public void disputed(Set<String> worlds) {}
     };
 
+    /** @throws RuntimeException if that cannot be told at the moment */
     Saved read(String world);
 
     /** Writes the owner, also before the world is made. */

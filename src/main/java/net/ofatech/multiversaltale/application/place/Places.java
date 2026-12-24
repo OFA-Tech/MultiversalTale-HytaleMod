@@ -47,7 +47,7 @@ public final class Places {
 
     /** See {@link net.ofatech.multiversaltale.api.PlacesApi#register}. */
     public synchronized Subscription register(String modId, int priority, String sheet) {
-        if (modId.isBlank() || modId.contains("\n")) {
+        if (modId.isBlank() || modId.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("modId needs a text");
         }
         String id = source.idOf(sheet);
@@ -57,7 +57,12 @@ public final class Places {
         }
         Claim claim = new Claim(modId, priority, id, sheet);
         claims.add(claim);
-        reload();
+        try {
+            reload();
+        } catch (RuntimeException e) {
+            claims.remove(claim);
+            throw e;
+        }
         return () -> remove(claim);
     }
 
@@ -84,8 +89,18 @@ public final class Places {
         Set<String> disputed = new HashSet<>();
         List<PlaceCatalog.Problem> refused = new ArrayList<>();
         wanted.forEach((world, competing) -> {
-            Saved saved = owners.read(world);
-            Optional<Claim> winner = winner(competing, saved);
+            Saved saved;
+            Optional<Claim> winner;
+            String unreadable = null;
+            try {
+                saved = owners.read(world);
+                winner = winner(competing, saved);
+            } catch (RuntimeException e) {
+                // A place that is on stays with its mod: a file that is locked for a moment must not send players away.
+                saved = new Saved(Optional.empty(), true);
+                winner = on(competing, world);
+                unreadable = "the world " + world + " cannot be read at the moment: " + e.getMessage();
+            }
             winner.ifPresentOrElse(
                     claim -> {
                         sheets.add(claim.sheet);
@@ -99,19 +114,13 @@ public final class Places {
                     continue;
                 }
                 off.add(claim.id);
-                String reason = claim.id + " of " + claim.modId + " is off: "
-                        + saved.owner()
-                                .filter(owner -> saved.world())
-                                .map(owner -> "the world " + world + " was made for " + owner.placeId() + " of "
-                                        + owner.modId())
-                                .orElseGet(() -> winner.map(won -> "the world name " + world + " is taken by " + won.id
-                                                + " of " + won.modId)
-                                        .orElse("the world " + world + " does not say whose it is"));
+                String why = unreadable != null ? unreadable : whyOff(world, saved, winner);
+                String reason = claim.id + " of " + claim.modId + " is off: " + why;
                 refused.add(new PlaceCatalog.Problem(claim.id.replace(':', '.') + ".json", reason));
             }
         });
-        owners.disputed(disputed);
         PlaceCatalog loaded = source.load(List.copyOf(sheets), Set.copyOf(off), allModsStarted);
+        owners.disputed(disputed);
         List<PlaceCatalog.Problem> all = new ArrayList<>(loaded.problems());
         all.addAll(refused);
         PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all));
@@ -134,6 +143,25 @@ public final class Places {
         return owner.isPresent() || saved.world() ? owner : competing.stream().min(order);
     }
 
+    private static String whyOff(String world, Saved saved, Optional<Claim> winner) {
+        Optional<Owner> owner = saved.owner().filter(known -> saved.world());
+        if (owner.isPresent()) {
+            return "the world " + world + " was made for " + owner.get().placeId() + " of "
+                    + owner.get().modId() + ", says its file " + WorldOwners.FILE;
+        }
+        return winner.map(won -> "the world name " + world + " is taken by " + won.id + " of " + won.modId)
+                .orElse("there is already a world " + world + " that does not say whose it is: its folder has no file "
+                        + WorldOwners.FILE + ", or a damaged one");
+    }
+
+    /** The claim of the place that is on now under this world name. */
+    private Optional<Claim> on(List<Claim> competing, String world) {
+        PlaceSheet now = byWorld.get(world);
+        return competing.stream()
+                .filter(claim -> now != null && claim.id.equals(now.id()) && claim.modId.equals(mods.get(now.id())))
+                .findFirst();
+    }
+
     private static String worldName(String id) {
         return id.replace(':', '_');
     }
@@ -141,16 +169,22 @@ public final class Places {
     /**
      * Call before the world of this place is loaded or made.
      *
-     * @throws IllegalStateException if the world belongs to another place
+     * @throws IllegalStateException if the world belongs to another place, or this is not a place now
      */
     public synchronized void claimWorld(PlaceSheet place) {
-        Owner mine = new Owner(mods.getOrDefault(place.id(), OURS), place.id());
+        String modId = mods.get(place.id());
+        // Every place of another mod has its mod noted, so a place without one is ours.
+        if (get(place.id()).isEmpty()) {
+            throw new IllegalStateException(place.id() + " is not a place at the moment");
+        }
+        Owner mine = new Owner(modId == null ? OURS : modId, place.id());
         Saved saved = owners.read(place.worldName());
         boolean theirs = saved.owner().isPresent()
                 ? saved.world() && !saved.owner().get().equals(mine)
                 : saved.world() && !mine.modId().equals(OURS);
         if (theirs) {
-            throw new IllegalStateException("the world " + place.worldName() + " was not made for " + place.id());
+            throw new IllegalStateException("the world " + place.worldName() + " was not made for " + place.id()
+                    + ", see the file " + WorldOwners.FILE + " in its folder");
         }
         owners.claim(place.worldName(), mine);
     }
