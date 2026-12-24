@@ -352,6 +352,7 @@ class PlaceFilesTest {
             { "around": "test:sun", "distance": { "value": 5, "unit": "m", "source": "book" } }
             { "around": "test:sun", "distance": { "value": 5, "unit": "km" } }
             { "around": "test:sun", "facesParent": "yes" }
+            { "around": "test:sun", "period": { "value": 0, "unit": "earth days", "source": "book" } }
             { "around": "test:sun", "speed": 5 }
             """)
     void aBrokenOrbitLosesTheOrbitAndNotThePlace(String orbit) {
@@ -379,6 +380,31 @@ class PlaceFilesTest {
         assertThat(loaded.problems())
                 .hasSize(2)
                 .allSatisfy(problem -> assertThat(problem.reason()).contains("circle"));
+    }
+
+    @Test
+    void anOrbitNamesTheParentAndNothingElseIsNeeded() {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.add("orbit", JsonParser.parseString("{ \"around\": \"test:sun\" }"));
+
+        Orbit orbit = body(load(sheet.toString(), SUN), "test:rock").orbit().orElseThrow();
+
+        assertThat(orbit.facesParent()).isFalse();
+        assertThat(orbit.distance()).isInstanceOf(Fact.Unknown.class);
+    }
+
+    @Test
+    void anAdminsFileStillCountsWhenOurOrbitIsBroken() throws IOException {
+        admin("rock.json", """
+                { "seasons": "test:other" }
+                """);
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.addProperty("orbit", "test:sun");
+
+        PlaceCatalog loaded = load(sheet.toString(), SUN);
+
+        assertThat(body(loaded, "test:rock").seasons()).contains("test:other");
+        assertThat(loaded.problems()).hasSize(1);
     }
 
     @Test

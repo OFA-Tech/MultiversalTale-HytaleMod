@@ -127,6 +127,7 @@ class SkyModelTest {
         assertThat(five.drawnLight(2)).isCloseTo(0.854, within(0.001));
         assertThat(five.drawnLight(3)).isEqualTo(0.5, within(1e-9));
         assertThat(five.drawnLight(5)).isEqualTo(0, within(1e-9));
+        assertThat(ours(Month.NINE).drawnLight(2.3)).isEqualTo(ours(Month.NINE).drawnLight(2));
     }
 
     @Test
@@ -264,6 +265,37 @@ class SkyModelTest {
                         .orElseThrow()
                         .middle())
                 .isGreaterThan(first.middle() + 150);
+    }
+
+    @Test
+    void rareCountsTheNextCrossingAsANewRunInAVeryShortYear() {
+        SkyModel model = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(11), EclipseRate.RARE), LIMITS);
+
+        assertThat(model.eclipseAt(EclipseKind.SOLAR, 8.5)).isPresent();
+        assertThat(model.eclipseAt(EclipseKind.SOLAR, 13.5)).isPresent();
+    }
+
+    @Test
+    void everyEclipseIsFoundWhileItRuns() {
+        for (Month month : Month.values()) {
+            SkyModel model = model(month, EclipseRate.REAL);
+            for (EclipseKind kind : EclipseKind.values()) {
+                assertThat(eclipses(model, kind, 40_000)).allSatisfy(eclipse -> {
+                    assertThat(model.eclipseAt(kind, eclipse.start())).contains(eclipse);
+                    assertThat(model.eclipseAt(kind, Math.nextDown(eclipse.end())))
+                            .contains(eclipse);
+                });
+            }
+        }
+    }
+
+    @Test
+    void theMoonStandsStillOnTheLeapDayWithHytalesPictures() {
+        int leapDay = 4 * 365;
+
+        assertThat(five.moonAngle(leapDay + 1.75)).isCloseTo(five.moonAngle(leapDay + 1.25), within(1e-6));
+        assertThat(ours(Month.NINE).moonAngle(leapDay + 1.75))
+                .isNotCloseTo(ours(Month.NINE).moonAngle(leapDay + 1.25), within(1.0));
     }
 
     @Test

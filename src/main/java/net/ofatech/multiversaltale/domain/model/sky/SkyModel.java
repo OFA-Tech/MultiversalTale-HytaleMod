@@ -78,15 +78,7 @@ public final class SkyModel {
     }
 
     public Optional<Eclipse> eclipseAt(EclipseKind kind, double day) {
-        long near = nearestMeeting(kind, day);
-        for (long meeting = near - 1; meeting <= near + 1; meeting++) {
-            Optional<Eclipse> eclipse =
-                    eclipse(kind, meeting).filter(found -> found.start() <= day && day < found.end());
-            if (eclipse.isPresent()) {
-                return eclipse;
-            }
-        }
-        return Optional.empty();
+        return eclipse(kind, nearestMeeting(kind, day)).filter(found -> found.start() <= day && day < found.end());
     }
 
     /** The next one that has not begun; empty if there is none within {@link #HORIZON}. */
