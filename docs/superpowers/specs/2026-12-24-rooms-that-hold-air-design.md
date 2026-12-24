@@ -79,7 +79,7 @@ never loads land by itself.
 **Showing the hole.** Each step remembers where it came from. From the last position reached, that gives the shortest way
 back to the machine, and this way goes through the hole. The button draws marks along it for the player who pressed, for
 10 seconds, and names the position where the way first has no roof. With several holes it shows one; after that is closed,
-it shows the next. For "too big" it draws the same way, which leads to a far hole or simply to the far end.
+it shows the next. Under a hole in the roof the way ends below the hole, so the marks go on upwards from there. For "too big" it draws the same way, which leads to a far hole or simply to the far end.
 
 **Distance limit.** Air reaches at most 64 blocks from a machine in each direction. Admins can set 8 to 127. Without it, a
 narrow tunnel of 4,096 blocks could end where the machine is no longer loaded, and a hole there would never be noticed.
@@ -177,19 +177,21 @@ within its size limit's reach, for at most 30 seconds. The log then names the ro
 
 ## What it costs
 
-Measured on 2026-12-24 with a throwaway program and no server. It used Hytale's real block storage from the 0.8.3 jar, and
-a simpler shape check than the one above. Machine: Ryzen 7 9800X3D, which is faster than most servers.
+Measured on 2026-12-24 with the real search and shape check, in a throwaway program without a server. The blocks came from
+a plain list in memory, so reading them from Hytale is **not** included. Machine: Ryzen 7 9800X3D, which is faster than most
+servers. "Slowest turn" is the most expensive tick of a search.
 
-| Room | Blocks | Half of the runs were faster than | 95% were faster than |
+| Room | Blocks | Whole search, half of the runs / 95% below | Slowest turn, half of the runs / 95% below |
 |---|---|---|---|
-| 16×16×16, empty | 4,096 | 0.30 ms | 0.40 ms |
-| 16×16×16, 30% partial blocks | 4,096 | 0.52 ms | 0.75 ms |
-| 32×32×32, empty | 32,768 | 2.31 ms | 2.59 ms |
-| 32×32×32, 30% partial blocks | 32,768 | 4.30 ms | 5.43 ms |
+| 16×16×16, empty | 4,096 | 0.25 / 0.38 ms | 0.12 / 0.20 ms |
+| 16×16×16, 30% partial blocks | 4,096 | 0.55 / 0.80 ms | 0.26 / 0.41 ms |
+| 32×32×32, empty | 32,768 | 3.82 / 5.23 ms | 0.88 / 1.13 ms |
+| 32×32×32, 30% partial blocks | 32,768 | 6.04 / 8.45 ms | 1.06 / 1.38 ms |
 
 So the largest room must not be searched in one tick. Each world searches at most **2,000 blocks per tick [call]**, shared
-by all its rooms in turn. By the table that is about 0.15 to 0.3 ms per tick here. On a server three times slower it would be
-up to about 1 ms; that is a calculation, not a measurement.
+by all its rooms in turn. The last tick of a search also sorts the list, which is what makes the largest rooms slower. On a
+server three times slower, a tick would cost up to about 1.2 ms with the basic limit and up to about 4 ms once per search of
+the largest room. That is a calculation, not a measurement.
 
 - A room of 4,096 blocks takes 3 ticks, one of 32,768 takes 17.
 - If 100 of the largest rooms change in the same second, the last one waits about 1,640 ticks. The cost per tick stays the

@@ -26,6 +26,8 @@ public final class BlockShape {
     public static final BlockShape EMPTY = of(List.of());
     public static final BlockShape FULL = of(List.of(new Box(0, 0, 0, 1, 1, 1)));
 
+    private static final List<Integer> FIRST = List.of(0);
+
     private final int[] xs;
     private final int[] ys;
     private final int[] zs;
@@ -71,7 +73,13 @@ public final class BlockShape {
 
     /** The pockets of the next block on this side that air from this pocket gets into. */
     public List<Integer> reached(int pocket, Side side, BlockShape next) {
-        List<Integer> reached = new ArrayList<>();
+        if (next.pockets == 0) {
+            return List.of();
+        }
+        if (this == EMPTY && next == EMPTY) {
+            return FIRST;
+        }
+        List<Integer> reached = new ArrayList<>(1);
         for (int other = 0; other < next.pockets; other++) {
             if (meet(
                     openings.get(pocket).get(side.ordinal()),
@@ -83,7 +91,14 @@ public final class BlockShape {
     }
 
     private static boolean meet(List<Opening> here, List<Opening> there) {
-        return here.stream().anyMatch(opening -> there.stream().anyMatch(opening::overlaps));
+        for (Opening opening : here) {
+            for (Opening other : there) {
+                if (opening.overlaps(other)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static int[] edges(List<Box> solid, ToDoubleFunction<Box> min, ToDoubleFunction<Box> max) {
