@@ -30,6 +30,9 @@ public final class NoMovers implements Movers {
     }
 
     @Override
+    public void whenPlaced(Rule rule) {}
+
+    @Override
     public CompletableFuture<Void> move(PlayerId player, Spot to) {
         return CompletableFuture.failedFuture(new IllegalStateException("Nobody travels here"));
     }

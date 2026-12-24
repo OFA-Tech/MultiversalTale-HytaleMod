@@ -30,6 +30,9 @@ public final class Travel implements FeatureModule {
     static final String PERMISSION = "ofatech.multiversaltale.travel";
 
     private static final Duration LIMIT = Duration.ofSeconds(30);
+    /** Shorter, because the player looks at a loading screen. */
+    private static final Duration JOIN_LIMIT = Duration.ofSeconds(10);
+
     private static final Duration PAUSE = Duration.ofSeconds(5);
 
     private final Places places;
@@ -91,6 +94,7 @@ public final class Travel implements FeatureModule {
 
     @Override
     public void setup(ModuleContext context) {
+        movers.whenPlaced(this::instead);
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             Trip trip = trips.get(player);
@@ -111,6 +115,23 @@ public final class Travel implements FeatureModule {
     public void shutdown() {
         goneOffline.close();
         trips.values().forEach(trip -> finish(trip, End.FAILED));
+    }
+
+    /** Before Hytale puts a player in a world it picked: a turn there would erase the point of a place that went away. */
+    private CompletableFuture<Optional<Spot>> instead(PlayerId player, String pickedWorld) {
+        if (points.of(player).isEmpty() || places.in(pickedWorld).isPresent()) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        CompletableFuture<Optional<Spot>> found = new CompletableFuture<>();
+        Scheduler.ScheduledTask limit = scheduler.runLater(JOIN_LIMIT, () -> found.complete(Optional.empty()));
+        wayBack(player).exceptionally(this::nextWay).thenAccept(found::complete);
+        return found.thenApply(spot -> {
+            limit.cancel();
+            if (spot.isEmpty()) {
+                points.keep(player);
+            }
+            return spot;
+        });
     }
 
     CompletableFuture<End> go(PlayerId player, String placeId) {

@@ -27,6 +27,7 @@
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Travel to places and back: the player moves only when the other side is ready and a safe spot is found, and a trip that
   fails leaves them where they are. Refused in a fight unless an admin allows it with `multiversaltale:travel-in-fights`.
+  Players whose place went away, while online or offline, land where they left the ordinary world.
   Nothing starts a trip until the commands and the Places page are built. Not seen in game yet.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 

@@ -192,6 +192,10 @@ Hytale picked is not an available place, we use the list above, starting with th
   the world and the position. If the place is only switched off, its world still exists and Hytale would put the player
   back in it, so the position must be replaced there too.
 - The point is erased after the player has arrived, so a lost connection while joining does not lose it.
+- If no way back is found within 10 seconds, the join goes on in the world Hytale picked. The point is kept, and the next
+  join tries again.
+- The same rule covers players who are online when Hytale removes a place's world or it crashes
+  (`DrainPlayerFromWorldEvent`).
 
 | What goes wrong | Result |
 |---|---|

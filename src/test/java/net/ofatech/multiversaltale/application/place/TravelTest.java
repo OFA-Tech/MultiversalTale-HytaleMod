@@ -326,6 +326,89 @@ class TravelTest {
         assertThat(travel.back(player)).isCompletedWithValue(End.STRANDED);
     }
 
+    @Test
+    void joiningAfterThePlaceWentAwayLeadsToThePointBeforeItIsErased() {
+        logOutOnTheMoon();
+
+        join("main");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(store.saved).containsEntry(player, HOME);
+
+        second();
+        assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    void joiningUsesTheNextWayWhenThePointsWorldIsGoneToo() {
+        logOutOnTheMoon();
+        hands.nearWorks = false;
+        hands.entrances.remove("default");
+
+        join("another");
+
+        assertThat(ana.head).isEqualTo(MAIN);
+    }
+
+    @Test
+    void joiningInAnOpenPlaceOrWithoutAPointChangesNothing() {
+        assertThat(hands.rule.instead(player, "main")).isCompletedWithValue(Optional.empty());
+
+        logOutOnTheMoon();
+        assertThat(hands.rule.instead(player, "test_moon")).isCompletedWithValue(Optional.empty());
+    }
+
+    @Test
+    void aJoinThatCannotLeadBackGoesOnAndKeepsThePointForTheNext() {
+        logOutOnTheMoon();
+        hands.nearWorks = false;
+        hands.broken = true;
+        hands.mainWorks = false;
+
+        join("main");
+        second();
+        second();
+        assertThat(ana.head).isEqualTo(MAIN);
+        assertThat(store.saved).containsEntry(player, HOME);
+
+        logOut();
+        hands.nearWorks = true;
+        join("main");
+        assertThat(ana.head).isEqualTo(HOME);
+        second();
+        assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    void aJoinDoesNotWaitForever() {
+        logOutOnTheMoon();
+        hands.searching = new CompletableFuture<>();
+        var joining = hands.rule.instead(player, "main");
+        assertThat(joining).isNotDone();
+        assertThat(scheduler.entries.getLast().delay).hasSeconds(10);
+
+        scheduler.runAll();
+
+        assertThat(joining).isCompletedWithValue(Optional.empty());
+        ana.head = MAIN;
+        second();
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    private void logOutOnTheMoon() {
+        go("test:moon");
+        second();
+        logOut();
+    }
+
+    private void logOut() {
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+    }
+
+    /** As Hytale does: it picks a world, asks, and only then puts the player in one. */
+    private void join(String picked) {
+        ana.head = hands.rule.instead(player, picked).join().orElse(new Spot(picked, 0, 70, 0));
+    }
+
     private CompletableFuture<End> go(String place) {
         return travel.go(player, place);
     }
@@ -371,7 +454,10 @@ class TravelTest {
                 new HashMap<>(Map.of("test_moon", MOON, "test_space", SPACE, "default", SPAWN));
         private CompletableFuture<Void> moving = CompletableFuture.completedFuture(null);
         private Runnable beforeMove = () -> {};
+        private CompletableFuture<Void> searching = CompletableFuture.completedFuture(null);
+        private Rule rule;
         private boolean nearWorks = true;
+        private boolean mainWorks = true;
         private boolean broken;
         private int moves;
 
@@ -382,7 +468,7 @@ class TravelTest {
 
         @Override
         public CompletableFuture<Optional<Spot>> near(Spot spot) {
-            return CompletableFuture.completedFuture(Optional.of(spot).filter(same -> nearWorks));
+            return searching.thenApply(done -> Optional.of(spot).filter(same -> nearWorks));
         }
 
         @Override
@@ -396,7 +482,12 @@ class TravelTest {
 
         @Override
         public CompletableFuture<Optional<Spot>> mainEntrance() {
-            return CompletableFuture.completedFuture(Optional.of(MAIN));
+            return CompletableFuture.completedFuture(Optional.of(MAIN).filter(same -> mainWorks));
+        }
+
+        @Override
+        public void whenPlaced(Rule asked) {
+            rule = asked;
         }
 
         @Override

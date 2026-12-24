@@ -100,11 +100,15 @@ Hytale 0.8.3. The commands and the page that start a trip are not built yet.
 | T5 | Leave from the air while flying, return | You arrive on the ground below, without damage |
 | T6 | Cut the connection during the loading screen, then join again | You are in one of the two worlds. On the Moon, the way back still works |
 | T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
+| T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
+| T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |
 
 | Guess | Check | If it is wrong |
 |---|---|---|
 | `Teleport.setOnComplete` reports when the player is in the new world, and when that failed | T1, T6 | Wait for the player's first turn in the new world instead |
 | Loading the blocks around a spot first is enough to find ground | T1, T4 | Keep them loaded while searching, as Hytale's respawn does |
+| A world and position set in `PlayerConnectEvent` and `DrainPlayerFromWorldEvent` are where the player lands | T8, T9 | Let them land, keep the point, and move them with a normal trip |
+| The game waits 10 seconds for a join | T8 | Shorten `JOIN_LIMIT` in `Travel` |
 | `PlayerRef` holds a position that is at most a moment old | T3 | Read it on the world's own thread |
 
 If a move takes longer than 30 seconds we call it failed. Should Hytale finish it after all, the return point is saved

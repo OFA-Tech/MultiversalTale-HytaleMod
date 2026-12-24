@@ -24,6 +24,16 @@ public interface Movers {
     /** The same for the server's main world. */
     CompletableFuture<Optional<Spot>> mainEntrance();
 
+    /**
+     * Asked before Hytale puts a player in a world it picked itself: when they join, and when their world is removed or
+     * crashes. An empty answer leaves Hytale's pick.
+     */
+    void whenPlaced(Rule rule);
+
+    interface Rule {
+        CompletableFuture<Optional<Spot>> instead(PlayerId player, String pickedWorld);
+    }
+
     /** Done once the player is in the new world. Fails if they could not be moved, or are dead. */
     CompletableFuture<Void> move(PlayerId player, Spot to);
 }

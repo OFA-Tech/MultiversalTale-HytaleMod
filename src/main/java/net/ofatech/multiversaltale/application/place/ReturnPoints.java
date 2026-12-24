@@ -81,6 +81,11 @@ public final class ReturnPoints implements FeatureModule {
         leaving.remove(player);
     }
 
+    /** The way back failed and the player lands in some other world: keep the point until they leave the server. */
+    void keep(PlayerId player) {
+        leaving.add(player);
+    }
+
     Optional<Spot> of(PlayerId player) {
         ReturnStore now = store;
         return now == null ? Optional.empty() : now.find(player);

@@ -78,7 +78,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
-        binder.bind(Movers.class, new HytaleMovers());
+        binder.bind(Movers.class, new HytaleMovers(plugin.getEventRegistry()));
         binder.bind(Thrusters.class, new HytaleThrusters(plugin));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);

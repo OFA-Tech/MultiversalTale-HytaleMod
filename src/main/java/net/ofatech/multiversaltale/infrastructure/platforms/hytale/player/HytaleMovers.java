@@ -1,9 +1,15 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 
+import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.math.util.ChunkUtil;
+import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.event.events.player.DrainPlayerFromWorldEvent;
+import com.hypixel.hytale.server.core.event.events.player.PlayerConnectEvent;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -28,6 +34,12 @@ public final class HytaleMovers implements Movers {
 
     /** Some of Hytale's spawn rules choose a point per player. We want the same one for all. */
     private static final UUID NOBODY = new UUID(0, 0);
+
+    private final EventRegistry events;
+
+    public HytaleMovers(EventRegistry events) {
+        this.events = events;
+    }
 
     @Override
     public Optional<Spot> feet(PlayerId player) {
@@ -58,6 +70,53 @@ public final class HytaleMovers implements Movers {
     }
 
     @Override
+    public void whenPlaced(Rule rule) {
+        events.registerAsyncGlobal(
+                PlayerConnectEvent.class,
+                (CompletableFuture<PlayerConnectEvent> joining) ->
+                        joining.thenCompose(event -> ask(rule, event.getPlayerRef(), event.getWorld())
+                                .thenApplyAsync(spot -> {
+                                    spot.ifPresent(to -> {
+                                        World world = Universe.get().getWorld(to.world());
+                                        if (world != null) {
+                                            event.setWorld(world);
+                                            event.getHolder()
+                                                    .putComponent(
+                                                            TransformComponent.getComponentType(),
+                                                            new TransformComponent(position(to), new Rotation3f()));
+                                        }
+                                    });
+                                    return event;
+                                })));
+        events.registerAsyncGlobal(
+                DrainPlayerFromWorldEvent.class,
+                (CompletableFuture<DrainPlayerFromWorldEvent> leaving) -> leaving.thenCompose(event -> ask(
+                                rule,
+                                event.getHolder().getComponent(PlayerRef.getComponentType()),
+                                event.getDestinationWorld())
+                        .thenApplyAsync(spot -> {
+                            spot.ifPresent(to -> {
+                                World world = Universe.get().getWorld(to.world());
+                                if (world != null) {
+                                    event.setDestinationWorld(world);
+                                    event.setTransform(new Transform(position(to)));
+                                }
+                            });
+                            return event;
+                        })));
+    }
+
+    private static CompletableFuture<Optional<Spot>> ask(Rule rule, PlayerRef player, World picked) {
+        return player == null || picked == null
+                ? nowhere()
+                : rule.instead(PlayerId.of(player.getUuid()), picked.getName());
+    }
+
+    private static Vector3d position(Spot spot) {
+        return new Vector3d(spot.x(), spot.y(), spot.z());
+    }
+
+    @Override
     public CompletableFuture<Void> move(PlayerId player, Spot to) {
         PlayerRef found = Universe.get().getPlayer(player.value());
         World target = Universe.get().getWorld(to.world());
@@ -73,9 +132,7 @@ public final class HytaleMovers implements Movers {
                     throw new IllegalStateException("The player died or left");
                 }
                 Teleport teleport = Teleport.createForPlayer(
-                        target,
-                        new Vector3d(to.x(), to.y(), to.z()),
-                        found.getTransform().getRotation());
+                        target, position(to), found.getTransform().getRotation());
                 teleport.setOnComplete(done);
                 store.addComponent(entity, Teleport.getComponentType(), teleport);
             } catch (RuntimeException e) {
