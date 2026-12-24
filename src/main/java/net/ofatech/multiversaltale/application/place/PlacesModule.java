@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -67,6 +68,7 @@ public final class PlacesModule implements FeatureModule {
     private final Travel travel;
     private final ReturnPoints points;
     private final GiveUpModule givingUp;
+    private final Survivors survivors;
     private final CallModule calls;
     private final DriftModule drifting;
     private final Bodies bodies;
@@ -93,6 +95,7 @@ public final class PlacesModule implements FeatureModule {
             Travel travel,
             ReturnPoints points,
             GiveUpModule givingUp,
+            Survivors survivors,
             CallModule calls,
             DriftModule drifting,
             Bodies bodies,
@@ -108,6 +111,7 @@ public final class PlacesModule implements FeatureModule {
         this.travel = travel;
         this.points = points;
         this.givingUp = givingUp;
+        this.survivors = survivors;
         this.calls = calls;
         this.drifting = drifting;
         this.bodies = bodies;
@@ -156,6 +160,10 @@ public final class PlacesModule implements FeatureModule {
 
     String back(PlayerId player) {
         return back(player, end -> tell(player, end));
+    }
+
+    String backAsSurvivor(PlayerId player) {
+        return backAsSurvivor(player, end -> tell(player, end));
     }
 
     String info(PlayerId player, String name) {
@@ -215,6 +223,17 @@ public final class PlacesModule implements FeatureModule {
                 travel.back(player),
                 later,
                 end -> text(player, end == TripEnd.ARRIVED ? "travel.returned" : key(end)));
+    }
+
+    private String backAsSurvivor(PlayerId player, Consumer<Ended> later) {
+        return follow(
+                player,
+                survivors.goBack(player),
+                later,
+                end -> text(player, end == TripEnd.ARRIVED ? "travel.returned" : key(end))
+                        .replace(
+                                "{n}",
+                                String.valueOf(survivors.minutesLeft(player).orElse(0))));
     }
 
     private String follow(
@@ -395,6 +414,7 @@ public final class PlacesModule implements FeatureModule {
             switch (action) {
                 case "go" -> chosenPlace().ifPresent(place -> travel(() -> go(player, place, this::ended)));
                 case "back" -> travel(() -> back(player, this::ended));
+                case "return" -> travel(() -> backAsSurvivor(player, this::ended));
                 case "call:group" -> note = call(To.GROUP);
                 case "call:near" -> note = call(To.NEAR);
                 case "auto" -> {
@@ -528,6 +548,7 @@ public final class PlacesModule implements FeatureModule {
                     buttons(place.isPresent(), here),
                     note,
                     text(player, "places.credit"),
+                    survivorReturn(),
                     givingUp.stranded(player),
                     done);
         }
@@ -560,6 +581,18 @@ public final class PlacesModule implements FeatureModule {
                 buttons.add(button("reload", "places.reload", true));
             }
             return List.copyOf(buttons);
+        }
+
+        private Optional<PlacesView.Button> survivorReturn() {
+            OptionalInt left = survivors.minutesLeft(player);
+            if (left.isEmpty()) {
+                return Optional.empty();
+            }
+            int minutes = left.getAsInt();
+            String label = minutes == 0
+                    ? text(player, "places.return")
+                    : text(player, "places.return.wait").replace("{n}", String.valueOf(minutes));
+            return Optional.of(new PlacesView.Button("return", label, minutes == 0));
         }
 
         private PlacesView.Button button(String action, String key, boolean enabled) {

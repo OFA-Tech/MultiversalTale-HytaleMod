@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -75,6 +76,9 @@ class PlacesModuleTest {
     private final Map<PlayerId, Spot> points = new HashMap<>();
     private final List<PlayerId> called = new ArrayList<>();
     private final List<PlacesScreen> opened = new ArrayList<>();
+    private final FakePlayerData data = new FakePlayerData();
+    private DomainEventBus events;
+    private SpaceCommand spaceCommand;
     private PlaceCatalog catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
     private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
     private Set<PlayerId> group = Set.of();
@@ -86,15 +90,14 @@ class PlacesModuleTest {
     @BeforeEach
     void start() {
         RecordingLog log = new RecordingLog();
-        DomainEventBus events = new DomainEventBus(log);
+        events = new DomainEventBus(log);
         FakeScheduler scheduler = new FakeScheduler();
         Places places = new Places(() -> catalog);
         PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
         DangerModule dangers = new DangerModule(exposure, turns::add);
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
-        CallModule calls =
-                new CallModule(turns::add, places, drifting, dangers, new FakePlayerData(), clock, openCalls -> {});
+        CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
         PlaceWorlds worlds = new PlaceWorlds(place -> opening, log);
         Hands hands = new Hands();
@@ -111,6 +114,7 @@ class PlacesModuleTest {
                 clock,
                 scheduler,
                 log);
+        Survivors survivors = new Survivors(turns::add, places, travel, data);
         module = new PlacesModule(
                 places,
                 worlds,
@@ -118,6 +122,7 @@ class PlacesModuleTest {
                 travel,
                 returnPoints,
                 givingUp,
+                survivors,
                 calls,
                 drifting,
                 turns::add,
@@ -128,6 +133,7 @@ class PlacesModuleTest {
                 clock,
                 (who, screen) -> opened.add(screen));
         command = new PlacesCommand(module);
+        spaceCommand = new SpaceCommand(givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key));
 
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
@@ -150,7 +156,7 @@ class PlacesModuleTest {
             }
         };
         ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, log);
-        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, module)
+        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module)
                 .forEach(each -> {
                     each.setup(context);
                     each.start(context);
@@ -467,6 +473,34 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aReleaseThatComesTooLateDoesNotGiveUp() {
+        strand();
+        PlacesScreen page = page();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(6);
+
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void aNewHoldAfterALostOneCountsFromItsOwnStart() {
+        strand();
+        PlacesScreen page = page();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(7);
+
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(3);
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isEqualTo(1);
+    }
+
+    @Test
     void anyOtherClickEndsTheHold() {
         strand();
         PlacesScreen page = page();
@@ -507,6 +541,115 @@ class PlacesModuleTest {
         seconds(1);
 
         assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void aSurvivorGoesBackAfterTheWaitAlsoWhileStranded() {
+        points.put(player, HOME);
+        strand();
+        seconds(589);
+        PlacesScreen page = page();
+        assertThat(page.view().survivorReturn().orElseThrow().enabled()).isFalse();
+        page.act("return");
+        assertThat(page.view().note()).contains("1 min");
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
+
+        seconds(1);
+        assertThat(page.view().survivorReturn().orElseThrow().enabled()).isTrue();
+        page.act("return");
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ana.deaths).isZero();
+        assertThat(page.view().done()).isTrue();
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.returned"));
+    }
+
+    @Test
+    void theCommandDoesTheSameAsTheButton() {
+        points.put(player, HOME);
+        assertThat(space("return")).isEqualTo(ENGLISH.get("multiversaltale.travel.not_in_space"));
+        strand();
+        assertThat(space("return")).contains("10 min");
+
+        seconds(590);
+        assertThat(space(" Return ")).isEmpty();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void theAdminSetsTheWait() {
+        settings.survivorWait = 1;
+        strand();
+        seconds(49);
+        assertThat(space("return")).contains("1 min");
+
+        seconds(1);
+        assertThat(space("return")).isEmpty();
+    }
+
+    @Test
+    void theWaitCountsOnlyOnlineAndSurvivesARestart() {
+        strand();
+        seconds(290);
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        clock.now = clock.now.plusSeconds(3600);
+        turns.clear();
+        start();
+
+        assertThat(space("return")).contains("5 min");
+        seconds(299);
+        assertThat(space("return")).isEmpty();
+    }
+
+    @Test
+    void deathAndLeavingSpaceStartTheWaitAgain() {
+        strand();
+        seconds(590);
+        ana.dead = true;
+        seconds(1);
+        ana.dead = false;
+        seconds(1);
+        assertThat(space("return")).contains("10 min");
+
+        seconds(599);
+        ana.head = new Spot("multiversaltale_moon", 0, 100, 0);
+        seconds(1);
+        assertThat(space("return")).isEqualTo(ENGLISH.get("multiversaltale.travel.not_in_space"));
+        ana.head = new Spot("multiversaltale_open_space", 0, 0, 0);
+        seconds(1);
+        assertThat(space("return")).contains("10 min");
+    }
+
+    @Test
+    void aSurvivorDoesNotLeaveAFight() {
+        strand();
+        seconds(590);
+        fighting = true;
+        assertThat(space("return")).isEqualTo(ENGLISH.get("multiversaltale.travel.in_fight"));
+
+        fighting = false;
+        assertThat(space("return")).isEmpty();
+    }
+
+    @Test
+    void theReturnIsShownOnlyInSpaceAndRedrawnOncePerMinute() {
+        assertThat(page().view().survivorReturn()).isEmpty();
+        strand();
+        PlacesScreen page = page();
+        assertThat(page.view().canGiveUp()).isTrue();
+        List<PlacesView> drawn = new ArrayList<>();
+        page.onChange(drawn::add);
+
+        seconds(120);
+
+        assertThat(drawn).hasSize(2);
+    }
+
+    @Test
+    void aWaitThatCannotBeReadStartsAgain() {
+        data.put(player, "space.waited", "soon");
+        strand();
+        assertThat(space("return")).contains("10 min");
     }
 
     @Test
@@ -568,7 +711,15 @@ class PlacesModuleTest {
     }
 
     private String places(String words) {
-        CommandContext context = new CommandContext() {
+        return command.execute(words(words)).value().text().orElse("");
+    }
+
+    private String space(String words) {
+        return spaceCommand.execute(words(words)).value().text().orElse("");
+    }
+
+    private CommandContext words(String words) {
+        return new CommandContext() {
             @Override
             public CommandSender sender() {
                 return CommandSender.of(new PlayerInfo(player, "Ana"));
@@ -579,7 +730,6 @@ class PlacesModuleTest {
                 return words.isEmpty() ? Optional.empty() : Optional.of(words);
             }
         };
-        return command.execute(context).value().text().orElse("");
     }
 
     private static String status(PlacesScreen page, String label) {

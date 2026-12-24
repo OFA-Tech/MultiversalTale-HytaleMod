@@ -8,6 +8,7 @@ import java.util.Optional;
  *
  * @param details the chosen place; empty if this server has no places
  * @param note answer to the last click, or empty text
+ * @param survivorReturn the way back for players who survive in space; empty anywhere else
  * @param canGiveUp whether to offer the control that is held to give up
  * @param done the player travelled, so the page should close
  */
@@ -17,6 +18,7 @@ public record PlacesView(
         List<Button> buttons,
         String note,
         String credit,
+        Optional<Button> survivorReturn,
         boolean canGiveUp,
         boolean done) {
 

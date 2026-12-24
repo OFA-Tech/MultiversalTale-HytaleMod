@@ -57,27 +57,46 @@ $C.@PageOverlay {
         LayoutMode: LeftCenterWrap;
       }
 
-      Group #GiveUp {
+      Group {
         LayoutMode: Left;
-        Visible: false;
-        Anchor: (Height: 34, Top: 8);
+        Anchor: (Top: 8);
 
-        Label {
-          Text: %multiversaltale.places.hold;
-          Anchor: (Width: 420, Right: 12);
-          Style: (...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #d98a5a, VerticalAlignment: Center);
+        Group #Return {
+          LayoutMode: Top;
+          Visible: false;
+          Anchor: (Width: 420, Right: 16);
+
+          Label {
+            Text: %multiversaltale.places.return.about;
+            Style: @TextStyle;
+          }
+
+          $C.@SmallSecondaryTextButton #ReturnNow {
+            Anchor: (Height: 32, Top: 4);
+          }
         }
 
-        Group {
-          LayoutMode: Middle;
-          Anchor: (Width: 260, Height: 34);
+        Group #GiveUp {
+          LayoutMode: Top;
+          Visible: false;
+          Anchor: (Width: 420);
 
-          $C.@Slider #GiveUpSlider {
-            @Anchor = (Height: 5);
-            Min: 0;
-            Max: 100;
-            Step: 1;
-            Value: 0;
+          Label {
+            Text: %multiversaltale.places.hold;
+            Style: (...@TextStyle, TextColor: #d98a5a);
+          }
+
+          Group {
+            LayoutMode: Middle;
+            Anchor: (Width: 260, Height: 34);
+
+            $C.@Slider #GiveUpSlider {
+              @Anchor = (Height: 5);
+              Min: 0;
+              Max: 100;
+              Step: 1;
+              Value: 0;
+            }
           }
         }
       }

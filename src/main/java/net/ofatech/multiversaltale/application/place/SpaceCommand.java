@@ -20,11 +20,13 @@ public final class SpaceCommand implements ModCommand {
 
     private final GiveUpModule givingUp;
     private final CallModule calls;
+    private final PlacesModule places;
     private final Translations translations;
 
-    public SpaceCommand(GiveUpModule givingUp, CallModule calls, Translations translations) {
+    public SpaceCommand(GiveUpModule givingUp, CallModule calls, PlacesModule places, Translations translations) {
         this.givingUp = givingUp;
         this.calls = calls;
+        this.places = places;
         this.translations = translations;
     }
 
@@ -35,14 +37,19 @@ public final class SpaceCommand implements ModCommand {
                 .arg(
                         "action",
                         ArgType.GREEDY_STRING,
-                        "call, call group, call near, call auto on, call auto off, giveup")
+                        "call, call group, call near, call auto on, call auto off, return, giveup")
                 .requirePlayer();
     }
 
     @Override
     public Result<Reply> execute(CommandContext context) {
         PlayerId player = context.sender().player().orElseThrow().id();
-        String text = switch (context.string("action").strip().toLowerCase(Locale.ROOT)) {
+        String action = context.string("action").strip().toLowerCase(Locale.ROOT);
+        if (action.equals("return")) {
+            String answer = places.backAsSurvivor(player);
+            return Result.success(answer.isEmpty() ? Reply.none() : Reply.of(answer));
+        }
+        String text = switch (action) {
             case "giveup" -> giveUp(givingUp.ask(player), "asks");
             case "giveup confirm" -> giveUp(givingUp.confirm(player), "done");
             case "call" -> call(player, Optional.empty());

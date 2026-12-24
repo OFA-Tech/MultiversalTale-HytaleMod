@@ -48,6 +48,7 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
                 false);
         events.addEventBinding(
                 CustomUIEventBindingType.MouseButtonReleased, SLIDER, EventData.of(Event.ACTION, RELEASED), false);
+        click(events, "#ReturnNow", "return");
         draw(screen.view(), commands, events);
         screen.onChange(this::show);
     }
@@ -120,6 +121,11 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
         }
         commands.set("#Note.Text", view.note());
         commands.set("#Credit.Text", view.credit());
+        commands.set("#Return.Visible", view.survivorReturn().isPresent());
+        view.survivorReturn().ifPresent(button -> {
+            commands.set("#ReturnNow.Text", button.label());
+            commands.set("#ReturnNow.Disabled", !button.enabled());
+        });
         commands.set("#GiveUp.Visible", view.canGiveUp());
         commands.set(SLIDER + ".Value", 0);
     }

@@ -269,6 +269,20 @@ One player in Adventure mode, floating without a suit, with the dangers off.
 | Four blocks to each side of the head is as far as a player can grab | G2, G3 | Change `ARM_REACH` in `HytaleBodies` |
 | Another mod can use our `CanMove` class without either mod listing the other in its manifest | G5 | List the other mod as an optional dependency |
 
+## The survivor's return
+
+Set `multiversaltale:survivor-wait` to 1 minute. One player in open space, with the dangers off.
+
+| # | Do | Expected |
+|---|---|---|
+| R1 | Open the Places page at once | "Go back in 1 min" is greyed out. Once stranded, giving up is beside it, each with its cost, and nothing is cut off |
+| R2 | Log out after 30 s, wait 2 minutes, join, and type `/space return` | Refused: 1 minute more. It works about 30 s later, also while stranded |
+| R3 | Restart the server the usual way while waiting | The wait goes on where it was |
+| R4 | Go back with the button | You stand where you left the ordinary world, with all items, health and suit gas as they were |
+| R5 | Type `/space return` on the Moon and in the main world | Refused: only for players in space |
+
+After a crash the wait can be up to 5 minutes behind, because our player file is written that often.
+
 ## The emergency call
 
 Go there with `/places go open space`, which needs the travel permission.

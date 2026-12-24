@@ -45,10 +45,12 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:call-reach",
                         "multiversaltale:call-wait",
-                        "multiversaltale:travel-in-fights");
+                        "multiversaltale:travel-in-fights",
+                        "multiversaltale:survivor-wait");
         assertThat(settings.travelInFights()).isFalse();
         assertThat(settings.callReach()).isEqualTo(512);
         assertThat(settings.callWait()).isEqualTo(60);
+        assertThat(settings.survivorWait()).isEqualTo(10);
         assertThat(registered)
                 .filteredOn(setting -> setting.id().toString().contains("danger"))
                 .allSatisfy(setting -> {

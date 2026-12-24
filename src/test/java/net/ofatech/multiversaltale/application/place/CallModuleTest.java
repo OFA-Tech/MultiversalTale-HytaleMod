@@ -282,7 +282,7 @@ class CallModuleTest {
     }
 
     private String space(String action) {
-        SpaceCommand command = new SpaceCommand(null, calls, (player, key) -> {
+        SpaceCommand command = new SpaceCommand(null, calls, null, (player, key) -> {
             assertThat(Lang.read("en-US")).containsKey(key);
             return key;
         });

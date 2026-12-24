@@ -232,7 +232,8 @@ mod that fails to answer counts as no answer, so it can never lock a player out 
 sends everyone back at once, stranded or not.
 
 - **Survivor's return:** the wait counts only while the player is online and in space. It goes to the last safe place,
-  using the list in the places design.
+  using the list in the places design. Death or leaving space starts it again. Like every trip a player asks for, it is
+  refused in a fight unless the admin allows that. After a crash the wait may be up to 5 minutes behind.
 - **Give up:** a button held for 3 seconds. In chat, `/space giveup` and then `/space giveup confirm`. Blocked during a
   fight, using ControlCore's "in combat". The player respawns at the last safe place, and the server's death rules decide
   what they keep.

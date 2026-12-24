@@ -15,6 +15,9 @@ public interface PlaceSettings {
     /** Seconds between two emergency calls of one player. */
     int callWait();
 
+    /** Minutes a player has to survive in space before they may go back for free. */
+    int survivorWait();
+
     /** Whether players may travel to places and back while they are in a fight. */
     boolean travelInFights();
 

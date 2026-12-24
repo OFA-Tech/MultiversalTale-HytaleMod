@@ -20,13 +20,17 @@
   10 seconds of gas, and it asks first when only enough is left to get back. Not seen in game yet.
 - Giving up: players who float with no way to move for 10 seconds can end it with `/space giveup`, a normal death. It asks
   first and is refused in a fight. Other mods can say that a player can still move (`CanMove`). Not seen in game yet.
+- The survivor's return: players who stay alive in space for 10 minutes can go back to where they left the ordinary
+  world without losing anything, with a button on the Places page or `/space return`. Only time online counts, and admins
+  set the wait with `multiversaltale:survivor-wait`. Not seen in game yet.
 - The emergency call: `/space call` sends a floating player's place, position, speed and gas to their group or to everyone
   nearby, with a marker that follows them. Passing out calls the group, and only the group; `/space call auto off` stops
   that. Groups come from mods that offer `GroupSource`. Not seen in game yet.
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Travel to places and back: the player moves only when the other side is ready and a safe spot is found, and a trip that
   fails leaves them where they are. Refused in a fight unless an admin allows it with `multiversaltale:travel-in-fights`.
-  Players whose place went away, while online or offline, land where they left the ordinary world.
+  Players whose place went away, while online or offline, land where they left the ordinary world. That includes places
+  whose sheet is gone or broken after `/places reload`.
   Not seen in game yet.
 - The Places page (`/places`): every place with its numbers, their sources and its dangers, and buttons to go, go back,
   call for help, choose who gets the automatic call and give up. `/places go`, `back`, `info` and `reload` do the same in

@@ -187,6 +187,11 @@ public final class Travel implements FeatureModule {
                 trip -> carry(trip, wayBack(player), false));
     }
 
+    /** For players who survived long enough in space, which {@link Survivors} decides. */
+    CompletableFuture<TripEnd> backAsSurvivor(PlayerId player) {
+        return begin(player, Why.SURVIVED, from -> null, trip -> carry(trip, wayBack(player), false));
+    }
+
     private CompletableFuture<Optional<Spot>> wayBack(PlayerId player) {
         CompletableFuture<Optional<Spot>> nothing = CompletableFuture.completedFuture(Optional.empty());
         Optional<Spot> point = points.of(player);
@@ -303,7 +308,7 @@ public final class Travel implements FeatureModule {
         if (combat.fighting(player) && (now == null || !now.travelInFights())) {
             return TripEnd.IN_FIGHT;
         }
-        return givingUp.stranded(player) ? TripEnd.STRANDED : null;
+        return why == Why.ASKED && givingUp.stranded(player) ? TripEnd.STRANDED : null;
     }
 
     private boolean tooSoon(PlayerId player) {
@@ -313,6 +318,8 @@ public final class Travel implements FeatureModule {
 
     private enum Why {
         ASKED,
+        /** Being stranded does not stop this one. */
+        SURVIVED,
         /** The place went away, so nothing may keep the player there. */
         CLOSED
     }

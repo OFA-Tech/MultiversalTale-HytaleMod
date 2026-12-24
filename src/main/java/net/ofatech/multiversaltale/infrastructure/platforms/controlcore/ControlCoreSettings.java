@@ -26,6 +26,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
+    private final Setting<Integer> survivorWait;
 
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
@@ -69,6 +70,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 "Players may travel to places and back while they are in a fight."))
                         .inCategory(category))
                 .value();
+        survivorWait = settings.register(
+                        SettingDefinition.server(MOD, "survivor-wait", SettingType.integer(1, 1440), 10)
+                                .named(text("settings.survivor_wait", "Survivor's return: wait"))
+                                .describedAs(
+                                        text(
+                                                "settings.survivor_wait.desc",
+                                                "Minutes a player has to survive in space before they may go back without losing anything."))
+                                .inCategory(category))
+                .value();
     }
 
     static PlaceSettings connect() {
@@ -88,6 +98,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int callWait() {
         return callWait.get();
+    }
+
+    @Override
+    public int survivorWait() {
+        return survivorWait.get();
     }
 
     @Override
