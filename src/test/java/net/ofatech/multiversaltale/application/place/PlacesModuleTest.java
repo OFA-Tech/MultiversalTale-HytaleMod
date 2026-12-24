@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -47,6 +48,7 @@ import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,6 +79,7 @@ class PlacesModuleTest {
     private final List<PlayerId> called = new ArrayList<>();
     private final List<PlacesScreen> opened = new ArrayList<>();
     private final FakePlayerData data = new FakePlayerData();
+    private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private DomainEventBus events;
     private SpaceCommand spaceCommand;
     private PlaceCatalog catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
@@ -125,6 +128,7 @@ class PlacesModuleTest {
                 survivors,
                 calls,
                 drifting,
+                new SkyEntries(skyFiles, log),
                 turns::add,
                 hands,
                 (who, node) -> rights.contains(node),
@@ -376,6 +380,17 @@ class PlacesModuleTest {
         assertThat(places("reload")).contains("1").contains("moon.json: gravity is wrong");
 
         assertThat(page().view().places()).extracting(PlacesView.Row::label).containsExactly("Open Space");
+    }
+
+    @Test
+    void reloadReadsTheSkyFilesTooButOnlyForThoseWhoMay() {
+        rights.remove(RELOAD);
+        places("reload");
+        assertThat(skyFiles.reads).isZero();
+
+        rights.add(RELOAD);
+        places("reload");
+        assertThat(skyFiles.reads).isEqualTo(1);
     }
 
     @Test

@@ -1,0 +1,223 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import net.ofatech.multiversaltale.api.SkyApi;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.Season;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.Lang;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class SkyModuleTest {
+
+    private static final SkyEvent STARS = new SkyEvent(
+            "test:stars",
+            "Falling stars",
+            SkyMoment.NIGHT,
+            0.1,
+            Set.of(SkyEvent.MAIN_WORLD),
+            30,
+            Optional.empty(),
+            0,
+            true);
+    private static final SeasonSet WET_AND_DRY = new SeasonSet(
+            "test:wet_and_dry", List.of(new Season("wet", "Wet", 1, 1.2), new Season("dry", "Dry", 2, 0.8)));
+
+    private final FakeSkyFiles files = new FakeSkyFiles();
+    private final Tables tables = new Tables();
+    private final SkyEntries entries = new SkyEntries(files, new RecordingLog());
+    private final SkyModule module = new SkyModule(entries);
+    private final SkyApi sky = new SkyService(entries);
+
+    @Test
+    void weBringThreeEclipsesAndNothingElse() {
+        start();
+
+        assertThat(entries.events().all())
+                .containsExactlyInAnyOrder(
+                        eclipse("solar_eclipse", SkyMoment.SOLAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Solar_Eclipse"),
+                        eclipse("lunar_eclipse", SkyMoment.LUNAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Lunar_Eclipse"),
+                        eclipse("moon_eclipse", SkyMoment.LUNAR_ECLIPSE, "multiversaltale:moon", "MT_Moon_Eclipse"));
+    }
+
+    @Test
+    void weBringFourEqualSeasonsThatStartInSpring() {
+        start();
+
+        List<Season> seasons = entries.seasons()
+                .find("multiversaltale:four_seasons")
+                .orElseThrow()
+                .seasons();
+
+        assertThat(entries.seasons().all()).hasSize(1);
+        assertThat(seasons).extracting(Season::id).containsExactly("spring", "summer", "autumn", "winter");
+        assertThat(seasons).extracting(Season::share).containsOnly(1.0);
+        assertThat(seasons).extracting(Season::crops).containsExactly(1.5, 1.0, 1.0, 0.5);
+        assertThat(seasons.stream().mapToDouble(Season::crops).average().orElseThrow())
+                .as("a whole year grows as much as without seasons")
+                .isCloseTo(1, within(1e-9));
+    }
+
+    @Test
+    void everyNameHasATextInEveryLanguage() {
+        start();
+
+        List<String> names = Stream.concat(
+                        entries.events().all().stream().map(SkyEvent::name),
+                        entries.seasons().all().stream()
+                                .flatMap(set -> set.seasons().stream())
+                                .map(Season::name))
+                .toList();
+
+        assertThat(names).hasSize(7);
+        for (String language : Lang.LANGUAGES) {
+            assertThat(Lang.read(language)).containsKeys(names.toArray(String[]::new));
+        }
+    }
+
+    @Test
+    void otherModsAddEntriesBeforeAndAfterTheStart() {
+        sky.addEvent("test", 0, STARS);
+        start();
+        sky.addSeasons("test", 0, WET_AND_DRY);
+
+        assertThat(entries.events().find("test:stars")).contains(STARS);
+        assertThat(entries.seasons().find("test:wet_and_dry")).contains(WET_AND_DRY);
+    }
+
+    @Test
+    void closingTakesTheEntryOutAgain() {
+        start();
+        Subscription event = sky.addEvent("test", 0, STARS);
+        Subscription set = sky.addSeasons("test", 0, WET_AND_DRY);
+        assertThat(entries.events().find("test:stars")).isPresent();
+        assertThat(entries.seasons().find("test:wet_and_dry")).isPresent();
+
+        event.close();
+        set.close();
+
+        assertThat(entries.events().find("test:stars")).isEmpty();
+        assertThat(entries.seasons().find("test:wet_and_dry")).isEmpty();
+    }
+
+    @Test
+    void theAdminsFilesAreReadAtTheStartAndAgainOnReload() {
+        files.events = List.of(new EntryChange<>("stars.json", "test:stars", before -> STARS));
+        files.seasons = List.of(new EntryChange<>("wet.json", "test:wet_and_dry", before -> WET_AND_DRY));
+        start();
+        assertThat(entries.events().find("test:stars")).isPresent();
+        assertThat(entries.seasons().find("test:wet_and_dry")).isPresent();
+
+        files.events = List.of();
+        files.seasons = List.of();
+        entries.reload();
+
+        assertThat(entries.events().find("test:stars")).isEmpty();
+        assertThat(entries.seasons().find("test:wet_and_dry")).isEmpty();
+    }
+
+    @Test
+    void afterTheShutdownNothingOfOursIsLeft() {
+        start();
+        assertThat(tables.events.entries).isNotEmpty();
+        assertThat(tables.seasons.entries).isNotEmpty();
+
+        module.shutdown();
+
+        assertThat(tables.events.entries).isEmpty();
+        assertThat(tables.seasons.entries).isEmpty();
+    }
+
+    @Test
+    void withoutTheTablesTheListsStayEmpty() {
+        start(Optional.empty());
+
+        assertThat(entries.events().all()).isEmpty();
+        assertThat(entries.seasons().all()).isEmpty();
+    }
+
+    private void start() {
+        start(Optional.of(tables));
+    }
+
+    private void start(Optional<SkyTables> found) {
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return found.filter(capability::isInstance).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, null, null, new RecordingLog());
+        module.setup(context);
+        module.start(context);
+    }
+
+    private static SkyEvent eclipse(String name, SkyMoment when, String place, String weather) {
+        return new SkyEvent(
+                "multiversaltale:" + name,
+                "multiversaltale.sky." + name,
+                when,
+                1,
+                Set.of(place),
+                0,
+                Optional.of(weather),
+                100,
+                true);
+    }
+
+    private static final class Tables implements SkyTables {
+
+        private final Table<SkyEvent> events = new Table<>(SkyEvent::id);
+        private final Table<SeasonSet> seasons = new Table<>(SeasonSet::id);
+
+        @Override
+        public EntryTable<SkyEvent> events() {
+            return events;
+        }
+
+        @Override
+        public EntryTable<SeasonSet> seasons() {
+            return seasons;
+        }
+    }
+
+    private static final class Table<T> implements EntryTable<T> {
+
+        private final Map<String, T> entries = new TreeMap<>();
+        private final Function<T, String> id;
+
+        private Table(Function<T, String> id) {
+            this.id = id;
+        }
+
+        @Override
+        public Subscription put(String modId, int priority, T entry) {
+            entries.put(id.apply(entry), entry);
+            return () -> entries.remove(id.apply(entry));
+        }
+
+        @Override
+        public Collection<T> all() {
+            return entries.values();
+        }
+    }
+}

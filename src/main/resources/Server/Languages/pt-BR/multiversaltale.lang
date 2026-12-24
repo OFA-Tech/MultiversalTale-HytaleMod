@@ -5,6 +5,15 @@ places.sun.name = Sol
 places.earth.name = Terra
 places.moon.name = Lua
 places.open_space.name = Espaço aberto
+sky.events = Eventos do céu
+sky.seasons = Estações do ano
+sky.solar_eclipse = Eclipse do Sol
+sky.lunar_eclipse = Eclipse da Lua
+sky.moon_eclipse = A Terra cobre o Sol
+season.spring = Primavera
+season.summer = Verão
+season.autumn = Outono
+season.winter = Inverno
 
 settings.places = Lugares
 settings.pressure = Perigo: sem pressão

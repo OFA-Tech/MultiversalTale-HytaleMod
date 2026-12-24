@@ -20,6 +20,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
+import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
@@ -27,6 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonPlayerDataStore;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.command.HytaleCommandRegistrar;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.event.HytaleGameEvents;
@@ -96,6 +98,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));
+        binder.bind(SkyFiles.class, new JsonSkyFiles(plugin.getDataDirectory(), log));
     }
 
     @Override

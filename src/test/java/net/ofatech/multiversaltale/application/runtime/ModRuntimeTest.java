@@ -86,6 +86,13 @@ class ModRuntimeTest {
     }
 
     @Test
+    void otherModsReachTheSkyThroughTheApi() {
+        runtime.setup();
+
+        assertThat(MultiversalTaleApi.get().sky().season("default")).isEmpty();
+    }
+
+    @Test
     void otherModsReachTheRoomsThroughTheApi() {
         runtime.setup();
         PlayerInfo alice = platform.players.join("Alice");

@@ -5,6 +5,15 @@ places.sun.name = Sun
 places.earth.name = Earth
 places.moon.name = Moon
 places.open_space.name = Open Space
+sky.events = Sky events
+sky.seasons = Seasons
+sky.solar_eclipse = Solar eclipse
+sky.lunar_eclipse = Lunar eclipse
+sky.moon_eclipse = The Earth covers the Sun
+season.spring = Spring
+season.summer = Summer
+season.autumn = Autumn
+season.winter = Winter
 
 settings.places = Places
 settings.pressure = Danger: no pressure

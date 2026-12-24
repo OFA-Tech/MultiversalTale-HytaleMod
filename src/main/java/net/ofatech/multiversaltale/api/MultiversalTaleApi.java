@@ -35,4 +35,6 @@ public interface MultiversalTaleApi {
     MultiversalTaleEvents events();
 
     RoomsApi rooms();
+
+    SkyApi sky();
 }

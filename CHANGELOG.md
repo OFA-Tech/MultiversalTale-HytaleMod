@@ -35,6 +35,8 @@
 - The Places page (`/places`): every place with its numbers, their sources and its dangers, and buttons to go, go back,
   call for help, choose who gets the automatic call and give up. `/places go`, `back`, `info` and `reload` do the same in
   the chat. Going needs `ofatech.multiversaltale.travel`, going back needs nothing. Not seen in game yet.
+- Sky events and seasons as open lists: our three eclipses and four seasons, more from other mods through `sky()`, and
+  admins' files in the folders `sky_events` and `seasons`, read again by `/places reload`. Nothing shows in the sky yet.
 - Rooms that hold air: the Air Maker, made at the Workbench from 12 iron and 8 copper bars, fills a closed room of up to
   4,096 blocks in 10 seconds. Inside there is no harm from missing air, pressure, cold or heat, and suits fill up. Doors
   and partial blocks count by their real shape; fences, bars, cages, ladders and leaves always leak. A hole leaves 10

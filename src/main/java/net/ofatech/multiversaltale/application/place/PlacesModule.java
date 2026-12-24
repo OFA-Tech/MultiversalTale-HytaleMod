@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
+import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -71,6 +72,7 @@ public final class PlacesModule implements FeatureModule {
     private final Survivors survivors;
     private final CallModule calls;
     private final DriftModule drifting;
+    private final SkyEntries sky;
     private final Bodies bodies;
     private final Movers movers;
     private final Permissions permissions;
@@ -98,6 +100,7 @@ public final class PlacesModule implements FeatureModule {
             Survivors survivors,
             CallModule calls,
             DriftModule drifting,
+            SkyEntries sky,
             Bodies bodies,
             Movers movers,
             Permissions permissions,
@@ -114,6 +117,7 @@ public final class PlacesModule implements FeatureModule {
         this.survivors = survivors;
         this.calls = calls;
         this.drifting = drifting;
+        this.sky = sky;
         this.bodies = bodies;
         this.movers = movers;
         this.permissions = permissions;
@@ -185,6 +189,7 @@ public final class PlacesModule implements FeatureModule {
             return text(player, "places.reload.not_allowed");
         }
         PlaceCatalog now = places.reload();
+        sky.reload();
         String done = text(player, "places.reload.done")
                 .replace("{n}", String.valueOf(now.places().size()));
         return now.problems().stream()
