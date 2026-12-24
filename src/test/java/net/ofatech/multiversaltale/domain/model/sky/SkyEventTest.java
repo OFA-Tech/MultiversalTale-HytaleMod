@@ -20,6 +20,48 @@ class SkyEventTest {
     private static final int NIGHTS = 20_000;
 
     @Test
+    void theBuilderFillsInTheUsualValues() {
+        assertThat(SkyEvent.builder("test:moon", "Moon", SkyMoment.NIGHT).build())
+                .isEqualTo(new SkyEvent(
+                        "test:moon",
+                        "Moon",
+                        SkyMoment.NIGHT,
+                        1,
+                        Set.of(SkyEvent.MAIN_WORLD),
+                        0,
+                        Optional.empty(),
+                        0,
+                        true));
+        assertThat(SkyEvent.builder("test:moon", "Moon", SkyMoment.NIGHT)
+                        .chance(0.5)
+                        .places("test:rock")
+                        .minutes(30)
+                        .weather("Red_Sky")
+                        .rank(3)
+                        .warn(false)
+                        .build())
+                .isEqualTo(new SkyEvent(
+                        "test:moon",
+                        "Moon",
+                        SkyMoment.NIGHT,
+                        0.5,
+                        Set.of("test:rock"),
+                        30,
+                        Optional.of("Red_Sky"),
+                        3,
+                        false));
+    }
+
+    @Test
+    void anEventLastsSevenDaysAtMost() {
+        assertThat(event(SkyMoment.NIGHT, Set.of(SkyEvent.MAIN_WORLD), 10_080).minutes())
+                .isEqualTo(10_080);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> event(SkyMoment.NIGHT, Set.of(SkyEvent.MAIN_WORLD), 10_081))
+                .withMessageContaining("minutes");
+    }
+
+    @Test
     void theHigherRankWinsAndThenTheFirstIdInTheAlphabet() {
         SkyEvent high = ranked("z:high", 100);
         SkyEvent first = ranked("a:low", 0);

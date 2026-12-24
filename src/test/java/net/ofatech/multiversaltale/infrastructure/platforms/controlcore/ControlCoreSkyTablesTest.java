@@ -11,6 +11,8 @@ import java.util.TreeMap;
 import net.ofatech.controlcore.api.AddonTable;
 import net.ofatech.controlcore.api.Clash;
 import net.ofatech.controlcore.api.ClashesApi;
+import net.ofatech.controlcore.application.clashes.ClashesService;
+import net.ofatech.controlcore.application.runtime.ClashesApiService;
 import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.controlcore.domain.model.PlayerId;
 import net.ofatech.controlcore.domain.model.text.Text;
@@ -18,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
@@ -38,6 +41,35 @@ class ControlCoreSkyTablesTest {
 
     private final Clashes clashes = new Clashes();
     private final SkyTables tables = ControlCoreSkyTables.of(clashes);
+
+    @Test
+    void ofTwoModsWithOneIdTheHigherPriorityWinsInControlCoresOwnTable() {
+        EntryTable<SkyEvent> table = ControlCoreSkyTables.of(
+                        new ClashesApiService(new ClashesService(null, null, null, null), null))
+                .events();
+        SkyEvent other = new SkyEvent(
+                "test:stars", "Other", SkyMoment.NIGHT, 1, Set.of(SkyEvent.MAIN_WORLD), 0, Optional.empty(), 0, true);
+
+        var high = table.put("b", 5, other);
+        table.put("a", 0, STARS);
+        assertThat(table.all()).containsExactly(other);
+
+        high.close();
+        assertThat(table.all()).containsExactly(STARS);
+    }
+
+    @Test
+    void oneModThatAddsAnIdTwiceAndClosesOneKeepsTheOtherInControlCoresOwnTable() {
+        EntryTable<SkyEvent> table = ControlCoreSkyTables.of(
+                        new ClashesApiService(new ClashesService(null, null, null, null), null))
+                .events();
+
+        var first = table.put("a", 0, STARS);
+        table.put("a", 0, STARS);
+        first.close();
+
+        assertThat(table.all()).containsExactly(STARS);
+    }
 
     @Test
     void eachKindHasItsOwnTableWithANameInEveryLanguage() {

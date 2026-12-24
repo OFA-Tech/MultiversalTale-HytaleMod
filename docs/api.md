@@ -10,7 +10,7 @@ API survives Hytale updates.
 | `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
-| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. The other methods have their final shape but no answers yet: questions come back empty, `start` and `stop` fail with `Sky.NotYet` |
+| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. The other methods have their final shape but no answers yet: questions come back empty, `start` and `stop` fail with `Sky.NotYet` |
 
 Events today: the translated game events `PlayerJoined` and `PlayerLeft`, and `RoomFilled`, `RoomOpened` and `RoomEmptied`
 for the room of one Air Maker.

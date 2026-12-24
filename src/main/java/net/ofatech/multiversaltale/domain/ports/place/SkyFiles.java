@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.ports.place;
 
 import java.util.List;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -11,4 +12,7 @@ public interface SkyFiles {
     List<EntryChange<SkyEvent>> events();
 
     List<EntryChange<SeasonSet>> seasons();
+
+    /** Files that are not read, with the reason. */
+    List<PlaceCatalog.Problem> problems();
 }

@@ -15,12 +15,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
@@ -30,6 +32,10 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The mod's own place sheets, changed by an admin's file of the same name. A wrong file never stops the others. */
 public final class PlaceFiles implements PlaceSource {
+
+    /** The sums for eclipses take these two orbits for granted. */
+    private static final Map<String, String> CIRCLES =
+            Map.of("multiversaltale:earth", "multiversaltale:sun", "multiversaltale:moon", "multiversaltale:earth");
 
     private static final List<String> SHIPPED = List.of("sun.json", "earth.json", "moon.json", "open_space.json");
 
@@ -153,8 +159,20 @@ public final class PlaceFiles implements PlaceSource {
         return List.copyOf(sky);
     }
 
+    private static double radius(SkyBody body) {
+        return body != null && body.radius() instanceof Fact.Known<Double> radius ? radius.value() : 0;
+    }
+
     private static Optional<String> whatIsWrong(SkyBody body, Map<String, SkyBody> byId) {
         Optional<String> around = body.orbit().map(Orbit::around);
+        String onlyAround = CIRCLES.get(body.id());
+        if (onlyAround != null && around.isPresent() && !around.get().equals(onlyAround)) {
+            return Optional.of("orbit.around must be " + onlyAround);
+        }
+        if (body.orbit().map(Orbit::distance).orElse(null) instanceof Fact.Known<Double> distance
+                && distance.value() <= radius(body) + radius(byId.get(around.orElseThrow()))) {
+            return Optional.of("orbit.distance must be more than the two radii together");
+        }
         if (around.isPresent() && !byId.containsKey(around.get())) {
             return Optional.of("orbit.around names " + around.get() + ", which is not there");
         }
@@ -168,6 +186,14 @@ public final class PlaceFiles implements PlaceSource {
                     .map(Orbit::around);
         }
         return Optional.empty();
+    }
+
+    static final String MISNAMED = "it is not read: the name must end in .json, in small letters";
+
+    /** Looks like it was meant to be read, but the ending is wrong. */
+    static boolean misnamed(String name) {
+        String small = name.toLowerCase(Locale.ROOT);
+        return (small.endsWith(".json") || small.endsWith(".json.txt")) && !name.endsWith(".json");
     }
 
     static JsonObject parse(String text) {
@@ -254,9 +280,10 @@ public final class PlaceFiles implements PlaceSource {
         }
         try (Stream<Path> files = Files.list(folder)) {
             files.map(file -> file.getFileName().toString())
-                    .filter(name -> name.endsWith(".json") && !known.contains(name))
+                    .filter(name -> misnamed(name) || name.endsWith(".json") && !known.contains(name))
                     .sorted()
-                    .forEach(name -> report(problems, name, "there is no place with this file name"));
+                    .forEach(name -> report(
+                            problems, name, misnamed(name) ? MISNAMED : "there is no place with this file name"));
         } catch (IOException e) {
             log.error("Could not list the place files in " + folder, e);
         }

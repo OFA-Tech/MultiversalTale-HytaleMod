@@ -8,6 +8,6 @@ import java.util.function.Function;
  * start later.
  *
  * @param change gets the entry of the mod, or empty if there is none, and gives the one to use; throws
- *     {@link IllegalArgumentException} if the result would be wrong
+ *     {@link IllegalArgumentException} if the result would be wrong; null switches the entry off
  */
 public record EntryChange<T>(String file, String id, Function<Optional<T>, T> change) {}

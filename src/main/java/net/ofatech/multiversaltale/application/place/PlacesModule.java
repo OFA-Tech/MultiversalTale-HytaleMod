@@ -263,10 +263,10 @@ public final class PlacesModule implements FeatureModule {
             return text(player, "places.reload.not_allowed");
         }
         PlaceCatalog now = places.reload();
-        sky.reload();
+        List<PlaceCatalog.Problem> inSkyFiles = sky.reload();
         String done = text(player, "places.reload.done")
                 .replace("{n}", String.valueOf(now.places().size()));
-        return now.problems().stream()
+        return Stream.concat(now.problems().stream(), inSkyFiles.stream())
                 .map(problem -> "\n" + problem.file() + ": " + problem.reason())
                 .collect(Collectors.joining("", done, ""));
     }

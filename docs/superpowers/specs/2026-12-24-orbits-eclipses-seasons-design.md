@@ -243,7 +243,7 @@ entry in a list that addons and admins can add to.
 | `when` | `solar_eclipse`, `lunar_eclipse`, `full_moon`, `new_moon`, `night`, or `never` for one that is only started by hand |
 | `chance` | From 0 to 1, for each of those moments |
 | `places` | Ids of places. The main world is `multiversaltale:earth` |
-| `minutes` | Game minutes. 0 is the natural length: the eclipse itself, or the whole night |
+| `minutes` | Game minutes. 0 is the natural length: the eclipse itself, or the whole night. At most 10080, seven days |
 | `weather` | A Hytale weather, or left out for an event that changes nothing in the sky |
 | `rank` | Who wins if two want the same world, see below |
 | `warn` | Whether players get the notice one game hour before |
@@ -258,7 +258,10 @@ entry in a list that addons and admins can add to.
   loading order, and admins see the clash on the Health tab.
 - **Admins** put files in the folder `sky_events`. A file with a known id changes only the fields it names; a file with a new id is a new
   event. An admin's file always wins over a mod. A broken file is reported and ignored, and the others stay.
-- **Every entry can be switched off** by admins.
+- **Every entry can be switched off** by admins, ours and other mods': `{ "id": "...", "enabled": false }`, in `sky_events` and in `seasons`.
+  With no season set left there are no seasons, and crops grow as in plain Hytale. `"weather": null` or `""` takes the weather away.
+- **Problems are named** by `/places reload`, and a file ending in `.JSON` or `.json.txt` is one of them.
+- **Other mods make an event with `SkyEvent.builder`**, which keeps working when events get new values.
 
 ### Two events in one world
 

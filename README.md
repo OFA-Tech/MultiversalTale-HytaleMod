@@ -56,6 +56,9 @@ src/main/java/net/ofatech/multiversaltale/
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`; it becomes the release notes.
 3. Push the tag `vX.Y.Z`.
 
+Before the next release, raise ControlCore to 0.23.0 in `gradle.properties`, `manifest.json`, this file and
+`CHANGELOG.md`: the code already needs it.
+
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
 publishes the jar, sources and javadoc to GitHub Packages, and attaches the mod jar to a GitHub
 Release. Versions below 1.0.0 are marked as pre-releases.

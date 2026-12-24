@@ -95,6 +95,13 @@ class PlacesModuleTest {
     private PlacesCommand command;
 
     @Test
+    void reloadNamesTheSkyFilesThatAreNotRead() {
+        skyFiles.problems = List.of(new PlaceCatalog.Problem("sky_events/a.json", "not readable"));
+
+        assertThat(places("reload")).contains("sky_events/a.json: not readable");
+    }
+
+    @Test
     void onceStartedFilesWithoutAPlaceAreReported() {
         assertThat(allModsReported).isTrue();
     }

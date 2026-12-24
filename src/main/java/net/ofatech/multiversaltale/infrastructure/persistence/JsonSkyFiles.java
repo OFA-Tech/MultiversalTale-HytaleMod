@@ -11,8 +11,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
@@ -25,7 +27,7 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 public final class JsonSkyFiles implements SkyFiles {
 
     private static final Set<String> EVENT_FIELDS =
-            Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn");
+            Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "enabled");
 
     private final Path folder;
     private final Log log;
@@ -38,38 +40,53 @@ public final class JsonSkyFiles implements SkyFiles {
 
     @Override
     public List<EntryChange<SkyEvent>> events() {
-        return read("sky_events", JsonSkyFiles::event);
+        return read("sky_events", JsonSkyFiles::event, this::warn);
     }
 
     @Override
     public List<EntryChange<SeasonSet>> seasons() {
-        return read("seasons", JsonSkyFiles::seasonSet);
+        return read("seasons", JsonSkyFiles::seasonSet, this::warn);
     }
 
-    private <T> List<EntryChange<T>> read(String kind, Function<JsonObject, Function<Optional<T>, T>> reader) {
+    @Override
+    public List<PlaceCatalog.Problem> problems() {
+        List<PlaceCatalog.Problem> problems = new ArrayList<>();
+        BiConsumer<String, String> keep = (file, reason) -> problems.add(new PlaceCatalog.Problem(file, reason));
+        read("sky_events", JsonSkyFiles::event, keep);
+        read("seasons", JsonSkyFiles::seasonSet, keep);
+        return problems;
+    }
+
+    private void warn(String file, String reason) {
+        log.warn(file + " is ignored: " + reason);
+    }
+
+    private <T> List<EntryChange<T>> read(
+            String kind, Function<JsonObject, Function<Optional<T>, T>> reader, BiConsumer<String, String> wrong) {
         Path files = folder.resolve(kind);
         if (!Files.isDirectory(files)) {
             return List.of();
         }
         List<String> names;
         try (Stream<Path> listed = Files.list(files)) {
-            names = listed.map(file -> file.getFileName().toString())
-                    .filter(name -> name.endsWith(".json"))
-                    .sorted()
-                    .toList();
+            names = listed.map(file -> file.getFileName().toString()).sorted().toList();
         } catch (IOException e) {
-            log.error("Could not list the files in " + files, e);
+            wrong.accept(kind, "its files cannot be listed (" + e + ")");
             return List.of();
         }
         List<EntryChange<T>> changes = new ArrayList<>();
         for (String name : names) {
-            try {
-                JsonObject entry = PlaceFiles.parse(Files.readString(files.resolve(name)));
-                changes.add(new EntryChange<>(name, PlaceSheetReader.idIn(entry, "id", "id"), reader.apply(entry)));
-            } catch (IOException e) {
-                log.warn(kind + "/" + name + " is ignored: it cannot be opened (" + e + ")");
-            } catch (IllegalArgumentException e) {
-                log.warn(kind + "/" + name + " is ignored: " + e.getMessage());
+            if (PlaceFiles.misnamed(name)) {
+                wrong.accept(kind + "/" + name, PlaceFiles.MISNAMED);
+            } else if (name.endsWith(".json")) {
+                try {
+                    JsonObject entry = PlaceFiles.parse(Files.readString(files.resolve(name)));
+                    changes.add(new EntryChange<>(name, PlaceSheetReader.idIn(entry, "id", "id"), reader.apply(entry)));
+                } catch (IOException e) {
+                    wrong.accept(kind + "/" + name, "it cannot be opened (" + e + ")");
+                } catch (IllegalArgumentException e) {
+                    wrong.accept(kind + "/" + name, e.getMessage());
+                }
             }
         }
         return List.copyOf(changes);
@@ -83,9 +100,20 @@ public final class JsonSkyFiles implements SkyFiles {
         Optional<Double> chance = given(entry, "chance", value -> PlaceSheetReader.number(value, "chance"));
         Optional<Set<String>> places = given(entry, "places", JsonSkyFiles::places);
         Optional<Integer> minutes = given(entry, "minutes", value -> whole(value, "minutes"));
-        Optional<String> weather = given(entry, "weather", value -> PlaceSheetReader.text(entry, "weather", "weather"));
+        // null or an empty text takes the weather away.
+        Optional<Optional<String>> weather = given(
+                entry,
+                "weather",
+                value -> value.isJsonNull()
+                                || value.isJsonPrimitive()
+                                        && value.getAsString().isEmpty()
+                        ? Optional.empty()
+                        : Optional.of(PlaceSheetReader.text(entry, "weather", "weather")));
         Optional<Integer> rank = given(entry, "rank", value -> whole(value, "rank"));
         Optional<Boolean> warn = given(entry, "warn", value -> PlaceSheetReader.flag(entry, "warn", "warn", true));
+        if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
+            return before -> null;
+        }
         return before -> new SkyEvent(
                 id,
                 name.or(() -> before.map(SkyEvent::name)).orElseThrow(() -> missing("name")),
@@ -93,13 +121,16 @@ public final class JsonSkyFiles implements SkyFiles {
                 chance.or(() -> before.map(SkyEvent::chance)).orElse(1.0),
                 places.or(() -> before.map(SkyEvent::places)).orElse(Set.of(SkyEvent.MAIN_WORLD)),
                 minutes.or(() -> before.map(SkyEvent::minutes)).orElse(0),
-                weather.or(() -> before.flatMap(SkyEvent::weather)),
+                weather.orElseGet(() -> before.flatMap(SkyEvent::weather)),
                 rank.or(() -> before.map(SkyEvent::rank)).orElse(0),
                 warn.or(() -> before.map(SkyEvent::warn)).orElse(true));
     }
 
     private static Function<Optional<SeasonSet>, SeasonSet> seasonSet(JsonObject entry) {
-        PlaceSheetReader.onlyKeys(entry, Set.of("id", "seasons"), "");
+        PlaceSheetReader.onlyKeys(entry, Set.of("id", "seasons", "enabled"), "");
+        if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
+            return before -> null;
+        }
         List<Season> seasons = new ArrayList<>();
         for (JsonElement listed : PlaceSheetReader.list(entry.get("seasons"), "seasons")) {
             String field = "seasons[" + seasons.size() + "]";

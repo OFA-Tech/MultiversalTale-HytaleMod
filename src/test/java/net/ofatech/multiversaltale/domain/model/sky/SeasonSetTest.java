@@ -16,6 +16,14 @@ class SeasonSetTest {
     private static final SeasonSet FOUR = new SeasonSet(
             "test:four", List.of(season("spring", 1), season("summer", 1), season("autumn", 1), season("winter", 1)));
 
+    @Test
+    void sharesTooBigToAddUpAreRefused() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SeasonSet(
+                        "test:big",
+                        List.of(new Season("a", "A", Double.MAX_VALUE, 1), new Season("b", "B", Double.MAX_VALUE, 1))));
+    }
+
     @ParameterizedTest
     @CsvSource({
         "0, spring",

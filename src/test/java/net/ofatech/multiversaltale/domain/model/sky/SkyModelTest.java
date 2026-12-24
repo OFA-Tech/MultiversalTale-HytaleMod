@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,6 +24,54 @@ class SkyModelTest {
             Optional.of(new EclipseLimits(1.4737944537, 0.9457743028, 0.4276362501, 5.145));
 
     private final SkyModel five = model(Month.FIVE, EclipseRate.OFTEN);
+
+    @ParameterizedTest
+    @CsvSource({
+        "2001-01-01T00:00, spring, spring",
+        "2001-04-02T05:59, spring, spring",
+        "2001-04-02T06:01, summer, summer",
+        "2001-07-02T11:59, summer, summer",
+        "2001-07-02T12:01, autumn, autumn",
+        "2001-10-01T17:59, autumn, autumn",
+        "2001-10-01T18:01, winter, winter",
+        "2001-12-31T23:59, winter, winter",
+        "2004-04-01T11:59, spring, spring",
+        "2004-04-01T12:01, summer, summer",
+        "2004-07-01T23:59, summer, summer",
+        "2004-07-02T00:01, autumn, autumn",
+        "2004-10-01T11:59, autumn, autumn",
+        "2004-10-01T12:01, winter, winter",
+        "2004-12-31T23:59, winter, winter",
+        "2005-01-01T00:00, spring, spring"
+    })
+    void theSeasonsChangeByTheDateInNormalAndLeapYears(LocalDateTime time, String same, String season) {
+        SeasonSet four = new SeasonSet(
+                "test:four",
+                Stream.of("spring", "summer", "autumn", "winter")
+                        .map(id -> new Season(id, id, 1, 1))
+                        .toList());
+
+        assertThat(four.at(five.yearPart(SkyModel.days(time))).season().id()).isEqualTo(season);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"8", "364"})
+    void theShortestAndTheLongestShortYearRunWithTheLongMonth(int days) {
+        SkyModel model =
+                new SkyModel(new SkyRules(Month.TWENTY_NINE, true, OptionalInt.of(days), EclipseRate.REAL), LIMITS);
+
+        assertThat(model.yearPart(days)).isZero();
+        assertThat(model.yearPart(days * 1.5)).isEqualTo(0.5);
+    }
+
+    @Test
+    void aShortYearThatNeverBringsTheMoonToTheLineHasNoLongestWait() {
+        SkyModel model =
+                new SkyModel(new SkyRules(Month.TWENTY_NINE, true, OptionalInt.of(29), EclipseRate.REAL), LIMITS);
+
+        assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
+        assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
+    }
 
     @Test
     void timeIsCountedFromTheFirstMidnight() {
@@ -53,7 +102,7 @@ class SkyModelTest {
     @ParameterizedTest
     @EnumSource(Month.class)
     void theMoonIsFullInTheFirstNightAndNewHalfAMonthLater(Month month) {
-        SkyModel model = model(month, EclipseRate.REAL);
+        SkyModel model = model(month);
 
         assertThat(model.moonAngle(1)).isCloseTo(180, within(1e-6));
         assertThat(Math.cos(Math.toRadians(model.moonAngle(1 + month.days() / 2))))
@@ -192,7 +241,7 @@ class SkyModelTest {
             value = Month.class,
             names = {"FIVE", "NINE", "TWENTY_NINE"})
     void onBalancedTheSunGoesDarkAtNoonAndTheMoonAtMidnight(Month month) {
-        for (EclipseRate rate : EclipseRate.values()) {
+        for (EclipseRate rate : ratesOf(month)) {
             assertThat(eclipses(model(month, rate), EclipseKind.SOLAR, 40_000))
                     .isNotEmpty()
                     .allSatisfy(eclipse -> assertThat(eclipse.middle() % 1).isCloseTo(0.5, within(1e-6)));
@@ -212,7 +261,7 @@ class SkyModelTest {
         "TWENTY_NINE, LUNAR, 219"
     })
     void theLongestEclipseLastsAsLongAsTheDesignSays(Month month, EclipseKind kind, double minutes) {
-        double longest = eclipses(model(month, EclipseRate.OFTEN), kind, 4000).stream()
+        double longest = eclipses(model(month), kind, 4000).stream()
                 .mapToDouble(eclipse -> (eclipse.end() - eclipse.start()) * 1440)
                 .max()
                 .orElseThrow();
@@ -252,12 +301,9 @@ class SkyModelTest {
     @Test
     void rareHidesTheRestOfARunFromNowAndNext() {
         SkyModel rare = model(Month.FIVE, EclipseRate.RARE);
-        SkyModel all = model(Month.FIVE, EclipseRate.REAL);
         Eclipse first = rare.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
-        Eclipse second = all.nextEclipse(EclipseKind.SOLAR, first.middle()).orElseThrow();
-
-        assertThat(second.middle() - first.middle()).isEqualTo(5);
-        assertThat(rare.eclipseAt(EclipseKind.SOLAR, second.middle())).isEmpty();
+        // The next new moon would be close enough too.
+        assertThat(rare.eclipseAt(EclipseKind.SOLAR, first.middle() + 5)).isEmpty();
         assertThat(rare.nextEclipse(EclipseKind.SOLAR, first.middle())
                         .orElseThrow()
                         .middle())
@@ -275,7 +321,7 @@ class SkyModelTest {
     @Test
     void everyEclipseIsFoundWhileItRuns() {
         for (Month month : Month.values()) {
-            SkyModel model = model(month, EclipseRate.REAL);
+            SkyModel model = model(month);
             for (EclipseKind kind : EclipseKind.values()) {
                 assertThat(eclipses(model, kind, 40_000)).allSatisfy(eclipse -> {
                     assertThat(model.eclipseAt(kind, eclipse.start())).contains(eclipse);
@@ -302,18 +348,10 @@ class SkyModelTest {
         assertThat(eclipses(shorter, EclipseKind.SOLAR, 4000)).isEqualTo(eclipses(five, EclipseKind.SOLAR, 4000));
     }
 
-    @Test
-    void aYearAsLongAsTheMonthNeverHasASolarEclipse() {
-        SkyModel model = new SkyModel(new SkyRules(Month.NINE, true, OptionalInt.of(9), EclipseRate.RARE), LIMITS);
-
-        assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
-        assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
-    }
-
     @ParameterizedTest
     @EnumSource(Month.class)
     void theMoonsClockHasNoonAtFullMoonAndHalfOfItsDayIsLight(Month month) {
-        SkyModel model = model(month, EclipseRate.REAL);
+        SkyModel model = model(month);
         double quarter = month.days() / 4;
 
         assertClock(model.moonClock(1), 1, 12, 0);
@@ -367,8 +405,21 @@ class SkyModelTest {
         return new SkyModel(new SkyRules(month, month != Month.FIVE, OptionalInt.empty(), rate), LIMITS);
     }
 
+    private static List<EclipseRate> ratesOf(Month month) {
+        return switch (month) {
+            case FIVE -> List.of(EclipseRate.OFTEN, EclipseRate.RARE);
+            case NINE -> List.of(EclipseRate.OFTEN);
+            case TWENTY_NINE, REAL -> List.of(EclipseRate.REAL);
+        };
+    }
+
+    /** With the eclipses that a setting gives this month. */
+    private static SkyModel model(Month month) {
+        return model(month, ratesOf(month).getFirst());
+    }
+
     private static SkyModel ours(Month month) {
-        return model(month, EclipseRate.OFTEN);
+        return model(month);
     }
 
     private static List<MoonPhase> nights(SkyModel model, int first, int last) {

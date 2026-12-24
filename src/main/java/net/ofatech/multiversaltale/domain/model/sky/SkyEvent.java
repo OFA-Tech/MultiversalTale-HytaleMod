@@ -27,6 +27,9 @@ public record SkyEvent(
         int rank,
         boolean warn) {
 
+    /** Seven days of game time. */
+    public static final int MAX_MINUTES = 7 * 24 * 60;
+
     public static final String MAIN_WORLD = "multiversaltale:earth";
 
     /** The one that is shown comes first. It never depends on which mod was loaded first. */
@@ -46,11 +49,73 @@ public record SkyEvent(
                     when != SkyMoment.FULL_MOON && when != SkyMoment.NEW_MOON || place.equals(MAIN_WORLD),
                     "places names " + place + ", but phases of the moon work only for " + MAIN_WORLD);
         }
-        Check.that(minutes >= 0, "minutes must be zero or more");
+        Check.that(minutes >= 0 && minutes <= MAX_MINUTES, "minutes must be from 0 to " + MAX_MINUTES);
         Check.that(
                 when != SkyMoment.NEVER || minutes > 0,
                 "minutes must be above zero for an event that is only started by hand");
         Check.that(weather.isEmpty() || !weather.get().isBlank(), "weather needs a text");
+    }
+
+    /**
+     * The way for other mods to make an event, because it keeps working when events get new values. Without more calls the event
+     * comes every time, is seen in the main world, lasts as long as the eclipse or the night, leaves the weather alone, has rank 0
+     * and warns.
+     */
+    public static Builder builder(String id, String name, SkyMoment when) {
+        return new Builder(id, name, when);
+    }
+
+    public static final class Builder {
+
+        private final String id;
+        private final String name;
+        private final SkyMoment when;
+        private double chance = 1;
+        private Set<String> places = Set.of(MAIN_WORLD);
+        private int minutes;
+        private Optional<String> weather = Optional.empty();
+        private int rank;
+        private boolean warn = true;
+
+        private Builder(String id, String name, SkyMoment when) {
+            this.id = id;
+            this.name = name;
+            this.when = when;
+        }
+
+        public Builder chance(double value) {
+            chance = value;
+            return this;
+        }
+
+        public Builder places(String... value) {
+            places = Set.of(value);
+            return this;
+        }
+
+        public Builder minutes(int value) {
+            minutes = value;
+            return this;
+        }
+
+        public Builder weather(String value) {
+            weather = Optional.of(value);
+            return this;
+        }
+
+        public Builder rank(int value) {
+            rank = value;
+            return this;
+        }
+
+        public Builder warn(boolean value) {
+            warn = value;
+            return this;
+        }
+
+        public SkyEvent build() {
+            return new SkyEvent(id, name, when, chance, places, minutes, weather, rank, warn);
+        }
     }
 
     /**

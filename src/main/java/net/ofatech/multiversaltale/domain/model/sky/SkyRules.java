@@ -12,6 +12,22 @@ import net.ofatech.multiversaltale.domain.model.place.Realism;
  */
 public record SkyRules(Month month, boolean ownPictures, OptionalInt shortYear, EclipseRate eclipses) {
 
+    /** @throws IllegalArgumentException if no setting makes this combination */
+    public SkyRules {
+        if (shortYear.isPresent() && (shortYear.getAsInt() < 8 || shortYear.getAsInt() > 364)) {
+            throw new IllegalArgumentException("shortYear must be from 8 to 364 days");
+        }
+        boolean made = switch (month) {
+            case REAL -> eclipses == EclipseRate.REAL && shortYear.isEmpty();
+            case TWENTY_NINE -> ownPictures && eclipses == EclipseRate.REAL;
+            case NINE -> ownPictures && eclipses == EclipseRate.OFTEN;
+            case FIVE -> !ownPictures && eclipses != EclipseRate.REAL;
+        };
+        if (!made) {
+            throw new IllegalArgumentException("no setting gives a month of " + month + " with these eclipses");
+        }
+    }
+
     /**
      * @param month what the admin chose, 29 days or 9; Hytale's pictures only fit 5, which then follows the choice in how often
      *     eclipses come

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -20,6 +21,61 @@ class SkyListTest {
     private final RecordingLog log = new RecordingLog();
     private final FakeTable table = new FakeTable();
     private final SkyList<Entry> list = new SkyList<>(Entry::id, log);
+
+    @Test
+    void aChangeThatSwitchesAnEntryOffTakesItOut() {
+        list.start(table);
+        list.add("moons", 0, new Entry("moons:blood", "red"));
+
+        list.change(List.of(off("moon.json", "moons:blood")));
+
+        assertThat(list.all()).isEmpty();
+        assertThat(list.judge()).isEmpty();
+    }
+
+    @Test
+    void switchingOffWhatIsNotThereIsReported() {
+        list.start(table);
+        list.change(List.of(off("moon.json", "moons:blod")));
+
+        assertThat(list.judge()).extracting(PlaceCatalog.Problem::file).containsExactly("moon.json");
+    }
+
+    @Test
+    void readingTheListBeforeItIsJudgedReportsNothing() {
+        list.start(table);
+        list.change(List.of(broken("moon.json", "moons:blood")));
+
+        list.all();
+
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void theFilesAreJudgedAgainWhenTheEntriesChangeAndReportedOnce() {
+        list.start(table);
+        list.change(List.of(broken("moon.json", "moons:blood")));
+        assertThat(list.judge()).hasSize(1);
+        assertThat(list.judge()).hasSize(1);
+        assertThat(log.lines).hasSize(1);
+
+        list.change(List.of(needsAnEntry("sun.json", "moons:sun")));
+        list.judge();
+        Subscription added = list.add("moons", 0, new Entry("moons:sun", "red"));
+        assertThat(log.lines).hasSize(2);
+
+        added.close();
+
+        assertThat(log.lines).hasSize(3).last().asString().contains("sun.json");
+    }
+
+    private static EntryChange<Entry> off(String file, String id) {
+        return new EntryChange<>(file, id, before -> null);
+    }
+
+    private static EntryChange<Entry> needsAnEntry(String file, String id) {
+        return new EntryChange<>(file, id, before -> before.orElseThrow(() -> new IllegalArgumentException("alone")));
+    }
 
     @Test
     void entriesAddedBeforeTheStartAreThereAfterIt() {
@@ -114,7 +170,8 @@ class SkyListTest {
         list.add("moons", 0, new Entry("moons:blood", "red"));
         list.change(List.of(broken("moon.json", "moons:blood"), set("b.json", "test:other", "new")));
 
-        list.all();
+        list.judge();
+        list.judge();
 
         assertThat(list.all()).containsExactly(new Entry("moons:blood", "red"), new Entry("test:other", "new"));
         assertThat(log.lines).hasSize(1).first().asString().contains("moon.json", "does not fit");
@@ -124,9 +181,10 @@ class SkyListTest {
     void readingTheFilesAgainForgetsTheOldChangesAndReportsAnew() {
         list.start(table);
         list.change(List.of(broken("moon.json", "moons:blood"), set("b.json", "test:other", "new")));
-        list.all();
+        list.judge();
 
         list.change(List.of(broken("moon.json", "moons:blood")));
+        list.judge();
 
         assertThat(list.all()).isEmpty();
         assertThat(log.lines).hasSize(2);

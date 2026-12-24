@@ -45,6 +45,45 @@ class PlaceFilesTest {
             }
             """;
 
+    @Test
+    void aBodyThatWouldTouchWhatItCirclesLosesItsOrbit() {
+        String sun = SUN.replace(
+                "{ \"unknown\": \"Nobody measured it\" }",
+                "{ \"value\": 1000, \"unit\": \"km\", \"source\": \"book\" }, \"sources\": { \"book\": { \"url\": \"https://example.org/book\", \"checked\": \"2026-12-24\" } }");
+
+        PlaceCatalog loaded = load(orbiting("test:rock", "test:sun"), sun);
+
+        assertThat(body(loaded, "test:rock").orbit()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .anyMatch(r -> r.contains("orbit.distance"));
+    }
+
+    @Test
+    void theEarthCirclesOnlyTheSunAndTheMoonOnlyTheEarth() throws IOException {
+        admin("earth.json", "{ \"orbit\": { \"around\": \"multiversaltale:moon\" } }");
+        admin("moon.json", "{ \"orbit\": { \"around\": \"multiversaltale:sun\" } }");
+
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(body(loaded, "multiversaltale:earth").orbit()).isEmpty();
+        assertThat(body(loaded, "multiversaltale:moon").orbit()).isEmpty();
+        assertThat(loaded.problems()).extracting(PlaceCatalog.Problem::file).contains("earth.json", "moon.json");
+    }
+
+    @Test
+    void aFileThatIsNotReadBecauseOfItsNameIsReported() throws IOException {
+        admin("rock.json.txt", "{}");
+        admin("other.JSON", "{}");
+        admin("notes.txt", "a note");
+
+        PlaceCatalog loaded = load(ROCK);
+
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::file)
+                .containsExactlyInAnyOrder("rock.json.txt", "other.JSON");
+    }
+
     @TempDir
     Path folder;
 

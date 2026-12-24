@@ -16,6 +16,9 @@ public record SeasonSet(String id, List<Season> seasons) {
         Check.that(!seasons.isEmpty(), "seasons is empty");
         Check.that(
                 seasons.stream().map(Season::id).distinct().count() == seasons.size(), "seasons has the same id twice");
+        Check.that(
+                Double.isFinite(seasons.stream().mapToDouble(Season::share).sum()),
+                "seasons have shares too big to add up");
     }
 
     /**

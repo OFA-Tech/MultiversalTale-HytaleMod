@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
@@ -32,6 +33,38 @@ class JsonSkyFilesTest {
             Optional.of("Red_Sky"),
             5,
             true);
+
+    @Test
+    void anEntryCanBeSwitchedOff() throws IOException {
+        event("moon.json", "{ \"id\": \"test:moon\", \"enabled\": false }");
+        write("seasons", "two.json", "{ \"id\": \"test:two\", \"enabled\": false }");
+        SeasonSet two = new SeasonSet("test:two", List.of(new Season("wet", "Wet", 1, 2)));
+
+        assertThat(changed(ORIGINAL)).isNull();
+        assertThat(files().seasons().getFirst().change().apply(Optional.of(two)))
+                .isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"\""})
+    void aFileCanTakeTheWeatherAway(String weather) throws IOException {
+        event("moon.json", "{ \"id\": \"test:moon\", \"weather\": " + weather + " }");
+
+        assertThat(changed(ORIGINAL).weather()).isEmpty();
+    }
+
+    @Test
+    void everyFileThatIsNotReadIsNamed() throws IOException {
+        event("good.json", "{ \"id\": \"test:a\" }");
+        event("broken.json", "{");
+        event("caps.JSON", "{}");
+        write("seasons", "two.json.txt", "{}");
+        write("seasons", "notes.txt", "a note of the admin");
+
+        assertThat(files().problems())
+                .extracting(PlaceCatalog.Problem::file)
+                .containsExactlyInAnyOrder("sky_events/broken.json", "sky_events/caps.JSON", "seasons/two.json.txt");
+    }
 
     @TempDir
     Path folder;

@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
@@ -48,6 +49,19 @@ class SkyModuleTest {
     private final SkyEntries entries = new SkyEntries(files, new RecordingLog());
     private final SkyModule module = new SkyModule(entries);
     private final SkyApi sky = new SkyService(entries);
+
+    @Test
+    void theReloadTellsWhatIsWrongWithTheSkyFiles() {
+        start();
+        files.problems = List.of(new PlaceCatalog.Problem("sky_events/a.json", "not readable"));
+        files.events = List.of(new EntryChange<>("b.json", "test:stars", before -> {
+            throw new IllegalArgumentException("does not fit");
+        }));
+
+        assertThat(entries.reload())
+                .extracting(PlaceCatalog.Problem::file)
+                .containsExactly("sky_events/a.json", "b.json");
+    }
 
     @Test
     void weBringThreeEclipsesAndNothingElse() {

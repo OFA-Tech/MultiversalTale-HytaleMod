@@ -1,5 +1,8 @@
 package net.ofatech.multiversaltale.application.sky;
 
+import java.util.List;
+import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
@@ -31,6 +34,8 @@ public final class SkyEntries {
         reload();
         events.start(tables.events());
         seasons.start(tables.seasons());
+        events.judge();
+        seasons.judge();
     }
 
     void stop() {
@@ -38,9 +43,12 @@ public final class SkyEntries {
         seasons.stop();
     }
 
-    /** Reads the admins' files again. */
-    public void reload() {
+    /** Reads the admins' files again and says what is wrong with them. */
+    public List<PlaceCatalog.Problem> reload() {
         events.change(files.events());
         seasons.change(files.seasons());
+        return Stream.of(files.problems(), events.judge(), seasons.judge())
+                .flatMap(List::stream)
+                .toList();
     }
 }
