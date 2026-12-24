@@ -61,11 +61,11 @@ class SkyListTest {
 
     @Test
     void theModAndItsPriorityReachTheTable() {
-        list.add("first", 1, new Entry("moons:blood", "red"));
+        list.add("first", 5, new Entry("moons:blood", "red"));
         list.start(table);
-        list.add("second", 5, new Entry("moons:blood", "blue"));
+        list.add("second", 1, new Entry("moons:blood", "blue"));
 
-        assertThat(list.find("moons:blood")).contains(new Entry("moons:blood", "blue"));
+        assertThat(list.find("moons:blood")).contains(new Entry("moons:blood", "red"));
         assertThat(table.mods()).containsExactlyInAnyOrder("first", "second");
     }
 
@@ -136,6 +136,7 @@ class SkyListTest {
     void afterTheStopNothingIsLeftInTheTable() {
         list.start(table);
         list.add("moons", 0, new Entry("moons:blood", "red"));
+        list.change(List.of(set("b.json", "test:other", "new")));
 
         list.stop();
 
