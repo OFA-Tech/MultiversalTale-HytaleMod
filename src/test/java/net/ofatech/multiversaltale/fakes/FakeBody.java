@@ -20,6 +20,8 @@ public final class FakeBody implements LivingBody {
     public Spot head;
     public boolean headInAir = true;
     public boolean dead;
+    public boolean blockInReach;
+    public int deaths;
     public boolean canBeHurt = true;
     public boolean inSun;
     public boolean night;
@@ -68,6 +70,16 @@ public final class FakeBody implements LivingBody {
     public boolean blockTowards(Vec direction) {
         looksAtTheSun++;
         return !inSun;
+    }
+
+    @Override
+    public boolean blockInReach() {
+        return blockInReach;
+    }
+
+    @Override
+    public void die() {
+        deaths++;
     }
 
     @Override

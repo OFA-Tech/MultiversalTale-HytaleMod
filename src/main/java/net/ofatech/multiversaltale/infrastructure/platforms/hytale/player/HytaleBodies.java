@@ -31,6 +31,7 @@ import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
 import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.accessor.SectionReader;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import java.util.List;
@@ -58,6 +59,9 @@ public final class HytaleBodies implements Bodies {
 
     /** Blocks. */
     private static final double SHADE_REACH = 64;
+
+    /** Blocks from the head to each side. */
+    private static final int ARM_REACH = 4;
 
     private final ComponentRegistryProxy<EntityStore> registry;
     private final List<Consumer<LivingBody>> turns = new CopyOnWriteArrayList<>();
@@ -195,6 +199,26 @@ public final class HytaleBodies implements Bodies {
                     != null;
         }
 
+        @Override
+        public boolean blockInReach() {
+            Spot head = head();
+            int x = MathUtil.floor(head.x());
+            int y = MathUtil.floor(head.y());
+            int z = MathUtil.floor(head.z());
+            var blocks = new SectionReader(store.getExternalData().getWorld().getChunkStore()).sectionCursor();
+            for (int dx = -ARM_REACH; dx <= ARM_REACH; dx++) {
+                for (int dz = -ARM_REACH; dz <= ARM_REACH; dz++) {
+                    for (int dy = -ARM_REACH; dy <= ARM_REACH; dy++) {
+                        blocks.moveTo(x + dx, y + dy, z + dz);
+                        if (blocks.block() != BlockType.EMPTY_ID) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
         private static boolean stopsLight(int block) {
             BlockType type = block == 0 ? null : BlockType.getAssetMap().getAsset(block);
             return type != null && type.getOpacity() == Opacity.Solid;
@@ -211,6 +235,18 @@ public final class HytaleBodies implements Bodies {
             var source = new Damage.EnvironmentSource(
                     "multiversaltale.death." + danger.name().toLowerCase(Locale.ROOT));
             DamageSystems.executeDamage(entity, commands, new Damage(source, cause, (float) (health.getMax() * share)));
+        }
+
+        @Override
+        public void die() {
+            DamageCause cause = DamageCause.getAssetMap().getAsset("Environment");
+            var health = stats.get(DefaultEntityStatTypes.getHealth());
+            if (cause == null || health == null) {
+                return;
+            }
+            // As Hytale's own /kill does, so nothing that lowers damage can keep the player floating.
+            var source = new Damage.EnvironmentSource("multiversaltale.death.gave_up");
+            DeathComponent.tryAddComponent(commands, entity, new Damage(source, cause, health.getMax()));
         }
 
         @Override

@@ -19,6 +19,8 @@
 - The Basic Space Suit and its Thruster Control, made at the Workbench. The suit gives air and pressure for 10 minutes,
   fills up again where there is air, and shows gas, speed and the distance to the last foothold. Each push or brake uses
   10 seconds of gas, and it asks first when only enough is left to get back. Not seen in game yet.
+- Giving up: players who float with no way to move for 10 seconds can end it with `/space giveup`, a normal death. It asks
+  first and is refused in a fight. Other mods can say that a player can still move (`CanMove`). Not seen in game yet.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0

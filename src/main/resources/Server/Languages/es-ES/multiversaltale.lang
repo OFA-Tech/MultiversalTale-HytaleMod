@@ -51,3 +51,11 @@ items.MT_Space_Suit.name = Traje espacial básico
 items.MT_Space_Suit.description = Da aire y presión durante 10 minutos, y protege del frío y del calor. Su barra es el gas que queda. Se rellena donde hay aire.
 items.MT_Thruster_Control.name = Control de propulsores
 items.MT_Thruster_Control.description = Te impulsa hacia donde miras, o frena con el otro botón. Cada impulso gasta 10 segundos de gas del traje.
+
+death.gave_up = Te rendiste, perdido en el espacio
+space.usage = Usa /space giveup
+space.giveup.asks = Rendirse es una muerte normal. Para seguir, escribe /space giveup confirm antes de 30 segundos
+space.giveup.done = Te has rendido
+space.giveup.not_stranded = Solo puedes rendirte tras flotar 10 segundos sin forma de moverte
+space.giveup.in_fight = No puedes rendirte durante un combate
+space.giveup.not_asked = Escribe primero /space giveup

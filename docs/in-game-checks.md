@@ -188,3 +188,23 @@ in `src/main/resources/Server/Item/Items/MultiversalTale/`.
 | A push from the interaction is used on the next tick, because we set the whole speed anyway | S8 | See the guesses under "Drifting" |
 | Both items of the recipe reach the player | S1 | Nothing is lost: the control has its own recipe |
 | Hytale's pictures and models for the diving chest piece and the spyglass fit until we have our own | S2 | Make our own first |
+
+## Giving up
+
+Needs travel to open space, which is not built yet. One player in Adventure mode, floating without a suit, with the dangers off.
+
+| # | Do | Expected |
+|---|---|---|
+| G1 | Type `/space giveup` in the main world, then after floating for 5 s | Both times a message says it needs 10 s of floating with no way to move |
+| G2 | Float for 10 s more than 4 blocks from any block, type `/space giveup`, wait 5 s, then `/space giveup confirm` | Nothing happens until the second command. Then an ordinary death: "You gave up, lost in space", and the server's death rules decide what you keep |
+| G3 | The same within 4 blocks of a block, and with a suit that has gas | Refused |
+| G4 | Get hit by another player while stranded, then type it at once | Refused because of the fight. It works again after Hytale's combat delay |
+| G5 | With HelixCore or another mod that offers `CanMove`, as a flying race | Refused, because that player can still move |
+
+### Guesses behind these checks
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| Adding Hytale's death component, as its `/kill` does, gives a death with our text and the usual death rules (`HytaleBodies.die`) | G2 | Deal the damage through `DamageSystems.executeDamage` |
+| Four blocks to each side of the head is as far as a player can grab | G2, G3 | Change `ARM_REACH` in `HytaleBodies` |
+| Another mod can use our `CanMove` class without either mod listing the other in its manifest | G5 | List the other mod as an optional dependency |

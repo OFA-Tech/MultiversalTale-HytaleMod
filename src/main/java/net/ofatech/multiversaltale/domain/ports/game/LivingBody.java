@@ -26,8 +26,14 @@ public interface LivingBody extends SuitWearer {
     /** Whether a full block is in this direction, up to 64 blocks from the head. Only looks at loaded blocks. */
     boolean blockTowards(Vec direction);
 
+    /** Whether the player could touch a block from here. Only looks at loaded blocks. */
+    boolean blockInReach();
+
     /** @param share of full health */
     void hurt(Danger danger, double share);
+
+    /** An ordinary death, which the server's death rules handle. */
+    void die();
 
     /** @param share of a full breath bar; below 0 takes breath away */
     void addBreath(double share);

@@ -51,3 +51,11 @@ items.MT_Space_Suit.name = Basic Space Suit
 items.MT_Space_Suit.description = Gives air and pressure for 10 minutes, and keeps out cold and heat. Its bar is the gas left. Fills up again where there is air.
 items.MT_Thruster_Control.name = Thruster Control
 items.MT_Thruster_Control.description = Pushes you where you look, or brakes with the other button. Each push uses 10 seconds of suit gas.
+
+death.gave_up = You gave up, lost in space
+space.usage = Use /space giveup
+space.giveup.asks = Giving up is a normal death. To go on, type /space giveup confirm within 30 seconds
+space.giveup.done = You gave up
+space.giveup.not_stranded = You can only give up after 10 seconds of floating with no way to move
+space.giveup.in_fight = You cannot give up during a fight
+space.giveup.not_asked = Type /space giveup first

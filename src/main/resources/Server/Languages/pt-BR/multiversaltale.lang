@@ -51,3 +51,11 @@ items.MT_Space_Suit.name = Traje espacial básico
 items.MT_Space_Suit.description = Dá ar e pressão por 10 minutos e protege do frio e do calor. A barra mostra o gás que resta. Enche de novo onde há ar.
 items.MT_Thruster_Control.name = Controle dos propulsores
 items.MT_Thruster_Control.description = Impulsiona você para onde olha, ou freia com o outro botão. Cada impulso gasta 10 segundos de gás do traje.
+
+death.gave_up = Você desistiu, perdido no espaço
+space.usage = Digite /space giveup
+space.giveup.asks = Desistir é uma morte normal. Para continuar, digite /space giveup confirm em até 30 segundos
+space.giveup.done = Você desistiu
+space.giveup.not_stranded = Você só pode desistir depois de flutuar 10 segundos sem ter como se mover
+space.giveup.in_fight = Você não pode desistir durante uma luta
+space.giveup.not_asked = Digite /space giveup primeiro
