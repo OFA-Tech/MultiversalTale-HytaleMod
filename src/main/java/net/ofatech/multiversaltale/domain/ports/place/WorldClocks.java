@@ -1,0 +1,23 @@
+package net.ofatech.multiversaltale.domain.ports.place;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.OptionalDouble;
+
+/** The time in each world. May be used from any thread. */
+public interface WorldClocks {
+
+    /** Empty while there is no main world. */
+    Optional<LocalDateTime> mainTime();
+
+    /** Real seconds of one day in the main world. */
+    double mainDaySeconds();
+
+    /** Empty if this world is not open. */
+    Optional<LocalDateTime> time(String world);
+
+    /** @param seconds real seconds of one day, half of it light; empty for Hytale's own day */
+    void setDay(String world, OptionalDouble seconds);
+
+    void setTime(String world, LocalDateTime time);
+}

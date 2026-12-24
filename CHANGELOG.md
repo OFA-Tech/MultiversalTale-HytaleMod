@@ -37,6 +37,9 @@
   the chat. Going needs `ofatech.multiversaltale.travel`, going back needs nothing. Not seen in game yet.
 - Sky events and seasons as open lists: our three eclipses and four seasons, more from other mods through `sky()`, and
   admins' files in the folders `sky_events` and `seasons`, read again by `/places reload`. Nothing shows in the sky yet.
+- Days of their own length: a Moon day lasts one month of the main world, 4 real hours, and it is noon on the Moon when
+  the moon is full. Admins choose real, balanced or off with `multiversaltale:realism`. The time on the Moon follows the
+  main world, so change it there. Not seen in game yet.
 - Rooms that hold air: the Air Maker, made at the Workbench from 12 iron and 8 copper bars, fills a closed room of up to
   4,096 blocks in 10 seconds. Inside there is no harm from missing air, pressure, cold or heat, and suits fill up. Doors
   and partial blocks count by their real shape; fences, bars, cages, ladders and leaves always leak. A hole leaves 10

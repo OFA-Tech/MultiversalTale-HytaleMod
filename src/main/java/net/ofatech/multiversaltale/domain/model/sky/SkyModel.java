@@ -48,6 +48,18 @@ public final class SkyModel {
         return 360 * (months - Math.floor(months));
     }
 
+    /** The time on the side of the Moon that faces the Earth. One day there is one month, with noon at full moon. */
+    public LocalDateTime moonClock(double day) {
+        double solar = moonDays(day) / rules.month().days() + 0.5;
+        double whole = Math.floor(solar);
+        double part = solar - whole;
+        // Hytale's sun rises at 0.2 and sets at 0.8 of its clock, the Moon's after a quarter and three quarters.
+        double clock = part < 0.25 ? part * 0.8 : part < 0.75 ? 0.2 + (part - 0.25) * 1.2 : 0.8 + (part - 0.75) * 0.8;
+        return LocalDate.ofEpochDay(FIRST_DAY)
+                .atStartOfDay()
+                .plusSeconds(Math.round((whole + clock) * SECONDS_PER_DAY));
+    }
+
     /** What the picture in the sky shows. It changes at noon. */
     public MoonPhase drawnPhase(double day) {
         long midnight = nearestMidnight(day);

@@ -352,3 +352,26 @@ same package, and its block is `MT_Air_Maker.json`.
 | A world that was made again has another id, and one that is only closed keeps its id | H18, H19 | Save an id of our own in the world |
 | 2,000 searched blocks in a tick take less than 1 ms on a real server | H15 | Lower `multiversaltale:room-speed` |
 | Another mod can use our `AirTight` and `AirMaker` without either mod listing the other in its manifest | Same as G5 | List the other mod as an optional dependency |
+
+## Days on the Moon
+
+Needs: an admin with `ofatech.multiversaltale.travel`, and the setting `multiversaltale:realism` on `balanced`.
+
+| # | Do | Expected |
+|---|---|---|
+| D1 | Set the main world to midnight of day 2 (the first full moon), go to the Moon and wait a minute | It is noon there |
+| D2 | Stay on the Moon for 10 minutes and watch the sun and the shadows | The sun moves slowly and evenly, with no jump each minute |
+| D3 | Set the time in the Moon's world with Hytale's time command, and wait a minute | It goes back, and the log says so once |
+| D4 | Skip a night in the main world by sleeping, while somebody is on the Moon | The Moon's sun jumps once by about a tenth of its day |
+| D5 | Change the setting to `off`, then back to `balanced`, while on the Moon | The day runs at normal speed, then slowly again, without going out and in |
+| D6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
+
+### Guesses behind these checks
+
+All of them come from reading Hytale 0.8.3, and all are in `HytaleWorldClocks`.
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| The length of a day can be changed while a world runs, through Hytale's own settings reader | D5, D6 | Set it before the world opens |
+| The game shows a slow day smoothly | D2 | Send the time more often |
+| Small corrections of the clock are not visible | D2 | Correct only while nobody is there |

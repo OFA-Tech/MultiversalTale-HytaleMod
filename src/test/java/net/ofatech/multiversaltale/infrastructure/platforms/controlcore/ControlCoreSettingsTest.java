@@ -17,6 +17,7 @@ import net.ofatech.controlcore.domain.model.settings.SettingScope;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +44,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:heat-danger-speed",
                         "multiversaltale:radiation-danger",
                         "multiversaltale:radiation-danger-speed",
+                        "multiversaltale:realism",
                         "multiversaltale:call-reach",
                         "multiversaltale:call-wait",
                         "multiversaltale:travel-in-fights",
@@ -87,6 +89,28 @@ class ControlCoreSettingsTest {
         stored.put("multiversaltale:cold-danger", true);
         assertThat(settings.speed(Danger.COLD)).isEqualTo(3);
         assertThat(settings.speed(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void realismIsBalancedUntilAnAdminChoosesAnother() {
+        assertThat(settings.realism()).isEqualTo(Realism.BALANCED);
+
+        stored.put("multiversaltale:realism", "real");
+        assertThat(settings.realism()).isEqualTo(Realism.REAL);
+        stored.put("multiversaltale:realism", "off");
+        assertThat(settings.realism()).isEqualTo(Realism.OFF);
+    }
+
+    @Test
+    void tellsWhenRealismChangesUntilClosed() {
+        AtomicInteger told = new AtomicInteger();
+
+        var subscription = settings.onRealismChange(told::incrementAndGet);
+        List.copyOf(listeners).forEach(listener -> listener.accept(null));
+        subscription.close();
+
+        assertThat(told).hasValue(1);
+        assertThat(listeners).isEmpty();
     }
 
     @Test

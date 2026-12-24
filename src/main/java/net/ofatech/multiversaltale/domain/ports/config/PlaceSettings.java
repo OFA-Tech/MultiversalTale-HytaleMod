@@ -3,9 +3,15 @@ package net.ofatech.multiversaltale.domain.ports.config;
 import java.util.List;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 
 /** What the server's admins decide about places. */
 public interface PlaceSettings {
+
+    /** How long days on other places last. */
+    Realism realism();
+
+    Subscription onRealismChange(Runnable listener);
 
     /** How fast a danger acts; 1 is normal and 0 is switched off. */
     double speed(Danger danger);

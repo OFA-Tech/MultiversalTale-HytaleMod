@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 public final class FakePlaceSettings implements PlaceSettings {
 
     public final List<Runnable> listeners = new ArrayList<>();
+    public final List<Runnable> realismListeners = new ArrayList<>();
+    public Realism realism = Realism.BALANCED;
     public int callReach = 512;
     public int callWait = 60;
     public boolean travelInFights;
@@ -29,6 +32,17 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public double speed(Danger danger) {
         return speeds.getOrDefault(danger, 0.0);
+    }
+
+    @Override
+    public Realism realism() {
+        return realism;
+    }
+
+    @Override
+    public Subscription onRealismChange(Runnable listener) {
+        realismListeners.add(listener);
+        return () -> realismListeners.remove(listener);
     }
 
     @Override

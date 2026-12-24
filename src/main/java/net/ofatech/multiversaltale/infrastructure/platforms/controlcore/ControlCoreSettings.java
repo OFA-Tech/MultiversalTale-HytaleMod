@@ -13,6 +13,7 @@ import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 /** Our settings in ControlCore's registry, so they show in its panel and commands. */
@@ -23,6 +24,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Map<Danger, Setting<Boolean>> switches = new EnumMap<>(Danger.class);
     private final Map<Danger, Setting<Double>> speeds = new EnumMap<>(Danger.class);
 
+    private final Setting<String> realism;
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
@@ -56,6 +58,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                                     .inCategory(category))
                             .value());
         }
+        realism = settings.register(SettingDefinition.server(
+                                MOD, "realism", SettingType.choice("real", "balanced", "off"), "balanced")
+                        .named(text("settings.realism", "Length of days"))
+                        .describedAs(
+                                text(
+                                        "settings.realism.desc",
+                                        "How long a day lasts on other places. Real: as in reality, a Moon day takes almost 24 hours. Balanced: shorter, a Moon day takes 4 hours. Off: as in the ordinary world."))
+                        .inCategory(category))
+                .value();
         callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)
                         .named(text("settings.call_reach", "Emergency call: reach"))
                         .describedAs(text(
@@ -123,6 +134,16 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public double speed(Danger danger) {
         return switches.get(danger).get() ? speeds.get(danger).get() : 0;
+    }
+
+    @Override
+    public Realism realism() {
+        return Realism.valueOf(realism.get().toUpperCase(Locale.ROOT));
+    }
+
+    @Override
+    public Subscription onRealismChange(Runnable listener) {
+        return realism.onChange(change -> listener.run())::close;
     }
 
     @Override

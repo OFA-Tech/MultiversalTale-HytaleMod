@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.domain.model.sky;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -307,6 +308,38 @@ class SkyModelTest {
 
         assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
         assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Month.class)
+    void theMoonsClockHasNoonAtFullMoonAndHalfOfItsDayIsLight(Month month) {
+        SkyModel model = model(month, EclipseRate.REAL);
+        double quarter = month.days() / 4;
+
+        assertClock(model.moonClock(1), 1, 12, 0);
+        assertClock(model.moonClock(1 + quarter), 1, 19, 12);
+        assertClock(model.moonClock(1 + 2 * quarter), 2, 0, 0);
+        assertClock(model.moonClock(1 + 3 * quarter), 2, 4, 48);
+        assertClock(model.moonClock(1 + 4 * quarter), 2, 12, 0);
+        assertClock(model.moonClock(1 + 3.5 * quarter), 2, 8, 24);
+        assertClock(model.moonClock(1 + 2.5 * quarter), 2, 2, 24);
+    }
+
+    @Test
+    void theMoonsNoonIsStillTheFullMoonAfterAHundredLeapYears() {
+        for (int night = 1; night <= FOUR_HUNDRED_YEARS; night++) {
+            if (five.drawnPhase(night) == MoonPhase.FULL) {
+                assertThat(five.moonClock(night).getHour())
+                        .as("night %d", night)
+                        .isEqualTo(12);
+            }
+        }
+    }
+
+    private static void assertClock(LocalDateTime clock, int day, int hour, int minute) {
+        assertThat(Duration.between(LocalDateTime.of(1, 1, day, hour, minute), clock)
+                        .abs())
+                .isLessThan(Duration.ofSeconds(2));
     }
 
     @Test

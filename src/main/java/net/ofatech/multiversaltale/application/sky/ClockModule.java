@@ -1,0 +1,118 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import com.google.auto.service.AutoService;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.Set;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.Month;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+
+/** Gives every place the length of its day, and keeps the Moon's clock in step with the moon in the sky. */
+@AutoService(FeatureModule.class)
+public final class ClockModule implements FeatureModule {
+
+    /** Real seconds a clock may be wrong. */
+    private static final double TOLERANCE = 5;
+
+    private static final double SECONDS_PER_DAY = 86_400;
+
+    private final Places places;
+    private final OwnWorlds ownWorlds;
+    private final WorldClocks clocks;
+
+    /** Worlds whose clock was right once, so a wrong one means that somebody or something moved the time. */
+    private final Set<String> inStep = new HashSet<>();
+
+    private final Set<String> logged = new HashSet<>();
+    private Subscription changes = () -> {};
+
+    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks) {
+        this.places = places;
+        this.ownWorlds = ownWorlds;
+        this.clocks = clocks;
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
+            Runnable turn = () -> turn(settings.realism(), context.log());
+            context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
+            changes = settings.onRealismChange(turn);
+        });
+    }
+
+    @Override
+    public void shutdown() {
+        changes.close();
+    }
+
+    private synchronized void turn(Realism realism, Log log) {
+        // shortcut: always Hytale's own moon pictures, ask the settings once ours exist.
+        Optional<SkyRules> sky = SkyRules.of(realism, false, Month.TWENTY_NINE, OptionalInt.empty());
+        for (PlaceSheet place : places.all()) {
+            try {
+                turn(place, realism, sky, log);
+            } catch (RuntimeException e) {
+                log.error("The clock of " + place.worldName() + " could not be set", e);
+            }
+        }
+    }
+
+    private void turn(PlaceSheet place, Realism realism, Optional<SkyRules> sky, Log log) {
+        String world = place.worldName();
+        Optional<LocalDateTime> now = clocks.time(world);
+        if (now.isEmpty() || !ownWorlds.made(world)) {
+            return;
+        }
+        if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
+            clocks.setDay(world, OptionalDouble.empty());
+            return;
+        }
+        boolean followsMonth = places.body(place.id())
+                .flatMap(SkyBody::orbit)
+                .filter(orbit -> orbit.facesParent() && orbit.around().equals(SkyEvent.MAIN_WORLD))
+                .isPresent();
+        double days = followsMonth
+                ? sky.get().month().days()
+                : PlaceRules.of(place.gravity(), place.dayLength(), realism).dayScale();
+        double daySeconds = days * clocks.mainDaySeconds();
+        clocks.setDay(world, OptionalDouble.of(daySeconds));
+        if (followsMonth) {
+            SkyModel model = new SkyModel(sky.get(), Optional.empty());
+            clocks.mainTime()
+                    .map(time -> model.moonClock(SkyModel.days(time)))
+                    .ifPresent(right -> follow(world, now.get(), right, daySeconds, log));
+        }
+    }
+
+    private void follow(String world, LocalDateTime now, LocalDateTime right, double daySeconds, Log log) {
+        double wrong = Duration.between(now, right).abs().toSeconds() * daySeconds / SECONDS_PER_DAY;
+        if (wrong > TOLERANCE) {
+            clocks.setTime(world, right);
+            if (inStep.contains(world) && logged.add(world)) {
+                log.info("Set the clock of " + world
+                        + " again. It follows the main world, so change the time there. This is logged only once.");
+            }
+        }
+        inStep.add(world);
+    }
+}
