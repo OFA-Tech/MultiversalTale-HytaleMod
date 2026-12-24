@@ -1,0 +1,180 @@
+package net.ofatech.multiversaltale.domain.model.danger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.Map;
+import java.util.Optional;
+import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class ExposureTest {
+
+    private static final Fact<Double> VACUUM = known(0);
+    private static final Fact<Double> SHADE = known(116);
+    private static final Fact<Double> SUNLIGHT = known(1361);
+    private static final Fact<Double> UNKNOWN = new Fact.Unknown<>("?");
+
+    private static final Exposure IN_SUN = space(true);
+    private static final Exposure IN_SHADE = space(false);
+
+    @Test
+    void sunlightNearEarthHeatsADarkSurfaceTo394Kelvin() {
+        assertThat(Exposure.sunTemperature(1361)).isCloseTo(394, within(0.5));
+    }
+
+    @Test
+    void theSunBurnsAndTheShadeFreezes() {
+        assertThat(IN_SUN.strength(Danger.HEAT)).isCloseTo(1, within(0.01));
+        assertThat(IN_SUN.strength(Danger.COLD)).isZero();
+        assertThat(IN_SHADE.strength(Danger.COLD)).isEqualTo(1);
+        assertThat(IN_SHADE.strength(Danger.HEAT)).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "273.15, 0, 0",
+        "194.65, 0.5, 0",
+        "116.15, 1, 0",
+        "3, 1, 0",
+        "318.15, 0, 0",
+        "356.15, 0, 0.5",
+        "500, 0, 1"
+    })
+    void coldAndHeatGrowInAStraightLine(double kelvin, double cold, double heat) {
+        Exposure shade = Exposure.of(VACUUM, Air.NOT_BREATHABLE, known(kelvin), SUNLIGHT, UNKNOWN, false);
+
+        assertThat(shade.strength(Danger.COLD)).isCloseTo(cold, within(1e-9));
+        assertThat(shade.strength(Danger.HEAT)).isCloseTo(heat, within(1e-9));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 1", "6200, 1", "6300, 0", "101325, 0"})
+    void pressureIsADangerBelowThePointWhereBodyWaterBoils(double pascal, double strength) {
+        assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
+                        .strength(Danger.PRESSURE))
+                .isEqualTo(strength);
+    }
+
+    @Test
+    void whereThereIsAirTheSunlightAloneSaysNothingAboutTheTemperature() {
+        Exposure thick = Exposure.of(known(101_325), Air.BREATHABLE, SHADE, SUNLIGHT, UNKNOWN, true);
+
+        assertThat(thick.strength(Danger.HEAT)).isZero();
+        assertThat(thick.strength(Danger.COLD)).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 0", "100, 0.1", "1000, 1", "5000, 1"})
+    void radiationGrowsUpToItsLimit(double level, double strength) {
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, UNKNOWN, known(level), false)
+                        .strength(Danger.RADIATION))
+                .isEqualTo(strength);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Danger.class)
+    void unknownNeverHarms(Danger danger) {
+        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, true)
+                        .strength(danger))
+                .isZero();
+        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
+                        .strength(danger))
+                .isZero();
+    }
+
+    @Test
+    void anUnknownSunlightOrShadeGivesNoTemperature() {
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, SHADE, UNKNOWN, UNKNOWN, true)
+                        .strength(Danger.COLD))
+                .isZero();
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, SUNLIGHT, UNKNOWN, false)
+                        .strength(Danger.HEAT))
+                .isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"IMMUNE, 0", "RESISTANT, 0.5", "NORMAL, 1", "WEAK, 2", "STRONGER, 0"})
+    void theRaceChangesTheSpeed(Rating rating, double factor) {
+        assertThat(IN_SHADE.factors(danger -> rating, Suit.NONE, danger -> 1).get(Danger.COLD))
+                .isEqualTo(factor);
+    }
+
+    @Test
+    void theAdminChangesTheSpeedAndCanSwitchADangerOff() {
+        Map<Danger, Double> factors = IN_SHADE.factors(
+                danger -> Rating.WEAK,
+                Suit.NONE,
+                danger -> danger == Danger.PRESSURE ? 0 : danger == Danger.COLD ? 3 : 1);
+
+        assertThat(factors.get(Danger.COLD)).isEqualTo(6);
+        assertThat(factors.get(Danger.PRESSURE)).isZero();
+        assertThat(factors.get(Danger.AIR)).isEqualTo(2);
+    }
+
+    @Test
+    void aFullBasicSuitKeepsAHumanSafe() {
+        assertThat(human(IN_SHADE, Suit.basic(Suit.BASIC_GAS)).values()).containsOnly(0.0);
+        assertThat(human(IN_SUN, Suit.basic(Suit.BASIC_GAS)).values()).containsOnly(0.0);
+    }
+
+    @Test
+    void aSuitWithoutGasStillKeepsOutTheCold() {
+        Map<Danger, Double> factors = human(IN_SHADE, Suit.basic(0));
+
+        assertThat(factors.get(Danger.PRESSURE)).isEqualTo(1);
+        assertThat(factors.get(Danger.AIR)).isEqualTo(1);
+        assertThat(factors.get(Danger.COLD)).isZero();
+    }
+
+    @Test
+    void theBasicSuitStopsHalfOfTheRadiation() {
+        Exposure hot = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(1000), false);
+
+        assertThat(human(hot, Suit.basic(Suit.BASIC_GAS)).get(Danger.RADIATION)).isEqualTo(0.5);
+    }
+
+    @Test
+    void aSuitOnlyMattersWhereTheRaceLacksSomething() {
+        Suit thin = new Suit(Map.of(Danger.COLD, 0.2), 0);
+
+        assertThat(IN_SHADE.factors(danger -> Rating.IMMUNE, thin, danger -> 1).get(Danger.COLD))
+                .isZero();
+        assertThat(IN_SHADE.factors(danger -> Rating.NORMAL, thin, danger -> 1).get(Danger.COLD))
+                .isEqualTo(0.8);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void pressureKillsAHumanLongBeforeColdOrHeat(boolean inSun) {
+        Map<Danger, Double> factors = human(space(inSun), Suit.NONE);
+        Meters meters = Meters.EMPTY;
+        double health = 1;
+        int seconds = 0;
+        while (health > 1e-9) {
+            Meters.Step step = meters.after(factors, 1);
+            meters = step.meters();
+            assertThat(step.harm().keySet()).isSubsetOf(Danger.PRESSURE);
+            health -= step.harm().getOrDefault(Danger.PRESSURE, 0.0);
+            seconds++;
+        }
+
+        assertThat(seconds).isEqualTo(30);
+    }
+
+    private static Map<Danger, Double> human(Exposure exposure, Suit suit) {
+        return exposure.factors(danger -> Rating.NORMAL, suit, danger -> 1);
+    }
+
+    private static Exposure space(boolean inSun) {
+        return Exposure.of(VACUUM, Air.NOT_BREATHABLE, SHADE, SUNLIGHT, UNKNOWN, inSun);
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+}

@@ -1,0 +1,92 @@
+package net.ofatech.multiversaltale.domain.model.danger;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
+import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+
+/** How strong each danger is at one spot, from 0 to 1. What is unknown is no danger. */
+public record Exposure(Map<Danger, Double> strengths) {
+
+    /** Pa, 47 mmHg: body water starts to boil below it. NASA ebullism review 2023, page 7. */
+    private static final double BOILING_PRESSURE = 6_266;
+
+    /** W/(m2 K4), Stefan-Boltzmann constant. */
+    private static final double RADIATED_HEAT = 5.670374e-8;
+
+    /** K. The strongest cold and heat are NASA's range for spacewalks, -157 to 121 C; the starts are game rules. */
+    private static final double COLD_STARTS = 273.15;
+
+    private static final double COLD_STRONGEST = 116.15;
+    private static final double HEAT_STARTS = 318.15;
+    private static final double HEAT_STRONGEST = 394.15;
+
+    /** mSv/day, a game rule. */
+    private static final double RADIATION_STRONGEST = 1000;
+
+    /**
+     * @param pressure Pa
+     * @param shade K, the temperature out of the sun
+     * @param sunlight W/m2
+     * @param radiation mSv/day
+     */
+    public static Exposure of(
+            Fact<Double> pressure,
+            Air air,
+            Fact<Double> shade,
+            Fact<Double> sunlight,
+            Fact<Double> radiation,
+            boolean inSun) {
+        Map<Danger, Double> strengths = new EnumMap<>(Danger.class);
+        if (air == Air.NOT_BREATHABLE) {
+            strengths.put(Danger.AIR, 1.0);
+        }
+        if (radiation instanceof Fact.Known<Double> level) {
+            strengths.put(Danger.RADIATION, share(level.value() / RADIATION_STRONGEST));
+        }
+        // With air around, the air decides the temperature and not the sunlight alone, so nothing is said about it.
+        if (pressure instanceof Fact.Known<Double> known && known.value() < BOILING_PRESSURE) {
+            strengths.put(Danger.PRESSURE, 1.0);
+            if ((inSun ? sunlight : shade) instanceof Fact.Known<Double> source) {
+                double kelvin = inSun ? sunTemperature(source.value()) : source.value();
+                strengths.put(Danger.COLD, share((COLD_STARTS - kelvin) / (COLD_STARTS - COLD_STRONGEST)));
+                strengths.put(Danger.HEAT, share((kelvin - HEAT_STARTS) / (HEAT_STRONGEST - HEAT_STARTS)));
+            }
+        }
+        return new Exposure(strengths);
+    }
+
+    /** K at which a dark surface facing the star gives off as much heat as it takes in. */
+    static double sunTemperature(double sunlight) {
+        return Math.pow(sunlight / RADIATED_HEAT, 0.25);
+    }
+
+    public double strength(Danger danger) {
+        return strengths.getOrDefault(danger, 0.0);
+    }
+
+    /**
+     * How fast each danger acts on one player; 1 is a human without a suit at full strength.
+     *
+     * @param adminSpeed 0 when the danger is switched off
+     */
+    public Map<Danger, Double> factors(
+            Function<Danger, Rating> ratings, Suit suit, ToDoubleFunction<Danger> adminSpeed) {
+        Map<Danger, Double> factors = new EnumMap<>(Danger.class);
+        for (Danger danger : Danger.values()) {
+            factors.put(
+                    danger,
+                    strength(danger)
+                            * ratings.apply(danger).factor
+                            * (1 - suit.cover(danger))
+                            * adminSpeed.applyAsDouble(danger));
+        }
+        return factors;
+    }
+
+    private static double share(double value) {
+        return Math.clamp(value, 0.0, 1.0);
+    }
+}

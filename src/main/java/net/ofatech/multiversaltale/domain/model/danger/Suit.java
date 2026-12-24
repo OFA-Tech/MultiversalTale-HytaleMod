@@ -1,0 +1,39 @@
+package net.ofatech.multiversaltale.domain.model.danger;
+
+import java.util.Map;
+
+/**
+ * What a player wears against the dangers.
+ *
+ * @param covers share of each danger it stops, from 0 to 1
+ * @param gas seconds of breathing left
+ */
+public record Suit(Map<Danger, Double> covers, double gas) {
+
+    public static final Suit NONE = new Suit(Map.of(), 0);
+
+    /** Seconds of breathing in a full basic suit. */
+    public static final double BASIC_GAS = 600;
+
+    public static Suit basic(double gas) {
+        return new Suit(
+                Map.of(
+                        Danger.PRESSURE,
+                        1.0,
+                        Danger.AIR,
+                        1.0,
+                        Danger.COLD,
+                        1.0,
+                        Danger.HEAT,
+                        1.0,
+                        Danger.RADIATION,
+                        0.5),
+                gas);
+    }
+
+    /** Without gas there is nothing to breathe and nothing to hold the pressure. */
+    double cover(Danger danger) {
+        boolean needsGas = danger == Danger.PRESSURE || danger == Danger.AIR;
+        return needsGas && gas <= 0 ? 0 : covers.getOrDefault(danger, 0.0);
+    }
+}
