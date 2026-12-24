@@ -7,7 +7,6 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -367,10 +366,10 @@ public final class PlacesModule implements FeatureModule {
         PlaceSettings now = settings;
         Map<Danger, Double> factors = exposure.worst(place)
                 .factors(danger -> Rating.NORMAL, suits.getOrDefault(player, Suit.NONE), danger -> 1);
-        return Arrays.stream(Danger.values())
+        return Danger.OURS.stream()
                 .filter(danger -> factors.get(danger) > 0)
                 .filter(danger -> withSwitchedOff || isOn(now, danger))
-                .map(danger -> text(player, "places.danger." + danger.name().toLowerCase(Locale.ROOT))
+                .map(danger -> translations.text(player, danger.title())
                         + (isOn(now, danger) ? "" : " (" + text(player, "places.danger.off") + ")"))
                 .collect(Collectors.joining(", "));
     }

@@ -3,7 +3,7 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -70,7 +70,7 @@ class PlaceAirTest {
         ModuleContext context = new ModuleContext(capabilities, null, events, null, new RecordingLog());
         module.setup(context);
         module.start(context);
-        for (Danger danger : Danger.values()) {
+        for (Danger danger : Danger.OURS) {
             settings.speed(danger, 1);
         }
     }
@@ -240,8 +240,8 @@ class PlaceAirTest {
 
     private Map<Danger, Double> strengths() {
         Exposure here = exposure.of(body);
-        Map<Danger, Double> strengths = new EnumMap<>(Danger.class);
-        for (Danger danger : Danger.values()) {
+        Map<Danger, Double> strengths = new HashMap<>();
+        for (Danger danger : Danger.OURS) {
             strengths.put(danger, here.strength(danger));
         }
         return strengths;

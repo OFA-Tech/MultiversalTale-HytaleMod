@@ -1,9 +1,9 @@
 package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
-import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,6 +30,7 @@ public final class DangerModule implements FeatureModule {
     /** Share of the breath bar that Hytale takes each second from a player who cannot breathe. */
     private static final double HYTALE_BREATH = 0.06;
 
+    private final List<Danger> dangers = Danger.OURS;
     private final PlaceExposure exposure;
     private final Bodies bodies;
 
@@ -83,7 +84,7 @@ public final class DangerModule implements FeatureModule {
             return;
         }
         Map<Danger, Double> factors = factors(body, now);
-        Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(factors, 1);
+        Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
         update(body, step.meters(), air > 0);
         if (air > 0 && air != 1) {
@@ -93,7 +94,7 @@ public final class DangerModule implements FeatureModule {
     }
 
     private Map<Danger, Double> factors(LivingBody body, PlaceSettings now) {
-        boolean allOff = Arrays.stream(Danger.values()).allMatch(danger -> now.speed(danger) == 0);
+        boolean allOff = dangers.stream().allMatch(danger -> now.speed(danger) == 0);
         if (allOff || !body.canBeHurt()) {
             return Map.of();
         }
@@ -109,8 +110,8 @@ public final class DangerModule implements FeatureModule {
         }
         body.suffer(afflictions(next));
 
-        Map<Danger, Stage> stages = new EnumMap<>(Danger.class);
-        for (Danger danger : Danger.values()) {
+        Map<Danger, Stage> stages = new HashMap<>();
+        for (Danger danger : dangers) {
             stages.put(danger, next.stage(danger));
         }
         // Hytale's own breath bar and drowning show the rest.
@@ -123,16 +124,17 @@ public final class DangerModule implements FeatureModule {
         });
     }
 
-    private static Set<Affliction> afflictions(Meters meters) {
+    private Set<Affliction> afflictions(Meters meters) {
         Set<Affliction> now = EnumSet.noneOf(Affliction.class);
         if (meters.passedOut()) {
             now.add(Affliction.PASSED_OUT);
         }
-        if (meters.stage(Danger.COLD) == Stage.HARM) {
-            now.add(Affliction.SLOWED);
-        }
-        if (meters.stage(Danger.RADIATION) == Stage.HARM) {
-            now.add(Affliction.NOT_HEALING);
+        for (Danger danger : dangers) {
+            if (meters.stage(danger) == Stage.HARM) {
+                danger.effect()
+                        .filter(effect -> effect != Affliction.PASSED_OUT)
+                        .ifPresent(now::add);
+            }
         }
         return now;
     }

@@ -1,7 +1,11 @@
 package net.ofatech.multiversaltale.domain.model.danger;
 
-import java.util.EnumMap;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * How far each danger has come for one player.
@@ -33,46 +37,73 @@ public record Meters(Map<Danger, Double> levels, boolean passedOut) {
         if (level >= 1) {
             return Stage.HARM;
         }
-        // Pressure goes from the first sign to passing out in seconds, so it has no warning in between.
-        if (danger != Danger.PRESSURE && level >= SOON - ROUNDING) {
+        if (danger.texts().soon().isPresent() && level >= SOON - ROUNDING) {
             return Stage.SOON;
         }
-        return level > 0 && level >= danger.firstSign - ROUNDING ? Stage.FIRST_SIGN : Stage.NONE;
+        return level > 0 && level >= danger.firstSign() - ROUNDING ? Stage.FIRST_SIGN : Stage.NONE;
     }
 
-    /** @param factors from {@link Exposure#factors}; a danger that is not listed does not act */
-    public Step after(Map<Danger, Double> factors, double seconds) {
-        Map<Danger, Double> next = new EnumMap<>(Danger.class);
-        Map<Danger, Double> harm = new EnumMap<>(Danger.class);
-        move(Danger.PRESSURE, factors.getOrDefault(Danger.PRESSURE, 0.0), seconds, next, harm);
-        move(Danger.RADIATION, factors.getOrDefault(Danger.RADIATION, 0.0), seconds, next, harm);
+    /**
+     * @param dangers all there are; meters of others end
+     * @param factors from {@link Exposure#factors}; a danger that is not listed does not act
+     */
+    public Step after(Collection<Danger> dangers, Map<Danger, Double> factors, double seconds) {
+        Map<Danger, Double> next = new HashMap<>();
+        Map<Danger, Double> harm = new HashMap<>();
+        Set<Danger> done = new HashSet<>();
+        for (Danger danger : dangers) {
+            if (done.contains(danger)) {
+                continue;
+            }
+            Optional<Danger> other = danger.opposite()
+                    .flatMap(id -> dangers.stream()
+                            .filter(each -> each.id().equals(id) && !each.equals(danger) && !done.contains(each))
+                            .findFirst());
+            done.add(danger);
+            if (other.isEmpty()) {
+                move(danger, factors.getOrDefault(danger, 0.0), seconds, next, harm);
+                continue;
+            }
+            done.add(other.get());
+            oppose(danger, other.get(), factors, seconds, next, harm);
+        }
+        boolean out = dangers.stream()
+                .filter(danger -> danger.effect().equals(Optional.of(Affliction.PASSED_OUT)))
+                .mapToDouble(danger -> next.getOrDefault(danger, 0.0))
+                .anyMatch(level -> level >= 1 || passedOut && level > WAKES_UP + ROUNDING);
+        return new Step(new Meters(next, out), harm);
+    }
 
-        double heating = factors.getOrDefault(Danger.HEAT, 0.0) - factors.getOrDefault(Danger.COLD, 0.0);
-        Danger rising = heating >= 0 ? Danger.HEAT : Danger.COLD;
-        Danger falling = heating >= 0 ? Danger.COLD : Danger.HEAT;
-        double fallSpeed = (Math.abs(heating) + REST) / falling.secondsToFull;
+    /** Two dangers that undo each other: only what one has over the other acts. */
+    private void oppose(
+            Danger one,
+            Danger two,
+            Map<Danger, Double> factors,
+            double seconds,
+            Map<Danger, Double> next,
+            Map<Danger, Double> harm) {
+        double over = factors.getOrDefault(one, 0.0) - factors.getOrDefault(two, 0.0);
+        Danger rising = over >= 0 ? one : two;
+        Danger falling = over >= 0 ? two : one;
+        double fallSpeed = (Math.abs(over) + REST) / falling.secondsToFull();
         double fallTime = Math.min(seconds, of(falling) / fallSpeed);
         put(next, falling, of(falling) - fallTime * fallSpeed);
         // The rising meter waits until the other one is gone.
-        move(rising, Math.abs(heating), heating == 0 ? seconds : seconds - fallTime, next, harm);
-
-        double pressure = next.getOrDefault(Danger.PRESSURE, 0.0);
-        boolean out = pressure >= 1 || passedOut && pressure > WAKES_UP + ROUNDING;
-        return new Step(new Meters(next, out), harm);
+        move(rising, Math.abs(over), over == 0 ? seconds : seconds - fallTime, next, harm);
     }
 
     private void move(
             Danger danger, double factor, double seconds, Map<Danger, Double> next, Map<Danger, Double> harm) {
         double level = of(danger);
         if (factor <= 0) {
-            put(next, danger, level - seconds * REST / danger.secondsToFull);
+            put(next, danger, level - seconds * REST / danger.secondsToFull());
             return;
         }
-        double speed = factor / danger.secondsToFull;
+        double speed = factor / danger.secondsToFull();
         put(next, danger, level + seconds * speed);
         double secondsFull = seconds - (1 - level) / speed;
-        if (danger.harmPerSecond > 0 && secondsFull > ROUNDING) {
-            harm.put(danger, secondsFull * danger.harmPerSecond * factor);
+        if (danger.harmPerSecond() > 0 && secondsFull > ROUNDING) {
+            harm.put(danger, secondsFull * danger.harmPerSecond() * factor);
         }
     }
 

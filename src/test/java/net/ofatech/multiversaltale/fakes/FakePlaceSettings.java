@@ -1,7 +1,7 @@
 package net.ofatech.multiversaltale.fakes;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.ofatech.multiversaltale.domain.event.Subscription;
@@ -22,7 +22,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int roomReach = 64;
     public int roomSpeed = 2000;
     public List<String> leakyBlocks = List.of();
-    private final Map<Danger, Double> speeds = new EnumMap<>(Danger.class);
+    private final Map<Danger, Double> speeds = new HashMap<>();
 
     public void speed(Danger danger, double speed) {
         speeds.put(danger, speed);

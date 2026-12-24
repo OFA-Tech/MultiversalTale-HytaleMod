@@ -1,6 +1,6 @@
 package net.ofatech.multiversaltale.fakes;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -15,7 +15,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 
 public final class FakeBody implements LivingBody {
 
-    public final Map<Danger, Double> harm = new EnumMap<>(Danger.class);
+    public final Map<Danger, Double> harm = new HashMap<>();
     public Set<Affliction> afflictions = Set.of();
     public Spot head;
     public boolean headInAir = true;

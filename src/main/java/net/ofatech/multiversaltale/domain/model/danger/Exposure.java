@@ -1,7 +1,9 @@
 package net.ofatech.multiversaltale.domain.model.danger;
 
-import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Air;
@@ -39,7 +41,7 @@ public record Exposure(Map<Danger, Double> strengths) {
             Fact<Double> sunlight,
             Fact<Double> radiation,
             boolean inSun) {
-        Map<Danger, Double> strengths = new EnumMap<>(Danger.class);
+        Map<Danger, Double> strengths = new HashMap<>();
         if (air == Air.NOT_BREATHABLE) {
             strengths.put(Danger.AIR, 1.0);
         }
@@ -70,8 +72,8 @@ public record Exposure(Map<Danger, Double> strengths) {
 
     /** The higher strength of each danger. */
     public Exposure orWorse(Exposure other) {
-        Map<Danger, Double> worse = new EnumMap<>(Danger.class);
-        for (Danger danger : Danger.values()) {
+        Map<Danger, Double> worse = new HashMap<>();
+        for (Danger danger : all(other.strengths.keySet())) {
             worse.put(danger, Math.max(strength(danger), other.strength(danger)));
         }
         return new Exposure(worse);
@@ -88,8 +90,8 @@ public record Exposure(Map<Danger, Double> strengths) {
      */
     public Map<Danger, Double> factors(
             Function<Danger, Rating> ratings, Suit suit, ToDoubleFunction<Danger> adminSpeed) {
-        Map<Danger, Double> factors = new EnumMap<>(Danger.class);
-        for (Danger danger : Danger.values()) {
+        Map<Danger, Double> factors = new HashMap<>();
+        for (Danger danger : all(Set.of())) {
             factors.put(
                     danger,
                     strength(danger)
@@ -98,6 +100,14 @@ public record Exposure(Map<Danger, Double> strengths) {
                             * adminSpeed.applyAsDouble(danger));
         }
         return factors;
+    }
+
+    /** Ours and every other one that is here. */
+    private Set<Danger> all(Set<Danger> more) {
+        Set<Danger> all = new LinkedHashSet<>(Danger.OURS);
+        all.addAll(strengths.keySet());
+        all.addAll(more);
+        return all;
     }
 
     private static double share(double value) {

@@ -36,7 +36,7 @@ class ControlCoreWarningsTest {
 
     @Test
     void showsEveryWarningInThePlayersLanguage() {
-        for (Danger danger : Danger.values()) {
+        for (Danger danger : Danger.OURS) {
             for (Stage stage : Stage.values()) {
                 // No air only ever has a first sign, the breath bar shows the rest.
                 if (stage != Stage.NONE && (danger != Danger.AIR || stage == Stage.FIRST_SIGN)) {
@@ -60,7 +60,7 @@ class ControlCoreWarningsTest {
         warnings.show(ANA, Danger.COLD, Stage.HARM);
         warnings.show(ANA, Danger.COLD, Stage.NONE);
 
-        String id = "multiversaltale:COLD";
+        String id = "multiversaltale:cold";
         assertThat(calls)
                 .containsExactly(
                         List.of(

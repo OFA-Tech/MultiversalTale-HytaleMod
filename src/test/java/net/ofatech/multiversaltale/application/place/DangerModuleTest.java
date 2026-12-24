@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -197,7 +198,7 @@ class DangerModuleTest {
     }
 
     private void allOn() {
-        for (Danger danger : Danger.values()) {
+        for (Danger danger : Danger.OURS) {
             settings.speed(danger, 1);
         }
     }
@@ -210,8 +211,8 @@ class DangerModuleTest {
 
     private void start(FakePlaceSettings found) {
         Map<Class<?>, Object> offered = new HashMap<>();
-        offered.put(
-                DangerWarnings.class, (DangerWarnings) (player, danger, stage) -> warnings.add(danger + " " + stage));
+        offered.put(DangerWarnings.class, (DangerWarnings)
+                (player, danger, stage) -> warnings.add(danger.path().toUpperCase(Locale.ROOT) + " " + stage));
         if (found != null) {
             offered.put(PlaceSettings.class, found);
         }

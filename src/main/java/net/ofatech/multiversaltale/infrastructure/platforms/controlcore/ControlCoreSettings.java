@@ -1,6 +1,6 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,8 +21,8 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     private static final String MOD = "multiversaltale";
 
-    private final Map<Danger, Setting<Boolean>> switches = new EnumMap<>(Danger.class);
-    private final Map<Danger, Setting<Double>> speeds = new EnumMap<>(Danger.class);
+    private final Map<Danger, Setting<Boolean>> switches = new HashMap<>();
+    private final Map<Danger, Setting<Double>> speeds = new HashMap<>();
 
     private final Setting<String> realism;
     private final Setting<Integer> callReach;
@@ -37,9 +37,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
         Text category = text("settings.places", "Places");
-        for (Danger danger : Danger.values()) {
-            String id = danger.name().toLowerCase(Locale.ROOT);
-            String key = id + "-danger";
+        for (Danger danger : Danger.OURS) {
+            String id = danger.path();
+            String key = danger.settingKey();
             String name = "Danger: " + name(danger);
             switches.put(
                     danger,
@@ -200,22 +200,20 @@ public final class ControlCoreSettings implements PlaceSettings {
     }
 
     private static String name(Danger danger) {
-        return switch (danger) {
-            case PRESSURE -> "no pressure";
-            case AIR -> "no air";
-            case COLD -> "cold";
-            case HEAT -> "heat";
-            case RADIATION -> "radiation";
+        return switch (danger.path()) {
+            case "pressure" -> "no pressure";
+            case "air" -> "no air";
+            default -> danger.path();
         };
     }
 
     private static String description(Danger danger) {
-        return switch (danger) {
-            case PRESSURE -> "Players pass out and die in places with almost no pressure.";
-            case AIR -> "Players choke in places without breathable air.";
-            case COLD -> "Players freeze in the shade of places with almost no pressure.";
-            case HEAT -> "Players burn in the direct sunlight of places with almost no pressure.";
-            case RADIATION -> "Players stop healing after a long time in radiation.";
+        return switch (danger.path()) {
+            case "pressure" -> "Players pass out and die in places with almost no pressure.";
+            case "air" -> "Players choke in places without breathable air.";
+            case "cold" -> "Players freeze in the shade of places with almost no pressure.";
+            case "heat" -> "Players burn in the direct sunlight of places with almost no pressure.";
+            default -> "Players stop healing after a long time in radiation.";
         };
     }
 }

@@ -36,9 +36,9 @@ class ShippedFilesTest {
         // Hytale's own drowning kills without air, and radiation only stops healing.
         assertThat(Lang.read("en-US"))
                 .containsKeys(
-                        "multiversaltale.death." + Danger.PRESSURE.name().toLowerCase(),
-                        "multiversaltale.death." + Danger.COLD.name().toLowerCase(),
-                        "multiversaltale.death." + Danger.HEAT.name().toLowerCase());
+                        Danger.PRESSURE.texts().death().orElseThrow(),
+                        Danger.COLD.texts().death().orElseThrow(),
+                        Danger.HEAT.texts().death().orElseThrow());
     }
 
     @Test

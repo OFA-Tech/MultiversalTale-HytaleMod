@@ -58,7 +58,7 @@ class PlaceExposureTest {
 
         Exposure here = exposure.of(body);
 
-        assertThat(Danger.values()).allMatch(danger -> here.strength(danger) == 0);
+        assertThat(Danger.OURS).allMatch(danger -> here.strength(danger) == 0);
     }
 
     private void assertHeated(boolean expected) {

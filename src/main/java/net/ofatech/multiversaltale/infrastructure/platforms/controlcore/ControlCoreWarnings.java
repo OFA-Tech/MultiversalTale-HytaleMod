@@ -1,6 +1,5 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
-import java.util.Locale;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.NotificationsApi;
 import net.ofatech.controlcore.domain.model.hud.ToastLevel;
@@ -28,11 +27,15 @@ public final class ControlCoreWarnings implements DangerWarnings {
     @Override
     public void show(PlayerId player, Danger danger, Stage stage) {
         var id = net.ofatech.controlcore.domain.model.PlayerId.of(player.value());
-        String warning = "multiversaltale:" + danger;
+        String warning = danger.id();
         if (stage == Stage.NONE) {
             notifications.clearWarning(id, warning);
         } else {
-            String key = ("multiversaltale.warnings." + danger + "." + stage).toLowerCase(Locale.ROOT);
+            String key = switch (stage) {
+                case SOON -> danger.texts().soon().orElse(danger.texts().firstSign());
+                case HARM -> danger.texts().harm();
+                default -> danger.texts().firstSign();
+            };
             ToastLevel level = stage == Stage.HARM ? ToastLevel.ERROR : ToastLevel.WARNING;
             notifications.warning(id, warning, translations.text(player, key), level, 0);
         }

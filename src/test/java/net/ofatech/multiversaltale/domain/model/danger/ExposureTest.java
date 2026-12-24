@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.domain.model.danger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Air;
@@ -10,7 +11,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ExposureTest {
 
@@ -76,8 +77,12 @@ class ExposureTest {
                 .isEqualTo(strength);
     }
 
+    static List<Danger> ourDangers() {
+        return Danger.OURS;
+    }
+
     @ParameterizedTest
-    @EnumSource(Danger.class)
+    @MethodSource("ourDangers")
     void unknownNeverHarms(Danger danger) {
         assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, true)
                         .strength(danger))
@@ -156,7 +161,7 @@ class ExposureTest {
         double health = 1;
         int seconds = 0;
         while (health > 1e-9) {
-            Meters.Step step = meters.after(factors, 1);
+            Meters.Step step = meters.after(Danger.OURS, factors, 1);
             meters = step.meters();
             assertThat(step.harm().keySet()).isSubsetOf(Danger.PRESSURE);
             health -= step.harm().getOrDefault(Danger.PRESSURE, 0.0);

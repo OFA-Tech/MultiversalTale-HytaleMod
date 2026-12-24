@@ -35,7 +35,6 @@ import com.hypixel.hytale.server.core.universe.world.accessor.SectionReader;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -232,8 +231,7 @@ public final class HytaleBodies implements Bodies {
             if (cause == null || health == null) {
                 return;
             }
-            var source = new Damage.EnvironmentSource(
-                    "multiversaltale.death." + danger.name().toLowerCase(Locale.ROOT));
+            var source = new Damage.EnvironmentSource(danger.texts().death().orElse(danger.title()));
             DamageSystems.executeDamage(entity, commands, new Damage(source, cause, (float) (health.getMax() * share)));
         }
 
