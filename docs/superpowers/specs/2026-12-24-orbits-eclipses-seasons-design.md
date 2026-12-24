@@ -1,8 +1,7 @@
 # Orbits, eclipses and seasons
 
 Date: 2026-12-24. Status: **approved by the lead with changes, which are in this text.**
-Open: two defaults, the month with our own moon pictures and how often eclipses come, see "The moon in the sky" and
-"How often eclipses come". It builds on
+The moon is like the real world by default **[owner, decision 28]**, see "How often eclipses come". It builds on
 [places and the Moon](2026-12-24-places-and-moon-design.md) and [open space](2026-12-24-open-space-design.md).
 
 Marks: **[owner]** is a rule already approved in `FRAMEWORK-PLAN.md`, not reopened here. **[call]** is a proposal that can be
@@ -80,7 +79,7 @@ the real Earth, solar eclipses are much rarer.
 | Setting | Month | Year | Season |
 |---|---|---|---|
 | Real | 29.53 days (23.6 real hours) | 365.25 days (292 real hours) **[owner]** | about 91.3 days (73 real hours) |
-| **Balanced (default)** | **5 days (4 real hours)** | **365.25 days (292 real hours) [owner]** | **about 91.3 days (73 real hours)** |
+| **Balanced (default)** | **29 days (23.2 real hours) [owner]**, or 9; 5 days (4 real hours) with Hytale's pictures | **365.25 days (292 real hours) [owner]** | **about 91.3 days (73 real hours)** |
 | Off | Hytale's own sky | none | none, no eclipses either |
 
 Real hours assume Hytale's day of 48 minutes and a clock that never stops.
@@ -89,12 +88,12 @@ Real hours assume Hytale's day of 48 minutes and a clock that never stops.
 never drift from the date. Day 1 of a new world is the first day of spring.
 
 **Admins can choose a shorter year** on Balanced, from 8 to 364 whole days. It is counted from day 1 of the world, not from the date.
-The page shows the longest wait for each eclipse that follows from it, worked out by the model. With "Rare", some lengths have a very long
-wait or never an eclipse of one kind. The page says that too. With "Often" the length of the year makes no difference.
+The page shows the longest wait for each eclipse that follows from it, worked out by the model. With "Like the real world", some lengths have
+a very long wait or never an eclipse of one kind. The page says that too. With "More eclipses" the length of the year makes no difference.
 
 **Why a month of 5 days with Hytale's pictures.** Hytale's moon has five pictures, one a night, starting with the full moon. All 85 of its normal weather
 files use them. With a month of 5 days, the model's full moon falls at midnight in the night Hytale draws it full. Half a month
-later it is noon. So on Balanced **every solar eclipse is at noon and every lunar one at midnight**, where they can be seen.
+later it is noon. 9 and 29 are whole odd numbers as well, so on Balanced **every solar eclipse is at noon and every lunar one at midnight**, where they can be seen.
 
 ### The moon in the sky
 
@@ -110,7 +109,7 @@ server cannot see whether the game shows them.
 | | Off | On |
 |---|---|---|
 | Pictures | Hytale's five | Eight of our own drawing, no copies |
-| Month on Balanced | 5 days | 29 or 9 days, an admin setting |
+| Month on Balanced | 5 days | 29 days, or 9 as the admin's other choice **[owner]** |
 | Month on Real | 29.53 days, the picture does not match | 29.53 days |
 | What the API calls the phase | The picture that is drawn | The picture that is drawn, which is the true phase |
 | Never seen | Waxing crescent, first quarter, waxing gibbous | |
@@ -122,12 +121,12 @@ How the swap works:
 - Only copies of what is sent are changed, and only for weathers with Hytale's normal five moons, 85 of 108. A weather with a moon of its
   own keeps it. Our eclipse weathers are swapped like the others.
 - A player who leaves the main world gets the original weathers back, so our moon does not go along.
-- If sending fails, it is logged once and the player keeps Hytale's pictures. Nobody is ever disconnected over it.
+- **If sending fails,** it is logged once and the swap is off for the whole server until the setting is switched on again or the server
+  restarts: everybody gets Hytale's pictures and the month of 5 days, so the API still says what is drawn. Nobody is ever disconnected
+  over it, and a player who has just left does not count as a failure.
 - The lit half follows one rule for the picture, the name and the Places page: growing is lit on the right, shrinking on the left, as seen from the
   north of the Earth.
 - If a server has changed Hytale's number of moon pictures, the swap stays off, and the log says that the pictures do not match.
-
-The default month with our own pictures is the **owner's choice**. It is kept in one place.
 
 **How many nights each phase lasts.** The name is the nearest of the eight phases, so each covers an eighth of the month:
 
@@ -142,44 +141,54 @@ still differs between them, so an addon that wants only the middle night can ask
 
 ### How often eclipses come
 
-An eclipse needs the Sun near the line where the Moon's orbit crosses the Earth's, which is twice a year. With a short month several
-new moons fit into that time. Left alone, that gives many eclipses in a row and then none for 5 real days. So Balanced has an admin setting,
-**"How often eclipses come"**.
+An eclipse needs the Sun near the line where the Moon's orbit crosses the Earth's, which is twice a year. The admin setting **"Moon and
+eclipses"** on Balanced chooses the month and the eclipses together **[owner]**:
 
-| Choice | What it does |
-|---|---|
-| **Often** | The crossing line turns fast, so every third month has one eclipse of each kind. A game rule |
-| **Rare** | The line stands still, and only the first eclipse of each run counts |
+| Choice | With our own pictures | With Hytale's five pictures |
+|---|---|---|
+| **Like the real world (default)** | 29 days, the line stands still | 5 days, only the first eclipse of each run |
+| **More eclipses** | 9 days, the line turns fast | 5 days, the line turns fast |
 
-Worked out over 400 years with their leap days, in real hours:
+Worked out over 400 years with their leap days, waits in real hours:
 
-| Month | Choice | Solar per year | Average wait | Longest | Lunar per year | Average wait | Longest |
+| Choice | Month | Solar per year | Average wait | Longest | Lunar per year | Average wait | Longest |
 |---|---|---|---|---|---|---|---|
-| 5 | Often | 24.3 | 12 h | 12.8 h | 24.3 | 12 h | 12.8 h |
-| 5 | Rare | 2 | 146 h | 149 h | 2 | 146 h | 148 h |
-| 9 | Often | 13.5 | 21.6 h | 21.6 h | 13.5 | 21.6 h | 21.6 h |
-| 9 | Rare | 2 | 146 h | 151 h | 2 | 146 h | 151 h |
-| 29 | Often | 4.2 | 69.6 h | 69.6 h | 4.2 | 69.6 h | 69.6 h |
-| 29 | Rare | 2 | 146 h | 162 h | 1.5 | 193 h | 302 h |
-| 29.53 | Real | 2.3 | 128 h | 165 h | 1.5 | 201 h | 449 h |
+| **Like the real world** | 29 | 2.3 | 126 h | 162 h | 1.5 | 193 h | 302 h |
+| More eclipses | 9 | 13.5 | 21.6 h | 21.6 h | 13.5 | 21.6 h | 21.6 h |
+| Like the real world, Hytale's pictures | 5 | 2 | 146 h | 149 h | 2 | 146 h | 148 h |
+| More eclipses, Hytale's pictures | 5 | 24.3 | 12 h | 12.8 h | 24.3 | 12 h | 12.8 h |
+| Setting Real | 29.53 | 2.3 | 128 h | 165 h | 1.5 | 201 h | 449 h |
 
 The longest eclipse, from start to end in real minutes: solar 2.0, 3.5 and 11.4 with 5, 9 and 29 days; lunar 1.3, 2.3 and 7.3.
 
-- **Rare with 29 days hides almost nothing:** one solar eclipse about every three years, and no lunar one. So with 29 days the page says "about
-  as often as in reality". With 5 and 9 days it says that it is a game rule.
-- **The default is the owner's choice.** Until he decides it is Often. It is kept in one place.
-- **Rare hides the others of a run everywhere:** no sky, no notice, no event, and not in `sky().next`. Entries of addons that start at an
-  eclipse follow what is shown.
-- A run belongs to one crossing. The first eclipse in it counts, whichever day the server was started on.
-- **Switching either setting during an eclipse** ends it if the new choice does not have it, with the reason "over".
+- **29 days hide nothing:** every eclipse that the angles give is shown. The page says "about as often as in reality".
+- **The fast line is a game rule,** and the page says so: every third month has one eclipse of each kind.
+- **5 days with "Like the real world" is a game rule too [call].** So many new moons fit into the time near the line that there would be many
+  eclipses in a row. Only the first of each run counts. The others are hidden everywhere: no sky, no notice, no event, and not in
+  `sky().next`. A run belongs to one crossing, whichever day the server was started on.
 - The year, the date and the seasons are the same in all of them. The setting Real is not touched.
 - With 5 days the month waits on the leap day, because Hytale's pictures start again every year. With our own pictures it does not wait.
+
+### Changing the month while the server runs
+
+This is the same for every change of the rules: the choice above, our own pictures on or off, the pictures failing, the length of the year,
+and Real, Balanced or Off.
+
+- **Everything is worked out again at once from the time:** the next eclipse of each kind, the next phase, the length of the Moon's day and the
+  Moon's clock. Nothing of the old month is kept or saved. All of it changes in one step, so nobody can read half of the old sky.
+- **An event that is running** goes on if the new rules have the same event at this moment. It takes the new end, and there is no second
+  "started". Otherwise it ends with the reason "over". One started by hand goes on as it was.
+- **An event that the new rules would already have begun does not begin.** Only events that start after the change do. So switching to and
+  fro in the middle of an eclipse never starts it twice.
+- **The notice** comes once for each eclipse. If the hour before it has already begun at the change, it still comes, unless it was given.
+- **`MoonPhaseChanged`** comes once, and only if the drawn phase is another one than before. Loading the settings at start is not a change.
+- **On the Moon** the Sun jumps to its new place once. The page tells the admin this before the change.
 
 ## The Moon's own day
 
 The Moon always shows the Earth the same side, so one Moon day is exactly one month. Two things follow:
 
-- **On Balanced a Moon day lasts as long as the month: 5 Hytale days instead of the approved 5.43,** or 29 or 9 with our own pictures. Otherwise the
+- **On Balanced a Moon day lasts as long as the month: 29 or 9 Hytale days with our own pictures, and 5 instead of the approved 5.43 without.** Otherwise the
   Moon's noon and the full moon would slowly drift apart. Real stays 29.53 days.
 - **The Moon's clock follows the model.** Our Moon base lies on the side that faces the Earth, so it has noon at full moon.
   A lunar eclipse then darkens the Moon exactly at its noon.
@@ -371,7 +380,7 @@ Both act on the world the admin is in.
 - **Stopping** also ends a natural event. Neither is saved: after a restart, a started event is over, and a stopped natural one that
   still has time left goes on.
 - **Settings:** sky events on or off, seasons on or off, crops follow the seasons on or off, notices on or off, and on Balanced
-  the length of the year, how often eclipses come, our own moon pictures and, with them, the month. Everything else about the
+  the length of the year, "Moon and eclipses", and our own moon pictures. Everything else about the
   length of the month follows the existing setting Real, Balanced or Off.
 - Starting or changing a season by command is left out: the season follows from the time, so an admin changes the time.
 - Texts and setting names are in English, Spanish and Brazilian Portuguese.
@@ -456,8 +465,11 @@ All of them stay in one adapter, except O2 and O3, which are asset files. The ro
 - **Shorter year:** 18 days; one with no solar eclipse; longest wait shown.
 - **Sky events:** every `when`; the same chance after a restart and with the time set back; two at once in every order of loading; a loser
   that begins later; by hand over natural; unknown weather, place or id; an admin's file that changes, adds and breaks.
-- **Often and Rare:** number per year and longest wait over 400 years with leap days; Rare hides the rest from now, next, notices, events and
-  addon entries; switching during an eclipse, both ways.
+- **Both choices, with our pictures and with Hytale's:** number per year and longest wait over 400 years with leap days; with 5 days the rest
+  of a run is hidden from now, next, notices, events and addon entries.
+- **Changing the month on a running world:** before, during and just after an eclipse; to and fro within one eclipse; within the hour of the
+  notice; an event started by hand; the drawn phase the same and another; next eclipse, next phase, the Moon's day and clock are new;
+  pictures that fail in the middle of an eclipse.
 - **Moon phases:** each picture; the drawn phase and the true angle; a phase never seen; a world without a moon; one event per change.
 - **Season sets:** shares that are not equal; a set that is missing; one taken out while it is in use.
 - **Against the calculation in this document:** the limits of 1.474, 0.946 and 0.428 degrees; the averages on Real.
@@ -485,14 +497,12 @@ Each step is its own commit with a strict build.
 
 ## Decided
 
-By the owner: the year has 365.25 days and four equal seasons, on Balanced and in the main world too.
+By the owner: the year has 365.25 days and four equal seasons, on Balanced and in the main world too. The moon is like the real world by
+default, with a month of 29 days; 9 days with more eclipses is the admin's other choice (decision 28).
 
 By the lead: a month of 5 days with Hytale's pictures, also for the Moon; day 1 is the first day of spring; HelixCore's calendar decides if the server wrote
 one; winter halves outdoor growth, on by default; eclipses change only the sky; one anywhere on Earth counts for the main world; bodies
 in open space do not move yet; open lists for sky events and seasons; start and stop in the API.
 
-Also by the lead: Often and Rare as an admin setting on Balanced, instead of eclipses in long runs.
-
-Also by the lead: our own moon pictures as a setting that starts off, and a month of 29 or 9 days with them.
-
-**Open, both for the owner:** the default month with our own pictures, and the default of "How often eclipses come".
+Also by the lead: our own moon pictures as a setting that starts off until the owner has seen them in the game. Until then, or if they fail,
+the month has 5 days with Hytale's pictures.

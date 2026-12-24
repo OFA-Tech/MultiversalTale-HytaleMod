@@ -173,12 +173,8 @@ class SkyModelTest {
         "FIVE, RARE, LUNAR, 2, 185",
         "NINE, OFTEN, SOLAR, 13.53, 27",
         "NINE, OFTEN, LUNAR, 13.53, 27",
-        "NINE, RARE, SOLAR, 2, 189",
-        "NINE, RARE, LUNAR, 2, 189",
-        "TWENTY_NINE, OFTEN, SOLAR, 4.2, 87",
-        "TWENTY_NINE, OFTEN, LUNAR, 4.2, 87",
-        "TWENTY_NINE, RARE, SOLAR, 2, 203",
-        "TWENTY_NINE, RARE, LUNAR, 1.51, 377",
+        "TWENTY_NINE, REAL, SOLAR, 2.33, 203",
+        "TWENTY_NINE, REAL, LUNAR, 1.51, 377",
         "REAL, REAL, SOLAR, 2.29, 206.7",
         "REAL, REAL, LUNAR, 1.46, 561.1"
     })
@@ -195,7 +191,7 @@ class SkyModelTest {
             value = Month.class,
             names = {"FIVE", "NINE", "TWENTY_NINE"})
     void onBalancedTheSunGoesDarkAtNoonAndTheMoonAtMidnight(Month month) {
-        for (EclipseRate rate : List.of(EclipseRate.OFTEN, EclipseRate.RARE)) {
+        for (EclipseRate rate : EclipseRate.values()) {
             assertThat(eclipses(model(month, rate), EclipseKind.SOLAR, 40_000))
                     .isNotEmpty()
                     .allSatisfy(eclipse -> assertThat(eclipse.middle() % 1).isCloseTo(0.5, within(1e-6)));
