@@ -3,8 +3,10 @@ package net.ofatech.multiversaltale.domain.model.sky;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Where the Sun, the Earth and the Moon are. All of it follows from the time alone, given in days since the first midnight of the
@@ -25,6 +27,7 @@ public final class SkyModel {
 
     private final SkyRules rules;
     private final Optional<EclipseLimits> limits;
+    private final Map<EclipseKind, OptionalDouble> waits = new ConcurrentHashMap<>();
 
     /** @param limits without them there are no eclipses */
     public SkyModel(SkyRules rules, Optional<EclipseLimits> limits) {
@@ -106,6 +109,10 @@ public final class SkyModel {
 
     /** The most days between two of them in 400 years; empty if there are never two. */
     public OptionalDouble longestWait(EclipseKind kind) {
+        return waits.computeIfAbsent(kind, this::workOutLongestWait);
+    }
+
+    private OptionalDouble workOutLongestWait(EclipseKind kind) {
         double longest = 0;
         double last = Double.NaN;
         for (long meeting = 0; time(kind, meeting) < FOUR_HUNDRED_YEARS; meeting++) {

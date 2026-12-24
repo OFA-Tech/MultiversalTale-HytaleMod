@@ -14,6 +14,8 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
@@ -24,6 +26,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -44,9 +47,10 @@ class SkyModuleTest {
     private static final SeasonSet WET_AND_DRY = new SeasonSet(
             "test:wet_and_dry", List.of(new Season("wet", "Wet", 1, 1.2), new Season("dry", "Dry", 2, 0.8)));
 
+    private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeSkyFiles files = new FakeSkyFiles();
     private final Tables tables = new Tables();
-    private final SkyEntries entries = new SkyEntries(files, new RecordingLog());
+    private final SkyEntries entries = new SkyEntries(files, new RecordingLog(), new FakeClock());
     private final SkyModule module = new SkyModule(entries);
     private final SkyApi sky = new SkyService(entries);
 
@@ -181,20 +185,58 @@ class SkyModuleTest {
         assertThat(entries.seasons().all()).isEmpty();
     }
 
+    @Test
+    void whenTheServerHasStartedTheFilesAreJudged() {
+        RecordingLog log = new RecordingLog();
+        SkyEntries own = new SkyEntries(files, log, new FakeClock());
+        SkyModule ours = new SkyModule(own);
+        files.events = List.of(new EntryChange<>("c.json", "test:gone", before -> null));
+        ModuleContext context = context(Optional.of(tables));
+        ours.setup(context);
+        ours.start(context);
+        assertThat(log.lines).isEmpty();
+
+        events.publish(new ServerStarted());
+
+        assertThat(log.lines).singleElement().asString().contains("c.json");
+    }
+
+    @Test
+    void anAdminCanSwitchOffEveryEventAndEverySetAndNoneOfOursComesBack() {
+        start();
+        files.events = entries.events().all().stream()
+                .map(event -> new EntryChange<SkyEvent>(event.id() + ".json", event.id(), before -> null))
+                .toList();
+        files.seasons = entries.seasons().all().stream()
+                .map(set -> new EntryChange<SeasonSet>(set.id() + ".json", set.id(), before -> null))
+                .toList();
+
+        assertThat(entries.reload()).isEmpty();
+
+        assertThat(entries.events().all()).isEmpty();
+        assertThat(entries.seasons().all()).isEmpty();
+        assertThat(sky.season("default")).isEmpty();
+        assertThat(sky.next("default", "multiversaltale:solar_eclipse")).isEmpty();
+    }
+
     private void start() {
         start(Optional.of(tables));
     }
 
     private void start(Optional<SkyTables> found) {
+        ModuleContext context = context(found);
+        module.setup(context);
+        module.start(context);
+    }
+
+    private ModuleContext context(Optional<SkyTables> found) {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
                 return found.filter(capability::isInstance).map(capability::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, null, null, new RecordingLog());
-        module.setup(context);
-        module.start(context);
+        return new ModuleContext(capabilities, null, events, null, new RecordingLog());
     }
 
     private static SkyEvent eclipse(String name, SkyMoment when, String place, String weather) {

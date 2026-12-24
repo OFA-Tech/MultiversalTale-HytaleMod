@@ -257,7 +257,7 @@ entry in a list that addons and admins can add to.
 - **Addons** add entries through our API. They land in ControlCore's `AddonTable`, so two mods with the same id have one winner whatever the
   loading order, and admins see the clash on the Health tab.
 - **Admins** put files in the folder `sky_events`. A file with a known id changes only the fields it names; a file with a new id is a new
-  event. An admin's file always wins over a mod. A broken file is reported and ignored, and the others stay.
+  event. An admin's file always wins over a mod. A broken file is reported and ignored, and the others stay. A change for an id that does not exist is judged once the server has finished starting, because a mod may add it late. The list is read again at most every 10 seconds, so a choice in ControlCore's clash panel shows a little late.
 - **Every entry can be switched off** by admins, ours and other mods': `{ "id": "...", "enabled": false }`, in `sky_events` and in `seasons`.
   With no season set left there are no seasons, and crops grow as in plain Hytale. `"weather": null` or `""` takes the weather away.
 - **Problems are named** by `/places reload`, and a file ending in `.JSON` or `.json.txt` is one of them.

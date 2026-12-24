@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -82,6 +83,7 @@ class PlacesModuleTest {
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private DomainEventBus events;
+    private double eyes;
     private SpaceCommand spaceCommand;
     private PlaceCatalog catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
     private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
@@ -102,7 +104,11 @@ class PlacesModuleTest {
     }
 
     @Test
-    void onceStartedFilesWithoutAPlaceAreReported() {
+    void onceTheServerHasStartedFilesWithoutAPlaceAreReported() {
+        assertThat(allModsReported).isFalse();
+
+        events.publish(new ServerStarted());
+
         assertThat(allModsReported).isTrue();
     }
 
@@ -155,7 +161,7 @@ class PlacesModuleTest {
                 survivors,
                 calls,
                 drifting,
-                new SkyEntries(skyFiles, log),
+                new SkyEntries(skyFiles, log, clock),
                 turns::add,
                 hands,
                 (who, node) -> rights.contains(node),
@@ -488,6 +494,20 @@ class PlacesModuleTest {
 
         assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ASKED);
         assertThat(messenger.textsTo(player).getFirst()).contains("step away and come back", "/places go Moon");
+    }
+
+    @Test
+    void theHeightOfTheBodyIsNotPartOfTheWayWalked() {
+        eyes = 1.6;
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, MOON);
+        Spot here = ana.head;
+        ana.head = new Spot(here.world(), here.x() + 2.6, here.y(), here.z());
+        seconds(1);
+        ana.head = here;
+        seconds(2);
+
+        assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ASKED);
     }
 
     private void stepAwayAndBack() {
@@ -1070,7 +1090,7 @@ class PlacesModuleTest {
 
         @Override
         public Optional<Spot> feet(PlayerId who) {
-            return Optional.of(ana.head);
+            return Optional.of(new Spot(ana.head.world(), ana.head.x(), ana.head.y() - eyes, ana.head.z()));
         }
 
         @Override

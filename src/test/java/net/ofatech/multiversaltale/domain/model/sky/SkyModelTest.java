@@ -74,6 +74,11 @@ class SkyModelTest {
     }
 
     @Test
+    void theLongestWaitIsWorkedOutOnce() {
+        assertThat(five.longestWait(EclipseKind.SOLAR)).isSameAs(five.longestWait(EclipseKind.SOLAR));
+    }
+
+    @Test
     void timeIsCountedFromTheFirstMidnight() {
         assertThat(SkyModel.days(LocalDateTime.of(1, 1, 1, 0, 0))).isZero();
         assertThat(SkyModel.days(LocalDateTime.of(1, 1, 2, 12, 0))).isEqualTo(1.5);

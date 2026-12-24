@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -20,11 +21,13 @@ class SkyListTest {
 
     private final RecordingLog log = new RecordingLog();
     private final FakeTable table = new FakeTable();
-    private final SkyList<Entry> list = new SkyList<>(Entry::id, log);
+    private final FakeClock clock = new FakeClock();
+    private final SkyList<Entry> list = new SkyList<>(Entry::id, log, clock);
 
     @Test
     void aChangeThatSwitchesAnEntryOffTakesItOut() {
         list.start(table);
+        list.serverStarted();
         list.add("moons", 0, new Entry("moons:blood", "red"));
 
         list.change(List.of(off("moon.json", "moons:blood")));
@@ -36,6 +39,7 @@ class SkyListTest {
     @Test
     void switchingOffWhatIsNotThereIsReported() {
         list.start(table);
+        list.serverStarted();
         list.change(List.of(off("moon.json", "moons:blod")));
 
         assertThat(list.judge()).extracting(PlaceCatalog.Problem::file).containsExactly("moon.json");
@@ -54,6 +58,7 @@ class SkyListTest {
     @Test
     void theFilesAreJudgedAgainWhenTheEntriesChangeAndReportedOnce() {
         list.start(table);
+        list.serverStarted();
         list.change(List.of(broken("moon.json", "moons:blood")));
         assertThat(list.judge()).hasSize(1);
         assertThat(list.judge()).hasSize(1);
@@ -167,6 +172,7 @@ class SkyListTest {
     @Test
     void aFileThatDoesNotFitIsReportedOnceAndTheEntryOfTheModStays() {
         list.start(table);
+        list.serverStarted();
         list.add("moons", 0, new Entry("moons:blood", "red"));
         list.change(List.of(broken("moon.json", "moons:blood"), set("b.json", "test:other", "new")));
 
@@ -180,6 +186,7 @@ class SkyListTest {
     @Test
     void readingTheFilesAgainForgetsTheOldChangesAndReportsAnew() {
         list.start(table);
+        list.serverStarted();
         list.change(List.of(broken("moon.json", "moons:blood"), set("b.json", "test:other", "new")));
         list.judge();
 
@@ -217,6 +224,58 @@ class SkyListTest {
     @Test
     void anEntryNeedsAMod() {
         assertThatIllegalArgumentException().isThrownBy(() -> list.add(" ", 0, new Entry("moons:blood", "red")));
+    }
+
+    @Test
+    void aChangeMadeInTheTableByOthersShowsWithinTenSeconds() {
+        list.start(table);
+        list.add("moons", 0, new Entry("moons:blood", "red"));
+        list.all();
+
+        table.put("panel", 1, new Entry("moons:blood", "blue"));
+        clock.now = clock.now.plusSeconds(9);
+        assertThat(list.all()).containsExactly(new Entry("moons:blood", "red"));
+
+        clock.now = clock.now.plusSeconds(1);
+        assertThat(list.all()).containsExactly(new Entry("moons:blood", "blue"));
+    }
+
+    @Test
+    void ourOwnChangesShowAtOnce() {
+        list.start(table);
+        Subscription added = list.add("moons", 0, new Entry("moons:blood", "red"));
+        assertThat(list.all()).hasSize(1);
+        list.change(List.of(set("b.json", "test:other", "new")));
+        assertThat(list.all()).hasSize(2);
+        added.close();
+        assertThat(list.all()).hasSize(1);
+        list.add("moons", 0, new Entry("moons:blue", "blue"));
+        assertThat(list.all()).hasSize(2);
+        list.stop();
+        assertThat(list.all()).isEmpty();
+    }
+
+    @Test
+    void nothingIsJudgedWhileModsAreStillStarting() {
+        list.start(table);
+        list.change(List.of(off("moon.json", "moons:blood")));
+        list.add("other", 0, new Entry("other:one", ""));
+        assertThat(list.judge()).isEmpty();
+
+        list.add("moons", 0, new Entry("moons:blood", "red"));
+        list.serverStarted();
+
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void whatIsStillWrongWhenTheServerHasStartedIsLoggedThen() {
+        list.start(table);
+        list.change(List.of(off("moon.json", "moons:blood")));
+
+        list.serverStarted();
+
+        assertThat(log.lines).singleElement().asString().contains("moon.json");
     }
 
     private static EntryChange<Entry> set(String file, String id, String value) {

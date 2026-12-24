@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.Set;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -30,6 +32,7 @@ public final class SkyModule implements FeatureModule {
             List.of(season("spring", 1.5), season("summer", 1), season("autumn", 1), season("winter", 0.5)));
 
     private final SkyEntries entries;
+    private Subscription booted = () -> {};
 
     public SkyModule(SkyEntries entries) {
         this.entries = entries;
@@ -39,6 +42,7 @@ public final class SkyModule implements FeatureModule {
     public void setup(ModuleContext context) {
         EVENTS.forEach(event -> entries.events().add(MOD, 0, event));
         entries.seasons().add(MOD, 0, SEASONS);
+        booted = context.events().subscribe(ServerStarted.class, event -> entries.serverStarted());
     }
 
     @Override
@@ -48,6 +52,7 @@ public final class SkyModule implements FeatureModule {
 
     @Override
     public void shutdown() {
+        booted.close();
         entries.stop();
     }
 

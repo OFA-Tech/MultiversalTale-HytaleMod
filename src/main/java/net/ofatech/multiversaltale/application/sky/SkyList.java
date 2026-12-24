@@ -1,5 +1,7 @@
 package net.ofatech.multiversaltale.application.sky;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +15,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The entries of all mods, changed by the admins' files. Safe to use from any thread. */
@@ -25,9 +28,27 @@ public final class SkyList<T> {
     private List<EntryChange<T>> changes = List.of();
     private EntryTable<T> table;
 
+    private static final Duration KEPT = Duration.ofSeconds(10);
+
+    private final Optional<Clock> clock;
+    private boolean serverStarted;
+    private List<T> kept;
+    private Instant keptAt;
+
+    /** Every read builds the list anew. */
     public SkyList(Function<T, String> id, Log log) {
+        this(id, log, Optional.empty());
+    }
+
+    /** A read is kept for 10 seconds; our own changes show at once. */
+    SkyList(Function<T, String> id, Log log, Clock clock) {
+        this(id, log, Optional.of(clock));
+    }
+
+    private SkyList(Function<T, String> id, Log log, Optional<Clock> clock) {
         this.id = id;
         this.log = log;
+        this.clock = clock;
     }
 
     /** Entries added before {@link #start} are kept until then. */
@@ -37,6 +58,7 @@ public final class SkyList<T> {
         }
         Added one = new Added(modId, priority, entry);
         added.add(one);
+        kept = null;
         if (table != null) {
             one.enter(table);
             judge();
@@ -46,6 +68,7 @@ public final class SkyList<T> {
 
     public synchronized void start(EntryTable<T> shared) {
         table = shared;
+        kept = null;
         added.forEach(one -> one.enter(shared));
     }
 
@@ -53,20 +76,28 @@ public final class SkyList<T> {
         added.forEach(Added::leave);
         added.clear();
         table = null;
+        kept = null;
+    }
+
+    /** From now on every mod has added its entries. */
+    synchronized void serverStarted() {
+        serverStarted = true;
+        judge();
     }
 
     /** Replaces the changes of all files. */
     synchronized void change(List<EntryChange<T>> files) {
         changes = List.copyOf(files);
         reported.clear();
+        kept = null;
     }
 
     /**
      * What is wrong with the changes, with the entries as they are now. Each problem is logged when it first shows. A change can
-     * only be judged once all mods have added their entries, so reading the list reports nothing.
+     * only be judged once all mods have added their entries, so there is nothing to say before {@link #serverStarted}.
      */
     synchronized List<PlaceCatalog.Problem> judge() {
-        if (table == null) {
+        if (table == null || !serverStarted) {
             return List.of();
         }
         List<PlaceCatalog.Problem> wrong = new ArrayList<>();
@@ -81,7 +112,19 @@ public final class SkyList<T> {
 
     /** Sorted by id. */
     public synchronized List<T> all() {
-        return table == null ? List.of() : changed((file, reason) -> {});
+        if (table == null) {
+            return List.of();
+        }
+        if (clock.isEmpty()) {
+            return changed((file, reason) -> {});
+        }
+        Instant now = clock.get().now();
+        // Others can change the shared table without telling us, so what was read does not stay for long.
+        if (kept == null || !now.isBefore(keptAt.plus(KEPT))) {
+            kept = changed((file, reason) -> {});
+            keptAt = now;
+        }
+        return kept;
     }
 
     private List<T> changed(BiConsumer<String, String> wrong) {
@@ -109,6 +152,7 @@ public final class SkyList<T> {
     private synchronized void remove(Added one) {
         if (added.remove(one)) {
             one.leave();
+            kept = null;
             judge();
         }
     }

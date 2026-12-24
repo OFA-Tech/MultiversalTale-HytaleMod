@@ -7,6 +7,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The sky events and season sets of this server. */
@@ -16,10 +17,10 @@ public final class SkyEntries {
     private final SkyList<SkyEvent> events;
     private final SkyList<SeasonSet> seasons;
 
-    public SkyEntries(SkyFiles files, Log log) {
+    public SkyEntries(SkyFiles files, Log log, Clock clock) {
         this.files = files;
-        events = new SkyList<>(SkyEvent::id, log);
-        seasons = new SkyList<>(SeasonSet::id, log);
+        events = new SkyList<>(SkyEvent::id, log, clock);
+        seasons = new SkyList<>(SeasonSet::id, log, clock);
     }
 
     SkyList<SkyEvent> events() {
@@ -31,11 +32,14 @@ public final class SkyEntries {
     }
 
     void start(SkyTables tables) {
-        reload();
+        read();
         events.start(tables.events());
         seasons.start(tables.seasons());
-        events.judge();
-        seasons.judge();
+    }
+
+    void serverStarted() {
+        events.serverStarted();
+        seasons.serverStarted();
     }
 
     void stop() {
@@ -43,10 +47,16 @@ public final class SkyEntries {
         seasons.stop();
     }
 
-    /** Reads the admins' files again and says what is wrong with them. */
-    public List<PlaceCatalog.Problem> reload() {
+    private void read() {
         events.change(files.events());
         seasons.change(files.seasons());
+    }
+
+    /** Reads the admins' files again and says what is wrong with them. */
+    public List<PlaceCatalog.Problem> reload() {
+        read();
+        // An admin asks, so the server runs, also if this mod was loaded after its start.
+        serverStarted();
         return Stream.of(files.problems(), events.judge(), seasons.judge())
                 .flatMap(List::stream)
                 .toList();

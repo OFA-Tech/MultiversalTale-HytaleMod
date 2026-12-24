@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -96,6 +97,7 @@ public final class PlacesModule implements FeatureModule {
 
     private volatile PlaceSettings settings;
     private Subscription leaving = () -> {};
+    private Subscription booted = () -> {};
 
     public PlacesModule(
             Places places,
@@ -137,6 +139,7 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void setup(ModuleContext context) {
         bodies.everySecond(this::turn);
+        booted = context.events().subscribe(ServerStarted.class, event -> places.allModsStarted());
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             open.remove(player);
@@ -149,12 +152,12 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
-        places.allModsStarted();
     }
 
     @Override
     public void shutdown() {
         leaving.close();
+        booted.close();
         open.clear();
         settings = null;
     }
@@ -471,7 +474,9 @@ public final class PlacesModule implements FeatureModule {
         suits.put(body.player(), body.suit().orElse(Suit.NONE));
         asked.computeIfPresent(
                 body.player(),
-                (player, question) -> isAway(question.from(), body.head())
+                (player, question) -> movers.feet(player)
+                                .filter(feet -> isAway(question.from(), feet))
+                                .isPresent()
                         ? new Question(question.place(), question.at(), question.last(), question.from(), true)
                         : question);
         Screen screen = open.get(body.player());
