@@ -160,6 +160,21 @@ class AddonDangerTest {
         registry.register("other", 1, danger("a.b:c"));
     }
 
+    static EntryTable<Danger> table(Map<String, Danger> shared) {
+        return new EntryTable<>() {
+            @Override
+            public Subscription put(String modId, int priority, Danger entry) {
+                shared.put(entry.id(), entry);
+                return () -> shared.remove(entry.id(), entry);
+            }
+
+            @Override
+            public Collection<Danger> all() {
+                return List.copyOf(shared.values());
+            }
+        };
+    }
+
     private static Danger danger(String id) {
         return new Danger(
                 id,
@@ -181,18 +196,7 @@ class AddonDangerTest {
     }
 
     private void start() {
-        EntryTable<Danger> table = new EntryTable<>() {
-            @Override
-            public Subscription put(String modId, int priority, Danger entry) {
-                shared.put(entry.id(), entry);
-                return () -> shared.remove(entry.id(), entry);
-            }
-
-            @Override
-            public Collection<Danger> all() {
-                return List.copyOf(shared.values());
-            }
-        };
+        EntryTable<Danger> table = table(shared);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(DangerTables.class, (DangerTables) () -> table);

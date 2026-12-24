@@ -101,6 +101,27 @@ class DangerTest {
         assertThat(meters.of(Danger.COLD)).isZero();
     }
 
+    @Test
+    void anAddonThatNamesOurAirAsOppositeStillFills() {
+        Danger smoke = new Danger(
+                "mymod:smoke",
+                "Smoke",
+                10,
+                0,
+                0,
+                Optional.empty(),
+                Optional.of(Danger.AIR.id()),
+                false,
+                false,
+                new Danger.Texts("a", Optional.empty(), "b", Optional.empty()));
+
+        Meters meters = Meters.EMPTY
+                .after(java.util.List.of(Danger.AIR, smoke), Map.of(Danger.AIR, 1.0, smoke, 1.0), 5)
+                .meters();
+
+        assertThat(meters.of(smoke)).isEqualTo(0.5);
+    }
+
     private static Danger danger(String id, double seconds, double sign, double harm, Optional<String> death) {
         return new Danger(
                 id,

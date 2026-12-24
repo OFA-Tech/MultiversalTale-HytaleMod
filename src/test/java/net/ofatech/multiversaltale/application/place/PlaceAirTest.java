@@ -26,8 +26,11 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
+import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
@@ -147,6 +150,45 @@ class PlaceAirTest {
     }
 
     @Test
+    void aFullRoomKeepsOutAnAddonsDangerOnlyIfRoomsStopIt() {
+        Dangers registry = new Dangers(new RecordingLog());
+        Danger smoke = addon("mymod:smoke", true);
+        Danger noise = addon("mymod:noise", false);
+        registry.register("mymod", 0, smoke);
+        registry.register("mymod", 0, noise);
+        List<Consumer<LivingBody>> turns = new ArrayList<>();
+        DangerModule module = new DangerModule(exposure, turns::add, registry);
+        DangerSources everywhere = (danger, player, spot) -> List.of(1.0);
+        EntryTable<Danger> table = AddonDangerTest.table(new HashMap<>());
+        Map<Class<?>, Object> offered = Map.of(
+                PlaceSettings.class, settings,
+                DangerSources.class, everywhere,
+                DangerTables.class, (DangerTables) () -> table);
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, events, null, new RecordingLog());
+        module.setup(context);
+        module.start(context);
+        for (Danger danger : Danger.OURS) {
+            settings.speed(danger, 0);
+        }
+        settings.speed(smoke, 1);
+        settings.speed(noise, 1);
+        body.head = INSIDE;
+        fullRoom();
+
+        for (int second = 0; second < 11; second++) {
+            turns.getFirst().accept(body);
+        }
+
+        assertThat(body.harm).containsOnlyKeys(noise);
+    }
+
+    @Test
     void withOnlyThePressureDangerOnASuitIsNeededOutsideAndNotInAFullRoom() {
         settings.speed(Danger.AIR, 0);
         body.head = INSIDE;
@@ -236,6 +278,20 @@ class PlaceAirTest {
         assertThat(warnings).isNotEmpty().allMatch(warning -> warning.startsWith("off "));
         seconds(10);
         assertThat(warnings).last().isEqualTo("hide");
+    }
+
+    private static Danger addon(String id, boolean stoppedByRooms) {
+        return new Danger(
+                id,
+                "Addon",
+                10,
+                0,
+                0.1,
+                Optional.empty(),
+                Optional.empty(),
+                false,
+                stoppedByRooms,
+                new Danger.Texts("a", Optional.empty(), "b", Optional.of("c")));
     }
 
     private Map<Danger, Double> strengths() {
