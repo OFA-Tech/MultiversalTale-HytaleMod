@@ -473,6 +473,16 @@ class PlacesModuleTest {
         assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.failed"));
     }
 
+    @Test
+    void aBlockIsNotAnsweredBeforeThereWasTimeToRead() {
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, MOON);
+        ana.head = new Spot("default", 1, 64, 6);
+
+        assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ASKED);
+        assertThat(messenger.textsTo(player).getFirst()).contains("step away and come back", "/places go Moon");
+    }
+
     private void stepAwayAndBack() {
         Spot here = ana.head;
         ana.head = new Spot(here.world(), here.x() + 10, here.y(), here.z());
