@@ -105,6 +105,9 @@ class PlacesModuleTest {
                 givingUp,
                 hands,
                 (who, node) -> rights.contains(node),
+                turns::add,
+                messenger,
+                (who, key) -> ENGLISH.getOrDefault(key, key),
                 clock,
                 scheduler,
                 log);
@@ -256,7 +259,24 @@ class PlacesModuleTest {
         assertThat(places("go moon")).contains("no air");
         assertThat(ana.head).isEqualTo(HOME);
 
+        clock.now = clock.now.plusSeconds(1);
         places("go moon");
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+    }
+
+    @Test
+    void aDoubleClickIsNotAnAnswerAndKeepsTheQuestionOpen() {
+        settings.speed(Danger.AIR, 1);
+        PlacesScreen page = page();
+
+        page.act("go");
+        clock.now = clock.now.plusMillis(999);
+        page.act("go");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(page.view().note()).contains("no air");
+
+        clock.now = clock.now.plusMillis(1);
+        page.act("go");
         assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
     }
 
@@ -401,6 +421,59 @@ class PlacesModuleTest {
         page.hold(true);
         clock.now = clock.now.plusSeconds(2);
         page.release();
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void aHoldWhoseEndNeverCameIsForgotten() {
+        strand();
+        PlacesScreen page = page();
+        List<PlacesView> drawn = new ArrayList<>();
+        page.onChange(drawn::add);
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(5);
+        seconds(1);
+        assertThat(drawn).isEmpty();
+
+        clock.now = clock.now.plusSeconds(1);
+        seconds(1);
+        assertThat(drawn)
+                .singleElement()
+                .extracting(PlacesView::note)
+                .isEqualTo(ENGLISH.get("multiversaltale.places.hold.too_long"));
+
+        page.release();
+        page.hold(true);
+        page.release();
+        seconds(1);
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void aShortTouchAfterALostHoldIsShortEvenBeforeTheNextRedraw() {
+        strand();
+        PlacesScreen page = page();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(7);
+
+        page.hold(true);
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void anyOtherClickEndsTheHold() {
+        strand();
+        PlacesScreen page = page();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(4);
+
+        page.act("auto");
         page.release();
         seconds(1);
 

@@ -103,6 +103,7 @@ Hytale 0.8.3.
 | T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
 | T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |
 | T10 | Go to the Moon and end the server's process at once, start, join, go back | You stand where you left the ordinary world |
+| T11 | Stand on the Moon, move its sheet out of the places folder, and type `/places reload`. Repeat while floating, stranded, in open space | Within 1 s you are sent to where you left the ordinary world, and told that the place was closed |
 
 | Guess | Check | If it is wrong |
 |---|---|---|
@@ -133,10 +134,14 @@ the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's sou
 | P9 | While floating, use both call buttons, and switch the automatic call off and on | As `/space call group`, `near` and `auto` |
 | P10 | Type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
 | P11 | Die, and type `/places` before respawning | The page does not open, and the respawn screen stays |
+| P12 | With a danger switched on and no suit, double-click Go | You stay, and the question stays. A click after 1 s travels |
+| P13 | While stranded, drag the slider to its end, move the mouse off the slider and let go there. Wait 6 s, then touch the slider briefly | If the game told us of the release, the slider goes back at once. If not, it goes back after 6 s with a message. The brief touch never gives up |
+| P14 | While stranded, drag the slider to its end and hold it for 10 s | After 6 s it goes back with a message, and you do not die |
 
 | Guess | Check | If it is wrong |
 |---|---|---|
 | A slider reports its value while it is dragged, and when the mouse lets go. Hytale's own entity page listens for both | P8 | Two buttons, "Give up" and then "Yes, give up" after 3 s |
+| A release outside the slider may not be reported, so a hold ends by itself after 6 s | P13, P14 | Change `HOLD_LIMIT` in `PlacesModule` |
 | Extra words after a command reach us as they were typed. Hytale's `/ban` reads its reason that way | P10 | Make each word a subcommand |
 | Emptying the lists and filling them again keeps the page usable | P1, P3 | Draw the whole page again with `rebuild` |
 

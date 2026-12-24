@@ -50,7 +50,15 @@ public final class PlacesModule implements FeatureModule {
 
     private static final String RELOAD = "ofatech.multiversaltale.reload";
     private static final Duration ANSWER_TIME = Duration.ofSeconds(30);
+
+    /** A second click that comes sooner is a double-click, not an answer. */
+    private static final Duration READING_TIME = Duration.ofSeconds(1);
+
     private static final Duration HOLD = Duration.ofSeconds(3);
+
+    /** After this the control was let go outside the page, which the game may not tell us. */
+    private static final Duration HOLD_LIMIT = Duration.ofSeconds(6);
+
     private static final double ZERO_CELSIUS = 273.15;
 
     private final Places places;
@@ -234,11 +242,11 @@ public final class PlacesModule implements FeatureModule {
     /** True if the player was just asked about this place. Otherwise they are asked now. */
     private boolean answered(PlayerId player, PlaceSheet place) {
         Instant now = clock.now();
-        Question before = asked.remove(player);
+        Question before = asked.get(player);
         if (before != null
                 && before.place().equals(place.id())
                 && now.isBefore(before.at().plus(ANSWER_TIME))) {
-            return true;
+            return !now.isBefore(before.at().plus(READING_TIME)) && asked.remove(player, before);
         }
         asked.put(player, new Question(place.id(), now));
         return false;
@@ -383,6 +391,7 @@ public final class PlacesModule implements FeatureModule {
 
         @Override
         public void act(String action) {
+            heldSince = null;
             switch (action) {
                 case "go" -> chosenPlace().ifPresent(place -> travel(() -> go(player, place, this::ended)));
                 case "back" -> travel(() -> back(player, this::ended));
@@ -402,14 +411,14 @@ public final class PlacesModule implements FeatureModule {
         public void hold(boolean on) {
             if (!on) {
                 heldSince = null;
-            } else if (heldSince == null) {
+            } else if (heldSince == null || heldTooLong()) {
                 heldSince = clock.now();
             }
         }
 
         @Override
         public void release() {
-            Instant since = heldSince;
+            Instant since = heldTooLong() ? null : heldSince;
             heldSince = null;
             if (since == null) {
                 return;
@@ -444,6 +453,10 @@ public final class PlacesModule implements FeatureModule {
 
         private void refresh() {
             // Redrawing would take the control out of the player's hand.
+            if (heldTooLong()) {
+                heldSince = null;
+                note = text(player, "places.hold.too_long");
+            }
             if (heldSince != null) {
                 return;
             }
@@ -452,6 +465,11 @@ public final class PlacesModule implements FeatureModule {
             if (!now.equals(before)) {
                 listener.accept(now);
             }
+        }
+
+        private boolean heldTooLong() {
+            Instant since = heldSince;
+            return since != null && !clock.now().isBefore(since.plus(HOLD_LIMIT));
         }
 
         /** The trip may end on another thread before this returns, so waiting is noted first. */

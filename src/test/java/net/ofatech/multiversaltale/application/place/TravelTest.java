@@ -29,6 +29,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -58,15 +59,17 @@ class TravelTest {
     private boolean fighting;
     private Floating.Turn tick;
     private Travel travel;
+    private final FakeMessenger messenger = new FakeMessenger();
+    private List<PlaceSheet> sheets = List.of(place("test:moon", false), place("test:space", true));
+    private Places places;
 
     @BeforeEach
     void start() {
-        Places places = new Places(
-                () -> new PlaceCatalog(List.of(place("test:moon", false), place("test:space", true)), List.of()));
+        places = new Places(() -> new PlaceCatalog(sheets, List.of()));
         DangerModule dangers = new DangerModule(new PlaceExposure(places, new PlaceAir(places)), turns::add);
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
-        ReturnPoints points = new ReturnPoints(places, turns::add, world -> false);
+        ReturnPoints points = new ReturnPoints(places, turns::add, world -> world.startsWith("test_"));
         PlaceWorlds worlds = new PlaceWorlds(
                 place -> {
                     openings++;
@@ -74,7 +77,18 @@ class TravelTest {
                 },
                 new RecordingLog());
         travel = new Travel(
-                places, worlds, points, givingUp, hands, (who, node) -> allowed, clock, scheduler, new RecordingLog());
+                places,
+                worlds,
+                points,
+                givingUp,
+                hands,
+                (who, node) -> allowed,
+                turns::add,
+                messenger,
+                (who, key) -> key,
+                clock,
+                scheduler,
+                new RecordingLog());
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
@@ -327,6 +341,82 @@ class TravelTest {
     }
 
     @Test
+    void aReloadWithoutThePlaceSendsItsPlayersBackAtOnce() {
+        go("test:moon");
+        second();
+        fighting = true;
+        allowed = false;
+
+        close("test:moon");
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(messenger.textsTo(player)).containsExactly("multiversaltale.travel.closed");
+        second();
+        assertThat(store.saved).isEmpty();
+        assertThat(hands.moves).isEqualTo(2);
+    }
+
+    @Test
+    void aClosedPlaceSendsStrandedPlayersBackToo() {
+        go("test:space");
+        nextMinute();
+        tick.take(new FakeFloatingBody(player), 1 / 30.0);
+        for (int i = 0; i < 10; i++) {
+            second();
+        }
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.STRANDED);
+
+        close("test:space");
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aReloadMovesNobodyFromOpenPlacesOrOrdinaryWorlds() {
+        close("test:space");
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+
+        go("test:moon");
+        second();
+        second();
+        assertThat(ana.head).isEqualTo(MOON);
+        assertThat(hands.moves).isEqualTo(1);
+    }
+
+    @Test
+    void aFailedWayOutOfAClosedPlaceIsTriedAgainAfterAWhile() {
+        go("test:moon");
+        nextMinute();
+        close("test:moon");
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
+        second();
+        second();
+        assertThat(hands.moves).isEqualTo(2);
+        assertThat(store.saved).containsEntry(player, HOME);
+
+        hands.moving = CompletableFuture.completedFuture(null);
+        clock.now = clock.now.plusSeconds(10);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void theDeadLeaveAClosedPlaceOnceTheyLiveAgain() {
+        go("test:moon");
+        ana.dead = true;
+        close("test:moon");
+        second();
+        assertThat(hands.moves).isEqualTo(1);
+
+        ana.dead = false;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
     void joiningAfterThePlaceWentAwayLeadsToThePointBeforeItIsErased() {
         logOutOnTheMoon();
 
@@ -392,6 +482,11 @@ class TravelTest {
         ana.head = MAIN;
         second();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    private void close(String place) {
+        sheets = sheets.stream().filter(sheet -> !sheet.id().equals(place)).toList();
+        places.reload();
     }
 
     private void logOutOnTheMoon() {

@@ -17,10 +17,14 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -35,6 +39,7 @@ public final class Travel implements FeatureModule {
     private static final Duration JOIN_LIMIT = Duration.ofSeconds(10);
 
     private static final Duration PAUSE = Duration.ofSeconds(5);
+    private static final Duration NEXT_TRY = Duration.ofSeconds(10);
 
     private final Places places;
     private final PlaceWorlds worlds;
@@ -42,12 +47,18 @@ public final class Travel implements FeatureModule {
     private final GiveUpModule givingUp;
     private final Movers movers;
     private final Permissions permissions;
+    private final Bodies bodies;
+    private final Messenger messenger;
+    private final Translations translations;
     private final Clock clock;
     private final Scheduler scheduler;
     private final Log log;
 
     private final Map<PlayerId, Trip> trips = new ConcurrentHashMap<>();
     private final Map<PlayerId, Instant> arrivals = new ConcurrentHashMap<>();
+
+    /** When players in a closed place were last sent back. */
+    private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
@@ -60,6 +71,9 @@ public final class Travel implements FeatureModule {
             GiveUpModule givingUp,
             Movers movers,
             Permissions permissions,
+            Bodies bodies,
+            Messenger messenger,
+            Translations translations,
             Clock clock,
             Scheduler scheduler,
             Log log) {
@@ -69,6 +83,9 @@ public final class Travel implements FeatureModule {
         this.givingUp = givingUp;
         this.movers = movers;
         this.permissions = permissions;
+        this.bodies = bodies;
+        this.messenger = messenger;
+        this.translations = translations;
         this.clock = clock;
         this.scheduler = scheduler;
         this.log = log;
@@ -77,6 +94,7 @@ public final class Travel implements FeatureModule {
     @Override
     public void setup(ModuleContext context) {
         movers.whenPlaced(this::instead);
+        bodies.everySecond(this::turn);
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             Trip trip = trips.get(player);
@@ -84,6 +102,7 @@ public final class Travel implements FeatureModule {
                 finish(trip, TripEnd.LEFT);
             }
             arrivals.remove(player);
+            sentBack.remove(player);
         });
     }
 
@@ -116,6 +135,27 @@ public final class Travel implements FeatureModule {
         });
     }
 
+    /** Sends players out of worlds of ours that have no place any more, as after a reload. */
+    private void turn(LivingBody body) {
+        PlayerId player = body.player();
+        String world = body.head().world();
+        if (body.dead() || places.in(world).isPresent() || !points.atPlace(world)) {
+            sentBack.remove(player);
+            return;
+        }
+        Instant last = sentBack.get(player);
+        if (last != null && clock.now().isBefore(last.plus(NEXT_TRY))) {
+            return;
+        }
+        sentBack.put(player, clock.now());
+        begin(player, Why.CLOSED, from -> null, trip -> carry(trip, wayBack(player), false))
+                .thenAccept(end -> {
+                    if (end == TripEnd.ARRIVED) {
+                        messenger.send(player, translations.text(player, "multiversaltale.travel.closed"));
+                    }
+                });
+    }
+
     CompletableFuture<TripEnd> go(PlayerId player, String placeId) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
@@ -125,7 +165,8 @@ public final class Travel implements FeatureModule {
             return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
         }
         PlaceSheet place = found.get();
-        return begin(player, from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null, trip -> {
+        Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
+        return begin(player, Why.ASKED, there, trip -> {
             CompletableFuture<Optional<Spot>> entrance = worlds.open(place).thenCompose(ready -> {
                 if (!ready) {
                     finish(trip, TripEnd.UNAVAILABLE);
@@ -141,6 +182,7 @@ public final class Travel implements FeatureModule {
     CompletableFuture<TripEnd> back(PlayerId player) {
         return begin(
                 player,
+                Why.ASKED,
                 from -> points.atPlace(from.world()) ? null : TripEnd.NOT_AWAY,
                 trip -> carry(trip, wayBack(player), false));
     }
@@ -163,19 +205,19 @@ public final class Travel implements FeatureModule {
         return Optional.empty();
     }
 
-    private CompletableFuture<TripEnd> begin(PlayerId player, Refusal refusal, Consumer<Trip> work) {
+    private CompletableFuture<TripEnd> begin(PlayerId player, Why why, Refusal refusal, Consumer<Trip> work) {
         Optional<Spot> from = movers.feet(player);
         TripEnd no = from.isEmpty() ? TripEnd.LEFT : refusal.of(from.get());
         if (no == null) {
-            no = refused(player);
+            no = refused(player, why);
         }
-        if (no == null && tooSoon(player)) {
+        if (no == null && why != Why.CLOSED && tooSoon(player)) {
             no = TripEnd.TOO_SOON;
         }
         if (no != null) {
             return CompletableFuture.completedFuture(no);
         }
-        Trip trip = new Trip(player);
+        Trip trip = new Trip(player, why);
         if (trips.putIfAbsent(player, trip) != null) {
             return CompletableFuture.completedFuture(TripEnd.ALREADY_TRAVELLING);
         }
@@ -206,7 +248,7 @@ public final class Travel implements FeatureModule {
     private CompletableFuture<TripEnd> move(Trip trip, Spot to, boolean outward) {
         PlayerId player = trip.player;
         Optional<Spot> from = movers.feet(player);
-        TripEnd no = from.isEmpty() ? TripEnd.LEFT : refused(player);
+        TripEnd no = from.isEmpty() ? TripEnd.LEFT : refused(player, trip.why);
         if (no != null) {
             return CompletableFuture.completedFuture(no);
         }
@@ -253,7 +295,10 @@ public final class Travel implements FeatureModule {
         trip.end.complete(end);
     }
 
-    private TripEnd refused(PlayerId player) {
+    private TripEnd refused(PlayerId player, Why why) {
+        if (why == Why.CLOSED) {
+            return null;
+        }
         PlaceSettings now = settings;
         if (combat.fighting(player) && (now == null || !now.travelInFights())) {
             return TripEnd.IN_FIGHT;
@@ -266,6 +311,12 @@ public final class Travel implements FeatureModule {
         return arrival != null && clock.now().isBefore(arrival.plus(PAUSE));
     }
 
+    private enum Why {
+        ASKED,
+        /** The place went away, so nothing may keep the player there. */
+        CLOSED
+    }
+
     /** Null if the trip may start from here. */
     private interface Refusal {
         TripEnd of(Spot from);
@@ -274,13 +325,15 @@ public final class Travel implements FeatureModule {
     private static final class Trip {
 
         private final PlayerId player;
+        private final Why why;
         private final CompletableFuture<TripEnd> end = new CompletableFuture<>();
         private Scheduler.ScheduledTask limit = () -> {};
         private boolean moving;
         private boolean over;
 
-        private Trip(PlayerId player) {
+        private Trip(PlayerId player, Why why) {
             this.player = player;
+            this.why = why;
         }
 
         private synchronized boolean isMoving() {
