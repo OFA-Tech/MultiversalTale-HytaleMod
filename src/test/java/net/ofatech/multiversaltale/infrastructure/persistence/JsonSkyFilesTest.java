@@ -108,6 +108,23 @@ class JsonSkyFilesTest {
     }
 
     @Test
+    void aFileThatNamesNothingChangesNothing() throws IOException {
+        SkyEvent unusual = new SkyEvent(
+                "test:moon",
+                "Moon",
+                SkyMoment.LUNAR_ECLIPSE,
+                0.5,
+                Set.of("test:rock"),
+                30,
+                Optional.of("Red_Sky"),
+                5,
+                false);
+        event("moon.json", "{ \"id\": \"test:moon\" }");
+
+        assertThat(changed(unusual)).isEqualTo(unusual);
+    }
+
+    @Test
     void aNewEventNeedsItsNameAndItsMoment() throws IOException {
         event("a.json", """
                 { "id": "test:stars", "when": "night" }
@@ -165,11 +182,12 @@ class JsonSkyFilesTest {
 
     @Test
     void filesComeInTheOrderOfTheirNamesAndOthersAreLeftAlone() throws IOException {
-        event("b.json", "{ \"id\": \"test:b\" }");
+        // Windows lists a before B by itself, so only our own order puts the capital letter first.
         event("a.json", "{ \"id\": \"test:a\" }");
+        event("B.json", "{ \"id\": \"test:b\" }");
         event("notes.txt", "not for us");
 
-        assertThat(files().events()).extracting(EntryChange::file).containsExactly("a.json", "b.json");
+        assertThat(files().events()).extracting(EntryChange::file).containsExactly("B.json", "a.json");
         assertThat(log.lines).isEmpty();
     }
 
@@ -207,6 +225,7 @@ class JsonSkyFilesTest {
             strings = {
                 "{ \"id\": \"test:two\" }",
                 "{ \"id\": \"test:two\", \"seasons\": [] }",
+                "{ \"id\": \"test:two\", \"days\": 9, \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1 } ] }",
                 "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\" } ] }",
                 "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1, \"days\": 9 } ] }",
                 "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1, \"crops\": 0 } ] }",
