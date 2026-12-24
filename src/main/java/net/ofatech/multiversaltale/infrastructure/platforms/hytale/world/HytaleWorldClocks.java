@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
 import com.hypixel.hytale.codec.ExtraInfo;
+import com.hypixel.hytale.server.core.modules.time.TimeResource;
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -33,6 +34,28 @@ public final class HytaleWorldClocks implements WorldClocks {
         return main == null
                 ? com.hypixel.hytale.server.core.asset.type.gameplay.WorldConfig.DEFAULT_TOTAL_DAY_DURATION_SECONDS
                 : (double) main.getDaytimeDurationSeconds() + main.getNighttimeDurationSeconds();
+    }
+
+    @Override
+    public double mainSpeed() {
+        World main = Universe.get().getDefaultWorld();
+        Optional<LocalDateTime> now = time(main);
+        if (now.isEmpty()) {
+            return WorldTimeResource.SECONDS_PER_DAY / mainDaySeconds();
+        }
+        if (main.getWorldConfig().isGameTimePaused()) {
+            return 0;
+        }
+        int sinceSunrise = now.get().toLocalTime().toSecondOfDay() - WorldTimeResource.SUNRISE_SECONDS;
+        boolean light = sinceSunrise >= 0 && sinceSunrise < WorldTimeResource.DAYTIME_SECONDS;
+        double speed = light
+                ? WorldTimeResource.DAYTIME_SECONDS / (double) main.getDaytimeDurationSeconds()
+                : WorldTimeResource.NIGHTTIME_SECONDS / (double) main.getNighttimeDurationSeconds();
+        return speed
+                * main.getEntityStore()
+                        .getStore()
+                        .getResource(TimeResource.getResourceType())
+                        .getTimeDilationModifier();
     }
 
     @Override
@@ -76,6 +99,21 @@ public final class HytaleWorldClocks implements WorldClocks {
             var store = world.getEntityStore().getStore();
             store.getResource(WorldTimeResource.getResourceType())
                     .setGameTime(time.toInstant(WorldTimeResource.ZONE_OFFSET), world, store);
+        });
+    }
+
+    @Override
+    public void setStopped(String name, boolean stopped) {
+        World world = Universe.get().getWorld(name);
+        if (world == null) {
+            return;
+        }
+        run(world, () -> {
+            WorldConfig config = world.getWorldConfig();
+            if (config.isGameTimePaused() != stopped) {
+                config.setGameTimePaused(stopped);
+                config.markChanged();
+            }
         });
     }
 

@@ -13,6 +13,9 @@ public interface WorldClocks {
     /** Real seconds of one day in the main world. */
     double mainDaySeconds();
 
+    /** Seconds on the main world's clock in one real second, right now. 0 while its time is stopped. */
+    double mainSpeed();
+
     /** Empty if this world is not open. */
     Optional<LocalDateTime> time(String world);
 
@@ -20,4 +23,6 @@ public interface WorldClocks {
     void setDay(String world, OptionalDouble seconds);
 
     void setTime(String world, LocalDateTime time);
+
+    void setStopped(String world, boolean stopped);
 }

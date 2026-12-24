@@ -13,7 +13,9 @@ public final class FakeWorldClocks implements WorldClocks {
 
     public LocalDateTime main;
     public double mainDaySeconds = 2880;
+    public OptionalDouble mainSpeed = OptionalDouble.empty();
     public String broken = "";
+    public final Map<String, Boolean> stopped = new HashMap<>();
     public final Map<String, LocalDateTime> times = new HashMap<>();
     public final Map<String, OptionalDouble> days = new HashMap<>();
     public final List<String> corrected = new ArrayList<>();
@@ -26,6 +28,16 @@ public final class FakeWorldClocks implements WorldClocks {
     @Override
     public double mainDaySeconds() {
         return mainDaySeconds;
+    }
+
+    @Override
+    public double mainSpeed() {
+        return mainSpeed.orElse(86_400 / mainDaySeconds);
+    }
+
+    @Override
+    public void setStopped(String world, boolean stop) {
+        stopped.put(world, stop);
     }
 
     @Override

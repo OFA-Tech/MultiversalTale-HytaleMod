@@ -150,6 +150,73 @@ class ClockModuleTest {
     }
 
     @Test
+    void theMoonsTimeStopsAndGoesOnWithTheMainWorlds() {
+        open(MOON);
+        open(MARS);
+        start();
+        assertThat(clocks.stopped).containsEntry(MOON, false);
+
+        clocks.mainSpeed = OptionalDouble.of(0);
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(MOON, true);
+        assertThat(clocks.days.get(MOON)).hasValue(5 * 2880);
+
+        clocks.mainSpeed = OptionalDouble.empty();
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(MOON, false).doesNotContainKey(MARS);
+    }
+
+    @Test
+    void aStoppedMoonIsStillPutRightWhenTheMainWorldsTimeIsSet() {
+        open(MOON);
+        clocks.mainSpeed = OptionalDouble.of(0);
+        start();
+        clocks.corrected.clear();
+
+        scheduler.runAll();
+        assertThat(clocks.corrected).isEmpty();
+
+        clocks.main = FULL.plusHours(60);
+        scheduler.runAll();
+        assertThat(clocks.times.get(MOON).toLocalTime()).isEqualTo("00:00");
+        assertThat(clocks.stopped).containsEntry(MOON, true);
+    }
+
+    @Test
+    void theMoonRunsAsFastAsTheMainWorldDoesNow() {
+        open(MOON);
+        open(MARS);
+        clocks.mainSpeed = OptionalDouble.of(60);
+        start();
+
+        assertThat(clocks.days.get(MOON)).hasValue(5 * 1440);
+        assertThat(clocks.days.get(MARS))
+                .as("other places have a day of their own")
+                .hasValue(2 * 2880);
+    }
+
+    @Test
+    void aMoonThatNoLongerFollowsGoesOnOnlyIfWeStoppedIt() {
+        open(MOON);
+        settings.realism = Realism.OFF;
+        start();
+        assertThat(clocks.stopped).isEmpty();
+
+        settings.realism = Realism.BALANCED;
+        clocks.mainSpeed = OptionalDouble.of(0);
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(MOON, true);
+
+        settings.realism = Realism.OFF;
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(MOON, false);
+
+        clocks.stopped.clear();
+        scheduler.runAll();
+        assertThat(clocks.stopped).isEmpty();
+    }
+
+    @Test
     void aMoonThatTurnsOrCirclesSomethingElseKeepsItsOwnClock() {
         moonFacesUs = false;
         open(MOON);

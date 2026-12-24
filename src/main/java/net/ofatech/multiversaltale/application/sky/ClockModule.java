@@ -43,6 +43,7 @@ public final class ClockModule implements FeatureModule {
     private final Set<String> inStep = new HashSet<>();
 
     private final Set<String> logged = new HashSet<>();
+    private final Set<String> stopped = new HashSet<>();
     private Subscription changes = () -> {};
 
     public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks) {
@@ -85,6 +86,7 @@ public final class ClockModule implements FeatureModule {
         }
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
             clocks.setDay(world, OptionalDouble.empty());
+            letGo(world);
             return;
         }
         boolean followsMonth = places.body(place.id())
@@ -94,13 +96,30 @@ public final class ClockModule implements FeatureModule {
         double days = followsMonth
                 ? sky.get().month().days()
                 : PlaceRules.of(place.gravity(), place.dayLength(), realism).dayScale();
-        double daySeconds = days * clocks.mainDaySeconds();
+        // The main world's day and night can run at different speeds, and the Moon has to keep up with both.
+        double speed = followsMonth ? clocks.mainSpeed() : 0;
+        double daySeconds = days * (speed > 0 ? SECONDS_PER_DAY / speed : clocks.mainDaySeconds());
         clocks.setDay(world, OptionalDouble.of(daySeconds));
         if (followsMonth) {
             SkyModel model = new SkyModel(sky.get(), Optional.empty());
             clocks.mainTime()
                     .map(time -> model.moonClock(SkyModel.days(time)))
                     .ifPresent(right -> follow(world, now.get(), right, daySeconds, log));
+            if (speed > 0) {
+                stopped.remove(world);
+            } else {
+                stopped.add(world);
+            }
+            clocks.setStopped(world, speed <= 0);
+        } else {
+            letGo(world);
+        }
+    }
+
+    /** Lets the time go on in a world that no longer follows the main one, if it was us who stopped it. */
+    private void letGo(String world) {
+        if (stopped.remove(world)) {
+            clocks.setStopped(world, false);
         }
     }
 

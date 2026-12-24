@@ -364,6 +364,8 @@ Needs: an admin with `ofatech.multiversaltale.travel`, and the setting `multiver
 | D3 | Set the time in the Moon's world with Hytale's time command, and wait a minute | It goes back, and the log says so once |
 | D4 | Skip a night in the main world by sleeping, while somebody is on the Moon | The Moon's sun jumps once by about a tenth of its day |
 | D5 | Change the setting to `off`, then back to `balanced`, while on the Moon | The day runs at normal speed, then slowly again, without going out and in |
+| D7 | Stop the time in the main world with Hytale's command while on the Moon, wait 3 minutes, and let it go on | Within a minute the Moon's sun stands still, after at most one small jump. It goes on within a minute |
+| D8 | Set the main world's time dilation to 4, and stay on the Moon for 5 minutes | After at most one jump the Moon's sun moves four times as fast, without a jump each minute |
 | D6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
 
 ### Guesses behind these checks
@@ -375,3 +377,6 @@ All of them come from reading Hytale 0.8.3, and all are in `HytaleWorldClocks`.
 | The length of a day can be changed while a world runs, through Hytale's own settings reader | D5, D6 | Set it before the world opens |
 | The game shows a slow day smoothly | D2 | Send the time more often |
 | Small corrections of the clock are not visible | D2 | Correct only while nobody is there |
+| Hytale's switch for stopped time and its time dilation can be read from the main world | D7, D8 | Read them on the main world's own thread |
+
+Known limit: a time dilation set in the Moon's own world is not taken into account, so its clock is put right each minute.
