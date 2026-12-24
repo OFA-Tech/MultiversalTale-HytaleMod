@@ -59,7 +59,11 @@ dependencies {
     compileOnly("com.google.code.gson:gson:2.14.0")
     testImplementation("com.google.code.gson:gson:2.14.0")
 
-    compileOnly("at.helpch:placeholderapi-hytale:1.0.8")
+    // ControlCore is its own mod on the server, so it is not bundled.
+    compileOnly("net.ofatech:controlcore:${prop("controlcore_version")}")
+    testImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
+    // Loads ControlCore in the dev server (runServer) on the shared class path; vineMod would hide its classes.
+    vineImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -86,7 +90,7 @@ tasks.withType<Javadoc>().configureEach {
 
 // runServer links run/mods/<Group>_<Name> (the plugin's data folder) to src/main/resources,
 // so runtime files written there must never be packaged.
-val runtimeDataFiles = listOf("Settings.json", "Settings.json.bak", "players.json", "players.json.tmp", "*.broken-*")
+val runtimeDataFiles = listOf("players.json", "players.json.tmp", "*.broken-*")
 
 tasks.processResources {
     exclude(runtimeDataFiles)

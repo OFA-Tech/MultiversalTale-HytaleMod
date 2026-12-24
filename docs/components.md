@@ -18,11 +18,12 @@ All of them live in `application/<feature>/` except `ModPlatform`, which lives i
 
 Constructor parameters are resolved by type:
 
-- **Ports** (`Players`, `Messenger`, `Permissions`, `Scheduler`, `PlayerData`, `SettingsProvider`,
+- **Ports** (`Players`, `Messenger`, `Permissions`, `Scheduler`, `PlayerData`,
   `CommandRegistrar`, `ModLookup`, `Clock`, `Log`), bound by the platform.
-- **Runtime objects**: `EventPublisher`, `TemplateEvents`, `Capabilities`, `ModuleContext`.
-- **Your own classes**, created once and shared, for example `GreetingService`.
-- **Interfaces with one `@AutoService` provider**, for example `GreetingApi` → `GreetingService`.
+- **Runtime objects**: `EventPublisher`, `MultiversalTaleEvents`, `Capabilities`, `ModuleContext`.
+- **Your own classes**, created once and shared.
+- **Interfaces with one `@AutoService` provider**, for example `MultiversalTaleApi` →
+  `MultiversalTaleApiService`.
 
 Generic parameters (`Optional<X>`, `List<X>`) are not supported. Ask `Capabilities` for optional
 things instead.
@@ -75,18 +76,17 @@ public final class SayBye implements ModEventHandler<PlayerLeft> {
 }
 ```
 
-Game events available today: `PlayerJoined`, `PlayerLeft`. Our events: `GreetingSending`
-(cancellable, text can be changed) and `GreetingSent`. To get a new Hytale event, translate it in
+Game events available today: `PlayerJoined`, `PlayerLeft`. To get a new Hytale event, translate it in
 `platforms/hytale/event/HytaleGameEvents` (see [platforms.md](platforms.md)).
 
 ## Feature modules
 
 ```java
 @AutoService(FeatureModule.class)
-public final class ShopModule implements FeatureModule {
+public final class WeatherModule implements FeatureModule {
     @Override public boolean isEnabled(ModuleContext ctx) { return true; }
     @Override public void setup(ModuleContext ctx) { /* register dynamic commands, subscribe */ }
-    @Override public void start(ModuleContext ctx) { ctx.capabilities().find(Economy.class)... }
+    @Override public void start(ModuleContext ctx) { ctx.capabilities().find(SomeCapability.class)... }
     @Override public void shutdown() { }
 }
 ```

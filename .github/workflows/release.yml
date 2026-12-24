@@ -15,8 +15,20 @@ permissions:
 jobs:
     release:
         runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: MultiversalTale-HytaleMod
         steps:
             - uses: actions/checkout@v6
+              with:
+                  path: MultiversalTale-HytaleMod
+
+            # settings.gradle.kts builds ControlCore from this sibling checkout: the released version we need.
+            - uses: actions/checkout@v6
+              with:
+                  repository: OFA-Tech/ControlCore-HytaleMod
+                  ref: v0.22.2
+                  path: ControlCore-HytaleMod
 
             - uses: actions/setup-java@v5
               with:

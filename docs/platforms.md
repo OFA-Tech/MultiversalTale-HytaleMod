@@ -4,8 +4,7 @@
 
 ```
 platforms/
-├── hytale/           required host: Hytale → our ports
-└── placeholderapi/   optional mod: PlaceholderAPI ↔ our ports
+└── hytale/           required host: Hytale → our ports
 ```
 
 A platform contains translations only, never feature logic.
@@ -21,7 +20,6 @@ A platform contains translations only, never feature logic.
 | events | `event/HytaleGameEvents` | `PlayerReadyEvent` → `PlayerJoined`, `PlayerDisconnectEvent` → `PlayerLeft` |
 | `Players`, `Messenger`, `Permissions` | `player/` | `Universe`, `PlayerRef`, `PermissionsModule` |
 | `Scheduler` | `world/HytaleScheduler` | `TaskRegistry` |
-| `SettingsProvider` | `config/HytaleSettingsProvider` | `Config` + `BuilderCodec` (`Settings.json`) |
 | `ModLookup` | `mods/HytaleModLookup` | `PluginManager`, `PluginIdentifier` |
 | `Log` | `log/HytaleLog` | `HytaleLogger` |
 | `PlayerData` | `infrastructure/persistence/JsonPlayerDataStore` | none; `players.json` in the plugin data folder |
@@ -51,8 +49,9 @@ implement it in `platforms/hytale/`, and bind it in `HytalePlatform.bind`.
 
 ## Integrating another mod
 
-Ports for other mods are named after the capability, never after the mod: `Placeholders`, `Economy`.
-A feature asks `Capabilities.find(Economy.class)` and does not care which mod provides it.
+Ports for other mods are named after the capability, never after the mod.
+A feature asks `Capabilities.find(<port>.class)` and does not care which mod provides it. No optional mod
+is integrated yet.
 
 ### Steps
 
@@ -82,7 +81,7 @@ A feature asks `Capabilities.find(Economy.class)` and does not care which mod pr
    AzureDoom, Modtale and Modifold repositories.
 4. **Manifest.** Add the mod to `manifest_opt_dependencies` (`Group:Name=*`) so it loads before us,
    then run `./gradlew updatePluginManifest`.
-5. **Rule.** Add an ArchUnit rule like `placeholderApiOnlyInItsPlatform` for the mod's package.
+5. **Rule.** Add an ArchUnit rule in `ArchitectureTest` that keeps the mod's package inside its platform folder.
 
 ### How it stays safe
 
@@ -91,30 +90,3 @@ A feature asks `Capabilities.find(Economy.class)` and does not care which mod pr
   `NoClassDefFoundError` / `LinkageError`, which the runtime catches. That integration is rolled back
   and logged, and the rest of the mod keeps working.
 - Capabilities are only bound in `start()`, after other mods finished their `setup()`.
-
-### Example: PlaceholderAPI (shipped)
-
-- `PlaceholderApiPlatform`: descriptor for `HelpChat:PlaceholderAPI`.
-- `PlaceholderApiResolver` (inbound): implements `Placeholders` with `PlaceholderAPI.setPlaceholders`.
-  The greeting feature resolves placeholders in its texts when it is available.
-- `GreetingExpansion` (outbound): registers `%hytaletemplate_greeted%` and
-  `%hytaletemplate_last_greeted%` in PlaceholderAPI using our `GreetingApi`.
-
-### Example: an economy mod (sketch)
-
-```java
-@AutoService(ModPlatform.class)
-public final class VaultUnlockedPlatform implements ModPlatform {
-    @Override public String modId() { return "TheNewEconomy:VaultUnlocked"; }
-    @Override public void bind(CapabilityBinder binder) { VaultUnlockedBridge.bind(binder); }
-}
-
-final class VaultUnlockedBridge {
-    static void bind(CapabilityBinder binder) {
-        binder.provide(Economy.class, VaultEconomy::new); // VaultEconomy implements Economy with their API
-    }
-}
-```
-
-This is a sketch only: nothing for it ships in the template. Take the dependency coordinates,
-repository and API from the economy mod's own documentation.

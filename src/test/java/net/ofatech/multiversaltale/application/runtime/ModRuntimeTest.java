@@ -1,0 +1,123 @@
+package net.ofatech.multiversaltale.application.runtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import net.ofatech.multiversaltale.api.MultiversalTaleApi;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.result.ErrorType;
+import net.ofatech.multiversaltale.fakes.FakePlatform;
+import net.ofatech.multiversaltale.fakes.TestModPlatforms;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** Builds every discovered component against fake ports: the "does it all resolve" test. */
+class ModRuntimeTest {
+
+    private final FakePlatform platform = new FakePlatform();
+    private final ModRuntime runtime = new ModRuntime(platform, ModRuntimeTest.class.getClassLoader());
+
+    @AfterEach
+    void shutDown() {
+        runtime.shutdown();
+    }
+
+    @Test
+    void setupResolvesAndRegistersEveryComponent() {
+        runtime.setup();
+
+        assertThat(platform.commands.commands).containsKey("test-wave");
+        assertThat(platform.connectedPublisher).isNotNull();
+        assertThat(platform.log.contains("Set up on Fake")).isTrue();
+    }
+
+    @Test
+    void gameEventsReachDiscoveredHandlers() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+
+        platform.connectedPublisher.publish(new PlayerJoined(alice));
+
+        assertThat(platform.messenger.textsTo(alice.id())).containsExactly("No motto");
+    }
+
+    @Test
+    void commandsRunThroughTheirSpec() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+
+        var ok = platform.commands.run("test-wave", alice, Map.of("player", "Bob"));
+        var empty = platform.commands.run("test-wave", alice, Map.of("player", " "));
+
+        assertThat(ok.value().text()).contains("You waved at Bob.");
+        assertThat(empty.error().type()).isEqualTo(ErrorType.VALIDATION);
+        assertThat(platform.commands.commands.get("test-wave").spec().permission())
+                .contains("wave");
+    }
+
+    @Test
+    void apiIsAvailableOnlyBetweenSetupAndShutdown() {
+        assertThat(MultiversalTaleApi.find()).isEmpty();
+        assertThatThrownBy(MultiversalTaleApi::get).isInstanceOf(IllegalStateException.class);
+
+        runtime.setup();
+        assertThat(MultiversalTaleApi.get().apiVersion()).isEqualTo(MultiversalTaleApi.VERSION);
+
+        runtime.shutdown();
+        assertThat(MultiversalTaleApi.find()).isEmpty();
+    }
+
+    @Test
+    void otherModsReceiveEventsThroughTheApi() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+        List<PlayerJoined> heard = new ArrayList<>();
+        MultiversalTaleApi.get().events().subscribe(PlayerJoined.class, heard::add);
+
+        platform.connectedPublisher.publish(new PlayerJoined(alice));
+
+        assertThat(heard).containsExactly(new PlayerJoined(alice));
+    }
+
+    @Test
+    void modPlatformsBindWhenTheirModIsLoadedAndFailuresStayIsolated() {
+        platform.mods.loaded.add(TestModPlatforms.WORKING);
+        platform.mods.loaded.add(TestModPlatforms.BROKEN);
+        runtime.setup();
+
+        runtime.start();
+        PlayerInfo alice = platform.players.join("Alice");
+        platform.connectedPublisher.publish(new PlayerJoined(alice));
+
+        assertThat(platform.messenger.textsTo(alice.id())).containsExactly("Mind the gap");
+        assertThat(platform.log.contains("Integration with Test:Broken failed")).isTrue();
+    }
+
+    @Test
+    void modPlatformsStayInactiveWithoutTheirMod() {
+        runtime.setup();
+        runtime.start();
+
+        assertThat(platform.log.contains("Test:Working is not installed")).isTrue();
+        assertThat(platform.log.contains("Test:Broken is not installed")).isTrue();
+        assertThat(platform.log.contains("Integrat")).isFalse();
+    }
+
+    @Test
+    void tasksAreScheduledAndRunOnceMoreAtShutdown() {
+        runtime.setup();
+        runtime.start();
+
+        assertThat(platform.scheduler.entries).hasSize(1);
+        platform.scheduler.runAll();
+        assertThat(platform.playerData.flushes).isEqualTo(1);
+
+        runtime.shutdown();
+        assertThat(platform.scheduler.entries.getFirst().cancelled).isTrue();
+        assertThat(platform.playerData.flushes).isEqualTo(2);
+    }
+}

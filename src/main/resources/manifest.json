@@ -1,26 +1,27 @@
 {
     "Group": "OFATech",
-    "Name": "HytaleTemplate",
+    "Name": "MultiversalTale",
     "Version": "0.1.0",
-    "Description": "A template for Hytale mods with a layered, platform-isolated architecture.",
+    "Description": "MultiversalTale, a Hytale framework for worlds, planets and space.",
     "Authors": [
         {
             "Name": "CaioMBA",
-            "Email": "example@ofatech.com",
+            "Email": "caiombaraujo@gmail.com",
             "Url": "https://github.com/CaioMBA"
         }
     ],
-    "Website": "https://github.com/CaioMBA/ProjectTemplate-HytaleMod",
+    "Website": "https://github.com/OFA-Tech/MultiversalTale-HytaleMod",
     "DisabledByDefault": false,
     "IncludesAssetPack": true,
     "Dependencies": {
-        "Hytale:AssetModule": "*"
+        "Hytale:AssetModule": "*",
+        "OFATech:ControlCore": ">=0.22.2"
     },
     "OptionalDependencies": {
-        "HelpChat:PlaceholderAPI": "*"
+        
     },
     "ServerVersion": ">=0.8.0 <0.9.0",
-    "Main": "net.ofatech.hytaletemplate.Main",
+    "Main": "net.ofatech.multiversaltale.Main",
     "UpdateChecker": {
         "CurseForge": ""
     }

@@ -32,14 +32,14 @@ infrastructure  implementations of ports
 ## Package map
 
 ```
-net/ofatech/hytaletemplate/
+net/ofatech/multiversaltale/
 ├── Main.java                          plugin entry point (manifest "Main"), delegates to ModRuntime
-├── api/                               TemplateApi, TemplateApiProvider, GreetingApi, TemplateEvents
+├── api/                               MultiversalTaleApi, MultiversalTaleApiProvider, MultiversalTaleEvents
 ├── domain/
 │   ├── result/                        Result, Error, ErrorType
-│   ├── model/                         PlayerId, PlayerInfo, Greeting, ModSettings
+│   ├── model/                         PlayerId, PlayerInfo
 │   ├── event/                         DomainEvent, CancellableEvent, Subscription,
-│   │                                  PlayerJoined, PlayerLeft, GreetingSending, GreetingSent
+│   │                                  PlayerJoined, PlayerLeft
 │   ├── guard/                         Guard, DomainException
 │   └── ports/
 │       ├── platform/                  Platform, PortBinder, ModPlatform, CapabilityBinder, Capabilities
@@ -48,26 +48,20 @@ net/ofatech/hytaletemplate/
 │       │                              CommandHandler, CommandRegistrar, Reply
 │       ├── event/                     EventPublisher
 │       ├── mods/                      ModLookup
-│       ├── capability/                Placeholders, Economy (offered by other mods)
-│       ├── config/                    SettingsProvider
 │       └── system/                    Clock, Log
 ├── application/
 │   ├── component/                     ModCommand, ModEventHandler, FeatureModule, ModTask,
 │   │                                  TaskSchedule, ModuleContext
 │   ├── runtime/                       ModRuntime, ComponentIndex, Injector, CapabilityRegistry,
-│   │                                  TemplateApiService
+│   │                                  MultiversalTaleApiService
 │   ├── event/                         DomainEventBus
-│   ├── greeting/                      GreetingService, GreetCommand, WelcomeOnJoin
-│   ├── placeholders/                  PlaceholdersModule
 │   └── persistence/                   PlayerDataFlushTask
 └── infrastructure/
     ├── system/                        SystemClock
     ├── persistence/                   JsonPlayerDataStore
     └── platforms/
-        ├── hytale/                    HytalePlatform + command/ config/ event/ log/ mapping/ mods/
-        │                              player/ world/
-        └── placeholderapi/            PlaceholderApiPlatform, PlaceholderApiBridge,
-                                       PlaceholderApiResolver, GreetingExpansion
+        └── hytale/                    HytalePlatform + command/ event/ log/ mapping/ mods/
+                                       player/ world/
 ```
 
 Tests mirror this under `src/test/java/...`, plus `architecture/` (ArchUnit) and `fakes/` (in-memory
@@ -94,9 +88,9 @@ green and run CI on every pull request.
     `@AutoService(<interface>)` and exactly one public constructor. Without the annotation a class
     would silently never register.
 11. Expected failures are returned as `Result`, never thrown. Errors carry a stable code such as
-    `Greeting.PlayerNotFound`.
+    `Place.NotFound`.
 12. Classes are `final` (or records/enums/interfaces); no mutable static state. The single exception
-    is the `TemplateApiProvider` holder, which uses a `final AtomicReference`.
+    is the `MultiversalTaleApiProvider` holder, which uses a `final AtomicReference`.
 
 **Allowed exception.** Code that must run every tick on the world thread (ECS systems, packet
 handlers) may live in `platforms/hytale/` and call our services. List each one here:
@@ -110,7 +104,7 @@ Main(init)  → new ModRuntime(new HytalePlatform(this), classLoader)
 setup()     → platform binds ports; event bus created
               → every ModCommand registered, every ModEventHandler subscribed
               → every enabled FeatureModule.setup(ctx)
-              → Hytale events connected; TemplateApi published
+              → Hytale events connected; MultiversalTaleApi published
 start()     → each ModPlatform whose mod is loaded binds its capabilities (isolated)
               → FeatureModule.start(ctx)
               → every ModTask scheduled
@@ -131,7 +125,7 @@ so Hytale marks the plugin as failed instead of running half-configured.
 - `Injector` builds classes through their single public constructor:
   - ports bound by the platform are returned as is;
   - an interface with exactly one `@AutoService` provider resolves to that provider (that is how
-    `GreetingApi` resolves to `GreetingService`);
+    `MultiversalTaleApi` resolves to `MultiversalTaleApiService`);
   - our concrete classes are created once (singletons).
 - `ModRuntimeTest` builds every discovered component against fake ports, so a missing dependency
   fails `./gradlew build`, not the server.
@@ -146,5 +140,5 @@ programmer errors (`Guard`, `DomainException`).
 ## Data folder in development
 
 `runServer` links `run/mods/<Group>_<Name>`, which is also the plugin's data folder, to
-`src/main/resources`. Runtime files (`Settings.json`, `players.json`) therefore appear there while
+`src/main/resources`. Runtime files (`players.json`) therefore appear there while
 developing. They are git-ignored and excluded from the jar (`build.gradle.kts`).
