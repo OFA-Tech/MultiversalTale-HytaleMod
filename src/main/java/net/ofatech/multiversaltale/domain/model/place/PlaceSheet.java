@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.place;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * What a place is like.
@@ -39,5 +40,15 @@ public record PlaceSheet(
     /** Name of this place's world in Hytale. */
     public String worldName() {
         return id.replace(':', '_');
+    }
+
+    /**
+     * The name to show, or the id made readable if the name has no translation.
+     *
+     * @param translate gives the key back when it has no text
+     */
+    public String title(UnaryOperator<String> translate) {
+        String title = translate.apply(name);
+        return title.equals(name) ? id.substring(id.indexOf(':') + 1).replace('_', ' ') : title;
     }
 }

@@ -1,6 +1,9 @@
 # MultiversalTale - English (United States). Keys are read as multiversaltale.<key>.
 mod_name = MultiversalTale
 
+places.moon.name = Moon
+places.open_space.name = Open Space
+
 settings.places = Places
 settings.pressure = Danger: no pressure
 settings.pressure.desc = Players pass out and die in places with almost no pressure.
@@ -60,7 +63,7 @@ space.giveup.not_stranded = You can only give up after 10 seconds of floating wi
 space.giveup.in_fight = You cannot give up during a fight
 space.giveup.not_asked = Type /space giveup first
 
-call.received = {name} needs help in space at {at}, drifting at {speed} blocks/s. {gas}
+call.received = {name} needs help! {place}, {at}, drifting at {speed} blocks/s. {gas}
 call.no_suit = No suit
 call.for_you = You passed out. Your group was called
 space.call.sent = Your call was sent

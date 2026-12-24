@@ -32,7 +32,7 @@ It is a place sheet like any other, `multiversaltale:open_space`, with three add
 ```json
 {
   "id": "multiversaltale:open_space",
-  "name": "places.open_space.name",
+  "name": "multiversaltale.places.open_space.name",
   "world": { "terrain": "none", "weather": "MT_Open_Space_Sky" },
   "floating":       true,
   "bodies":         [ { "place": "multiversaltale:moon", "position": [0, 0, 0], "radius": 64 } ],
@@ -240,7 +240,7 @@ sends everyone back at once, stranded or not.
 
 **Emergency call [owner].**
 
-- One button sends position, gas left and drift speed. The player chooses who gets it: group and crew, or everyone within
+- One button sends the place, position, gas left and drift speed. The player chooses who gets it: group and crew, or everyone within
   512 blocks **[call]**.
 - Groups come from any mod that offers the service `GroupSource`, such as HelixCore. Without one, only "everyone nearby" is shown. Crews come with ships.
 - One call a minute **[call]**. The marker follows the player and ends with rescue, death, leaving, or after 10 minutes.

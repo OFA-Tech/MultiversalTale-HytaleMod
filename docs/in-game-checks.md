@@ -216,7 +216,7 @@ offers our service `GroupSource`; HelixCore does not offer it yet.
 
 | # | Do | Expected |
 |---|---|---|
-| C1 | The floating player types `/space call near`, with the other within 512 blocks | The other sees a message at the side and in the chat with name, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
+| C1 | The floating player types `/space call near`, with the other within 512 blocks | The other sees a message at the side and in the chat with name, place, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
 | C2 | Go on floating for a minute, then land on a block | The marker follows, then goes away within a few seconds |
 | C3 | Pass out with a group, after having called "near" before | Only the group is called, once, and the player is told so |
 | C4 | Pass out without a group | Nobody is called |

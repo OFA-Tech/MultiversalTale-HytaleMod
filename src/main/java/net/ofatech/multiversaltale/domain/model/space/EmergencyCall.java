@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.space;
 
 import java.util.OptionalInt;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 
 /**
@@ -10,4 +11,4 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
  * @param gasPercent empty without a suit
  * @param speed blocks/s
  */
-public record EmergencyCall(PlayerId caller, Spot at, OptionalInt gasPercent, double speed) {}
+public record EmergencyCall(PlayerId caller, PlaceSheet place, Spot at, OptionalInt gasPercent, double speed) {}

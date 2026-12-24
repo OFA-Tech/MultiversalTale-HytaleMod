@@ -70,7 +70,7 @@ class CallModuleTest {
         PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
         DangerModule dangers = new DangerModule(exposure, turns::add);
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
-        calls = new CallModule(turns::add, drifting, dangers, data, clock, source -> markers = source);
+        calls = new CallModule(turns::add, places, drifting, dangers, data, clock, source -> markers = source);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(CallDisplay.class, display);
@@ -92,14 +92,14 @@ class CallModuleTest {
     }
 
     @Test
-    void theGroupGetsPositionGasAndSpeedWhereverTheyAre() {
+    void theGroupGetsPlacePositionGasAndSpeedWhereverTheyAre() {
         ana.suit = Optional.of(Suit.basic(Suit.BASIC_GAS / 2));
         ana.head = new Spot("test_space", 7, 8, 9);
         seconds(1);
 
         assertThat(call(To.GROUP)).isEqualTo(Answer.SENT);
 
-        EmergencyCall sent = new EmergencyCall(ana.player(), ana.head, OptionalInt.of(50), 5);
+        EmergencyCall sent = new EmergencyCall(ana.player(), space(), ana.head, OptionalInt.of(50), 5);
         assertThat(display.received).containsExactly(Map.entry(friend.player(), sent));
     }
 

@@ -1,6 +1,9 @@
 # MultiversalTale - Português (Brasil). As chaves são lidas como multiversaltale.<chave>.
 mod_name = MultiversalTale
 
+places.moon.name = Lua
+places.open_space.name = Espaço aberto
+
 settings.places = Lugares
 settings.pressure = Perigo: sem pressão
 settings.pressure.desc = Os jogadores desmaiam e morrem em lugares quase sem pressão.
@@ -60,7 +63,7 @@ space.giveup.not_stranded = Você só pode desistir depois de flutuar 10 segundo
 space.giveup.in_fight = Você não pode desistir durante uma luta
 space.giveup.not_asked = Digite /space giveup primeiro
 
-call.received = {name} precisa de ajuda no espaço em {at}, à deriva a {speed} blocos/s. {gas}
+call.received = {name} precisa de ajuda! {place}, {at}, à deriva a {speed} blocos/s. {gas}
 call.no_suit = Sem traje
 call.for_you = Você desmaiou. Seu grupo foi chamado
 space.call.sent = Seu chamado foi enviado

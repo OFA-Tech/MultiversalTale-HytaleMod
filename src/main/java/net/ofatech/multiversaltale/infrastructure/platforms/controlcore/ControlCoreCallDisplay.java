@@ -43,6 +43,7 @@ public final class ControlCoreCallDisplay implements CallDisplay {
                 .replace("{at}", block(at.x()) + " " + block(at.y()) + " " + block(at.z()))
                 .replace("{speed}", String.format(Locale.ROOT, "%.1f", call.speed()))
                 .replace("{gas}", gas)
+                .replace("{place}", call.place().title(key -> translations.text(to, key)))
                 .replace(
                         "{name}",
                         players.find(call.caller()).map(PlayerInfo::name).orElse("?"));

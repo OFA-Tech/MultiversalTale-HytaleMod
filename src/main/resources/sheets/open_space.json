@@ -1,6 +1,6 @@
 {
   "id": "multiversaltale:open_space",
-  "name": "places.open_space.name",
+  "name": "multiversaltale.places.open_space.name",
   "world": { "terrain": "none", "weather": "MT_Open_Space_Sky" },
   "floating": true,
   "bodies": [ { "place": "multiversaltale:moon", "position": [0, 0, 0], "radius": 64 } ],

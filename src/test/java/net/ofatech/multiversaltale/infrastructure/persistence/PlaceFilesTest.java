@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -329,5 +330,12 @@ class PlaceFilesTest {
     private static <T> Fact.Known<T> known(Fact<T> fact) {
         assertThat(fact).isInstanceOf(Fact.Known.class);
         return (Fact.Known<T>) fact;
+    }
+
+    @Test
+    void everyShippedPlaceHasAName() {
+        assertThat(new PlaceFiles(PlaceFiles.shipped(), folder, log).load().places())
+                .isNotEmpty()
+                .allSatisfy(place -> assertThat(Lang.read("en-US")).containsKey(place.name()));
     }
 }

@@ -38,6 +38,7 @@ public final class CallModule implements FeatureModule {
     private static final String OFF = "off";
 
     private final Bodies bodies;
+    private final Places places;
     private final DriftModule drifting;
     private final DangerModule dangers;
     private final PlayerData data;
@@ -62,12 +63,14 @@ public final class CallModule implements FeatureModule {
 
     public CallModule(
             Bodies bodies,
+            Places places,
             DriftModule drifting,
             DangerModule dangers,
             PlayerData data,
             Clock clock,
             CallMarkers markers) {
         this.bodies = bodies;
+        this.places = places;
         this.drifting = drifting;
         this.dangers = dangers;
         this.data = data;
@@ -159,11 +162,12 @@ public final class CallModule implements FeatureModule {
 
     private boolean send(PlayerId caller, Set<PlayerId> to) {
         CallDisplay shown = display;
-        if (shown == null || to.isEmpty()) {
+        Optional<EmergencyCall> call = describe(caller);
+        if (shown == null || to.isEmpty() || call.isEmpty()) {
             return false;
         }
         open.put(caller, new Open(clock.now(), to));
-        describe(caller).ifPresent(call -> to.forEach(player -> shown.received(player, call)));
+        to.forEach(player -> shown.received(player, call.get()));
         return true;
     }
 
@@ -194,7 +198,8 @@ public final class CallModule implements FeatureModule {
         double speed =
                 drifting.drift(caller).map(drift -> drift.speed().length()).orElse(0.0);
         return Optional.ofNullable(seen.get(caller))
-                .map(now -> new EmergencyCall(caller, now.head(), now.gasPercent(), speed));
+                .flatMap(now -> places.in(now.head().world())
+                        .map(place -> new EmergencyCall(caller, place, now.head(), now.gasPercent(), speed)));
     }
 
     private static Vec vec(Spot spot) {

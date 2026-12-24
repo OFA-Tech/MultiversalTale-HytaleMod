@@ -33,7 +33,7 @@ only needs the fields that differ. Addons register theirs through the API.
 ```json
 {
   "id": "multiversaltale:moon",
-  "name": "places.moon.name",
+  "name": "multiversaltale.places.moon.name",
   "world": { "terrain": "MT_Moon", "weather": "MT_Moon_Sky" },
   "gravity":        { "value": 1.62, "unit": "m/s2", "source": "nssdc-moon" },
   "pressure":       { "value": 3e-10, "unit": "Pa", "source": "nssdc-moon", "note": "night value" },
