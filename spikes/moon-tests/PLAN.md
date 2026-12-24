@@ -28,7 +28,11 @@ MultiversalTale nor ControlCore. The folder is deleted when the results are in t
 | `show` | The movement numbers the player has now |
 | `mass`, `drag` | Multiplies that number for the player |
 | `push` | Pushes the player up every tick, so that this share of the pull is left |
-| `reset` | Mass, drag and push back to the world's rules |
+| `float` | Test world only. Puts the player 20 blocks up, without a pull, in way 1, 2 or 3 (see test 9) |
+| `thrust` | While floating: one push of that many blocks/s where the player looks. A negative number pushes backwards |
+| `pull` | While floating: a steady pull, in blocks/s2, toward a point 30 blocks ahead. It ends 2 blocks from the point |
+| `drift` | While floating: measures for that many seconds, then says how far, how fast, and how far off a straight line |
+| `reset` | Mass, drag, push and floating back to the world's rules |
 | `items` | Share of the pull left for items and falling blocks in the test world. 1 is off |
 | `sky` | 1: see-through black sky. 2: solid black sky |
 | `time` | Shows the time. With a value below 1, first moves to that part of the day |
@@ -58,6 +62,27 @@ calculated one. Repeat every jump three times, holding the jump key.
 | 6. Leaving is clean | In the test world set `mass --value=0.5` and `push --value=0.165`, `reset`, `back`, `show`, jump. Then `go`, disconnect, join, `show`, `back`, `show`, jump | In the main world: jump 11.80 and a jump of 2.2 blocks, both times | As expected, both times |
 | 7. Stars by day | `go`, `time --value=0.5`, look up. `sky --value=2`, look up. Again at 0.0 | Stars at noon with sky 1 | Stars seen at noon on a black sky in at least one of the two |
 | 8. Failed teleport | `dead`. Write down what the player sees. After 20 seconds the test tries to bring them back | The log says `FAILED`, "in no world: true", "still connected: true". Then "bring back: worked" | The player is back and can move, without joining again |
+| 9. Drifting in open space | See "Test 9, drifting" | | |
+
+**Test 9, drifting.** This one is for open space, not for the Moon. Do all steps with `float --value=1`, then with 2,
+then with 3. Look level, so the ground is not in the way, and keep your hands off the movement keys.
+
+| Way | How it floats | Weak point we expect |
+|---|---|---|
+| 1 | Pushes the player up every tick by exactly the pull | May tremble or slowly sink |
+| 2 | Hytale's forced flight with flying speed 0 | HelixCore found that forced flight ignores up and down pushes |
+| 3 | The server keeps the speed and sets all of it every tick | May look jerky on a slow connection |
+
+| Step | Do | Pass |
+|---|---|---|
+| 9a. Hang still | `show`, `float`, `show`, `drift --value=30` | Moved less than 0.5 blocks, no shaking |
+| 9b. Keep moving | `thrust --value=1`, `drift --value=30` | Moved 27 to 33 blocks, slowest at least 0.9, off the line less than 1 |
+| 9c. Stop again | Do not move the mouse after 9b. `thrust --value=-1`, `drift --value=10` | Moved less than 0.5 blocks |
+| 9d. Up and down | `float` again, look straight up, `thrust --value=0.5`, `drift --value=10`, `thrust --value=-0.5` | Moved 4.5 to 5.5 blocks up, then stops |
+| 9e. Weak pull | `float` again, look level, `pull --value=0.1`, `drift --value=20` | Gets faster all the time, about 20 blocks in 20 s. "Reached the point" after about 24 s |
+| 9f. Keys do nothing | While floating, hold each movement key and jump for 3 s | The player does not steer or gain speed. Write down what happens if they do |
+| 9g. Back to normal | `reset` | Falls at once and lands without damage. `show` gives the same numbers as before `float` |
+| 9h. Leaving while floating | `float`, `back`, `show`, jump. Then `go`, `float`, disconnect, join, `show`, `back`, `show`, jump | "floating false" and "flying false" each time, and a normal jump of 2.2 blocks in the main world |
 
 **Test 3, rolling.** 60 blocks lands between our limits, where a roll takes away part of the damage or all of it. The
 expected 62 is without air drag, so the real landing may be a little slower. Before the fall:
@@ -83,9 +108,9 @@ the first line of the same fall. Compare the same thing at 1 and at 0.165.
 | Test world | The rest of 3, then 5a and 5b | 6, 7, 8 |
 
 6 and 8 leave the world, and 7 changes the clock. If the tests take longer than 10 minutes, let them: up to 15 is fine, and
-the change per minute is what counts. So the order is: main world wait, test world wait, 7, 6, 8.
+the change per minute is what counts. So the order is: main world wait, test world wait, 7, 9, 6, 8.
 
-Take a video of 4, 5 and 7. Shaking and stars are judged by eye, and the numbers cannot show them.
+Take a video of 4, 5, 7 and 9. Shaking and stars are judged by eye, and the numbers cannot show them.
 
 ## What each result decides
 
@@ -98,8 +123,23 @@ Take a video of 4, 5 and 7. Shaking and stars are judged by eye, and the numbers
 | 5a or 5b fails | That one falls normally on the Moon, and the page does not claim otherwise |
 | 6 fails | Stop. Nothing of this ships until leaving is clean |
 | 7 fails | The Moon has stars only at night, or we look for another way |
+| 9: one way passes everything | Open space uses it. If more than one passes: 2 before 1 before 3, because 2 sends nothing while nobody pushes |
+| 9: hangs still, but 9b slows down | The server gives back the lost speed each second. That needs a second, short test |
+| 9: only up and down fails | That way is out. If it is the only one that floats, tell the owner: drifting would be sideways only |
+| 9f fails | Keys would be a free thruster. Open space must not ship with that way |
+| 9g or 9h fails | Stop. Nobody may stay weightless in a normal world |
+| 9: no way floats | See "If floating is impossible" |
 | 8: bringing back works | Travel does the same at once when a teleport fails, to the return point |
 | 8: bringing back fails | Travel must check that the world is open just before the teleport, and a failure ends in a clear disconnect message |
+
+**If floating is impossible.** In this order:
+
+1. Try to seat the player on an invisible carrier that the server moves. This is an idea, not checked, and needs its own
+   test and the owner's word to run it.
+2. If that fails too, open space can only be crossed inside a ship or station. Falling out then uses the safe return the
+   owner already allows as an admin choice. Making it the only choice changes his decision, so he has to agree first.
+
+The five dangers do not depend on any of this.
 
 ## Known limits
 
@@ -107,6 +147,9 @@ Take a video of 4, 5 and 7. Shaking and stars are judged by eye, and the numbers
   disconnects the player.
 - Test 4c is measured on one connection. A slow connection may shake more, so a pass needs a second try with lag before
   it ships.
+- Test 9 is one player on one connection, like 4c. It says nothing about two drifting players seeing each other.
+- `--value=-1` was not tried. If the command refuses a negative number, turn around and use a positive one. Then a small
+  leftover speed is normal.
 - The numbers are the Moon on Balanced, written in the test code. They match what `PlaceRules` gives.
 - Test 8 can leave the player in no world if bringing them back fails. Joining again is the way out. It comes last for
   that reason.
