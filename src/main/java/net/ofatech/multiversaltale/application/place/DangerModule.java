@@ -122,10 +122,10 @@ public final class DangerModule implements FeatureModule {
 
     private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         Spot head = body.head();
-        boolean inRoom = exposure.inRoom(head);
+        boolean keptOut = exposure.keptOut(body.player(), head);
         Map<Danger, Double> added = new HashMap<>();
         for (Danger danger : dangers) {
-            if (now.speed(danger) > 0 && !(inRoom && danger.stoppedByRooms())) {
+            if (now.speed(danger) > 0 && !(keptOut && danger.stoppedByRooms())) {
                 double strength = registry.added(danger, body.player(), head);
                 if (strength > 0) {
                     added.put(danger, strength);
@@ -152,8 +152,12 @@ public final class DangerModule implements FeatureModule {
         stages.put(Danger.AIR, noAir ? Stage.FIRST_SIGN : Stage.NONE);
         Map<Danger, Stage> before = shown.put(player, stages);
         if (before != null) {
-            // A danger that was taken out ends its warning.
-            before.keySet().forEach(danger -> stages.putIfAbsent(danger, Stage.NONE));
+            // A danger that was taken out ends its warning, and is then forgotten.
+            before.forEach((danger, stage) -> {
+                if (stage != Stage.NONE && !stages.containsKey(danger)) {
+                    warnings.show(player, danger, Stage.NONE);
+                }
+            });
         }
         stages.forEach((danger, stage) -> {
             if (stage != (before == null ? Stage.NONE : before.getOrDefault(danger, Stage.NONE))) {

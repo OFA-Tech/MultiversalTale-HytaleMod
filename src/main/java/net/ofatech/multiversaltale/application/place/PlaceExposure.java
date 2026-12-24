@@ -40,8 +40,8 @@ public final class PlaceExposure {
     }
 
     /** Whether a full room is around this spot. */
-    boolean inRoom(Spot head) {
-        return air.inRoom(head);
+    boolean keptOut(PlayerId player, Spot head) {
+        return air.keptOut(player, head);
     }
 
     /** The strongest each danger gets in this place, in the sun or out of it. */

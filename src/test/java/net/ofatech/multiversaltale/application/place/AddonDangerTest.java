@@ -160,6 +160,85 @@ class AddonDangerTest {
         registry.register("other", 1, danger("a.b:c"));
     }
 
+    @Test
+    void anInfiniteAnswerCountsAsNothing() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.add(Double.POSITIVE_INFINITY);
+        start();
+
+        seconds(30);
+
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void anIdThatGivesASettingControlCoreRefusesIsRefusedBeforeAnythingChanges() {
+        start();
+        List<String> ids = List.of("_mod:x", "-mod:x", ".mod:x", "mod:" + "x".repeat(112));
+
+        for (String id : ids) {
+            assertThatThrownBy(() -> registry.register("mymod", 0, danger(id)))
+                    .as(id)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("setting");
+        }
+
+        assertThat(shared.keySet()).noneMatch(ids::contains);
+        assertThat(settings.offered).extracting(Danger::id).noneMatch(ids::contains);
+        // The longest that still fits, with "-speed", into 128 characters.
+        registry.register("mymod", 0, danger("mod:" + "x".repeat(111)));
+    }
+
+    @Test
+    void aDangerWhoseSettingFailsAfterTheStartIsTakenOutAgain() {
+        start();
+        settings.broken.add("mymod:toxin");
+
+        assertThatThrownBy(() -> registry.register("mymod", 0, TOXIN)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(shared).doesNotContainKey("mymod:toxin");
+        settings.speed(Danger.RADIATION, 1);
+        answers.add(1.0);
+        seconds(600);
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        settings.broken.clear();
+        registry.register("mymod", 0, TOXIN);
+        assertThat(shared).containsKey("mymod:toxin");
+
+        settings.broken.add("a.b:c");
+        assertThatThrownBy(() -> registry.register("a", 0, danger("a.b:c"))).isInstanceOf(IllegalStateException.class);
+        registry.register("a", 0, danger("a:b.c"));
+    }
+
+    @Test
+    void aDangerWhoseSettingFailsAtTheStartCostsOnlyItself() {
+        registry.register("mymod", 0, TOXIN);
+        registry.register("other", 0, danger("other:spores"));
+        settings.broken.add("mymod:toxin");
+
+        start();
+        settings.speed(Danger.RADIATION, 1);
+        answers.add(1.0);
+        seconds(600);
+
+        assertThat(settings.offered).contains(Danger.RADIATION, danger("other:spores"));
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        assertThat(log.lines).anyMatch(line -> line.startsWith("ERROR") && line.contains("mymod:toxin"));
+        settings.broken.clear();
+        registry.register("mymod", 0, TOXIN);
+        assertThat(registry.all()).contains(TOXIN);
+    }
+
+    @Test
+    void ourPrefixIsRefusedToOtherModsWhateverTheirNameAndPriority() {
+        for (String id : List.of("multiversaltale:pressure", "multiversaltale:new")) {
+            assertThatThrownBy(() -> registry.register("aaa", 100, danger(id)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("multiversaltale:");
+        }
+    }
+
     static EntryTable<Danger> table(Map<String, Danger> shared) {
         return new EntryTable<>() {
             @Override

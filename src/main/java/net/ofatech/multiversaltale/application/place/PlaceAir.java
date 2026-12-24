@@ -34,8 +34,17 @@ public final class PlaceAir {
         return places.in(spot.world()).isEmpty() || around(player, spot).air() == Air.BREATHABLE;
     }
 
-    boolean inRoom(Spot spot) {
-        return rooms.around(spot) == RoomAir.FULL;
+    /** Whether a room keeps out a danger that rooms stop. While that is not known yet, it does. */
+    boolean keptOut(PlayerId player, Spot spot) {
+        boolean justArrived = arrivals.justArrived(player, spot.world());
+        RoomAir room = rooms.around(spot);
+        if (room == RoomAir.FULL) {
+            return true;
+        }
+        return (justArrived || room == RoomAir.UNSURE)
+                && places.in(spot.world())
+                        .filter(place -> Air.of(place.pressure(), place.air()) != Air.BREATHABLE)
+                        .isPresent();
     }
 
     /** Unknown in worlds that are not a place of ours, and while a room may be here that was not searched yet. */

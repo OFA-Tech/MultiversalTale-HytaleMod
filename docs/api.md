@@ -54,7 +54,9 @@ file, see `AirMaker`.
 `secondsToFull` is 1 to 86,400, `firstSign` 0 to 1 and `harmPerSecond` 0 to 1,000; an entry outside them is refused
 and the message starts with the field. It gets its own switch and speed in ControlCore's panel, off like ours, and
 they stay there until a restart after your mod is gone. Two ids that give one setting, such as `a.b:c` and `a:b.c`,
-cannot both be added. Registering one of our ids with a higher priority replaces ours.
+cannot both be added. Ids that start with `multiversaltale:` are ours and are refused to other mods, as is an id whose
+setting `mod.name-danger-speed` would not start with a letter or a digit or would be longer than 128 characters. Two
+mods with one id have one winner: the higher priority, then the mod that comes first in the alphabet.
 
 A danger is only as strong as `DangerSource` says. Offer it in the `start` of a link, like the services above:
 
@@ -64,7 +66,11 @@ context.offer(DangerSource.class, 0, (danger, player, spot) ->
 ```
 
 Answers of all mods are added up, to 1 at most, also for our own dangers. It is asked every second on the thread of
-the player's world, only for dangers that are switched on. A full room keeps out dangers with `stoppedByRooms`.
+the player's world, only for dangers that are switched on. A full room keeps out dangers with `stoppedByRooms`, and
+so does the time just after arriving, or before a room is searched, in a place whose air is not good.
+An answer that is not a number from 0 up counts as 0. **Answer fast:** a source that throws or takes over 10 ms five
+times in a row is not asked again until a restart, or until you offer a new object. A lambda that captures nothing is
+the same object when offered again.
 Each danger can have one `opposite`; ours keep each other.
 
 ## Places

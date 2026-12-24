@@ -27,6 +27,7 @@ import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
+import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
@@ -151,6 +152,63 @@ class PlaceAirTest {
 
     @Test
     void aFullRoomKeepsOutAnAddonsDangerOnlyIfRoomsStopIt() {
+        Addons addons = addons();
+        body.head = INSIDE;
+        fullRoom();
+
+        addons.turns(11);
+
+        assertThat(body.harm).containsOnlyKeys(addons.noise());
+    }
+
+    @Test
+    void justAfterArrivingAnAddonsDangerThatRoomsStopDoesNotFill() {
+        Addons addons = addons();
+        body.head = INSIDE;
+
+        addons.turns(8);
+
+        assertThat(addons.warned()).contains(addons.noise()).doesNotContain(addons.smoke());
+        addons.turns(20);
+        assertThat(body.harm).containsKeys(addons.smoke(), addons.noise());
+    }
+
+    @Test
+    void whileARoomIsNotSearchedYetAnAddonsDangerThatRoomsStopDoesNotFill() {
+        body.head = INSIDE;
+        settle();
+        rooms.load(TestPlaces.MOON, MACHINE, new SavedRoom(true, true, Optional.empty()), false);
+        Addons addons = addons();
+
+        addons.turns(11);
+
+        assertThat(body.harm).containsOnlyKeys(addons.noise());
+    }
+
+    @Test
+    void whereTheAirIsGoodArrivingKeepsNoAddonsDangerOut() {
+        for (Spot spot : List.of(new Spot(TestPlaces.GREEN, 0, 0, 0), new Spot("default", 0, 0, 0))) {
+            Addons addons = addons();
+            body.head = spot;
+            body.harm.clear();
+
+            addons.turns(11);
+
+            assertThat(body.harm).as(spot.world()).containsKeys(addons.smoke(), addons.noise());
+        }
+    }
+
+    private record Addons(Danger smoke, Danger noise, List<Danger> warned, Consumer<LivingBody> turn, LivingBody body) {
+
+        void turns(int count) {
+            for (int second = 0; second < count; second++) {
+                turn.accept(body);
+            }
+        }
+    }
+
+    /** Two dangers of another mod, both at full strength everywhere: rooms stop smoke and not noise. */
+    private Addons addons() {
         Dangers registry = new Dangers(new RecordingLog());
         Danger smoke = addon("mymod:smoke", true);
         Danger noise = addon("mymod:noise", false);
@@ -160,8 +218,11 @@ class PlaceAirTest {
         DangerModule module = new DangerModule(exposure, turns::add, registry);
         DangerSources everywhere = (danger, player, spot) -> List.of(1.0);
         EntryTable<Danger> table = AddonDangerTest.table(new HashMap<>());
+        List<Danger> warned = new ArrayList<>();
+        DangerWarnings record = (player, danger, stage) -> warned.add(danger);
         Map<Class<?>, Object> offered = Map.of(
                 PlaceSettings.class, settings,
+                DangerWarnings.class, record,
                 DangerSources.class, everywhere,
                 DangerTables.class, (DangerTables) () -> table);
         Capabilities capabilities = new Capabilities() {
@@ -178,14 +239,11 @@ class PlaceAirTest {
         }
         settings.speed(smoke, 1);
         settings.speed(noise, 1);
-        body.head = INSIDE;
-        fullRoom();
-
-        for (int second = 0; second < 11; second++) {
-            turns.getFirst().accept(body);
-        }
-
-        assertThat(body.harm).containsOnlyKeys(noise);
+        Consumer<LivingBody> aSecond = turned -> {
+            clock.now = clock.now.plusSeconds(1);
+            turns.getFirst().accept(turned);
+        };
+        return new Addons(smoke, noise, warned, aSecond, body);
     }
 
     @Test

@@ -1,23 +1,67 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
+import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.LongSupplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.multiversaltale.api.DangerSource;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
-/** Asks every mod that offers {@link DangerSource}. ControlCore logs the ones that fail. */
-record ControlCoreDangerSources(LinksApi links) implements DangerSources {
+/**
+ * Asks every mod that offers {@link DangerSource}. ControlCore logs the ones that fail. A source that fails or is slow
+ * several times in a row is not asked again: until a restart, or until its mod offers a new one.
+ */
+final class ControlCoreDangerSources implements DangerSources {
 
-    static DangerSources connect() {
-        return new ControlCoreDangerSources(ControlCoreApi.get().links());
+    private static final long SLOW = Duration.ofMillis(10).toNanos();
+    private static final int STRIKES = 5;
+
+    private final LinksApi links;
+    private final Log log;
+    private final LongSupplier nanos;
+    private final Map<DangerSource, Integer> strikes = Collections.synchronizedMap(new WeakHashMap<>());
+
+    ControlCoreDangerSources(LinksApi links, Log log, LongSupplier nanos) {
+        this.links = links;
+        this.log = log;
+        this.nanos = nanos;
+    }
+
+    static DangerSources connect(Log log) {
+        return new ControlCoreDangerSources(ControlCoreApi.get().links(), log, System::nanoTime);
     }
 
     @Override
     public List<Double> strengths(String danger, PlayerId player, Spot spot) {
-        return links.askAll(DangerSource.class, mod -> mod.strength(danger, player, spot))
+        return links.askAll(DangerSource.class, source -> ask(source, danger, player, spot))
                 .values();
+    }
+
+    /** Null, which is no answer, for a source that is switched off. */
+    private Double ask(DangerSource source, String danger, PlayerId player, Spot spot) {
+        if (strikes.getOrDefault(source, 0) >= STRIKES) {
+            return null;
+        }
+        long start = nanos.getAsLong();
+        boolean good = false;
+        try {
+            double strength = source.strength(danger, player, spot);
+            good = nanos.getAsLong() - start <= SLOW;
+            return strength;
+        } finally {
+            if (good) {
+                strikes.remove(source);
+            } else if (strikes.merge(source, 1, Integer::sum) == STRIKES) {
+                log.warn("The danger source " + source.getClass().getName() + " is not asked any more until a restart:"
+                        + " " + STRIKES + " times in a row it failed or took more than 10 ms");
+            }
+        }
     }
 }

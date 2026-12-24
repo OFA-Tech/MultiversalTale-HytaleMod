@@ -31,7 +31,7 @@ public record Danger(
         Texts texts) {
 
     /** The mod part of the ids of our own dangers. */
-    private static final String OURS_PREFIX = "multiversaltale:";
+    public static final String OURS_PREFIX = "multiversaltale:";
 
     /**
      * Translation keys or plain texts.

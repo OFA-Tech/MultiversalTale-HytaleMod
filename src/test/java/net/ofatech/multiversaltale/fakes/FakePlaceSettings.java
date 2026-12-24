@@ -2,8 +2,10 @@ package net.ofatech.multiversaltale.fakes;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
@@ -23,6 +25,9 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int roomReach = 64;
     public int roomSpeed = 2000;
     public List<String> leakyBlocks = List.of();
+    /** Ids of dangers whose settings cannot be made. */
+    public final Set<String> broken = new HashSet<>();
+
     private final Map<Danger, Double> speeds = new HashMap<>();
 
     public void speed(Danger danger, double speed) {
@@ -32,12 +37,20 @@ public final class FakePlaceSettings implements PlaceSettings {
 
     @Override
     public void offer(Danger danger) {
+        refuse(danger);
         offered.add(danger);
     }
 
     @Override
     public double speed(Danger danger) {
+        refuse(danger);
         return speeds.getOrDefault(danger, 0.0);
+    }
+
+    private void refuse(Danger danger) {
+        if (broken.contains(danger.id())) {
+            throw new IllegalStateException("no setting for " + danger.id());
+        }
     }
 
     @Override
