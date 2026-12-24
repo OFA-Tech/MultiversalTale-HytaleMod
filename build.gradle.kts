@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     java
     `maven-publish`
@@ -102,6 +104,10 @@ tasks.named<Jar>("sourcesJar") {
 
 tasks.test {
     useJUnitPlatform()
+    // A test that never ends fails. Its own thread is needed to stop waiting for an endless loop.
+    systemProperty("junit.jupiter.execution.timeout.default", "30s")
+    systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
+    timeout.set(Duration.ofMinutes(5))
 }
 
 // The run directory holds the server's log lock files (run/logs/*.lck), which Windows will not let Gradle
