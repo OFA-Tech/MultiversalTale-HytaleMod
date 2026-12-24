@@ -1,0 +1,28 @@
+package net.ofatech.multiversaltale.domain.ports.game;
+
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+
+/** A player during one turn of {@link Floating}. Not to be kept after it. Speeds are in blocks/s. */
+public interface FloatingBody {
+
+    PlayerId player();
+
+    Spot feet();
+
+    /** No while something else carries or holds the player: ground, water, a seat, flight, or death. */
+    boolean canFloat();
+
+    /** How the player moves by themselves, before we first move them. */
+    Vec ownSpeed();
+
+    /** This speed changed by the hits and pushes of this tick. */
+    Vec withHits(Vec speed);
+
+    /** Has to be called every tick to keep the player moving like this. */
+    void move(Vec speed);
+
+    /** Gives the player back to Hytale's own movement. */
+    void stop();
+}

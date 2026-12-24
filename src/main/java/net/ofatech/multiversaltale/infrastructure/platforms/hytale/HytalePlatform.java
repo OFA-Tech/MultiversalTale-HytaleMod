@@ -5,6 +5,7 @@ import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
+import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
@@ -26,6 +27,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.log.HytaleLog
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.mods.HytaleModLookup;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleBodies;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleBreathing;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleFloating;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
@@ -68,6 +70,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(ModLookup.class, new HytaleModLookup());
         binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
+        binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());
         binder.bind(WorldOpener.class, worlds);

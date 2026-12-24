@@ -82,7 +82,8 @@ Needs travel, which is not built yet.
 | W6 | Start the server once without our mod, then with it again | The world stays unloaded without the mod, and is back unchanged with it |
 | W7 | Log out on the Moon and stop the server. In `config.json` of the Moon's world, change the terrain name `MT_Moon` to `MT_Missing`. Start and join | The log says there is no terrain file `MT_Missing`, and the Moon stays closed. The player joins at their return point. If there is none, Hytale puts them at the main world's spawn, says the old world was not found, and forgets the old position |
 | W8 | Put `MT_Moon` back, restart and go to the Moon | It opens as it was, with no ground of Hytale's own in it |
-| W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` is missing, our check runs too early |
+| W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
+| W10 | Add a terrain file of your own that names a biome `MT_Missing`, and use it as in W7 | The log names the missing biome, and the Moon stays closed |
 
 ### The Moon's ground
 
@@ -108,5 +109,43 @@ All of them come from reading Hytale 0.8.3, and all of them are in `HytaleWorldO
 Read in the source: a saved world that names a missing weather or rules file does not load at the next start. So we name
 the sky only when its file exists, and name no rules of our own yet. Hytale opens every folder in `universe/worlds` at
 start, and one with missing or damaged settings becomes an ordinary new world. We cancel that for our own places, because
-it would write into the damaged world. We also cancel it when the saved world's terrain file is missing. The order allows
+it would write into the damaged world. We also cancel it when the saved world's terrain file, or a biome it names, is
+missing. The order allows
 that: mods set up, then all asset files load, then mods start, and only then do saved worlds open.
+
+A terrain file that names a missing biome, from an admin or an addon, would load. Hytale only writes a warning. If the
+default biome is missing, the whole world becomes empty. If another one is missing, the default biome's ground takes its
+place. Either would be saved for good, so we keep that world closed too. A biome file that exists but is wrong inside is
+not covered.
+
+## Drifting
+
+Needs travel to open space, which is not built yet, and one player in Adventure mode with every danger off. There are no
+thrusters and no pull of planets yet.
+
+| # | Do | Expected |
+|---|---|---|
+| F1 | In open space, step off a block slowly and let go of the keys. Wait 30 s | The player goes on at the same speed in a straight line: no sinking, no rising, no shaking |
+| F2 | Jump off a block | The player keeps rising at the speed they left with |
+| F3 | Hold each movement key and jump for 3 s while floating | Nothing changes |
+| F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
+| F5 | Drift onto the top of a block | The player stands and walks as usual |
+| F6 | Get hit by another player while floating | The hit changes the speed, and the new speed stays |
+| F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
+| F8 | Leave the server while floating and join again | The player goes on drifting. After a server restart the speed is lost, until saving is built |
+| F9 | Repeat F1 on a slow connection, and with a second player watching | Still smooth enough to play. Write down what the second player sees |
+| F10 | With HelixCore, a flying race flies in open space, then stops flying | Flies as usual, then floats |
+
+### Guesses behind these checks
+
+All of them come from reading Hytale 0.8.3, and all of them are in `HytaleFloating`. Only that class knows how floating
+works, so another way replaces only that class.
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| Setting the whole speed every tick holds a player up (way 3 of test 9). Chosen because HelixCore found that forced flight ignores pushes up and down | F1, F2 | Way 1, cancelling only the pull. Then way 2, forced flight, which may only allow sideways drifting |
+| Each new speed replaces what the pull added since the last one. The pull is 32 blocks/s2, so half a tick of it is added back | F1 | Rises about half a block each second: remove that half tick. Sinks: make it larger |
+| Air drag 1, air friction 0 and air control 0 mean no slowing down and no steering | F1, F3 | Without that, keys are a free thruster and open space must not ship |
+| The speed the game reports is the player's real speed when they leave the ground | F1, F2 | Work it out from the last positions |
+| Moving at less than half the speed for a second means a wall, not lag | F4, F9 | Look for a block in the way instead |
+| Putting back the seven air settings is enough to walk and jump as usual | F5, F7 | Reset all movement settings, and tell HelixCore to apply its own again |
