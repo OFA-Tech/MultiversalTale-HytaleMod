@@ -30,7 +30,7 @@ record ControlCoreSkyTables(EntryTable<SkyEvent> events, EntryTable<SeasonSet> s
                         SeasonSet::id));
     }
 
-    private record Table<T>(AddonTable<T> shared, Function<T, String> id) implements EntryTable<T> {
+    record Table<T>(AddonTable<T> shared, Function<T, String> id) implements EntryTable<T> {
 
         @Override
         public Subscription put(String modId, int priority, T entry) {

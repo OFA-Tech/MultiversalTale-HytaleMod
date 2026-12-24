@@ -18,10 +18,13 @@ import net.ofatech.multiversaltale.domain.model.danger.Meters;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Stage;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
 
 /** Moves every player's danger meters once a second, and does what full meters do. */
 @AutoService(FeatureModule.class)
@@ -30,7 +33,9 @@ public final class DangerModule implements FeatureModule {
     /** Share of the breath bar that Hytale takes each second from a player who cannot breathe. */
     private static final double HYTALE_BREATH = 0.06;
 
-    private final List<Danger> dangers = Danger.OURS;
+    private static final String MOD = "multiversaltale";
+
+    private final Dangers registry;
     private final PlaceExposure exposure;
     private final Bodies bodies;
 
@@ -45,13 +50,15 @@ public final class DangerModule implements FeatureModule {
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
     private Subscription leaving = () -> {};
 
-    public DangerModule(PlaceExposure exposure, Bodies bodies) {
+    public DangerModule(PlaceExposure exposure, Bodies bodies, Dangers registry) {
         this.exposure = exposure;
         this.bodies = bodies;
+        this.registry = registry;
     }
 
     @Override
     public void setup(ModuleContext context) {
+        Danger.OURS.forEach(danger -> registry.register(MOD, 0, danger));
         bodies.everySecond(this::turn);
         leaving = context.events()
                 .subscribe(
@@ -62,12 +69,21 @@ public final class DangerModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(DangerWarnings.class).ifPresent(found -> warnings = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(DangerSources.class).ifPresent(registry::sources);
+        context.capabilities()
+                .find(DangerTables.class)
+                .ifPresent(tables -> registry.start(tables.dangers(), danger -> {
+                    if (settings != null) {
+                        settings.offer(danger);
+                    }
+                }));
     }
 
     @Override
     public void shutdown() {
         leaving.close();
         settings = null;
+        registry.stop();
     }
 
     boolean passedOut(PlayerId player) {
@@ -80,35 +96,53 @@ public final class DangerModule implements FeatureModule {
             return;
         }
         if (body.dead()) {
-            update(body, Meters.EMPTY, false);
+            update(registry.all(), body, Meters.EMPTY, false);
             return;
         }
-        Map<Danger, Double> factors = factors(body, now);
+        List<Danger> dangers = registry.all();
+        Map<Danger, Double> factors = factors(dangers, body, now);
         Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
-        update(body, step.meters(), air > 0);
+        update(dangers, body, step.meters(), air > 0);
         if (air > 0 && air != 1) {
             body.addBreath(HYTALE_BREATH * (1 - air));
         }
         step.harm().forEach(body::hurt);
     }
 
-    private Map<Danger, Double> factors(LivingBody body, PlaceSettings now) {
+    private Map<Danger, Double> factors(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         boolean allOff = dangers.stream().allMatch(danger -> now.speed(danger) == 0);
         if (allOff || !body.canBeHurt()) {
             return Map.of();
         }
-        return exposure.of(body).factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), now::speed);
+        return exposure.of(body)
+                .plus(fromOtherMods(dangers, body, now))
+                .factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), now::speed);
     }
 
-    private void update(LivingBody body, Meters next, boolean noAir) {
+    private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, PlaceSettings now) {
+        Spot head = body.head();
+        boolean inRoom = exposure.inRoom(head);
+        Map<Danger, Double> added = new HashMap<>();
+        for (Danger danger : dangers) {
+            if (now.speed(danger) > 0 && !(inRoom && danger.stoppedByRooms())) {
+                double strength = registry.added(danger, body.player(), head);
+                if (strength > 0) {
+                    added.put(danger, strength);
+                }
+            }
+        }
+        return added;
+    }
+
+    private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir) {
         PlayerId player = body.player();
         if (next.equals(Meters.EMPTY)) {
             meters.remove(player);
         } else {
             meters.put(player, next);
         }
-        body.suffer(afflictions(next));
+        body.suffer(afflictions(dangers, next));
 
         Map<Danger, Stage> stages = new HashMap<>();
         for (Danger danger : dangers) {
@@ -117,14 +151,18 @@ public final class DangerModule implements FeatureModule {
         // Hytale's own breath bar and drowning show the rest.
         stages.put(Danger.AIR, noAir ? Stage.FIRST_SIGN : Stage.NONE);
         Map<Danger, Stage> before = shown.put(player, stages);
+        if (before != null) {
+            // A danger that was taken out ends its warning.
+            before.keySet().forEach(danger -> stages.putIfAbsent(danger, Stage.NONE));
+        }
         stages.forEach((danger, stage) -> {
-            if (stage != (before == null ? Stage.NONE : before.get(danger))) {
+            if (stage != (before == null ? Stage.NONE : before.getOrDefault(danger, Stage.NONE))) {
                 warnings.show(player, danger, stage);
             }
         });
     }
 
-    private Set<Affliction> afflictions(Meters meters) {
+    private static Set<Affliction> afflictions(List<Danger> dangers, Meters meters) {
         Set<Affliction> now = EnumSet.noneOf(Affliction.class);
         if (meters.passedOut()) {
             now.add(Affliction.PASSED_OUT);

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.ofatech.controlcore.api.Setting;
@@ -122,6 +123,38 @@ class ControlCoreSettingsTest {
         subscription.close();
 
         assertThat(told).hasValue(10);
+        assertThat(listeners).isEmpty();
+    }
+
+    @Test
+    void anAddonsDangerGetsItsOwnSwitchThatListenersHearToo() {
+        AtomicInteger told = new AtomicInteger();
+        var subscription = settings.onDangerChange(told::incrementAndGet);
+        Danger toxin = new Danger(
+                "my.mod:toxin",
+                "mymod.toxin",
+                10,
+                0,
+                0,
+                Optional.empty(),
+                Optional.empty(),
+                false,
+                true,
+                new Danger.Texts("mymod.first", Optional.empty(), "mymod.harm", Optional.empty()));
+
+        settings.offer(toxin);
+        settings.offer(toxin);
+
+        assertThat(registered)
+                .extracting(setting -> setting.id().toString())
+                .filteredOn(id -> id.contains("toxin"))
+                .containsExactly("multiversaltale:my.mod.toxin-danger", "multiversaltale:my.mod.toxin-danger-speed");
+        assertThat(settings.speed(toxin)).isZero();
+        stored.put("multiversaltale:my.mod.toxin-danger", true);
+        assertThat(settings.speed(toxin)).isEqualTo(1);
+        List.copyOf(listeners).forEach(listener -> listener.accept(null));
+        assertThat(told).hasValue(12);
+        subscription.close();
         assertThat(listeners).isEmpty();
     }
 

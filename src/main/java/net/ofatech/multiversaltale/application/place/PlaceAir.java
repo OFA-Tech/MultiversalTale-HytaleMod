@@ -34,6 +34,11 @@ public final class PlaceAir {
         return places.in(spot.world()).isEmpty() || around(player, spot).air() == Air.BREATHABLE;
     }
 
+    /** Only places of ours have rooms. */
+    boolean inRoom(Spot spot) {
+        return places.in(spot.world()).isPresent() && rooms.around(spot) == RoomAir.FULL;
+    }
+
     /** Unknown in worlds that are not a place of ours, and while a room may be here that was not searched yet. */
     public Surroundings around(PlayerId player, Spot spot) {
         boolean justArrived = arrivals.justArrived(player, spot.world());

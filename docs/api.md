@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. The other methods have their final shape but no answers yet: questions come back empty, `start` and `stop` fail with `Sky.NotYet` |
@@ -46,6 +46,26 @@ answering 0 until enough power for a longer run is there.
 
 ControlCore switches a link off after five failures in a row. A machine of your own also needs our component in its block
 file, see `AirMaker`.
+
+## Dangers
+
+`dangers().register(modId, priority, danger)` adds a danger with its own meter, warnings and harm. Ids are
+`modId:name` in lower case and never change once released. Titles and texts are translation keys or plain text.
+`secondsToFull` is 1 to 86,400, `firstSign` 0 to 1 and `harmPerSecond` 0 to 1,000; an entry outside them is refused
+and the message starts with the field. It gets its own switch and speed in ControlCore's panel, off like ours, and
+they stay there until a restart after your mod is gone. Two ids that give one setting, such as `a.b:c` and `a:b.c`,
+cannot both be added. Registering one of our ids with a higher priority replaces ours.
+
+A danger is only as strong as `DangerSource` says. Offer it in the `start` of a link, like the services above:
+
+```java
+context.offer(DangerSource.class, 0, (danger, player, spot) ->
+        danger.equals("mymod:toxin") && inSwamp(spot) ? 1 : 0);
+```
+
+Answers of all mods are added up, to 1 at most, also for our own dangers. It is asked every second on the thread of
+the player's world, only for dangers that are switched on. A full room keeps out dangers with `stoppedByRooms`.
+Each danger can have one `opposite`; ours keep each other.
 
 ## Using it from another mod
 

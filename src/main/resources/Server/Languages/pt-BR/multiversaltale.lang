@@ -5,6 +5,7 @@ places.sun.name = Sol
 places.earth.name = Terra
 places.moon.name = Lua
 places.open_space.name = Espaço aberto
+dangers.table = Perigos
 sky.events = Eventos do céu
 sky.seasons = Estações do ano
 sky.solar_eclipse = Eclipse do Sol

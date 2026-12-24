@@ -1,0 +1,215 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.room.Rooms;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.danger.Affliction;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
+import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class AddonDangerTest {
+
+    private static final Spot HOME = new Spot("default", 0, 0, 0);
+    private static final Danger TOXIN = danger("mymod:toxin");
+
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final List<String> warnings = new ArrayList<>();
+    private final RecordingLog log = new RecordingLog();
+    private final FakeBody body = new FakeBody(HOME);
+    private final Map<String, Danger> shared = new LinkedHashMap<>();
+    private final List<Double> answers = new ArrayList<>();
+    private final Places places = new Places(() -> new PlaceCatalog(List.of(), List.of()));
+    private final Dangers registry = new Dangers(log);
+    private Consumer<LivingBody> turn;
+    private final DangerModule module = new DangerModule(
+            new PlaceExposure(
+                    places,
+                    new PlaceAir(
+                            places,
+                            new Rooms(places, new FakeClock()),
+                            new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
+            everySecond -> turn = everySecond,
+            registry);
+
+    @Test
+    void anAddonsDangerHarmsAsStrongAsItsSourcesSay() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.add(0.25);
+        answers.add(0.25);
+        start();
+
+        seconds(30);
+
+        assertThat(body.harm.get(TOXIN)).isCloseTo(0.1 * 0.5 * 10, within(1e-6));
+        assertThat(body.afflictions).containsExactly(Affliction.SLOWED);
+        assertThat(warnings).containsExactly("mymod:toxin FIRST_SIGN", "mymod:toxin HARM");
+    }
+
+    @Test
+    void sourcesAreAddedUpToOneAndBadAnswersCountAsNothing() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.addAll(List.of(Double.NaN, -5.0, 0.8, 0.8));
+        start();
+
+        seconds(11);
+
+        assertThat(body.harm.get(TOXIN)).isCloseTo(0.1, within(1e-6));
+        assertThat(log.lines)
+                .filteredOn(line -> line.startsWith("WARN"))
+                .singleElement()
+                .asString()
+                .contains("mymod:toxin");
+    }
+
+    @Test
+    void sourcesAlsoMakeOneOfOursStronger() {
+        settings.speed(Danger.RADIATION, 1);
+        answers.add(1.0);
+        start();
+
+        seconds(600);
+
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+    }
+
+    @Test
+    void aDangerThatIsSwitchedOffDoesNothing() {
+        registry.register("mymod", 0, TOXIN);
+        answers.add(1.0);
+        start();
+
+        seconds(60);
+
+        assertThat(body.harm).isEmpty();
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void takingADangerOutEndsItsWarningAndEffectAtOnceAndNothingElse() {
+        Subscription added = registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        settings.speed(Danger.RADIATION, 1);
+        answers.add(1.0);
+        start();
+        seconds(600);
+        warnings.clear();
+
+        added.close();
+        body.harm.clear();
+        seconds(1);
+
+        assertThat(warnings).containsExactly("mymod:toxin NONE");
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void everyDangerGetsASwitchWhetherItCameBeforeOrAfterTheStart() {
+        registry.register("mymod", 0, TOXIN);
+        start();
+        registry.register("other", 0, danger("other:spores"));
+
+        assertThat(settings.offered).contains(TOXIN, danger("other:spores"));
+    }
+
+    @Test
+    void oursGoThroughTheSharedTableToo() {
+        start();
+
+        assertThat(shared.keySet())
+                .containsExactlyInAnyOrderElementsOf(
+                        Danger.OURS.stream().map(Danger::id).toList());
+    }
+
+    @Test
+    void aSecondIdWithTheSameSettingIsRefusedWithTheReason() {
+        registry.register("a", 0, danger("a.b:c"));
+
+        assertThatThrownBy(() -> registry.register("a", 0, danger("a:b.c")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("a.b:c")
+                .hasMessageContaining("a.b.c-danger");
+        registry.register("other", 1, danger("a.b:c"));
+    }
+
+    private static Danger danger(String id) {
+        return new Danger(
+                id,
+                "Toxin",
+                10,
+                0,
+                0.1,
+                Optional.of(Affliction.SLOWED),
+                Optional.empty(),
+                false,
+                true,
+                new Danger.Texts("first", Optional.empty(), "harm", Optional.of("died")));
+    }
+
+    private void seconds(int count) {
+        for (int i = 0; i < count; i++) {
+            turn.accept(body);
+        }
+    }
+
+    private void start() {
+        EntryTable<Danger> table = new EntryTable<>() {
+            @Override
+            public Subscription put(String modId, int priority, Danger entry) {
+                shared.put(entry.id(), entry);
+                return () -> shared.remove(entry.id(), entry);
+            }
+
+            @Override
+            public Collection<Danger> all() {
+                return List.copyOf(shared.values());
+            }
+        };
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(PlaceSettings.class, settings);
+        offered.put(DangerTables.class, (DangerTables) () -> table);
+        offered.put(DangerSources.class, (DangerSources) (danger, player, spot) ->
+                shared.containsKey(danger) && (danger.equals(TOXIN.id()) || danger.equals(Danger.RADIATION.id()))
+                        ? List.copyOf(answers)
+                        : List.of());
+        offered.put(DangerWarnings.class, (DangerWarnings)
+                (player, danger, stage) -> warnings.add(danger.id() + " " + stage));
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, new DomainEventBus(log), null, log);
+        module.setup(context);
+        module.start(context);
+    }
+}

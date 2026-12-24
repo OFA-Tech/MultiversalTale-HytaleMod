@@ -70,6 +70,13 @@ public record Exposure(Map<Danger, Double> strengths) {
         return Math.pow(sunlight / RADIATED_HEAT, 0.25);
     }
 
+    /** With strengths from elsewhere added on top, to 1 at most. */
+    public Exposure plus(Map<Danger, Double> more) {
+        Map<Danger, Double> sum = new HashMap<>(strengths);
+        more.forEach((danger, strength) -> sum.merge(danger, strength, (one, two) -> share(one + two)));
+        return new Exposure(sum);
+    }
+
     /** The higher strength of each danger. */
     public Exposure orWorse(Exposure other) {
         Map<Danger, Double> worse = new HashMap<>();

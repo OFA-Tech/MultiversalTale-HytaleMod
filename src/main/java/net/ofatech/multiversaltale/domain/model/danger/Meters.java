@@ -52,12 +52,16 @@ public record Meters(Map<Danger, Double> levels, boolean passedOut) {
         Map<Danger, Double> harm = new HashMap<>();
         Set<Danger> done = new HashSet<>();
         for (Danger danger : dangers) {
-            if (done.contains(danger)) {
+            // A danger without a meter of ours: Hytale's breath bar shows it.
+            if (done.contains(danger) || danger.secondsToFull() == 0) {
                 continue;
             }
             Optional<Danger> other = danger.opposite()
                     .flatMap(id -> dangers.stream()
-                            .filter(each -> each.id().equals(id) && !each.equals(danger) && !done.contains(each))
+                            .filter(each -> each.id().equals(id)
+                                    && each.secondsToFull() > 0
+                                    && !each.equals(danger)
+                                    && !done.contains(each))
                             .findFirst());
             done.add(danger);
             if (other.isEmpty()) {

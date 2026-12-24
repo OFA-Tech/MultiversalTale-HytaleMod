@@ -86,6 +86,13 @@ class ModRuntimeTest {
     }
 
     @Test
+    void otherModsReachTheDangersThroughTheApi() {
+        runtime.setup();
+
+        assertThat(MultiversalTaleApi.get().dangers()).isNotNull();
+    }
+
+    @Test
     void otherModsReachTheSkyThroughTheApi() {
         runtime.setup();
 

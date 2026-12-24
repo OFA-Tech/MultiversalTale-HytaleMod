@@ -38,6 +38,8 @@
   the chat. Going needs `ofatech.multiversaltale.travel`, going back needs nothing. Not seen in game yet.
 - Sky events and seasons as open lists: our three eclipses and four seasons, more from other mods through `sky()`, and
   admins' files in the folders `sky_events` and `seasons`, read again by `/places reload`. Nothing shows in the sky yet.
+- Dangers as an open list: other mods add their own through `dangers()`, and say how strong any danger is at a spot
+  with `DangerSource`. Each new one gets a switch and a speed, off like ours. Not seen in game yet.
 - Days of their own length: a Moon day lasts one month of the main world, 4 real hours, and it is noon on the Moon when
   the moon is full. Admins choose real, balanced or off with `multiversaltale:realism`. The time on the Moon follows the
   main world and stops with it, so change it there. Not seen in game yet.

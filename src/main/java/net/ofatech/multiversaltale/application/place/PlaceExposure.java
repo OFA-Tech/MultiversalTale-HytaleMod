@@ -39,6 +39,11 @@ public final class PlaceExposure {
                 .orElse(NONE);
     }
 
+    /** Whether a full room is around this spot. */
+    boolean inRoom(Spot head) {
+        return air.inRoom(head);
+    }
+
     /** The strongest each danger gets in this place, in the sun or out of it. */
     public Exposure worst(PlaceSheet place) {
         return of(place, true).orWorse(of(place, false));

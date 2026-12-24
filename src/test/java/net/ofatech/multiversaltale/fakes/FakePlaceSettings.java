@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 public final class FakePlaceSettings implements PlaceSettings {
 
+    public final List<Danger> offered = new ArrayList<>();
     public final List<Runnable> listeners = new ArrayList<>();
     public final List<Runnable> realismListeners = new ArrayList<>();
     public Realism realism = Realism.BALANCED;
@@ -27,6 +28,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     public void speed(Danger danger, double speed) {
         speeds.put(danger, speed);
         listeners.forEach(Runnable::run);
+    }
+
+    @Override
+    public void offer(Danger danger) {
+        offered.add(danger);
     }
 
     @Override

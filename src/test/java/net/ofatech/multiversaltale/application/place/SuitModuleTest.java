@@ -59,7 +59,7 @@ class SuitModuleTest {
         Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
         PlaceAir air = SettledAir.of(places);
         PlaceExposure exposure = new PlaceExposure(places, air);
-        DangerModule dangers = new DangerModule(exposure, turns::add);
+        DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         SuitModule suits =
                 new SuitModule(exposure, air, turns::add, action -> press = action, drifting, dangers, clock);

@@ -40,8 +40,10 @@ class DangerModuleTest {
     private final FakeBody body = new FakeBody(IN_SPACE);
     private Consumer<LivingBody> turn;
     private final Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
-    private final DangerModule module =
-            new DangerModule(new PlaceExposure(places, SettledAir.of(places)), everySecond -> turn = everySecond);
+    private final DangerModule module = new DangerModule(
+            new PlaceExposure(places, SettledAir.of(places)),
+            everySecond -> turn = everySecond,
+            new Dangers(new RecordingLog()));
 
     @Test
     void everyDangerShipsOff() {

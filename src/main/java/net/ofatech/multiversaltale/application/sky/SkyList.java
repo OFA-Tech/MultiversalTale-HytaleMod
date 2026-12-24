@@ -14,7 +14,7 @@ import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The entries of all mods, changed by the admins' files. Safe to use from any thread. */
-final class SkyList<T> {
+public final class SkyList<T> {
 
     private final Function<T, String> id;
     private final Log log;
@@ -23,13 +23,13 @@ final class SkyList<T> {
     private List<EntryChange<T>> changes = List.of();
     private EntryTable<T> table;
 
-    SkyList(Function<T, String> id, Log log) {
+    public SkyList(Function<T, String> id, Log log) {
         this.id = id;
         this.log = log;
     }
 
     /** Entries added before {@link #start} are kept until then. */
-    synchronized Subscription add(String modId, int priority, T entry) {
+    public synchronized Subscription add(String modId, int priority, T entry) {
         if (modId.isBlank()) {
             throw new IllegalArgumentException("modId needs a text");
         }
@@ -41,12 +41,12 @@ final class SkyList<T> {
         return () -> remove(one);
     }
 
-    synchronized void start(EntryTable<T> shared) {
+    public synchronized void start(EntryTable<T> shared) {
         table = shared;
         added.forEach(one -> one.enter(shared));
     }
 
-    synchronized void stop() {
+    public synchronized void stop() {
         added.forEach(Added::leave);
         added.clear();
         table = null;
@@ -59,7 +59,7 @@ final class SkyList<T> {
     }
 
     /** Sorted by id. */
-    synchronized List<T> all() {
+    public synchronized List<T> all() {
         if (table == null) {
             return List.of();
         }

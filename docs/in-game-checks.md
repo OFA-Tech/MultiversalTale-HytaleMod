@@ -379,4 +379,7 @@ All of them come from reading Hytale 0.8.3, and all are in `HytaleWorldClocks`.
 | Small corrections of the clock are not visible | D2 | Correct only while nobody is there |
 | Hytale's switch for stopped time and its time dilation can be read from the main world | D7, D8 | Read them on the main world's own thread |
 
+Guess about ControlCore, to check once a mod adds a danger: a setting registered while the server runs shows in the
+panel. If not, it shows after the panel is opened again or a restart.
+
 Known limit: a time dilation set in the Moon's own world is not taken into account, so its clock is put right each minute.

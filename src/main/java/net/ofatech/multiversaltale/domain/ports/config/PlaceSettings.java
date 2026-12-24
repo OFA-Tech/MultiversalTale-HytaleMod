@@ -13,6 +13,9 @@ public interface PlaceSettings {
 
     Subscription onRealismChange(Runnable listener);
 
+    /** Gives a danger its switch and speed. Ours have them from the start. */
+    void offer(Danger danger);
+
     /** How fast a danger acts; 1 is normal and 0 is switched off. */
     double speed(Danger danger);
 

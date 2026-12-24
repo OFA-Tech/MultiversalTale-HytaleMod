@@ -97,7 +97,7 @@ class PlacesModuleTest {
         FakeScheduler scheduler = new FakeScheduler();
         Places places = new Places(() -> catalog);
         PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
-        DangerModule dangers = new DangerModule(exposure, turns::add);
+        DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});

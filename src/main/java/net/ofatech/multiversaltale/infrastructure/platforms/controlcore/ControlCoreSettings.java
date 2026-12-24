@@ -1,10 +1,10 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Setting;
 import net.ofatech.controlcore.api.SettingsApi;
@@ -21,8 +21,12 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     private static final String MOD = "multiversaltale";
 
-    private final Map<Danger, Setting<Boolean>> switches = new HashMap<>();
-    private final Map<Danger, Setting<Double>> speeds = new HashMap<>();
+    private final Map<Danger, Setting<Boolean>> switches = new ConcurrentHashMap<>();
+    private final Map<Danger, Setting<Double>> speeds = new ConcurrentHashMap<>();
+    private final List<Runnable> dangerListeners = new CopyOnWriteArrayList<>();
+    private final Map<Runnable, List<Subscription>> heard = new ConcurrentHashMap<>();
+    private final SettingsApi registry;
+    private final Text category;
 
     private final Setting<String> realism;
     private final Setting<Integer> callReach;
@@ -35,29 +39,10 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<List<String>> leakyBlocks;
 
     public ControlCoreSettings(SettingsApi settings) {
+        registry = settings;
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
-        Text category = text("settings.places", "Places");
-        for (Danger danger : Danger.OURS) {
-            String id = danger.path();
-            String key = danger.settingKey();
-            String name = "Danger: " + name(danger);
-            switches.put(
-                    danger,
-                    settings.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
-                                    .named(text("settings." + id, name))
-                                    .describedAs(text("settings." + id + ".desc", description(danger)))
-                                    .inCategory(category))
-                            .value());
-            speeds.put(
-                    danger,
-                    settings.register(SettingDefinition.server(MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
-                                    .named(text("settings." + id + ".speed", name + ", speed"))
-                                    .describedAs(text(
-                                            "settings.speed.desc",
-                                            "How fast it acts. 1 is normal, 2 is twice as fast."))
-                                    .inCategory(category))
-                            .value());
-        }
+        category = text("settings.places", "Places");
+        Danger.OURS.forEach(this::offer);
         realism = settings.register(SettingDefinition.server(
                                 MOD, "realism", SettingType.choice("real", "balanced", "off"), "balanced")
                         .named(text("settings.realism", "Length of days"))
@@ -132,7 +117,40 @@ public final class ControlCoreSettings implements PlaceSettings {
     }
 
     @Override
+    public synchronized void offer(Danger danger) {
+        if (switches.containsKey(danger)) {
+            return;
+        }
+        boolean ours = Danger.OURS.contains(danger);
+        String key = danger.settingKey();
+        // Ours use the texts of our language files; an addon's own title names its danger.
+        String id = ours ? "settings." + danger.path() : "";
+        String name = "Danger: " + (ours ? name(danger) : danger.id());
+        Setting<Boolean> on = registry.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
+                        .named(ours ? text(id, name) : Text.key(danger.title(), name))
+                        .describedAs(
+                                ours
+                                        ? text(id + ".desc", description(danger))
+                                        : Text.key(danger.texts().harm(), "Added by another mod."))
+                        .inCategory(category))
+                .value();
+        Setting<Double> speed = registry.register(SettingDefinition.server(
+                                MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
+                        .named(
+                                ours
+                                        ? text(id + ".speed", name + ", speed")
+                                        : Text.key(danger.title(), name + ", speed"))
+                        .describedAs(text("settings.speed.desc", "How fast it acts. 1 is normal, 2 is twice as fast."))
+                        .inCategory(category))
+                .value();
+        switches.put(danger, on);
+        speeds.put(danger, speed);
+        dangerListeners.forEach(listener -> listen(listener, on, speed));
+    }
+
+    @Override
     public double speed(Danger danger) {
+        offer(danger);
         return switches.get(danger).get() ? speeds.get(danger).get() : 0;
     }
 
@@ -187,11 +205,22 @@ public final class ControlCoreSettings implements PlaceSettings {
     }
 
     @Override
-    public Subscription onDangerChange(Runnable listener) {
-        List<Subscription> all = Stream.concat(switches.values().stream(), speeds.values().stream())
-                .map(setting -> (Subscription) setting.onChange(change -> listener.run())::close)
-                .toList();
-        return () -> all.forEach(Subscription::close);
+    public synchronized Subscription onDangerChange(Runnable listener) {
+        dangerListeners.add(listener);
+        switches.forEach((danger, on) -> listen(listener, on, speeds.get(danger)));
+        return () -> {
+            dangerListeners.remove(listener);
+            List<Subscription> all = heard.remove(listener);
+            if (all != null) {
+                all.forEach(Subscription::close);
+            }
+        };
+    }
+
+    private void listen(Runnable listener, Setting<Boolean> on, Setting<Double> speed) {
+        List<Subscription> all = heard.computeIfAbsent(listener, key -> new CopyOnWriteArrayList<>());
+        all.add(on.onChange(change -> listener.run())::close);
+        all.add(speed.onChange(change -> listener.run())::close);
     }
 
     /** The English text must match the English language file. */
