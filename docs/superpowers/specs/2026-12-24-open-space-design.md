@@ -149,6 +149,76 @@ for a screen of our own.
 
 Before travel, the Places page lists which dangers this player is not protected from, by their race and suit.
 
+### Dangers are an open list
+
+**Proposed on 2026-12-24, waiting for the lead.** The code has a fixed list of five today (`enum Danger`). It becomes a list of
+entries with ids `modId:name` in ControlCore's `AddonTable`, before any other mod can read a danger. Ours are
+`multiversaltale:pressure`, `air`, `cold`, `heat` and `radiation`, added with the same call as everybody else's.
+
+| Part of a danger | Meaning |
+|---|---|
+| `id`, `name` | The name is a key in the language files, or plain text |
+| `secondsToFull`, `firstSign`, `harmPerSecond` | As in the table of the five |
+| `effect` | What a full meter does besides harm: nothing, slowed, no healing, or passing out |
+| `opposite` | The id of a danger it pushes down first, as cold and heat do. Left out for most |
+| `needsGas` | Whether a suit stops it only while it has gas |
+| `stoppedByRooms` | Whether a full room keeps it out |
+| `texts` | First sign, soon, harm, death. A missing "soon" shows none, as for pressure |
+
+- **Only `multiversaltale:air` uses Hytale's breath bar.** Hytale has one bar, so a second danger on it is refused.
+- **How strong an addon's danger is** comes from the service `DangerSource` or from a zone, see below. Without either it is 0.
+- Several answers for one danger are added up, to 1 at most. Ratings and suits are asked by id: no rating is Normal, and a suit that
+  does not name a danger does not cover it.
+- **If the danger is taken out while the server runs,** its meters, warnings and effects end at once.
+- An id never changes once it is released.
+
+**Saves and settings that use the old names:**
+
+| Where | Today | After |
+|---|---|---|
+| Saved data | Nothing. Meters are only in memory, and a restart empties them | When part 7 saves them, it saves ids. A meter of a missing addon is kept and does nothing |
+| Admin settings | `multiversaltale:cold-danger` and `cold-danger-speed`, from the enum's name | **The same keys for our five,** so no server loses its choice. An addon's are `<mod>.<name>-danger` and `-danger-speed` |
+| Texts | `warnings.cold.harm`, `death.cold`, `settings.cold` | The same keys |
+
+An addon's danger gets its switch and speed in ControlCore's panel too, with the same default as ours. ControlCore cannot remove a setting,
+so it stays in the panel until a restart after the addon is gone. The chosen value is kept.
+
+### Zones: rules for a part of a world
+
+**Proposed on 2026-12-24, waiting for the lead.** Example: a swamp harms everybody until the swamp's boss is dead. A zone only says how strong
+one danger is in one area. Meters, warnings, suits, ratings and switches are the ones above.
+
+```json
+{
+  "id": "twilight:swamp",
+  "place": "twilight:forest",
+  "area": { "biomes": ["Twilight_Swamp"] },
+  "danger": "twilight:acid_rain",
+  "strength": 1,
+  "until": "twilight_hydra_dead",
+  "hint": "twilight.zones.swamp.hint"
+}
+```
+
+- `area` is a list of biomes, or a box with two corners. `place` may be `multiversaltale:earth`, the main world.
+- Addons use `zones().register(modId, priority, zone)`. Admins put files in the folder `zones`. Both go through the same list as sky events.
+- `hint` is shown once on entering, so players know what ends it.
+- **`until` is optional.** The service `ProgressSource` answers "is this reached for this player?". Our link to HelixCore answers with
+  `flags().has(name)`. One yes is enough, and it is asked outside our locks.
+- **HelixCore's flags belong to the whole server, not to one player.** Once anybody kills the boss, the zone is open to all. For a rule
+  per player, another mod can answer the same service, because it is asked with the player.
+- **If nobody can answer, the zone does nothing,** and admins see why. That is the case without HelixCore. Otherwise the zone could never be
+  opened. A zone without `until` always acts.
+- An unknown danger or place switches off that zone only.
+- `multiversaltale:air` is refused in a zone for now: Hytale asks about breathing only when the block at the head changes. Bad air is a
+  danger of its own.
+- After a respawn, zones do nothing for 60 seconds **[call]**, or a bed inside one would kill again and again.
+- Zones never block entry, building or breaking. That is a different feature.
+
+| Guess about Hytale | If it is wrong |
+|---|---|
+| `WorldMapTracker.getCurrentBiomeName()` is right for each player, also in worlds with our kind of terrain and with the map switched off | Boxes only |
+
 ## Drifting
 
 **All of this depends on test 9** in `spikes/moon-tests/PLAN.md`. The rules below are the same whichever way passes.
@@ -285,6 +355,8 @@ Moon, standing still, outside its pull. Without protection the page says so and 
 | For other mods | |
 |---|---|
 | `dangers().register(modId, priority, danger)` | A new danger, with its meter, harm and texts. Our five use the same call |
+| `zones().register(modId, priority, zone)` | A danger in one part of a world |
+| Service `ProgressSource` | "Is this reached for this player?" Ends a zone. Our HelixCore link offers it |
 | Service `DangerSource` | "How strong is this danger at this spot?" For reactors, rooms and items. Answers are added up |
 | Service `DangerRating` | A player's rating for a danger. HelixCore offers it |
 | Service `SuitSource` | The suit a player wears. TechnicalCore offers its suits here |
@@ -318,6 +390,10 @@ Parts 1 and 2 do not depend on any test result. Nothing is released before part 
 - **Order:** a human without a suit dies of air or pressure first, in the sun and in the shade.
 - **Each danger alone:** fills, warns once, harms, and empties again; each rating; each suit cover; each admin speed; switched
   off; unknown level.
+- **Open list:** our five give the same numbers as before; the old setting keys still hold their values; an addon's danger that fills, harms and is
+  taken out halfway; two mods with one id; a second danger on the breath bar; no rating and no cover.
+- **Zones:** inside, outside and on the edge; flag set while inside; nobody to answer; an answer that fails; unknown danger, place and biome;
+  respawn inside; two zones on one spot; a full room.
 - **Sun and shade:** 1361 W/m2 gives 394 K; crossing between them removes frost before burning.
 - **Pull:** the table above; two bodies at once; none beyond 8 radii; at the exact centre; a closed body; unknown gravity.
 - **Closed bodies:** switched off, missing, unavailable, no permission, and closing while the player is inside.

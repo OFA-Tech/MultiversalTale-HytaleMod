@@ -58,6 +58,16 @@ only needs the fields that differ. Addons register theirs through the API.
 - Gravity is kept as written and compared with 9.80665 m/s2 only when used, so it never drifts by rounding.
 - Later rooms, stations and orbits read the same sheet. An orbit is one more optional block in it.
 
+**Unknown fields are kept and logged.** Proposed on 2026-12-24, waiting for the lead. Today one unknown field switches the whole place off.
+
+- The place works as if the field were not there. The log and the admins' list name it: "gravty is not a field we know. It is kept but does
+  nothing". So a typing mistake is still seen.
+- This counts at every level: the sheet, `world`, `orbit`, a value, a source and a body.
+- Other mods read it with `places().get(id).extra("mymod:tier")`, as JSON text. Addons write their fields as `modId:name`. Names
+  without a mod are ours, so a later field of ours never meets one of theirs.
+- **Still an error:** a known field with a wrong value, a required one that is missing, and a known field where it does not belong, such as
+  `gravity` in a file with `"place": false`.
+
 ## One broken place never stops the others
 
 | Problem | What happens |
@@ -219,10 +229,42 @@ Everything on screen has an API, and every command has a screen.
 | Return | `/places back` | `places().goBack(player)` |
 | Admin: problems, reload | `/places reload` | `places().problems()`, `reload()` |
 
-- Addons add places with `places().register(modId, priority, sheet)`. It opens with ControlCore 0.23.0.
+- Addons add places with `places().register(modId, priority, sheet)`. It opens with ControlCore 0.23.0. See "Places from addons".
+- **None of `places()` is in the public API yet.** The page and the commands work, but no other mod can call them.
 - Events: `PlaceEntering` (can be cancelled), `PlaceEntered`, `PlaceLeft`.
 - The realism level, the air switch and the travel right are ControlCore settings, so they show in its panel.
 - Texts in the same languages as ControlCore.
+
+### Places from addons
+
+Proposed on 2026-12-24, waiting for the lead.
+
+- `sheet` is the same JSON text as a file, so there is one reader and one set of checks. A wrong sheet is refused with the field and the
+  reason, and touches no other place.
+- Terrain and weather come from the addon's own asset pack. If one is missing, the place stays closed, as for ours.
+- Addons register in their setup, before Hytale opens saved worlds. One registered later works from then on.
+- An admin's file for it is `places/<mod>.<name>.json`. Files without a place are reported only after all mods have started.
+- **Two ids can give one world name:** `a_b:c` and `a:b_c` are both `a_b_c`. The id that comes first in the alphabet keeps it, and the other
+  place is off with the reason. Today this would stop every place from loading.
+- If the addon leaves, players there are sent back as for any closed place. The world's files stay.
+
+### Trips started by a block or an item
+
+Proposed on 2026-12-24, waiting for the lead. An addon's block or item calls `places().travel(player, id)`, and `places().goBack(player)` for the
+way home. The class `Travel` already checks the permission, fights, being stranded and the pause between trips. It also finds the safe
+spot, saves the return point before the move and stops after 30 seconds. **Two things are missing:**
+
+1. **It is not public.** See above.
+2. **The question about dangers is asked by the Places page, not by `Travel`.** A direct call would skip it. It moves to one place that the
+   page, the command and the API all go through.
+
+- The call gives back how the trip ended, with one new answer: `ASKED`. The player has read the question and has 30 seconds to try again.
+- **Standing in a portal is not an answer.** A portal may call every tick, so a second call counts only after 1 second without any. The
+  player has to step out and in again. The thrusters have the same rule.
+- We tell the player the reason in their language. The same text is not repeated within 5 seconds.
+- An addon cannot switch a check off.
+- **Permission:** travel is for admins only at first, so an addon's portal would refuse everybody else. A second permission for one place,
+  `ofatech.multiversaltale.travel.<mod>.<name>`, lets a server open that place without opening the Moon.
 
 ## With and without the other mods
 
@@ -241,7 +283,10 @@ Everything on screen has an API, and every command has a screen.
 | 4. Air, jump and landing | 0.22.2 |
 | 5. Places page with list and facts, `/places`, `/places info`, `/places reload`, their API and texts | 0.22.2 |
 | 6. Return points with `saves()`, then travel, respawn, `/places go` and `/places back` | **0.23.0** |
-| 7. Places from addons, with `AddonTable` | **0.23.0** |
+| 7. Open to addons, one commit each: a. unknown fields are kept; b. dangers by id and `dangers().register`; c. `places()` in the API with `register`; d. trips for blocks and items; e. zones | **0.23.0** |
+
+**When step 7 comes** (proposed): a to d after step 2 of the orbits design and before its step 3. The orbits' step 5 shows sheets and
+dangers to other mods, so a and b must be done by then. Zones (e) come after the orbits' step 5.
 
 Nothing is released before step 6, because a place without a safe way back must not ship. MultiversalTale 0.2.0 therefore
 requires ControlCore 0.23.0. Only steps 6 and 7 touch `saves()`, `AddonTable` and "in combat".
@@ -250,6 +295,11 @@ requires ControlCore 0.23.0. Only steps 6 and 7 touch `saves()`, `AddonTable` an
 
 - **Sheets:** each wrong field alone; unknown stays unknown; an admin's partial file; one bad file among good ones; every
   shipped number has a source.
+- **Unknown fields:** at every level; in an admin's file; read back by another mod; a known field in the wrong place is still refused.
+- **Places from addons:** a wrong sheet beside a good one; two mods with one id; two ids with one world name; taken out with people inside; an
+  admin's file for it.
+- **Trips from a block:** every refusal of the page; the question asked, answered, and not answered by standing still; the permission for one
+  place does not open another.
 - **Numbers:** jump, landing limit and day length for the three settings.
 - **Air:** Moon, normal air, unknown air, water, protected player.
 - **Way back:** every step of the list failing in turn; a save that fails; two trips at once; Moon to another place and
