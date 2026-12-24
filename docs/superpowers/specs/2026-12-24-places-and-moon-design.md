@@ -1,0 +1,240 @@
+# Places and the Moon
+
+Date: 2026-12-24. Status: **draft, waiting for the lead session,** which decides from the owner's earlier decisions. Nothing here is built.
+This is the first part of step 9 of `FRAMEWORK-PLAN.md`. Target: MultiversalTale 0.2.0.
+
+Marks: **[owner, N]** is decision N of the plan. **[call]** is a proposal that can be changed. **[test]** must be
+proven in game first. Hytale facts come from reading the 0.8.3 server source and game files. None of them has been run.
+
+## Goal
+
+One data file describes a place: its air, pressure, temperature, gravity, sunlight, day and sky. The first place is the
+Moon. A player can go there and can always come back.
+
+It fails if a player can be stuck there, if one bad file stops another place, or if a number has no source.
+
+## First version and later
+
+| First version | Later, each with its own design |
+|---|---|
+| Place sheets, read from files and from addons | Mars and the rest of the solar system |
+| The Moon as a lasting world, with its own ground and sky | Craters, Moon ores, the Earth in the Moon's sky |
+| Travel from a page or command, and the way back | Rockets, ships, star map, space stations |
+| No air, higher jumps, softer landings, long days | Rooms that hold air, suits |
+| Pressure, heat, cold and radiation shown as facts | The same four as dangers, by race |
+| | Orbits, eclipses, seasons |
+
+## The place sheet
+
+Our own sheets are inside the mod. Admins change them with a file of the same name in the mod's `places/` folder, which
+only needs the fields that differ. Addons register theirs through the API.
+
+```json
+{
+  "id": "multiversaltale:moon",
+  "name": "places.moon.name",
+  "world": { "terrain": "MT_Moon", "weather": "MT_Moon_Sky" },
+  "gravity":        { "value": 1.62, "unit": "m/s2", "source": "nssdc-moon" },
+  "pressure":       { "value": 3e-10, "unit": "Pa", "source": "nssdc-moon", "note": "night value" },
+  "air":            { "unknown": "The source gives no shares and calls the mix poorly known" },
+  "temperatureMin": { "value": 95, "unit": "K", "source": "nssdc-moon", "note": "equator" },
+  "temperatureMax": { "value": 390, "unit": "K", "source": "nssdc-moon", "note": "equator" },
+  "sunlight":       { "value": 1361.0, "unit": "W/m2", "source": "nssdc-moon" },
+  "dayLength":      { "value": 29.53, "unit": "earth days", "source": "nssdc-moon", "note": "sunrise to sunrise" },
+  "radiation":      { "value": 1.369, "unit": "mSv/day", "source": "zhang-2020", "note": "behind about 1 g/cm2" },
+  "sources": {
+    "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" },
+    "zhang-2020": { "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7518862", "checked": "2026-12-24" }
+  }
+}
+```
+
+- **A value is a number with a unit and a source, or it is unknown with a reason.** A missing field counts as unknown.
+- **Unknown is never zero.** The page says "Unknown", and the world keeps Hytale's normal behaviour for that field.
+- An admin's changed number is shown as "set by this server", not under the original source.
+- "Can I breathe here?" is worked out, not typed in. Below 6.3 kPa, where body fluids boil, nobody can breathe whatever
+  the mix is. That settles the Moon even though its mix is unknown. Above it, the oxygen limits in
+  `research/science/breathing.md` decide.
+- Gravity is kept as written and compared with 9.80665 m/s2 only when used, so it never drifts by rounding.
+- Later rooms, stations and orbits read the same sheet. An orbit is one more optional block in it.
+
+## One broken place never stops the others
+
+| Problem | What happens |
+|---|---|
+| A file cannot be read, or a field is wrong | That place is off, with the file, field and reason in the log and on the page. The rest load |
+| An admin's file is wrong | The original sheet is used, and admins are told |
+| Two addons use the same id | ControlCore's clash rule through its `AddonTable`: higher priority wins, then mod id. Admins see both names |
+| The world cannot be created or loaded | That place shows "Unavailable". Its files are not touched |
+| A place is removed or switched off with people in it | They are sent back first. The world's files stay |
+
+Hytale already loads each saved world on its own and only logs one that fails.
+
+## The world
+
+- One lasting world per place, `multiversaltale_moon`, made with `Universe.makeWorld` the first time someone travels
+  there. After that Hytale loads it at every start, like any other world.
+- Two players arriving first at the same moment share one creation. Hytale throws an error on the second otherwise.
+- Hytale's instances are not used. They are copies made for a visit, and a Moon base has to stay.
+- The world lists MultiversalTale as required, so without the mod Hytale leaves it unloaded instead of damaging it.
+- Day length, jump numbers and the respawn rule live in Hytale's own per-world rules (`GameplayConfig` and
+  `MovementConfig`). We fill them from the sheet when the server starts **[test]**.
+- **Ground:** our own terrain file. Low grey hills from Hytale's basalt and stone, no water, plants or creatures.
+- **Sky:** our own weather file. Black with stars day and night, no clouds. Whether stars show by day is **[test]**.
+
+## Day length
+
+A Moon day is 29.53 Earth days. A Hytale day is 48 real minutes.
+
+| Setting **[owner, 10]** | Rule **[call]** | One Moon day |
+|---|---|---|
+| Real | 29.53 Hytale days | 23.6 real hours |
+| Balanced (default) | square root of that: 5.43 Hytale days | 4.3 real hours |
+| Off | Hytale's day | 48 real minutes |
+
+The square root keeps the order of the planets and works for all of them. Day and night are equal halves on the Moon.
+
+## Gravity: what it can and cannot do
+
+**Hytale 0.8.3 has no gravity setting for a world or a player.** The pull is a fixed 32 blocks/s2 in the server code, and
+the player's own fall is worked out by their game, not by the server. So we cannot promise real Moon falling.
+
+| Part | Can we? |
+|---|---|
+| Jump height | Yes, through the world's movement rules |
+| Damage from landing | Yes, through the same rules |
+| Slow, floating fall for players | **Not known.** No setting for it was found |
+| Dropped items and falling blocks | Probably, with our own code after Hytale's **[test]** |
+| Creatures | Not per world. Their pull is set per kind of creature |
+| Arrows and other shots | Not per world. Their pull is set per kind of shot |
+
+At 0.165 of normal pull, ignoring air drag:
+
+| | Normal | Real Moon | What we can promise |
+|---|---|---|---|
+| Jump height | 2.2 blocks | 13.2 blocks | 13.2 blocks |
+| Time in the air | 0.74 s | 4.5 s | 1.8 s |
+
+The jump must never ship without the landing change. A 13-block jump lands at 29 blocks/s, and Hytale starts hurting
+at 21, so every full jump would cost about 31% of the player's health. The limit moves from 21 to 51.7.
+
+HelixCore resets movement to the world's rules before adding its own speed. Because our numbers are in those rules, both
+work together.
+
+**To prove in game [test]:**
+
+1. The jump reaches about 13 blocks and does not hurt.
+2. Whether `Mass`, `DragCoefficient` or a small upward push every tick slows a player's fall without shaking. A real Moon
+   fall takes 2.46 times as long. The engine notes ask for "at least three times", which is more than the real Moon, so
+   the pass mark here is 2.2 to 2.7 times.
+3. Items and falling blocks slowed by our own code.
+4. Leaving the Moon puts everything back to normal, also after a disconnect.
+
+If test 2 fails, the page says "Higher jumps, normal falling" instead of claiming Moon gravity.
+
+## Air
+
+- Hytale asks "can this player breathe?" through `BreathingCheckEvent`. We answer no when the place has no breathable
+  air. Hytale then empties its own breath bar and deals 20 damage a second once it is empty.
+- Hytale asks only when the block or liquid at the player's head changes. So we also ask on arrival, or a player could
+  land on the Moon and keep breathing.
+- We only ever change a yes to a no, and never for creative or protected players. HelixCore does the same for races, so
+  the order of the two mods does not matter.
+- One function answers "what is the air at this spot?". Today it returns the place's air. Rooms will answer first later,
+  and ask again when a door opens.
+- **There is no suit yet, so with this on the Moon can only be visited for as long as one breath lasts.** See decision 2.
+
+## Travel and the way back
+
+**Going**
+
+1. Check the right to travel, that the place is available, and that the player is not already travelling.
+2. Create or load the world. After 30 seconds the player stays where they are and is told why **[call]**.
+3. Find a safe spot: solid ground with two free blocks above it.
+4. Save the return point. If it cannot be saved, the trip does not start.
+5. Teleport, then apply air.
+
+**Coming back** goes to the first of these that works: the saved point; a safe spot near it; that world's spawn; the
+main world's spawn.
+
+- The return point is where the player left an ordinary world. Going from the Moon to Mars later does not replace it.
+- Coming back is free, needs no permission, and works when the place's sheet is broken or switched off.
+- It is erased only after the player has arrived.
+
+| What goes wrong | Result |
+|---|---|
+| Death on the Moon | **Respawn at the return point.** Hytale's default is to respawn in the same world, which without air would kill the player again and again |
+| Logging out there, or a restart | They come back on the Moon, and the way back still works |
+| The Moon's world is missing when they join | Hytale puts them in the main world and forgets the old position |
+| The mod is removed | The same. The Moon's files stay |
+| The teleport fails halfway | Hytale takes the player out of the old world before adding them to the new one. What they see is **[test]** |
+
+Beds on the Moon do not change the respawn until rooms hold air.
+
+## Screens, commands and API
+
+Everything on screen has an API, and every command has a screen.
+
+| Screen: Places | Command | API |
+|---|---|---|
+| List, with "Unavailable" and why | `/places` | `places().list()` |
+| Facts of a place, with sources and unknowns | `/places info <place>` | `places().get(id)` |
+| Travel, with a warning about air | `/places go <place>` | `places().travel(player, id)` |
+| Return | `/places back` | `places().goBack(player)` |
+| Admin: problems, reload | `/places reload` | `places().problems()`, `reload()` |
+
+- Addons add places with `places().register(modId, priority, sheet)`. It opens with ControlCore 0.23.0.
+- Events: `PlaceEntering` (can be cancelled), `PlaceEntered`, `PlaceLeft`.
+- The realism level, the air switch and the travel right are ControlCore settings, so they show in its panel.
+- Texts in the same languages as ControlCore.
+
+## With and without the other mods
+
+- **ControlCore** is required, and is the only one of our mods in the manifest. The others connect through its links.
+- **Shared materials** come in a later stage. The Moon uses only Hytale's own blocks, so it does not need them.
+- **HelixCore** missing: everyone uses human limits. Present: races can change them later through a link.
+- **TechnicalCore** missing: travel uses the page. Present: rockets and air machines come later and call the same API.
+
+## Build order
+
+| Step | ControlCore |
+|---|---|
+| 1. Sheet reader, checks, the Moon's sheet, and the jump, landing and day numbers. No game needed | 0.22.2 |
+| 2. In-game tests with throwaway code: world rules filled from the sheet, the four gravity tests, stars by day, the failed teleport. Needs the lead's go-ahead for the server | 0.22.2 |
+| 3. The world, its ground and sky | 0.22.2 |
+| 4. Air, jump and landing | 0.22.2 |
+| 5. Places page with list and facts, `/places`, `/places info`, `/places reload`, their API and texts | 0.22.2 |
+| 6. Return points with `saves()`, then travel, respawn, `/places go` and `/places back` | **0.23.0** |
+| 7. Places from addons, with `AddonTable` | **0.23.0** |
+
+Nothing is released before step 6, because a place without a safe way back must not ship. MultiversalTale 0.2.0 therefore
+requires ControlCore 0.23.0. Steps 1 to 5 are written so that only the two new parts touch `saves()` and `AddonTable`.
+## Tests
+
+- **Sheets:** each wrong field alone; unknown stays unknown; an admin's partial file; one bad file among good ones; every
+  shipped number has a source.
+- **Numbers:** jump, landing limit and day length for the three settings.
+- **Air:** Moon, normal air, unknown air, water, protected player.
+- **Way back:** every step of the list failing in turn; a save that fails; two trips at once; Moon to another place and
+  back; place removed with people in it.
+- **On a server, after the lead allows it:** go, die, log out, restart, return; the mod removed and put back.
+
+## Open facts
+
+- NASA's terms of use are not read yet (`research/science/SOURCE-TERMS.md`). They must be before the sheet ships.
+- The fact sheet divides by 9.80 for Earth and we use 9.80665. Both give 0.165.
+- Moon pressure is a night value. No daytime value was found.
+
+## Decisions for the lead
+
+1. **Who can travel before rockets exist?** Recommendation: admins only at first, with a permission to open it to
+   everyone. A free trip for all would spoil rockets later.
+2. **Is the lack of air deadly before suits exist?** Recommendation: build it, but ship it switched off until a suit or an
+   air room exists. The page says "No air here. Danger is off on this server".
+3. **Day length on Balanced.** Recommendation: the square root rule, so a Moon day lasts 4.3 real hours.
+4. **Gravity on Balanced.** Recommendation: the real number, so 13-block jumps. Off gives normal jumps.
+5. **If slow falling cannot be done:** ship higher jumps with normal falling, or wait? Recommendation: ship it and say so
+   on the page.
+6. **Death on the Moon.** Recommendation: respawn at the return point, with the server's normal item loss.
+7. **Look of the ground.** Recommendation: plain grey hills first. Craters come after, once we have tried Hytale's terrain
+   tools.
