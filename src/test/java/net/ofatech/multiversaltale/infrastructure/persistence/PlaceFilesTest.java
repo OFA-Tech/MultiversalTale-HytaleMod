@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -18,6 +19,9 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -105,6 +109,11 @@ class PlaceFilesTest {
             bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 0 } ]
             bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 64, "size": 1 } ]
             gravty         | { "unknown": "typo" }
+            radius         | { "value": 0, "unit": "km", "source": "book" }
+            axisTilt       | { "value": 181, "unit": "degrees", "source": "book" }
+            seasons        | "spring"
+            place          | "no"
+            place          | false
             sources        | { "book": { "url": "example.org", "checked": "2026-12-24" } }
             sources        | { "book": { "url": "https://example.org", "checked": "yesterday" } }
             """)
@@ -293,6 +302,192 @@ class PlaceFilesTest {
         assertThat(known(space.pressure()).gameRule()).isTrue();
         assertThat(space.radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(Air.of(space.pressure(), space.air())).isEqualTo(Air.NOT_BREATHABLE);
+    }
+
+    @Test
+    void readsTheOrbitOfAPlace() {
+        SkyBody rock = body(load(orbiting("test:rock", "test:sun"), SUN), "test:rock");
+
+        Orbit orbit = rock.orbit().orElseThrow();
+        assertThat(orbit.around()).isEqualTo("test:sun");
+        assertThat(known(orbit.distance()).value()).isEqualTo(1000);
+        assertThat(known(orbit.distance()).source()).isPresent();
+        assertThat(orbit.period()).isEqualTo(new Fact.Unknown<Double>("Nobody measured it"));
+        assertThat(orbit.tilt()).isInstanceOf(Fact.Unknown.class);
+        assertThat(orbit.facesParent()).isTrue();
+        assertThat(rock.seasons()).contains("test:two_seasons");
+        assertThat(known(rock.axisTilt()).value()).isEqualTo(12);
+    }
+
+    @Test
+    void aBodyThatIsNoPlaceIsOnlyInTheSky() {
+        PlaceCatalog loaded = load(ROCK, SUN);
+
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.places()).extracting(PlaceSheet::id).containsExactly("test:rock");
+        assertThat(loaded.sky()).extracting(SkyBody::id).containsExactly("test:rock", "test:sun");
+    }
+
+    @Test
+    void aBodyThatIsNoPlaceHasNoWorld() {
+        PlaceCatalog loaded = load(
+                ROCK,
+                SUN.replace(
+                        "\"place\": false", "\"place\": false, \"world\": { \"terrain\": \"A\", \"weather\": \"B\" }"));
+
+        assertThat(loaded.sky()).extracting(SkyBody::id).containsExactly("test:rock");
+        assertThat(loaded.problems())
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.reason()).contains("world"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            "test:sun"
+            {}
+            { "around": "sun" }
+            { "around": "test:nobody" }
+            { "around": "test:rock" }
+            { "around": "test:sun", "distance": { "value": 0, "unit": "km", "source": "book" } }
+            { "around": "test:sun", "distance": { "value": 5, "unit": "m", "source": "book" } }
+            { "around": "test:sun", "distance": { "value": 5, "unit": "km" } }
+            { "around": "test:sun", "facesParent": "yes" }
+            { "around": "test:sun", "speed": 5 }
+            """)
+    void aBrokenOrbitLosesTheOrbitAndNotThePlace(String orbit) {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.add("orbit", JsonParser.parseString(orbit));
+
+        PlaceCatalog loaded = load(sheet.toString(), SUN);
+
+        assertThat(loaded.places()).extracting(PlaceSheet::id).containsExactly("test:rock");
+        assertThat(body(loaded, "test:rock").orbit()).isEmpty();
+        assertThat(loaded.problems()).singleElement().satisfies(problem -> {
+            assertThat(problem.file()).isEqualTo("rock.json");
+            assertThat(problem.reason()).contains("orbit");
+        });
+    }
+
+    @Test
+    void twoBodiesThatCircleEachOtherBothLoseTheirOrbit() {
+        PlaceCatalog loaded = load(orbiting("test:rock", "test:sun"), SUN.replace("\"place\"", """
+                "orbit": { "around": "test:rock" }, "place\""""));
+
+        assertThat(loaded.sky())
+                .hasSize(2)
+                .allSatisfy(body -> assertThat(body.orbit()).isEmpty());
+        assertThat(loaded.problems())
+                .hasSize(2)
+                .allSatisfy(problem -> assertThat(problem.reason()).contains("circle"));
+    }
+
+    @Test
+    void anAdminsWrongOrbitLeavesTheOriginal() throws IOException {
+        admin("rock.json", """
+                { "orbit": { "around": 5 } }
+                """);
+
+        PlaceCatalog loaded = load(orbiting("test:rock", "test:sun"), SUN);
+
+        assertThat(body(loaded, "test:rock").orbit()).isPresent();
+        assertThat(loaded.problems()).hasSize(1);
+    }
+
+    @Test
+    void anAdminsOrbitKeepsTheSourceOnlyOfUnchangedNumbers() throws IOException {
+        admin("rock.json", """
+                { "orbit": { "around": "test:sun",
+                    "distance": { "value": 2000, "unit": "km", "source": "book" },
+                    "tilt": { "value": 3, "unit": "degrees" } } }
+                """);
+
+        Orbit orbit = body(load(orbiting("test:rock", "test:sun"), SUN), "test:rock")
+                .orbit()
+                .orElseThrow();
+
+        assertThat(known(orbit.distance())).isEqualTo(new Fact.Known<>(2000.0, "", Optional.empty()));
+        assertThat(known(orbit.tilt()).value()).isEqualTo(3);
+    }
+
+    @Test
+    void anOrbitThatOnlyTheAdminGivesDoesNotBorrowOurSource() throws IOException {
+        admin("rock.json", """
+                { "orbit": { "around": "test:sun",
+                    "distance": { "value": 2000, "unit": "km", "source": "book" } } }
+                """);
+
+        Orbit orbit = body(load(ROCK, SUN), "test:rock").orbit().orElseThrow();
+
+        assertThat(known(orbit.distance())).isEqualTo(new Fact.Known<>(2000.0, "", Optional.empty()));
+    }
+
+    @Test
+    void theShippedSkyGivesTheLimitsInTheDesign() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        SkyBody sun = body(loaded, "multiversaltale:sun");
+        SkyBody earth = body(loaded, "multiversaltale:earth");
+        SkyBody moon = body(loaded, "multiversaltale:moon");
+        EclipseLimits limits = EclipseLimits.of(sun, earth, moon).orElseThrow();
+        assertThat(limits.solar()).isCloseTo(1.474, within(0.0005));
+        assertThat(limits.lunar()).isCloseTo(0.946, within(0.0005));
+        assertThat(limits.total()).isCloseTo(0.428, within(0.0005));
+        assertThat(limits.tilt()).isEqualTo(5.145);
+        assertThat(earth.orbit().orElseThrow().around()).isEqualTo(sun.id());
+        assertThat(moon.orbit().orElseThrow().around()).isEqualTo(earth.id());
+        assertThat(moon.orbit().orElseThrow().facesParent()).isTrue();
+        assertThat(known(earth.axisTilt()).value()).isEqualTo(23.44);
+        assertThat(moon.axisTilt()).isInstanceOf(Fact.Unknown.class);
+        assertThat(loaded.places())
+                .extracting(PlaceSheet::id)
+                .containsExactlyInAnyOrder("multiversaltale:moon", "multiversaltale:open_space");
+    }
+
+    @Test
+    void anUnknownSizeGivesNoLimits() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+        SkyBody sun = body(loaded, "multiversaltale:sun");
+        SkyBody earth = body(loaded, "multiversaltale:earth");
+        SkyBody moon = body(loaded, "multiversaltale:moon");
+        SkyBody unmeasured =
+                new SkyBody(sun.id(), sun.name(), new Fact.Unknown<>("?"), sun.axisTilt(), sun.orbit(), sun.seasons());
+
+        assertThat(EclipseLimits.of(unmeasured, earth, moon)).isEmpty();
+        assertThat(EclipseLimits.of(sun, earth.withoutOrbit(), moon)).isEmpty();
+        assertThat(EclipseLimits.of(sun, earth, moon.withoutOrbit())).isEmpty();
+    }
+
+    private static final String SUN = """
+            { "id": "test:sun", "name": "places.sun.name", "place": false, "radius": { "unknown": "Nobody measured it" } }
+            """;
+
+    private static String orbiting(String id, String around) {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.addProperty("id", id);
+        sheet.addProperty("seasons", "test:two_seasons");
+        sheet.add("axisTilt", JsonParser.parseString("""
+                { "value": 12, "unit": "degrees", "source": "book" }
+                """));
+        sheet.add("orbit", JsonParser.parseString("""
+                { "around": "%s", "facesParent": true,
+                  "distance": { "value": 1000, "unit": "km", "source": "book" },
+                  "period": { "unknown": "Nobody measured it" } }
+                """.formatted(around)));
+        return sheet.toString();
+    }
+
+    private static SkyBody body(PlaceCatalog loaded, String id) {
+        return loaded.sky().stream()
+                .filter(body -> body.id().equals(id))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private PlaceCatalog load(String rock, String sun) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("rock.json", rock);
+        files.put("sun.json", sun);
+        return new PlaceFiles(files, folder, log).load();
     }
 
     private static PlaceSheet shipped(PlaceCatalog loaded, String id) {

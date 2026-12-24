@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** A place whose terrain or biome file is not shipped could never open. */
 class ShippedTerrainTest {
@@ -26,7 +28,11 @@ class ShippedTerrainTest {
         assertThat(sheets).isNotEmpty();
 
         for (Path sheet : sheets) {
-            String terrain = read(sheet).getAsJsonObject("world").get("terrain").getAsString();
+            JsonObject place = read(sheet);
+            if (place.has("place") && !place.get("place").getAsBoolean()) {
+                continue;
+            }
+            String terrain = place.getAsJsonObject("world").get("terrain").getAsString();
             if (terrain.equals("none")) {
                 continue;
             }
@@ -34,6 +40,19 @@ class ShippedTerrainTest {
             assertThat(structure).exists();
             String biome = read(structure).get("DefaultBiome").getAsString();
             assertThat(GENERATOR.resolve("Biomes/" + biome + ".json")).exists();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
+    void everySheetHasItsNameInEveryLanguage(String language) throws IOException {
+        List<String> texts =
+                Files.readAllLines(RESOURCES.resolve("Server/Languages/" + language + "/multiversaltale.lang"));
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("sheets"))) {
+            for (Path sheet : files.toList()) {
+                String key = read(sheet).get("name").getAsString().replaceFirst("^multiversaltale\\.", "");
+                assertThat(texts).anyMatch(line -> line.startsWith(key + " = "));
+            }
         }
     }
 

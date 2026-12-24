@@ -1,0 +1,9 @@
+{
+  "id": "multiversaltale:sun",
+  "name": "multiversaltale.places.sun.name",
+  "place": false,
+  "radius": { "value": 695700, "unit": "km", "source": "nssdc-sun" },
+  "sources": {
+    "nssdc-sun": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "checked": "2026-12-24" }
+  }
+}

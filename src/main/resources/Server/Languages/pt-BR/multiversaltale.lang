@@ -1,6 +1,8 @@
 # MultiversalTale - Português (Brasil). As chaves são lidas como multiversaltale.<chave>.
 mod_name = MultiversalTale
 
+places.sun.name = Sol
+places.earth.name = Terra
 places.moon.name = Lua
 places.open_space.name = Espaço aberto
 
@@ -96,7 +98,7 @@ places.ask = Você não tem proteção contra: {dangers}. Escolha ir de novo em 
 places.hold = Desistir: uma morte normal. Arraste até o fim e segure por 3 segundos
 places.hold.too_short = Segure por 3 segundos para desistir de vez
 places.hold.too_long = Segure por 3 segundos e solte em até mais 3. Arraste até o fim de novo
-places.credit = Dados da Lua e do espaço aberto: NASA. A NASA não endossa este mod.
+places.credit = Dados do Sol, da Terra, da Lua e do espaço aberto: NASA. A NASA não endossa este mod.
 places.dangers = Você não tem proteção contra: {dangers}
 places.dangers.none = Nada aqui pode ferir você do jeito que está
 places.danger.pressure = falta de pressão

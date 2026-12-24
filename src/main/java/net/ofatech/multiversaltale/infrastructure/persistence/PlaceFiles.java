@@ -11,22 +11,27 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The mod's own place sheets, changed by an admin's file of the same name. A wrong file never stops the others. */
 public final class PlaceFiles implements PlaceSource {
 
-    private static final List<String> SHIPPED = List.of("moon.json", "open_space.json");
+    private static final List<String> SHIPPED = List.of("sun.json", "earth.json", "moon.json", "open_space.json");
 
     private final Map<String, String> shipped;
     private final Path folder;
@@ -53,14 +58,14 @@ public final class PlaceFiles implements PlaceSource {
 
     @Override
     public PlaceCatalog load() {
-        List<PlaceSheet> places = new ArrayList<>();
+        Map<String, Entry> entries = new LinkedHashMap<>();
         List<PlaceCatalog.Problem> problems = new ArrayList<>();
         shipped.forEach((name, text) -> {
             JsonObject original;
-            PlaceSheet sheet;
+            Entry entry;
             try {
                 original = parse(text);
-                sheet = new PlaceSheetReader(original, Set.of()).read();
+                entry = readWithoutBrokenOrbit(problems, name, original);
             } catch (IllegalArgumentException e) {
                 report(problems, name, "this place is off: " + e.getMessage());
                 return;
@@ -68,17 +73,72 @@ public final class PlaceFiles implements PlaceSource {
             Path changes = folder.resolve(name);
             if (Files.exists(changes)) {
                 try {
-                    sheet = change(original, parse(Files.readString(changes)));
+                    entry = change(original, parse(Files.readString(changes)));
                 } catch (IOException e) {
                     report(problems, name, "the server's own file is ignored: it cannot be opened (" + e + ")");
                 } catch (IllegalArgumentException e) {
                     report(problems, name, "the server's own file is ignored: " + e.getMessage());
                 }
             }
-            places.add(sheet);
+            entries.put(name, entry);
         });
         reportUnknownFiles(problems);
-        return new PlaceCatalog(List.copyOf(places), List.copyOf(problems));
+        List<SkyBody> sky = checkOrbits(problems, entries);
+        return new PlaceCatalog(
+                entries.values().stream()
+                        .flatMap(entry -> entry.place().stream())
+                        .toList(),
+                sky,
+                List.copyOf(problems));
+    }
+
+    private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
+        PlaceSheetReader reader = new PlaceSheetReader(sheet, setByAdmin);
+        return new Entry(reader.place(), reader.body());
+    }
+
+    private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
+        try {
+            return read(original, Set.of());
+        } catch (IllegalArgumentException e) {
+            JsonObject rest = original.deepCopy();
+            if (rest.remove("orbit") == null) {
+                throw e;
+            }
+            Entry entry = read(rest, Set.of());
+            original.remove("orbit");
+            report(problems, name, "its orbit is ignored: " + e.getMessage());
+            return entry;
+        }
+    }
+
+    private List<SkyBody> checkOrbits(List<PlaceCatalog.Problem> problems, Map<String, Entry> entries) {
+        Map<String, SkyBody> byId = new HashMap<>();
+        entries.values().forEach(entry -> byId.put(entry.body().id(), entry.body()));
+        List<SkyBody> sky = new ArrayList<>();
+        entries.forEach((name, entry) -> {
+            Optional<String> wrong = whatIsWrong(entry.body(), byId);
+            wrong.ifPresent(reason -> report(problems, name, "its orbit is ignored: " + reason));
+            sky.add(wrong.isPresent() ? entry.body().withoutOrbit() : entry.body());
+        });
+        return List.copyOf(sky);
+    }
+
+    private static Optional<String> whatIsWrong(SkyBody body, Map<String, SkyBody> byId) {
+        Optional<String> around = body.orbit().map(Orbit::around);
+        if (around.isPresent() && !byId.containsKey(around.get())) {
+            return Optional.of("orbit.around names " + around.get() + ", which is not there");
+        }
+        Set<String> seen = new HashSet<>();
+        while (around.isPresent() && seen.add(around.get())) {
+            if (around.get().equals(body.id())) {
+                return Optional.of("the orbits lead around in a circle, back to " + body.id());
+            }
+            around = Optional.ofNullable(byId.get(around.get()))
+                    .flatMap(SkyBody::orbit)
+                    .map(Orbit::around);
+        }
+        return Optional.empty();
     }
 
     private static JsonObject parse(String text) {
@@ -89,7 +149,7 @@ public final class PlaceFiles implements PlaceSource {
         }
     }
 
-    private static PlaceSheet change(JsonObject original, JsonObject changes) {
+    private static Entry change(JsonObject original, JsonObject changes) {
         JsonObject merged = original.deepCopy();
         JsonObject sources =
                 original.has("sources") ? original.getAsJsonObject("sources").deepCopy() : new JsonObject();
@@ -114,15 +174,25 @@ public final class PlaceFiles implements PlaceSource {
             setByAdmin.add(field);
         }
         merged.add("sources", sources);
-        return new PlaceSheetReader(merged, setByAdmin).read();
+        return read(merged, setByAdmin);
     }
 
     /** A changed number no longer has the original's source or rule, even if the admin copied that line too. */
     private static JsonElement withoutBorrowedSource(JsonElement before, JsonElement now, Set<String> originalSources) {
-        if (!now.isJsonObject() || sameNumbers(before, now.getAsJsonObject())) {
+        if (!now.isJsonObject()) {
             return now;
         }
         JsonObject changed = now.getAsJsonObject().deepCopy();
+        if (changed.has("around")) {
+            JsonObject orbit = before != null && before.isJsonObject() ? before.getAsJsonObject() : new JsonObject();
+            changed.entrySet()
+                    .forEach(part -> part.setValue(
+                            withoutBorrowedSource(orbit.get(part.getKey()), part.getValue(), originalSources)));
+            return changed;
+        }
+        if (sameNumbers(before, changed)) {
+            return now;
+        }
         JsonElement source = changed.get("source");
         if (source != null && source.isJsonPrimitive() && originalSources.contains(source.getAsString())) {
             changed.remove("source");
@@ -162,4 +232,7 @@ public final class PlaceFiles implements PlaceSource {
         problems.add(new PlaceCatalog.Problem(file, reason));
         log.warn("Place file " + file + ": " + reason);
     }
+
+    /** What one file gives. */
+    private record Entry(Optional<PlaceSheet> place, SkyBody body) {}
 }

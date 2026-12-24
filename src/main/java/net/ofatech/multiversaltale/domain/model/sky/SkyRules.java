@@ -1,0 +1,29 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import java.util.Optional;
+import java.util.OptionalInt;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
+
+/**
+ * What the admins' settings make of the sky.
+ *
+ * @param ownPictures whether players see our moon pictures instead of Hytale's five
+ * @param shortYear days of a year; empty for Hytale's own calendar year
+ */
+public record SkyRules(Month month, boolean ownPictures, OptionalInt shortYear, EclipseRate eclipses) {
+
+    /**
+     * @param month what the admin chose for our own pictures
+     * @param shortYear what the admin chose
+     * @return empty if the sky is left to Hytale
+     */
+    public static Optional<SkyRules> of(
+            Realism realism, boolean ownPictures, Month month, OptionalInt shortYear, EclipseRate eclipses) {
+        return switch (realism) {
+            case OFF -> Optional.empty();
+            case REAL -> Optional.of(new SkyRules(Month.REAL, ownPictures, OptionalInt.empty(), EclipseRate.REAL));
+            case BALANCED ->
+                Optional.of(new SkyRules(ownPictures ? month : Month.FIVE, ownPictures, shortYear, eclipses));
+        };
+    }
+}

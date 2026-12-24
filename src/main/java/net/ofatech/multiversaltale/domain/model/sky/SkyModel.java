@@ -1,0 +1,218 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+
+/**
+ * Where the Sun, the Earth and the Moon are. All of it follows from the time alone, given in days since the first midnight of the
+ * world, so nothing can drift.
+ */
+public final class SkyModel {
+
+    /** How far {@link #nextEclipse} looks, in days. */
+    public static final int HORIZON = 4000;
+
+    private static final long FIRST_DAY = LocalDate.of(1, 1, 1).toEpochDay();
+    private static final double SECONDS_PER_DAY = 86_400;
+    private static final double FOUR_HUNDRED_YEARS = 146_097;
+
+    /** Hytale draws one a night and starts again every new year. */
+    private static final List<MoonPhase> HYTALES_PICTURES = List.of(
+            MoonPhase.FULL, MoonPhase.WANING_GIBBOUS, MoonPhase.LAST_QUARTER, MoonPhase.WANING_CRESCENT, MoonPhase.NEW);
+
+    private final SkyRules rules;
+    private final Optional<EclipseLimits> limits;
+
+    /** @param limits without them there are no eclipses */
+    public SkyModel(SkyRules rules, Optional<EclipseLimits> limits) {
+        this.rules = rules;
+        this.limits = limits;
+    }
+
+    public static double days(LocalDateTime time) {
+        return time.toLocalDate().toEpochDay() - FIRST_DAY + time.toLocalTime().toSecondOfDay() / SECONDS_PER_DAY;
+    }
+
+    /** How much of the year is over, from 0 to just below 1. */
+    public double yearPart(double day) {
+        double years = years(day);
+        return years - Math.floor(years);
+    }
+
+    /** Degrees past new moon, from 0 to just below 360. */
+    public double moonAngle(double day) {
+        double months = moonDays(day) / rules.month().days() + 0.5;
+        return 360 * (months - Math.floor(months));
+    }
+
+    /** What the picture in the sky shows. It changes at noon. */
+    public MoonPhase drawnPhase(double day) {
+        long midnight = nearestMidnight(day);
+        return rules.ownPictures()
+                ? MoonPhase.at(moonAngle(midnight))
+                : HYTALES_PICTURES.get((date(midnight - 1).getDayOfYear() - 1) % HYTALES_PICTURES.size());
+    }
+
+    /** How much of the drawn moon is lit, from 0 to 1. */
+    public double drawnLight(double day) {
+        double angle = rules.ownPictures()
+                ? moonAngle(nearestMidnight(day))
+                : drawnPhase(day).angle();
+        return (1 - Math.cos(Math.toRadians(angle))) / 2;
+    }
+
+    /** When this phase starts to be drawn after the given time; empty if players never see it. */
+    public OptionalDouble nextPhase(MoonPhase phase, double day) {
+        long tonight = nearestMidnight(day);
+        for (long night = tonight + 1;
+                night <= tonight + 2 * Math.ceil(rules.month().days());
+                night++) {
+            if (drawnPhase(night) == phase && drawnPhase(night - 1) != phase) {
+                return OptionalDouble.of(night - 0.5);
+            }
+        }
+        return OptionalDouble.empty();
+    }
+
+    public Optional<Eclipse> eclipseAt(EclipseKind kind, double day) {
+        long near = nearestMeeting(kind, day);
+        for (long meeting = near - 1; meeting <= near + 1; meeting++) {
+            Optional<Eclipse> eclipse =
+                    eclipse(kind, meeting).filter(found -> found.start() <= day && day < found.end());
+            if (eclipse.isPresent()) {
+                return eclipse;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The next one that has not begun; empty if there is none within {@link #HORIZON}. */
+    public Optional<Eclipse> nextEclipse(EclipseKind kind, double day) {
+        for (long meeting = nearestMeeting(kind, day); time(kind, meeting) <= day + HORIZON; meeting++) {
+            Optional<Eclipse> eclipse = eclipse(kind, meeting).filter(found -> found.start() > day);
+            if (eclipse.isPresent()) {
+                return eclipse;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The most days between two of them in 400 years; empty if there are never two. */
+    public OptionalDouble longestWait(EclipseKind kind) {
+        double longest = 0;
+        double last = Double.NaN;
+        for (long meeting = 0; time(kind, meeting) < FOUR_HUNDRED_YEARS; meeting++) {
+            if (comes(kind, meeting)) {
+                double now = time(kind, meeting);
+                longest = Double.isNaN(last) ? longest : Math.max(longest, now - last);
+                last = now;
+            }
+        }
+        return longest > 0 ? OptionalDouble.of(longest) : OptionalDouble.empty();
+    }
+
+    /** @param meeting which new moon or full moon, counted from the first night's full moon */
+    private Optional<Eclipse> eclipse(EclipseKind kind, long meeting) {
+        if (!comes(kind, meeting)) {
+            return Optional.empty();
+        }
+        double away = distance(kind, meeting);
+        double half = Math.sqrt(limit(kind) * limit(kind) - away * away)
+                / 360
+                * rules.month().days();
+        double middle = time(kind, meeting);
+        return Optional.of(new Eclipse(
+                kind,
+                middle - half,
+                middle,
+                middle + half,
+                kind == EclipseKind.LUNAR && away < limits.orElseThrow().total()));
+    }
+
+    private boolean comes(EclipseKind kind, long meeting) {
+        return isClose(kind, meeting)
+                && !(rules.eclipses() == EclipseRate.RARE
+                        && isClose(kind, meeting - 1)
+                        && crossing(kind, meeting - 1) == crossing(kind, meeting));
+    }
+
+    private boolean isClose(EclipseKind kind, long meeting) {
+        return limits.isPresent() && distance(kind, meeting) < limit(kind);
+    }
+
+    private double limit(EclipseKind kind) {
+        EclipseLimits known = limits.orElseThrow();
+        return kind == EclipseKind.SOLAR ? known.solar() : known.lunar();
+    }
+
+    /** Degrees between the Moon and the line through Sun and Earth. */
+    private double distance(EclipseKind kind, long meeting) {
+        double height = Math.sin(Math.toRadians(limits.orElseThrow().tilt()))
+                * Math.sin(Math.toRadians(fromCrossing(kind, meeting)));
+        return Math.abs(Math.toDegrees(Math.asin(height)));
+    }
+
+    /** Which of the two crossings of each year is the nearest. */
+    private long crossing(EclipseKind kind, long meeting) {
+        return Math.round(fromCrossing(kind, meeting) / 180);
+    }
+
+    /** Degrees from the line where the Moon's orbit crosses the Earth's. */
+    private double fromCrossing(EclipseKind kind, long meeting) {
+        return rules.eclipses() == EclipseRate.OFTEN
+                ? 120 * (meeting + offset(kind)) - 120
+                : 360 * years(time(kind, meeting)) - 90;
+    }
+
+    private static double offset(EclipseKind kind) {
+        return kind == EclipseKind.SOLAR ? 0.5 : 0;
+    }
+
+    private long nearestMeeting(EclipseKind kind, double day) {
+        return Math.round(moonDays(day) / rules.month().days() - offset(kind));
+    }
+
+    private double time(EclipseKind kind, long meeting) {
+        double days = (meeting + offset(kind)) * rules.month().days();
+        if (!waitsOnLeapDays()) {
+            return days + 1;
+        }
+        int year = (int) Math.floor(days / 365);
+        return LocalDate.of(year + 1, 1, 1).toEpochDay() - FIRST_DAY + days - 365.0 * year + 1;
+    }
+
+    /** Days the Moon has moved since the first full moon, which is at the midnight after day 1. */
+    private double moonDays(double day) {
+        double days = day - 1;
+        if (!waitsOnLeapDays()) {
+            return days;
+        }
+        LocalDate date = date(days);
+        double ofYear = date.getDayOfYear() - 1 + days - Math.floor(days);
+        return 365.0 * (date.getYear() - 1) + Math.min(ofYear, 365);
+    }
+
+    /** Hytale's pictures start again every new year, so the 366th day must not count. */
+    private boolean waitsOnLeapDays() {
+        return rules.month() == Month.FIVE;
+    }
+
+    private double years(double day) {
+        if (rules.shortYear().isPresent()) {
+            return day / rules.shortYear().getAsInt();
+        }
+        LocalDate date = date(day);
+        return date.getYear() - 1 + (date.getDayOfYear() - 1 + day - Math.floor(day)) / date.lengthOfYear();
+    }
+
+    private static LocalDate date(double day) {
+        return LocalDate.ofEpochDay(FIRST_DAY + (long) Math.floor(day));
+    }
+
+    private static long nearestMidnight(double day) {
+        return (long) Math.floor(day + 0.5);
+    }
+}

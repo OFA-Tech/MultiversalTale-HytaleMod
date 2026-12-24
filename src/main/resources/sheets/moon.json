@@ -10,6 +10,15 @@
   "sunlight": { "value": 1361.0, "unit": "W/m2", "source": "nssdc-moon" },
   "dayLength": { "value": 29.53, "unit": "earth days", "source": "nssdc-moon", "note": "sunrise to sunrise" },
   "radiation": { "unknown": "Measured, but no source we may ship was found yet" },
+  "radius": { "value": 1738.1, "unit": "km", "source": "nssdc-moon", "note": "equator" },
+  "axisTilt": { "unknown": "The source measures it against its orbit around the Earth, not towards the Sun" },
+  "orbit": {
+    "around": "multiversaltale:earth",
+    "distance": { "value": 384400, "unit": "km", "source": "nssdc-moon" },
+    "period": { "value": 27.3217, "unit": "earth days", "source": "nssdc-moon" },
+    "tilt": { "value": 5.145, "unit": "degrees", "source": "nssdc-moon" },
+    "facesParent": true
+  },
   "sources": {
     "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" }
   }

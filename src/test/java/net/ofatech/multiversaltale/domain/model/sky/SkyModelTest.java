@@ -1,0 +1,330 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class SkyModelTest {
+
+    private static final double FOUR_HUNDRED_YEARS = 146_097;
+
+    /** From the shipped sheets; PlaceFilesTest checks them. */
+    private static final Optional<EclipseLimits> LIMITS =
+            Optional.of(new EclipseLimits(1.4737944537, 0.9457743028, 0.4276362501, 5.145));
+
+    private final SkyModel five = model(Month.FIVE, EclipseRate.OFTEN);
+
+    @Test
+    void timeIsCountedFromTheFirstMidnight() {
+        assertThat(SkyModel.days(LocalDateTime.of(1, 1, 1, 0, 0))).isZero();
+        assertThat(SkyModel.days(LocalDateTime.of(1, 1, 2, 12, 0))).isEqualTo(1.5);
+        assertThat(SkyModel.days(LocalDateTime.of(5, 1, 1, 0, 0))).isEqualTo(4 * 365 + 1);
+    }
+
+    @Test
+    void theYearFollowsTheDateWithItsLeapDay() {
+        assertThat(five.yearPart(0)).isZero();
+        assertThat(five.yearPart(365)).isZero();
+        assertThat(five.yearPart(364.99)).isGreaterThan(0.999);
+        assertThat(five.yearPart(3 * 365 + 183)).isEqualTo(0.5);
+        assertThat(five.yearPart(3 * 365 + 365)).isGreaterThan(0.99);
+        assertThat(five.yearPart(4 * 365 + 1)).isZero();
+    }
+
+    @Test
+    void aShorterYearIsCountedFromTheFirstDay() {
+        SkyModel model = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(18), EclipseRate.OFTEN), LIMITS);
+
+        assertThat(model.yearPart(9)).isEqualTo(0.5);
+        assertThat(model.yearPart(18)).isZero();
+        assertThat(model.yearPart(4 * 365 + 1 + 9)).isCloseTo(1470 % 18 / 18.0, within(1e-9));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Month.class)
+    void theMoonIsFullInTheFirstNightAndNewHalfAMonthLater(Month month) {
+        SkyModel model = model(month, EclipseRate.REAL);
+
+        assertThat(model.moonAngle(1)).isCloseTo(180, within(1e-6));
+        assertThat(Math.cos(Math.toRadians(model.moonAngle(1 + month.days() / 2))))
+                .isCloseTo(1, within(1e-9));
+        assertThat(model.moonAngle(1 + month.days() * 0.75)).isCloseTo(90, within(1e-6));
+    }
+
+    @Test
+    void hytalesPicturesAndTheModelAgreeOnTheFullMoonAfterManyLeapYears() {
+        for (int night = 1; night <= FOUR_HUNDRED_YEARS; night++) {
+            boolean full = Math.abs(five.moonAngle(night) - 180) < 1e-3;
+            assertThat(five.drawnPhase(night) == MoonPhase.FULL)
+                    .as("night %d", night)
+                    .isEqualTo(full);
+        }
+    }
+
+    @Test
+    void hytaleDrawsFivePicturesAndChangesThemAtNoon() {
+        assertThat(nights(five, 1, 6))
+                .containsExactly(
+                        MoonPhase.FULL,
+                        MoonPhase.WANING_GIBBOUS,
+                        MoonPhase.LAST_QUARTER,
+                        MoonPhase.WANING_CRESCENT,
+                        MoonPhase.NEW,
+                        MoonPhase.FULL);
+        assertThat(five.drawnPhase(1.49)).isEqualTo(MoonPhase.FULL);
+        assertThat(five.drawnPhase(1.5)).isEqualTo(MoonPhase.WANING_GIBBOUS);
+    }
+
+    @Test
+    void theLeapDayShowsTheFullMoonTwice() {
+        int leapDay = 4 * 365;
+
+        assertThat(five.drawnPhase(leapDay)).isEqualTo(MoonPhase.NEW);
+        assertThat(five.drawnPhase(leapDay + 1)).isEqualTo(MoonPhase.FULL);
+        assertThat(five.drawnPhase(leapDay + 2)).isEqualTo(MoonPhase.FULL);
+        assertThat(five.drawnPhase(leapDay + 3)).isEqualTo(MoonPhase.WANING_GIBBOUS);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"NINE, 1 1 1 1 2 1 1 1", "TWENTY_NINE, 3 4 4 3 4 3 4 4"})
+    void ourPicturesShowAllEightPhases(Month month, String nights) {
+        List<Integer> lengths = new ArrayList<>();
+        List<MoonPhase> drawn = nights(ours(month), 1, (int) month.days());
+        for (int i = 0; i < 8; i++) {
+            MoonPhase phase = MoonPhase.values()[(MoonPhase.FULL.ordinal() + i) % 8];
+            lengths.add((int) drawn.stream().filter(phase::equals).count());
+        }
+
+        assertThat(lengths.stream().map(String::valueOf).toList()).containsExactly(nights.split(" "));
+    }
+
+    @Test
+    void theFullMoonOfTwentyNineDaysLastsThreeNightsInARow() {
+        assertThat(nights(ours(Month.TWENTY_NINE), 28, 33))
+                .containsExactly(
+                        MoonPhase.WAXING_GIBBOUS,
+                        MoonPhase.FULL,
+                        MoonPhase.FULL,
+                        MoonPhase.FULL,
+                        MoonPhase.WANING_GIBBOUS,
+                        MoonPhase.WANING_GIBBOUS);
+        assertThat(ours(Month.TWENTY_NINE).drawnLight(30)).isEqualTo(1, within(1e-9));
+        assertThat(ours(Month.TWENTY_NINE).drawnLight(29)).isBetween(0.98, 0.999);
+    }
+
+    @Test
+    void theLightBelongsToTheDrawnPicture() {
+        assertThat(five.drawnLight(1)).isEqualTo(1, within(1e-9));
+        assertThat(five.drawnLight(2)).isCloseTo(0.854, within(0.001));
+        assertThat(five.drawnLight(3)).isEqualTo(0.5, within(1e-9));
+        assertThat(five.drawnLight(5)).isEqualTo(0, within(1e-9));
+    }
+
+    @Test
+    void growingMeansFromNewToFull() {
+        assertThat(MoonPhase.values())
+                .filteredOn(MoonPhase::growing)
+                .containsExactly(MoonPhase.WAXING_CRESCENT, MoonPhase.FIRST_QUARTER, MoonPhase.WAXING_GIBBOUS);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0, NEW",
+        "22.4, NEW",
+        "22.6, WAXING_CRESCENT",
+        "180, FULL",
+        "202.4, FULL",
+        "202.6, WANING_GIBBOUS",
+        "337.4, WANING_CRESCENT",
+        "337.6, NEW"
+    })
+    void aPhaseIsNamedAfterTheNearestOfEight(double angle, MoonPhase phase) {
+        assertThat(MoonPhase.at(angle)).isEqualTo(phase);
+    }
+
+    @Test
+    void theNextPhaseStartsAtNoonAndIsNotTheOneNow() {
+        assertThat(five.nextPhase(MoonPhase.WANING_GIBBOUS, 1)).hasValue(1.5);
+        assertThat(five.nextPhase(MoonPhase.FULL, 1)).hasValue(5.5);
+        assertThat(ours(Month.TWENTY_NINE).nextPhase(MoonPhase.FULL, 1)).hasValue(28.5);
+        assertThat(ours(Month.TWENTY_NINE).nextPhase(MoonPhase.FULL, 29.5)).hasValue(57.5);
+    }
+
+    @Test
+    void hytaleNeverDrawsAGrowingMoon() {
+        assertThat(five.nextPhase(MoonPhase.FIRST_QUARTER, 1)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "FIVE, OFTEN, SOLAR, 24.33, 16",
+        "FIVE, OFTEN, LUNAR, 24.33, 16",
+        "FIVE, RARE, SOLAR, 2, 186",
+        "FIVE, RARE, LUNAR, 2, 185",
+        "NINE, OFTEN, SOLAR, 13.53, 27",
+        "NINE, OFTEN, LUNAR, 13.53, 27",
+        "NINE, RARE, SOLAR, 2, 189",
+        "NINE, RARE, LUNAR, 2, 189",
+        "TWENTY_NINE, OFTEN, SOLAR, 4.2, 87",
+        "TWENTY_NINE, OFTEN, LUNAR, 4.2, 87",
+        "TWENTY_NINE, RARE, SOLAR, 2, 203",
+        "TWENTY_NINE, RARE, LUNAR, 1.51, 377",
+        "REAL, REAL, SOLAR, 2.29, 206.7",
+        "REAL, REAL, LUNAR, 1.46, 561.1"
+    })
+    void eclipsesComeAsOftenAsTheDesignSays(
+            Month month, EclipseRate rate, EclipseKind kind, double perYear, double longest) {
+        SkyModel model = model(month, rate);
+
+        assertThat(eclipses(model, kind, FOUR_HUNDRED_YEARS).size() / 400.0).isCloseTo(perYear, within(0.01));
+        assertThat(model.longestWait(kind).orElseThrow()).isCloseTo(longest, within(0.1));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Month.class,
+            names = {"FIVE", "NINE", "TWENTY_NINE"})
+    void onBalancedTheSunGoesDarkAtNoonAndTheMoonAtMidnight(Month month) {
+        for (EclipseRate rate : List.of(EclipseRate.OFTEN, EclipseRate.RARE)) {
+            assertThat(eclipses(model(month, rate), EclipseKind.SOLAR, 40_000))
+                    .isNotEmpty()
+                    .allSatisfy(eclipse -> assertThat(eclipse.middle() % 1).isCloseTo(0.5, within(1e-6)));
+            assertThat(eclipses(model(month, rate), EclipseKind.LUNAR, 40_000))
+                    .isNotEmpty()
+                    .allSatisfy(eclipse -> assertThat(Math.abs(eclipse.middle() - Math.rint(eclipse.middle())))
+                            .isLessThan(1e-6));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "FIVE, SOLAR, 59",
+        "FIVE, LUNAR, 38",
+        "NINE, SOLAR, 106",
+        "TWENTY_NINE, SOLAR, 342",
+        "TWENTY_NINE, LUNAR, 219"
+    })
+    void theLongestEclipseLastsAsLongAsTheDesignSays(Month month, EclipseKind kind, double minutes) {
+        double longest = eclipses(model(month, EclipseRate.OFTEN), kind, 4000).stream()
+                .mapToDouble(eclipse -> (eclipse.end() - eclipse.start()) * 1440)
+                .max()
+                .orElseThrow();
+
+        assertThat(longest).isCloseTo(minutes, within(0.6));
+    }
+
+    @Test
+    void aLunarEclipseOnTheLeapDayIsNotLongerThanAnyOther() {
+        assertThat(eclipses(five, EclipseKind.LUNAR, 40_000))
+                .allSatisfy(
+                        eclipse -> assertThat(eclipse.end() - eclipse.start()).isLessThan(0.03));
+    }
+
+    @Test
+    void anEclipseRunsFromItsStartToJustBeforeItsEnd() {
+        Eclipse next = five.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+
+        assertThat(next.middle()).isEqualTo(13.5);
+        assertThat(five.eclipseAt(EclipseKind.SOLAR, next.start() - 0.001)).isEmpty();
+        assertThat(five.eclipseAt(EclipseKind.SOLAR, next.start())).contains(next);
+        assertThat(five.eclipseAt(EclipseKind.SOLAR, next.middle())).contains(next);
+        assertThat(five.eclipseAt(EclipseKind.SOLAR, next.end())).isEmpty();
+        assertThat(five.eclipseAt(EclipseKind.LUNAR, next.middle())).isEmpty();
+    }
+
+    @Test
+    void theNextEclipseIsNeverTheRunningOne() {
+        Eclipse first = five.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+
+        assertThat(five.nextEclipse(EclipseKind.SOLAR, first.start())
+                        .orElseThrow()
+                        .start())
+                .isGreaterThan(first.end());
+    }
+
+    @Test
+    void rareHidesTheRestOfARunFromNowAndNext() {
+        SkyModel rare = model(Month.FIVE, EclipseRate.RARE);
+        SkyModel all = model(Month.FIVE, EclipseRate.REAL);
+        Eclipse first = rare.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+        Eclipse second = all.nextEclipse(EclipseKind.SOLAR, first.middle()).orElseThrow();
+
+        assertThat(second.middle() - first.middle()).isEqualTo(5);
+        assertThat(rare.eclipseAt(EclipseKind.SOLAR, second.middle())).isEmpty();
+        assertThat(rare.nextEclipse(EclipseKind.SOLAR, first.middle())
+                        .orElseThrow()
+                        .middle())
+                .isGreaterThan(first.middle() + 150);
+    }
+
+    @Test
+    void theYearDoesNotChangeEclipsesThatComeOften() {
+        SkyModel shorter = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(18), EclipseRate.OFTEN), LIMITS);
+
+        assertThat(eclipses(shorter, EclipseKind.SOLAR, 4000)).isEqualTo(eclipses(five, EclipseKind.SOLAR, 4000));
+    }
+
+    @Test
+    void aYearAsLongAsTheMonthNeverHasASolarEclipse() {
+        SkyModel model = new SkyModel(new SkyRules(Month.NINE, true, OptionalInt.of(9), EclipseRate.RARE), LIMITS);
+
+        assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
+        assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
+    }
+
+    @Test
+    void withoutKnownSizesThereIsAMoonButNoEclipse() {
+        SkyModel model =
+                new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.empty(), EclipseRate.OFTEN), Optional.empty());
+
+        assertThat(model.drawnPhase(1)).isEqualTo(MoonPhase.FULL);
+        assertThat(model.eclipseAt(EclipseKind.SOLAR, 13.5)).isEmpty();
+        assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
+        assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
+    }
+
+    @Test
+    void aLunarEclipseSaysWhetherTheWholeMoonIsDark() {
+        assertThat(eclipses(model(Month.REAL, EclipseRate.REAL), EclipseKind.LUNAR, FOUR_HUNDRED_YEARS).stream()
+                                .filter(Eclipse::total)
+                                .count()
+                        / 400.0)
+                .isCloseTo(0.66, within(0.01));
+        assertThat(eclipses(five, EclipseKind.SOLAR, 4000)).noneMatch(Eclipse::total);
+    }
+
+    private static SkyModel model(Month month, EclipseRate rate) {
+        return new SkyModel(new SkyRules(month, month != Month.FIVE, OptionalInt.empty(), rate), LIMITS);
+    }
+
+    private static SkyModel ours(Month month) {
+        return model(month, EclipseRate.OFTEN);
+    }
+
+    private static List<MoonPhase> nights(SkyModel model, int first, int last) {
+        List<MoonPhase> phases = new ArrayList<>();
+        for (int night = first; night <= last; night++) {
+            phases.add(model.drawnPhase(night));
+        }
+        return phases;
+    }
+
+    private static List<Eclipse> eclipses(SkyModel model, EclipseKind kind, double until) {
+        List<Eclipse> found = new ArrayList<>();
+        Optional<Eclipse> next = model.nextEclipse(kind, 0);
+        while (next.isPresent() && next.get().middle() < until) {
+            found.add(next.get());
+            next = model.nextEclipse(kind, next.get().middle());
+        }
+        return found;
+    }
+}

@@ -16,6 +16,8 @@ import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 
 /** Checks one place sheet. Every message starts with the field that is wrong. */
 final class PlaceSheetReader {
@@ -36,27 +38,85 @@ final class PlaceSheetReader {
             "radiation",
             "floating",
             "bodies",
+            "place",
+            "radius",
+            "axisTilt",
+            "orbit",
+            "seasons",
             "sources");
+
+    /** All that a file without a place may have. */
+    private static final Set<String> SKY_FIELDS =
+            Set.of("id", "name", "place", "radius", "axisTilt", "orbit", "seasons", "sources");
 
     private final JsonObject sheet;
     private final Set<String> setByAdmin;
     private final Map<String, Fact.Source> sources = new HashMap<>();
 
-    /** @param setByAdmin fields that may leave out their source */
+    /**
+     * @param setByAdmin fields that may leave out their source
+     * @throws IllegalArgumentException if a source is wrong
+     */
     PlaceSheetReader(JsonObject sheet, Set<String> setByAdmin) {
         this.sheet = sheet;
         this.setByAdmin = setByAdmin;
-    }
-
-    /** @throws IllegalArgumentException if a field is wrong */
-    PlaceSheet read() {
-        onlyKeys(sheet, FIELDS, "");
-        String id = text(sheet, "id", "id");
-        check(id.matches(ID), "id must look like mod:place, in small letters");
         if (sheet.has("sources")) {
             JsonObject listed = object(sheet.get("sources"), "sources");
             listed.keySet().forEach(source -> sources.put(source, source(source, listed.get(source))));
         }
+    }
+
+    /**
+     * @return the place, or empty for a body that nobody can go to
+     * @throws IllegalArgumentException if a field is wrong
+     */
+    Optional<PlaceSheet> place() {
+        if (!flag(sheet, "place", "place", true)) {
+            sheet.keySet()
+                    .forEach(field -> check(
+                            SKY_FIELDS.contains(field), field + " does not belong in a file with \"place\": false"));
+            return Optional.empty();
+        }
+        return Optional.of(readPlace());
+    }
+
+    /** @throws IllegalArgumentException if a field is wrong */
+    SkyBody body() {
+        String id = id();
+        Fact<Double> tilt = number(sheet, "axisTilt", "axisTilt", "degrees", false);
+        check(!(tilt instanceof Fact.Known<Double> known) || known.value() <= 180, "axisTilt must be 180 or less");
+        return new SkyBody(
+                id,
+                text(sheet, "name", "name"),
+                number(sheet, "radius", "radius", "km", true),
+                tilt,
+                sheet.has("orbit") ? Optional.of(orbit(object(sheet.get("orbit"), "orbit"))) : Optional.empty(),
+                sheet.has("seasons") ? Optional.of(idIn(sheet, "seasons", "seasons")) : Optional.empty());
+    }
+
+    private Orbit orbit(JsonObject orbit) {
+        onlyKeys(orbit, Set.of("around", "distance", "period", "tilt", "facesParent"), "orbit.");
+        return new Orbit(
+                idIn(orbit, "around", "orbit.around"),
+                number(orbit, "distance", "orbit.distance", "km", true),
+                number(orbit, "period", "orbit.period", "earth days", true),
+                number(orbit, "tilt", "orbit.tilt", "degrees", false),
+                flag(orbit, "facesParent", "orbit.facesParent", false));
+    }
+
+    private String id() {
+        return idIn(sheet, "id", "id");
+    }
+
+    private static String idIn(JsonObject parent, String key, String field) {
+        String id = text(parent, key, field);
+        check(id.matches(ID), field + " must look like mod:name, in small letters");
+        return id;
+    }
+
+    private PlaceSheet readPlace() {
+        onlyKeys(sheet, FIELDS, "");
+        String id = id();
         JsonObject world = object(sheet.get("world"), "world");
         onlyKeys(world, Set.of("terrain", "weather"), "world.");
         Fact<Double> coldest = number("temperatureMin", "K", false);
@@ -77,16 +137,16 @@ final class PlaceSheetReader {
                 number("sunlight", "W/m2", false),
                 number("dayLength", "earth days", true),
                 number("radiation", "mSv/day", false),
-                floating(),
+                flag(sheet, "floating", "floating", false),
                 bodies());
     }
 
-    private boolean floating() {
-        JsonElement value = sheet.get("floating");
+    private static boolean flag(JsonObject parent, String key, String field, boolean missing) {
+        JsonElement value = parent.get(key);
         if (value == null) {
-            return false;
+            return missing;
         }
-        check(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean(), "floating must be true or false");
+        check(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean(), field + " must be true or false");
         return value.getAsBoolean();
     }
 
@@ -99,8 +159,7 @@ final class PlaceSheetReader {
             String field = "bodies[" + bodies.size() + "]";
             JsonObject body = object(entry, field);
             onlyKeys(body, Set.of("place", "position", "radius"), field + ".");
-            String place = text(body, "place", field + ".place");
-            check(place.matches(ID), field + ".place must look like mod:place, in small letters");
+            String place = idIn(body, "place", field + ".place");
             JsonArray position = list(body.get("position"), field + ".position");
             check(position.size() == 3, field + ".position needs three numbers");
             double radius = number(body.get("radius"), field + ".radius");
@@ -117,11 +176,15 @@ final class PlaceSheetReader {
     }
 
     private Fact<Double> number(String field, String unit, boolean aboveZero) {
-        Optional<Fact<Double>> unknown = unknown(field);
+        return number(sheet, field, field, unit, aboveZero);
+    }
+
+    private Fact<Double> number(JsonObject parent, String key, String field, String unit, boolean aboveZero) {
+        Optional<Fact<Double>> unknown = unknown(parent, key, field);
         if (unknown.isPresent()) {
             return unknown.get();
         }
-        JsonObject fact = object(sheet.get(field), field);
+        JsonObject fact = object(parent.get(key), field);
         onlyKeys(fact, Set.of("value", "unit", "source", "note", "rule"), field + ".");
         double value = number(fact.get("value"), field);
         check(aboveZero ? value > 0 : value >= 0, field + " must be " + (aboveZero ? "above zero" : "zero or more"));
@@ -130,7 +193,7 @@ final class PlaceSheetReader {
     }
 
     private Fact<Map<String, Double>> air() {
-        Optional<Fact<Map<String, Double>>> unknown = unknown("air");
+        Optional<Fact<Map<String, Double>>> unknown = unknown(sheet, "air", "air");
         if (unknown.isPresent()) {
             return unknown.get();
         }
@@ -158,11 +221,11 @@ final class PlaceSheetReader {
         return new Fact.Known<>(value, note(fact, field), sourceOf(fact, field));
     }
 
-    private <T> Optional<Fact<T>> unknown(String field) {
-        if (!sheet.has(field)) {
+    private static <T> Optional<Fact<T>> unknown(JsonObject parent, String key, String field) {
+        if (!parent.has(key)) {
             return Optional.of(new Fact.Unknown<>("Not given"));
         }
-        JsonObject fact = object(sheet.get(field), field);
+        JsonObject fact = object(parent.get(key), field);
         if (!fact.has("unknown")) {
             return Optional.empty();
         }
@@ -171,7 +234,7 @@ final class PlaceSheetReader {
     }
 
     private Optional<Fact.Source> sourceOf(JsonObject fact, String field) {
-        if (!fact.has("source") && setByAdmin.contains(field)) {
+        if (!fact.has("source") && setByAdmin.contains(field.split("\\.")[0])) {
             return Optional.empty();
         }
         String id = text(fact, "source", field + ".source");

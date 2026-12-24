@@ -1,0 +1,15 @@
+{
+  "id": "multiversaltale:earth",
+  "name": "multiversaltale.places.earth.name",
+  "place": false,
+  "radius": { "value": 6378.1, "unit": "km", "source": "nssdc-earth", "note": "equator" },
+  "axisTilt": { "value": 23.44, "unit": "degrees", "source": "nssdc-earth" },
+  "orbit": {
+    "around": "multiversaltale:sun",
+    "distance": { "value": 149598000, "unit": "km", "source": "nssdc-earth", "note": "half the length of the orbit" },
+    "period": { "value": 365.256, "unit": "earth days", "source": "nssdc-earth" }
+  },
+  "sources": {
+    "nssdc-earth": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html", "checked": "2026-12-24" }
+  }
+}
