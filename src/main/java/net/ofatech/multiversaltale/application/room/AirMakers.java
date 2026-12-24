@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.domain.result.Error;
 import net.ofatech.multiversaltale.domain.result.Result;
 
@@ -40,6 +41,7 @@ public final class AirMakers {
     private final Places places;
     private final OwnWorlds ownWorlds;
     private final WorldIds worldIds;
+    private final Log log;
 
     /** The loaded machines. One that nobody placed has no owner. */
     private final Map<Place, Optional<PlayerId>> owners = new ConcurrentHashMap<>();
@@ -50,13 +52,15 @@ public final class AirMakers {
             PlayerData data,
             Places places,
             OwnWorlds ownWorlds,
-            WorldIds worldIds) {
+            WorldIds worldIds,
+            Log log) {
         this.rooms = rooms;
         this.permissions = permissions;
         this.data = data;
         this.places = places;
         this.ownWorlds = ownWorlds;
         this.worldIds = worldIds;
+        this.log = log;
     }
 
     public Result<Void> mayPlace(PlayerId player) {
@@ -147,6 +151,10 @@ public final class AirMakers {
     /** Machines nobody can reach any more do not count. They stay saved, because the sheet of a place can come back. */
     private boolean counts(String saved) {
         String[] parts = saved.split(" ", 5);
+        if (parts.length < 5) {
+            log.warn("Skipped a damaged line in a player's list of Air Makers: " + saved);
+            return false;
+        }
         String world = parts[4];
         boolean noSheet = ownWorlds.made(world) && places.in(world).isEmpty();
         return !noSheet && !worldIds.gone(world, parts[3]);

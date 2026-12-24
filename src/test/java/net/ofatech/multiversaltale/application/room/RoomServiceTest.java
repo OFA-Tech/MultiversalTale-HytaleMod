@@ -35,7 +35,8 @@ class RoomServiceTest {
                 new FakePlayerData(),
                 TestPlaces.all(),
                 world -> false,
-                new FakeWorldIds());
+                new FakeWorldIds(),
+                new RecordingLog());
         RoomService api = new RoomService(rooms, makers);
         rooms.start(new FakePlaceSettings(), new RecordingLog());
         FakeBlocks blocks = new FakeBlocks().room(new Cell(-11, 99, 9), new Cell(-9, 101, 11));

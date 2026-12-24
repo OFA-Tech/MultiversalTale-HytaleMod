@@ -35,6 +35,7 @@ class AirMakersTest {
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeBlocks blocks = new FakeBlocks();
     private final FakePlayerData data = new FakePlayerData();
+    private final RecordingLog log = new RecordingLog();
     private final Set<PlayerId> admins = new HashSet<>(Set.of(ADMIN));
     private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
     private final FakeWorldIds worlds = new FakeWorldIds();
@@ -43,7 +44,7 @@ class AirMakersTest {
 
     @BeforeEach
     void start() {
-        rooms.start(settings, new RecordingLog());
+        rooms.start(settings, log);
         blocks.room(new Cell(9, 99, 9), new Cell(11, 101, 11));
     }
 
@@ -222,6 +223,18 @@ class AirMakersTest {
     }
 
     @Test
+    void damagedLinesAreSkippedAndLoggedAndTheOthersStillCount() {
+        data.put(OWNER, "air_makers", "1 2 3 " + MOON + "\nbroken");
+
+        assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
+        assertThat(log.contains("1 2 3 " + MOON)).isTrue();
+        assertThat(log.contains("broken")).isTrue();
+
+        tenIn(MOON);
+        assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
+    }
+
+    @Test
     void aClosedWorldIsForgottenAndTheOthersAreNot() {
         makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         makers.placed(TestPlaces.FOG, MACHINE, Optional.of(OWNER), false);
@@ -264,7 +277,8 @@ class AirMakersTest {
                 data,
                 TestPlaces.all(),
                 ownWorlds::contains,
-                worlds);
+                worlds,
+                log);
     }
 
     private RoomState state() {

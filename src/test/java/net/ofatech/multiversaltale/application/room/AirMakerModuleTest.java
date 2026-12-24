@@ -78,7 +78,8 @@ class AirMakerModuleTest {
                 new FakePlayerData(),
                 TestPlaces.all(),
                 world -> false,
-                new FakeWorldIds());
+                new FakeWorldIds(),
+                new RecordingLog());
         AirMakerBlocks blocks = new AirMakerBlocks() {
             @Override
             public void connect(AirMakerRules connected) {
