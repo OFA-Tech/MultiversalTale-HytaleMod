@@ -9,7 +9,7 @@ public interface ReturnStore {
 
     Optional<Spot> find(PlayerId player);
 
-    /** False if it could not be kept. */
+    /** False if it could not be kept in a way that survives a crash. */
     boolean save(PlayerId player, Spot point);
 
     void erase(PlayerId player);

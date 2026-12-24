@@ -20,7 +20,9 @@ class ControlCoreReturnStoreTest {
 
     private final PlayerId player = PlayerId.of(UUID.randomUUID());
     private String saved;
+    private String onDisk;
     private boolean locked;
+    private boolean diskFull;
     private final ControlCoreReturnStore store =
             new ControlCoreReturnStore(fake(SavesApi.class, () -> new Value()), fake(PlayerDataApi.class, () -> {
                 saved = null;
@@ -34,6 +36,20 @@ class ControlCoreReturnStoreTest {
         assertThat(store.save(player, HOME)).isTrue();
 
         assertThat(store.find(player)).contains(HOME);
+    }
+
+    @Test
+    void aPointIsOnDiskOnceItCountsAsSaved() {
+        store.save(player, HOME);
+
+        assertThat(onDisk).isNotNull().isEqualTo(saved);
+    }
+
+    @Test
+    void aPointThatDoesNotReachTheDiskIsNotSaved() {
+        diskFull = true;
+
+        assertThat(store.save(player, HOME)).isFalse();
     }
 
     @Test
@@ -84,6 +100,15 @@ class ControlCoreReturnStoreTest {
                 return Result.failure(Error.failure("Saves.Protected", "protected"));
             }
             saved = json;
+            return Result.success();
+        }
+
+        @Override
+        public Result<Void> flush() {
+            if (diskFull) {
+                return Result.failure(Error.failure("Saves.Failed", "disk full"));
+            }
+            onDisk = saved;
             return Result.success();
         }
 

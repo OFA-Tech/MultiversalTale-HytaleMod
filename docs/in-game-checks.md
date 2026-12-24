@@ -102,6 +102,7 @@ Hytale 0.8.3. The commands and the page that start a trip are not built yet.
 | T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
 | T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
 | T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |
+| T10 | Go to the Moon and end the server's process at once, start, join, go back | You stand where you left the ordinary world |
 
 | Guess | Check | If it is wrong |
 |---|---|---|

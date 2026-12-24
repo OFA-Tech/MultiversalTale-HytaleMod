@@ -12,7 +12,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 
-/** ControlCore writes these to disk every few minutes and at shutdown, so a crash can lose the newest. */
+/** A saved point is on disk at once. An erased one goes with ControlCore's next write, so a crash can bring it back. */
 public final class ControlCoreReturnStore implements ReturnStore {
 
     private static final String MOD = "multiversaltale";
@@ -47,7 +47,8 @@ public final class ControlCoreReturnStore implements ReturnStore {
 
     @Override
     public boolean save(PlayerId player, Spot point) {
-        return open(player).write(gson.toJson(point)).isSuccess();
+        Save save = open(player);
+        return save.write(gson.toJson(point)).isSuccess() && save.flush().isSuccess();
     }
 
     /** A save that cannot be read, such as one from a newer version, is left alone. */
