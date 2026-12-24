@@ -149,13 +149,18 @@ public final class HytaleWorldOpener implements WorldOpener {
         problemWith(config).ifPresent(problem -> check(false, "the world " + name + " stays closed: " + problem));
     }
 
+    /** A check that fails is a problem too: an error in the listener would let Hytale open the world. */
     private Optional<String> problemWith(WorldConfig config) {
-        if (!ours(config)) {
-            return Optional.of(NOT_OURS);
+        try {
+            if (!ours(config)) {
+                return Optional.of(NOT_OURS);
+            }
+            return config.getWorldGenProvider() instanceof HandleProvider saved
+                    ? terrainProblem(saved.getWorldStructureName())
+                    : Optional.empty();
+        } catch (RuntimeException | LinkageError e) {
+            return Optional.of("it could not be checked: " + e);
         }
-        return config.getWorldGenProvider() instanceof HandleProvider saved
-                ? terrainProblem(saved.getWorldStructureName())
-                : Optional.empty();
     }
 
     /** Hytale reads settings it cannot open as those of a new, ordinary world, which does not list this mod. */

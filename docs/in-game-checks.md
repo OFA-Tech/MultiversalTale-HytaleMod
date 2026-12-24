@@ -84,6 +84,7 @@ Needs travel, which is not built yet.
 | W8 | Put `MT_Moon` back, restart and go to the Moon | It opens as it was, with no ground of Hytale's own in it |
 | W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
 | W10 | Add a terrain file of your own that names a biome `MT_Missing`, and use it as in W7 | The log names the missing biome, and the Moon stays closed |
+| W11 | In that file, add an entry without a biome name to `Biomes` | The Moon stays closed and the log says why. The server and the other worlds start |
 
 ### The Moon's ground
 
@@ -148,4 +149,4 @@ works, so another way replaces only that class.
 | Air drag 1, air friction 0 and air control 0 mean no slowing down and no steering | F1, F3 | Without that, keys are a free thruster and open space must not ship |
 | The speed the game reports is the player's real speed when they leave the ground | F1, F2 | Work it out from the last positions |
 | Moving at less than half the speed for a second means a wall, not lag | F4, F9 | Look for a block in the way instead |
-| Putting back the seven air settings is enough to walk and jump as usual | F5, F7 | Reset all movement settings, and tell HelixCore to apply its own again |
+| Putting back the seven air settings is enough to walk and jump as usual. HelixCore changes none of the seven, and when it resets all settings, ours are set again on the next tick | F5, F7, F10 | Reset all movement settings, and tell HelixCore to apply its own again |
