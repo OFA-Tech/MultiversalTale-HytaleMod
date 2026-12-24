@@ -1,6 +1,7 @@
 # Rooms that hold air
 
-Date: 2026-12-24. Status: **waiting for the lead's approval.** No code yet. It builds on
+Date: 2026-12-24. Status: **approved by the lead on 2026-12-24,** with all seven
+recommendations and seven changes, which are worked in below. It builds on
 [places and the Moon](2026-12-24-places-and-moon-design.md) and [open space](2026-12-24-open-space-design.md).
 
 Marks: **[owner]** is a rule already approved in `FRAMEWORK-PLAN.md`, section 5, not reopened here. **[call]** is a
@@ -35,9 +36,9 @@ someone who logged out inside, or if large rooms slow the server down.
 | Full | "This room holds air." | Air, pressure, a mild temperature |
 | Filling | "Filling, 6 seconds left." | Nothing yet |
 | Open | "The air gets out. Follow the marks to the hole." | Nothing |
-| Too big | "This room is bigger than 4,096 blocks, or it has a hole far away." | Nothing |
+| Too big | "This room is bigger than 4,096 blocks, reaches more than 64 blocks from the machine, or has a hole far away." | Nothing |
 | Leaking | "The room is open! Air for 8 more seconds." Also sent to everyone inside | Still everything |
-| Switched off | "Switched off. Air for 4 more minutes." | Everything until the time is over |
+| Switched off | "Switched off. Air for 4 more minutes." With another machine running: "Switched off. Another machine keeps the air." | Everything until the time is over |
 | Not loaded | "Part of this room is too far away to check. Come closer." | What it gave before |
 | Not needed | "The air is already good here." | Nothing changes |
 
@@ -71,7 +72,7 @@ neither close a hole nor fill a room.
 
 The search starts at the machine's own pockets and spreads evenly in all directions.
 
-It ends when there is nothing left to visit (**closed**), when it passes the size limit (**too big**), when it reaches a
+It ends when there is nothing left to visit (**closed**), when it passes the size or distance limit (**too big**), when it reaches a
 position with nothing above it up to the sky (**open**), or when it reaches land that is not loaded (**not loaded**). It
 never loads land by itself.
 
@@ -80,7 +81,13 @@ back to the machine, and this way goes through the hole. The button draws marks 
 10 seconds, and names the position where the way first has no roof. With several holes it shows one; after that is closed,
 it shows the next. For "too big" it draws the same way, which leads to a far hole or simply to the far end.
 
-**Two machines in one room** share one result. Their limits do not add up; the larger one counts **[call]**.
+**Distance limit.** Air reaches at most 64 blocks from a machine in each direction. Admins can set 8 to 127. Without it, a
+narrow tunnel of 4,096 blocks could end where the machine is no longer loaded, and a hole there would never be noticed.
+
+**Two machines in one room.** Each machine searches for itself, with its own limits, and keeps its own result. At every spot
+the best answer counts. So limits do not add up, and switching off, breaking or losing one machine changes nothing while
+another one still runs and its limits cover the room. Nobody is warned as long as another machine keeps the air. The price
+is that a room with two machines is searched twice.
 
 **Airlocks** need no rule. Two doors with a small space between them work, because only one is open at a time.
 
@@ -92,20 +99,46 @@ door, an explosion, a command or another mod. So we do not listen to a list of e
 - Once a second each room compares the counters of the areas it touches, walls included. If one moved, the room is queued.
   The rooms do this at different moments **[owner]**.
 - The counter also rises when only the light changes. That costs a search and does no harm. A room is searched at most once
-  a second, and one that is open or too big at most every 5 seconds **[call]**.
+  a second, and one that is open or too big **and holds no air** at most every 5 seconds **[call]**.
+- **A leaking room** is searched up to once a second and goes first in the queue.
 - Until the new search is done, the last result stands. If blocks changed during the search, the room is queued again.
 - If a closed room opens, its air lasts 10 more seconds **[call]**, with a warning to everyone inside. That is what makes a
   single door usable. If the hole is closed in time, nothing is lost. If not, the room must fill again.
+- **When the 10 seconds end,** the counters are compared once more. If a search is queued or running because of a change up to
+  that moment, its result decides. Later changes do not extend the wait, so a door that keeps moving cannot hold a leaking
+  room full forever.
 - If the machine is switched off, or loses its power later, the closed room keeps its air for 5 minutes **[call]**. If the
   machine is broken, 10 seconds, the same as a hole.
+- **If a machine unloads,** its last result stands, and the room is searched again when it loads. Time that was already
+  running out goes on running. The result is dropped once no player is within the distance limit of the machine.
+
+## How the positions are kept
+
+- **One sorted list of whole numbers per machine.** Each number holds the distance to the machine on three axes (8 bits each,
+  which is why 127 is the most) and the number of the pocket (8 bits). The size limit counts these entries, so a block
+  that is in the room on both sides of a pane counts twice.
+- **Memory:** 4 bytes per entry. That is 16 KiB for 4,096 and **128 KiB for the largest room** of 32,768.
+- **While it leaks or is switched off,** the list of the last closed search stays and gives the answers. A new list replaces it
+  only when a search ends closed. So one machine never keeps more than one list.
+- **A search has its own memory** for the entries, where each came from, and a table to find them: 512 KiB at 32,768 entries.
+  One search runs at a time in each world, and only the way to the hole is kept afterwards.
+- **Asking about a player's spot searches nothing.** It compares the spot with the box around each room, looks into the sorted
+  list (at most 16 steps) and reads the one block at the player's head to know the pocket.
+- Pocket numbers can change when that block changes, for example a door the player stands in. So while a room leaks, a
+  position that was in the room counts with all its pockets.
 
 ## Who may use the machine
 
 | Action | Who |
 |---|---|
 | Open the page, read it, show the hole | Anyone in reach. They may be the one inside |
-| Switch it on or off, break it | The owner, who is the player who placed it, and admins **[call]** |
+| Switch it on or off | The owner, who is the player who placed it, and admins |
+| Break it, always | The owner and admins |
+| Break it while it gives nobody air | Also anyone who may build there. It drops as an item |
 | Place one | Anyone who may build there, up to 10 machines each **[call]** |
+
+"Gives nobody air" means open, too big, not needed, or switched off with its time over. It never means full, filling, leaking,
+not loaded, or not searched yet. Otherwise a stranger could put machines into somebody's base that only an admin can remove.
 
 This is stricter than TechnicalCore's machines, where being private is a choice: breaking this one can kill everybody in the
 room. Rights are checked again on every click. Whoever is refused is told why. An explosion does not break it either.
@@ -167,8 +200,9 @@ up to about 1 ms; that is a calculation, not a measurement.
 
 ## Without TechnicalCore, and with it
 
-- **Without:** the basic Air Maker is complete by itself. It needs no power and no refills **[call]**. Its price is the
-  recipe, at Hytale's workbench like the basic suit, and its limit is the size.
+- **Without:** the basic Air Maker is complete by itself. It needs no power and no refills. Its limit is the size, and its
+  price is the recipe: **12 iron bars and 8 copper bars** at Hytale's workbench, in the same category as the basic suit. Both
+  ores are placed by Hytale's own Zone 1 terrain files and smelt in its furnace, so nobody has to leave the normal world.
 - **With:** nothing about the basic machine changes, so installing TechnicalCore never empties an existing base.
   TechnicalCore can add larger machines that need power. They use the service `AirMaker` below and get the same search,
   states and warnings.
@@ -179,9 +213,13 @@ up to about 1 ms; that is a calculation, not a measurement.
 | What | For |
 |---|---|
 | `rooms().at(spot)` | Is this spot in a room, and does it hold air? |
+| `rooms().switchMachine(player, spot, on)` | Switch a machine for a player, with the same checks and refusals as a click |
 | Events `RoomFilled`, `RoomOpened`, `RoomEmptied` | Alarms, doors that close by themselves, quests |
 | Service `AirMaker` | "Is your machine at this position running, and what is its size limit?" |
 | Service `AirTight` | "Does this block hold air: yes, no, or go by its shape?" |
+
+**When another mod's service fails,** the search goes on and the log names the mod. For `AirTight` our list and the shape
+decide. For `AirMaker` the machine counts as switched off, so the room keeps its 5 minutes.
 
 The search reads blocks through one small port. A ship keeps its blocks in a grid of its own, so it can later hand in that
 grid without a second search.
@@ -208,11 +246,15 @@ All of them stay in one adapter, except R7, which is an asset file. The rows go 
 - **Shapes:** full block, both slabs, stairs, closed and open door, trapdoor, window, each in all directions; the second
   block of a door; a leaky block with a full shape; a stone wall with a fence's shape.
 - **Search:** closed; one hole in each of the six sides; a hole only a slab wide; exactly at the limit and one above; land
-  that is not loaded; the way shown passes through the hole; no more than the allowed blocks in one tick.
+  that is not loaded; a tunnel that is too long in each direction; the way shown passes through the hole; no more than the allowed blocks in one tick.
 - **Changes:** a hole is noticed; closed again within 10 seconds loses nothing; a change during a search queues again; an
-  area that changes all the time does not search more than once a second; rooms with players go first.
+  area that changes all the time does not search more than once a second; leaking rooms go first, then rooms with players;
+  a hole closed after 6 seconds, and one closed in the last second with a full queue, lose nothing; a door that keeps moving
+  does not extend the time.
+- **Two machines:** one switched off, broken or unloaded while the other covers the room, and while it does not.
+- **Failing services:** `AirTight` and `AirMaker` throwing, in the middle of a search too.
 - **Restart:** in each state, with the time left; a player who joins before the search is not harmed and not healed.
-- **Rights:** owner, admin, stranger; rights lost while the page is open; the eleventh machine.
+- **Rights:** owner, admin, stranger, each in every state; the same through the API; rights lost while the page is open; the eleventh machine.
 - **Dangers:** all five inside and outside; both sides of a door; suit gas; floating and stranded stay as they were.
 
 As before, every rule is then broken on purpose once, to see that a test notices.
@@ -227,13 +269,14 @@ As before, every rule is then broken on purpose once, to see that a test notices
 
 Each step is its own commit with a strict build.
 
-## Decisions for the lead
+## Decisions, all accepted as recommended
 
 1. **Does the basic machine need power or refills?** Recommendation: no. Otherwise rooms would need TechnicalCore.
 2. **Size limit.** Recommendation: 4,096 blocks, up to 32,768 by setting.
 3. **A hole empties the room after 10 seconds, not at once.** Recommendation: yes. At once, every use of a single door would
    empty the room.
-4. **Who may break or switch it.** Recommendation: only the owner and admins, always, because lives depend on it.
+4. **Who may break or switch it.** Recommendation: only the owner and admins, because lives depend on it.
+   Changed by the lead: anyone who may build there may break one that gives nobody air.
 5. **Leaky blocks as a list.** Recommendation: yes, with fences, bars, cages, ladders and leaves. By shape alone a cage
    would hold air.
 6. **Ten seconds of unknown air after joining or arriving.** Recommendation: yes. It also protects against a slow start.
