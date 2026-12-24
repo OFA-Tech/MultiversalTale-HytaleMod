@@ -110,6 +110,14 @@ class PlacesFromModsTest {
         }
     }
 
+    /** So the permission of one place, mod.name, is never also that of another. */
+    @Test
+    void anIdWithADotIsRefused() {
+        assertThatThrownBy(() -> places().register("a", 0, sheet("a.b:c", "One")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("id");
+    }
+
     @Test
     void whileThereIsNoWorldThePriorityAndThenTheAlphabetDecide() {
         Places places = places();

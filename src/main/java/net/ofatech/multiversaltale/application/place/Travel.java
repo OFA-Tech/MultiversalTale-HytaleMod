@@ -156,12 +156,25 @@ public final class Travel implements FeatureModule {
                 });
     }
 
+    /** Travel to every place, or only to this one. */
+    boolean mayTravel(PlayerId player, String placeId) {
+        return permissions.has(player, PERMISSION) || permissions.has(player, permissionFor(placeId));
+    }
+
+    static String permissionFor(String placeId) {
+        return PERMISSION + "." + placeId.replace(':', '.');
+    }
+
+    boolean isTravelling(PlayerId player) {
+        return trips.containsKey(player);
+    }
+
     CompletableFuture<TripEnd> go(PlayerId player, String placeId) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
             return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
         }
-        if (!permissions.has(player, PERMISSION)) {
+        if (!mayTravel(player, placeId)) {
             return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
         }
         PlaceSheet place = found.get();

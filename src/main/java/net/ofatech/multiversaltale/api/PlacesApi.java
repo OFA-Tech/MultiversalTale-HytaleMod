@@ -2,10 +2,12 @@ package net.ofatech.multiversaltale.api;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.result.Result;
 
 /** The places of this server. */
@@ -33,6 +35,18 @@ public interface PlacesApi {
 
     /** What was wrong with sheets and files at the last reading. */
     List<PlaceCatalog.Problem> problems();
+
+    /**
+     * Takes the player there with the same checks as the Places page, for a block or an item of yours. Call it on the
+     * thread of the player's world. The player is told why a trip did not start.
+     *
+     * <p>{@code ASKED} means the player was told which dangers they are not protected from. A call within 30 seconds
+     * takes them anyway, but only after 1 second without any, so standing in a portal is not an answer.
+     */
+    CompletableFuture<TripEnd> travel(PlayerId player, String placeId);
+
+    /** Takes the player back to where they left the ordinary world. Free, without a permission. */
+    CompletableFuture<TripEnd> goBack(PlayerId player);
 
     /** Reads all files again, if this player may do that. */
     Result<Void> reload(PlayerId player);

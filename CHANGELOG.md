@@ -30,6 +30,8 @@
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Other mods can add places with `places().register`. A world stays with the mod and id it was made for, so a mod
   added later never takes it over.
+- Blocks and items of other mods can start a trip and the way back, with the same checks as the Places page.
+- A permission for one place: `ofatech.multiversaltale.travel.<mod>.<name>`.
 - Travel to places and back: the player moves only when the other side is ready and a safe spot is found, and a trip that
   fails leaves them where they are. Refused in a fight unless an admin allows it with `multiversaltale:travel-in-fights`.
   Players whose place went away, while online or offline, land where they left the ordinary world. That includes places

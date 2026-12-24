@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
@@ -55,6 +56,8 @@ public final class PlacesModule implements FeatureModule {
     /** A second click that comes sooner is a double-click, not an answer. */
     private static final Duration READING_TIME = Duration.ofSeconds(1);
 
+    private static final Duration SAME_TEXT = Duration.ofSeconds(5);
+
     private static final Duration HOLD = Duration.ofSeconds(3);
 
     /** After this the control was let go outside the page, which the game may not tell us. */
@@ -82,6 +85,7 @@ public final class PlacesModule implements FeatureModule {
 
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private final Map<PlayerId, Question> asked = new ConcurrentHashMap<>();
+    private final Map<PlayerId, Told> told = new ConcurrentHashMap<>();
 
     /** What everyone online wears, as of their last turn. */
     private final Map<PlayerId, Suit> suits = new ConcurrentHashMap<>();
@@ -133,6 +137,7 @@ public final class PlacesModule implements FeatureModule {
             PlayerId player = event.player().id();
             open.remove(player);
             asked.remove(player);
+            told.remove(player);
             suits.remove(player);
         });
     }
@@ -154,6 +159,70 @@ public final class PlacesModule implements FeatureModule {
         Screen screen = new Screen(player);
         open.put(player, screen);
         display.open(player, screen);
+    }
+
+    /** For blocks and items of other mods, which have no page: the player reads what happens in the chat. */
+    CompletableFuture<TripEnd> travelFor(PlayerId player, String placeId) {
+        Optional<PlaceSheet> place = places.get(placeId);
+        return reported(
+                player,
+                place,
+                place.map(found -> trip(player, found))
+                        .orElseGet(() -> CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE)));
+    }
+
+    CompletableFuture<TripEnd> goBackFor(PlayerId player) {
+        return reported(player, Optional.empty(), travel.back(player));
+    }
+
+    private CompletableFuture<TripEnd> reported(
+            PlayerId player, Optional<PlaceSheet> place, CompletableFuture<TripEnd> trip) {
+        if (!trip.isDone()) {
+            tellOnce(player, text(player, "travel.waiting"));
+        }
+        trip.thenAccept(end -> {
+            if (end != TripEnd.ARRIVED) {
+                tellOnce(player, words(player, place, end));
+            }
+        });
+        return trip;
+    }
+
+    /** A portal calls all the time, so the same words are not said again at once. */
+    private void tellOnce(PlayerId player, String text) {
+        Instant now = clock.now();
+        Told before = told.get(player);
+        if (before == null
+                || !before.text().equals(text)
+                || !now.isBefore(before.at().plus(SAME_TEXT))) {
+            told.put(player, new Told(text, now));
+            messenger.send(player, text);
+        }
+    }
+
+    /** The one way to a place, for the page, the command and other mods, so that none skips the question. */
+    private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place) {
+        boolean stays = movers.feet(player)
+                .filter(feet -> !feet.world().equals(place.worldName()))
+                .isEmpty();
+        if (!stays
+                && travel.mayTravel(player, place.id())
+                && !travel.isTravelling(player)
+                && !dangers(player, place, false).isEmpty()
+                && !answered(player, place)) {
+            return CompletableFuture.completedFuture(TripEnd.ASKED);
+        }
+        return travel.go(player, place.id());
+    }
+
+    private String words(PlayerId player, Optional<PlaceSheet> place, TripEnd end) {
+        String words = text(player, key(end));
+        if (place.isEmpty()) {
+            return words;
+        }
+        return words.replace("{place}", title(player, place.get()))
+                .replace("{reason}", worlds.whyUnavailable(place.get()).orElse("?"))
+                .replace("{dangers}", dangers(player, place.get(), false));
     }
 
     String go(PlayerId player, String name) {
@@ -203,23 +272,7 @@ public final class PlacesModule implements FeatureModule {
 
     /** @param later gets the arrival, and any other end that comes after this returned */
     private String go(PlayerId player, PlaceSheet place, Consumer<Ended> later) {
-        boolean stays = movers.feet(player)
-                .filter(feet -> !feet.world().equals(place.worldName()))
-                .isEmpty();
-        if (!stays && permissions.has(player, Travel.PERMISSION)) {
-            String unprotected = dangers(player, place, false);
-            if (!unprotected.isEmpty() && !answered(player, place)) {
-                return text(player, "places.ask").replace("{dangers}", unprotected);
-            }
-        }
-        String title = title(player, place);
-        return follow(
-                player,
-                travel.go(player, place.id()),
-                later,
-                end -> text(player, key(end))
-                        .replace("{place}", title)
-                        .replace("{reason}", worlds.whyUnavailable(place).orElse("?")));
+        return follow(player, trip(player, place), later, end -> words(player, Optional.of(place), end));
     }
 
     private String back(PlayerId player, Consumer<Ended> later) {
@@ -263,17 +316,24 @@ public final class PlacesModule implements FeatureModule {
         return "travel." + end.name().toLowerCase(Locale.ROOT);
     }
 
-    /** True if the player was just asked about this place. Otherwise they are asked now. */
+    /**
+     * True if the player was asked about this place and tries again after a pause. Tries without a pause, as from
+     * standing in a portal, are no answer. A player who was not asked is asked now.
+     */
     private boolean answered(PlayerId player, PlaceSheet place) {
         Instant now = clock.now();
         Question before = asked.get(player);
-        if (before != null
-                && before.place().equals(place.id())
-                && now.isBefore(before.at().plus(ANSWER_TIME))) {
-            return !now.isBefore(before.at().plus(READING_TIME)) && asked.remove(player, before);
+        if (before == null
+                || !before.place().equals(place.id())
+                || !now.isBefore(before.at().plus(ANSWER_TIME))) {
+            asked.put(player, new Question(place.id(), now, now));
+            return false;
         }
-        asked.put(player, new Question(place.id(), now));
-        return false;
+        if (now.isBefore(before.last().plus(READING_TIME))) {
+            asked.put(player, new Question(place.id(), before.at(), now));
+            return false;
+        }
+        return asked.remove(player, before);
     }
 
     private Optional<PlaceSheet> find(PlayerId player, String name) {
@@ -315,6 +375,14 @@ public final class PlacesModule implements FeatureModule {
                         value -> text(player, "places.days").replace("{n}", number(value))),
                 fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
         String dangers = dangers(player, place, true);
+        if (permissions.has(player, RELOAD)) {
+            // Admins need it to help a player who was refused.
+            facts = Stream.concat(
+                            facts.stream(),
+                            Stream.of(text(player, "places.permission")
+                                    .replace("{permission}", Travel.permissionFor(place.id()))))
+                    .toList();
+        }
         return new PlacesView.Details(
                 title(player, place),
                 facts,
@@ -387,7 +455,9 @@ public final class PlacesModule implements FeatureModule {
         }
     }
 
-    private record Question(String place, Instant at) {}
+    private record Question(String place, Instant at, Instant last) {}
+
+    private record Told(String text, Instant at) {}
 
     private record Ended(TripEnd end, String text) {}
 
@@ -550,7 +620,7 @@ public final class PlacesModule implements FeatureModule {
             return new PlacesView(
                     rows,
                     place.map(each -> details(player, each)),
-                    buttons(place.isPresent(), here),
+                    buttons(place.map(PlaceSheet::id), here),
                     note,
                     text(player, "places.credit"),
                     survivorReturn(),
@@ -570,9 +640,12 @@ public final class PlacesModule implements FeatureModule {
                     .orElse("");
         }
 
-        private List<PlacesView.Button> buttons(boolean anyPlace, Optional<String> here) {
+        private List<PlacesView.Button> buttons(Optional<String> place, Optional<String> here) {
             List<PlacesView.Button> buttons = new ArrayList<>();
-            buttons.add(button("go", "places.go", anyPlace && permissions.has(player, Travel.PERMISSION)));
+            buttons.add(button(
+                    "go",
+                    "places.go",
+                    place.filter(each -> travel.mayTravel(player, each)).isPresent()));
             buttons.add(
                     button("back", "places.back", here.filter(points::atPlace).isPresent()));
             if (drifting.drift(player).isPresent()) {

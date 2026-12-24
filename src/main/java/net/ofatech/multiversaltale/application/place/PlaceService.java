@@ -4,12 +4,14 @@ import com.google.auto.service.AutoService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.api.PlacesApi;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.result.Error;
 import net.ofatech.multiversaltale.domain.result.Result;
@@ -21,12 +23,15 @@ public final class PlaceService implements PlacesApi {
     private final PlaceWorlds worlds;
     private final SkyEntries sky;
     private final Permissions permissions;
+    private final PlacesModule travel;
 
-    public PlaceService(Places places, PlaceWorlds worlds, SkyEntries sky, Permissions permissions) {
+    public PlaceService(
+            Places places, PlaceWorlds worlds, SkyEntries sky, Permissions permissions, PlacesModule travel) {
         this.places = places;
         this.worlds = worlds;
         this.sky = sky;
         this.permissions = permissions;
+        this.travel = travel;
     }
 
     @Override
@@ -54,6 +59,16 @@ public final class PlaceService implements PlacesApi {
     @Override
     public List<PlaceCatalog.Problem> problems() {
         return places.problems();
+    }
+
+    @Override
+    public CompletableFuture<TripEnd> travel(PlayerId player, String placeId) {
+        return travel.travelFor(player, placeId);
+    }
+
+    @Override
+    public CompletableFuture<TripEnd> goBack(PlayerId player) {
+        return travel.goBackFor(player);
     }
 
     @Override

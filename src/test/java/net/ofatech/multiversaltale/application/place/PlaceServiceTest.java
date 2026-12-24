@@ -18,7 +18,7 @@ class PlaceServiceTest {
             places,
             place -> CompletableFuture.failedFuture(new IllegalStateException("no such terrain")),
             new RecordingLog());
-    private final PlaceService service = new PlaceService(places, worlds, null, (player, node) -> false);
+    private final PlaceService service = new PlaceService(places, worlds, null, (player, node) -> false, null);
 
     @Test
     void listsThePlacesAndSaysWhyOneCannotBeOpened() {

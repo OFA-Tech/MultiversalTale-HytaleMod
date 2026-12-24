@@ -80,7 +80,14 @@ exists, the higher priority wins, then the mod that comes first in the alphabet.
 place out, sends the players there back and leaves the world's files.
 
 `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
-same right as `/places reload`. Other mods cannot start trips yet.
+same right as `/places reload`.
+
+`travel(player, id)` takes a player to a place, for your block or item, and `goBack(player)` takes them home. Call both
+on the thread of the player's world. All checks of the Places page apply and cannot be switched off, and the player is
+told the reason in the chat. It needs `ofatech.multiversaltale.travel`, or for one place
+`ofatech.multiversaltale.travel.<mod>.<name>`, which nobody has by default. An answer of `ASKED` means the player was
+told which dangers they are not protected from. A call within 30 seconds takes them anyway, but only after 1 second
+without any call for that place, so a portal that calls all the time never answers for them.
 
 ## Using it from another mod
 

@@ -5,6 +5,8 @@ public enum TripEnd {
     ARRIVED,
     UNKNOWN_PLACE,
     NOT_ALLOWED,
+    /** The player was told which dangers they are not protected from. Trying again answers. */
+    ASKED,
     ALREADY_THERE,
     NOT_AWAY,
     IN_FIGHT,

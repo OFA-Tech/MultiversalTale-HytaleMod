@@ -255,8 +255,8 @@ Approved by the lead on 2026-12-24, with changes that are written in here.
   - The alphabet decides only while no world exists.
   - If the file is missing or cannot be read, neither place opens, and admins see why. The check at server start does the same, before Hytale
     opens the saved world.
-- **Two ids can also give one permission:** `a.b:c` and `a:b.c`. The second one is refused with the reason, so the permission for one place
-  never opens another.
+- **Two ids cannot give one permission:** a place id has no dots (small letters, digits and `_` only), so
+  `a.b:c` is refused as a wrong sheet and no second check is needed.
 - If the addon leaves, players there are sent back as for any closed place. The world's files stay.
 
 ### Trips started by a block or an item
@@ -274,6 +274,8 @@ spot, saves the return point before the move and stops after 30 seconds. **Two t
   player has to step out and in again. The thrusters have the same rule.
 - We tell the player the reason in their language. The same text is not repeated within 5 seconds.
 - An addon cannot switch a check off.
+- Built as: the reason, and the waiting line, are sent to the chat; arriving says nothing. The page and the command
+  ask by the same rule as a portal, so a click counts only after 1 second without one.
 - **Permission:** travel is for admins only at first, so an addon's portal would refuse everybody else. A second permission for one place,
   `ofatech.multiversaltale.travel.<mod>.<name>`, lets a server open that place without opening the Moon. Nobody has it by default. The Places
   page shows admins which permission each place needs, so they can help a player who was refused.
@@ -311,7 +313,7 @@ requires ControlCore 0.23.0. Only steps 6 and 7 touch `saves()`, `AddonTable` an
 - **Places from addons:** a wrong sheet beside a good one; two mods with one id; taken out with people inside; an
   admin's file for it.
 - **Two ids with one world name:** no world yet; the mod that sorts first added after the world exists; the saved id missing or damaged, at start and
-  later; a world that was never finished. Two ids with one permission.
+  later; a world that was never finished. An id with a dot.
 - **Trips from a block:** every refusal of the page; the question asked, answered, and not answered by standing still; the permission for one
   place does not open another, and nobody has it by default; admins see its name on the page and others do not.
 - **Numbers:** jump, landing limit and day length for the three settings.

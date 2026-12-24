@@ -303,9 +303,95 @@ class PlacesModuleTest {
         assertThat(ana.head).isEqualTo(HOME);
         assertThat(page.view().note()).contains("no air");
 
-        clock.now = clock.now.plusMillis(1);
+        clock.now = clock.now.plusSeconds(1);
         page.act("go");
         assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+    }
+
+    @Test
+    void aTripFromABlockAsksTheSameQuestionInTheChat() {
+        settings.speed(Danger.AIR, 1);
+
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ASKED);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(messenger.textsTo(player)).singleElement().asString().contains("no air");
+
+        clock.now = clock.now.plusSeconds(1);
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+        assertThat(messenger.textsTo(player)).as("arriving needs no words").hasSize(1);
+    }
+
+    @Test
+    void standingInAPortalNeverAnswersAndDoesNotFloodTheChat() {
+        settings.speed(Danger.AIR, 1);
+
+        for (int i = 0; i < 100; i++) {
+            module.travelFor(player, "multiversaltale:moon");
+            clock.now = clock.now.plusMillis(100);
+        }
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(messenger.textsTo(player)).hasSize(2);
+        clock.now = clock.now.plusMillis(900);
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void aDoubleUseStartsOneTripAndAsksNothingWhileItRuns() {
+        settings.speed(Danger.AIR, 1);
+        opening = new CompletableFuture<>();
+        module.travelFor(player, "multiversaltale:moon");
+        clock.now = clock.now.plusSeconds(1);
+        CompletableFuture<TripEnd> first = module.travelFor(player, "multiversaltale:moon");
+
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ALREADY_TRAVELLING);
+        opening.complete(null);
+
+        assertThat(first).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void thePermissionForOnePlaceOpensNoOther() {
+        rights.clear();
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+
+        rights.add("ofatech.multiversaltale.travel.multiversaltale.moon");
+        PlacesScreen page = page();
+        page.act("choose:" + SPACE);
+        assertThat(button(page, "go").enabled()).isFalse();
+        assertThat(module.travelFor(player, SPACE)).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        page.act("choose:multiversaltale:moon");
+        assertThat(button(page, "go").enabled()).isTrue();
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void onlyAdminsSeeWhichPermissionAPlaceNeeds() {
+        String permission = "ofatech.multiversaltale.travel.multiversaltale.moon";
+        assertThat(details(page()).facts()).anyMatch(fact -> fact.contains(permission));
+
+        rights.remove("ofatech.multiversaltale.reload");
+        assertThat(details(page()).facts()).noneMatch(fact -> fact.contains(permission));
+    }
+
+    @Test
+    void theWayBackAndEveryRefusalAreSaidToThePlayer() {
+        assertThat(module.goBackFor(player)).isCompletedWithValue(TripEnd.NOT_AWAY);
+        assertThat(module.travelFor(player, "test:nowhere")).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+        fighting = true;
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.IN_FIGHT);
+        assertThat(messenger.textsTo(player))
+                .containsExactly(
+                        ENGLISH.get("multiversaltale.travel.not_away"),
+                        ENGLISH.get("multiversaltale.travel.unknown_place"),
+                        ENGLISH.get("multiversaltale.travel.in_fight"));
+
+        fighting = false;
+        module.travelFor(player, "multiversaltale:moon");
+        clock.now = clock.now.plusSeconds(10);
+        assertThat(module.goBackFor(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
     }
 
     @Test
