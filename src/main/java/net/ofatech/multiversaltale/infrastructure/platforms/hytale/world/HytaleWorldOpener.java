@@ -1,7 +1,10 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
+import com.hypixel.hytale.builtin.hytalegenerator.assets.biomes.BiomeAsset;
+import com.hypixel.hytale.builtin.hytalegenerator.assets.worldstructures.WorldStructureAsset;
 import com.hypixel.hytale.builtin.hytalegenerator.plugin.HandleProvider;
 import com.hypixel.hytale.builtin.hytalegenerator.plugin.HytaleGenerator;
+import com.hypixel.hytale.codec.ExtraInfo;
 import com.hypixel.hytale.common.plugin.PluginIdentifier;
 import com.hypixel.hytale.common.semver.SemverRange;
 import com.hypixel.hytale.event.EventRegistry;
@@ -14,12 +17,17 @@ import com.hypixel.hytale.server.core.universe.world.worldgen.provider.IWorldGen
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.VoidWorldGenProvider;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import org.bson.BsonArray;
+import org.bson.BsonDocument;
+import org.bson.BsonString;
 
 /** Our worlds list this mod as required, which also tells them apart from any other world of the same name. */
 public final class HytaleWorldOpener implements WorldOpener {
@@ -41,7 +49,7 @@ public final class HytaleWorldOpener implements WorldOpener {
 
     /**
      * At start Hytale would open a world with missing or damaged settings as a new, ordinary one, and fill a world whose
-     * terrain file is missing with its own ground. This event comes before anything is written, and after the terrain
+     * terrain or biome file is missing with other ground. This event comes before anything is written, and after those
      * files are loaded.
      */
     public void keepBrokenWorldsClosed(EventRegistry events) {
@@ -59,7 +67,9 @@ public final class HytaleWorldOpener implements WorldOpener {
 
     @Override
     public CompletableFuture<Void> open(PlaceSheet place) {
-        check(place.terrain().equals(NO_TERRAIN) || terrainExists(place.terrain()), noTerrain(place.terrain()));
+        if (!place.terrain().equals(NO_TERRAIN)) {
+            terrainProblem(place.terrain()).ifPresent(problem -> check(false, problem));
+        }
 
         Universe universe = Universe.get();
         String name = place.worldName();
@@ -106,11 +116,33 @@ public final class HytaleWorldOpener implements WorldOpener {
         return generator;
     }
 
-    private static boolean terrainExists(String terrain) {
+    private static Optional<String> terrainProblem(String terrain) {
         HytaleGenerator generator = HytaleGenerator.get();
-        return generator != null
-                && generator.getAssetManager() != null
-                && generator.getAssetManager().getWorldStructureAsset(terrain) != null;
+        WorldStructureAsset file = generator == null || generator.getAssetManager() == null
+                ? null
+                : generator.getAssetManager().getWorldStructureAsset(terrain);
+        if (file == null) {
+            return Optional.of("there is no terrain file " + terrain);
+        }
+        return biomes(file).stream()
+                .filter(biome -> BiomeAsset.getAssetStore().getAssetMap().getAsset(biome) == null)
+                .findFirst()
+                .map(biome -> "the terrain file " + terrain + " names the biome " + biome + ", which does not exist");
+    }
+
+    /** Hytale has no getter for these, so they are read from the file as Hytale would save it. */
+    private static List<String> biomes(WorldStructureAsset file) {
+        BsonDocument saved =
+                WorldStructureAsset.CODEC.encode(file, new ExtraInfo()).asDocument();
+        List<String> names = new ArrayList<>();
+        if (saved.get("DefaultBiome") instanceof BsonString name) {
+            names.add(name.getValue());
+        }
+        if (saved.get("Biomes") instanceof BsonArray ranges) {
+            ranges.forEach(
+                    range -> names.add(range.asDocument().getString("Biome").getValue()));
+        }
+        return names;
     }
 
     private void checkUsable(WorldConfig config, String name) {
@@ -121,15 +153,9 @@ public final class HytaleWorldOpener implements WorldOpener {
         if (!ours(config)) {
             return Optional.of(NOT_OURS);
         }
-        if (config.getWorldGenProvider() instanceof HandleProvider saved
-                && !terrainExists(saved.getWorldStructureName())) {
-            return Optional.of(noTerrain(saved.getWorldStructureName()));
-        }
-        return Optional.empty();
-    }
-
-    private static String noTerrain(String terrain) {
-        return "there is no terrain file " + terrain;
+        return config.getWorldGenProvider() instanceof HandleProvider saved
+                ? terrainProblem(saved.getWorldStructureName())
+                : Optional.empty();
     }
 
     /** Hytale reads settings it cannot open as those of a new, ordinary world, which does not list this mod. */
