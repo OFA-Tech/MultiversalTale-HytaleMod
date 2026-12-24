@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.sky;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,17 @@ class SkyModuleTest {
     }
 
     @Test
+    void theModAndItsPriorityArePassedOn() {
+        start();
+
+        sky.addEvent("test", 7, STARS);
+        sky.addSeasons("other", -1, WET_AND_DRY);
+
+        assertThat(tables.events.puts).contains("test test:stars 7");
+        assertThat(tables.seasons.puts).contains("other test:wet_and_dry -1");
+    }
+
+    @Test
     void closingTakesTheEntryOutAgain() {
         start();
         Subscription event = sky.addEvent("test", 0, STARS);
@@ -203,6 +215,7 @@ class SkyModuleTest {
     private static final class Table<T> implements EntryTable<T> {
 
         private final Map<String, T> entries = new TreeMap<>();
+        private final List<String> puts = new ArrayList<>();
         private final Function<T, String> id;
 
         private Table(Function<T, String> id) {
@@ -211,6 +224,7 @@ class SkyModuleTest {
 
         @Override
         public Subscription put(String modId, int priority, T entry) {
+            puts.add(modId + " " + id.apply(entry) + " " + priority);
             entries.put(id.apply(entry), entry);
             return () -> entries.remove(id.apply(entry));
         }
