@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
@@ -80,6 +81,7 @@ public final class HytalePlatform implements Platform {
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());
         binder.bind(WorldOpener.class, worlds);
+        binder.bind(OwnWorlds.class, worlds);
         binder.bind(
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));

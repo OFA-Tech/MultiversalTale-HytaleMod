@@ -17,6 +17,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
@@ -61,6 +62,7 @@ public final class FakePlatform implements Platform {
         binder.bind(Thrusters.class, action -> {});
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
+        binder.bind(OwnWorlds.class, world -> false);
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
     }
 

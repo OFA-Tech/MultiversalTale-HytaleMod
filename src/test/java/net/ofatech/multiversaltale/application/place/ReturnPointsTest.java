@@ -31,6 +31,9 @@ class ReturnPointsTest {
     private static final Spot MOON = new Spot("test_moon", 0, 100, 0);
     private static final Spot MARS = new Spot("test_mars", 0, 100, 0);
 
+    /** A world we made for a place that has no sheet any more. */
+    private static final Spot REMOVED = new Spot("test_removed", 0, 100, 0);
+
     private final Store store = new Store();
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final List<Consumer<LivingBody>> turns = new ArrayList<>();
@@ -42,7 +45,8 @@ class ReturnPointsTest {
     void start() {
         points = new ReturnPoints(
                 new Places(() -> new PlaceCatalog(List.of(place("test:moon"), place("test:mars")), List.of())),
-                turns::add);
+                turns::add,
+                REMOVED.world()::equals);
         start(Optional.of(store));
     }
 
@@ -73,7 +77,8 @@ class ReturnPointsTest {
 
     @Test
     void withoutAStoreNoTripStarts() {
-        ReturnPoints alone = new ReturnPoints(new Places(() -> new PlaceCatalog(List.of(), List.of())), turn -> {});
+        ReturnPoints alone =
+                new ReturnPoints(new Places(() -> new PlaceCatalog(List.of(), List.of())), turn -> {}, world -> false);
 
         assertThat(alone.leave(player, HOME)).isFalse();
         assertThat(alone.of(player)).isEmpty();
@@ -97,6 +102,28 @@ class ReturnPointsTest {
         beIn(new Spot("another", 0, 0, 0));
 
         assertThat(points.of(player)).isEmpty();
+    }
+
+    @Test
+    void aPlaceRemovedWithThePlayerInItKeepsItUntilTheyAreBack() {
+        points.leave(player, HOME);
+        beIn(REMOVED);
+        leaveServer();
+        beIn(REMOVED);
+        assertThat(points.of(player)).contains(HOME);
+
+        beIn(HOME);
+        assertThat(points.of(player)).isEmpty();
+    }
+
+    @Test
+    void goingOnFromARemovedPlaceKeepsTheFirstPoint() {
+        points.leave(player, HOME);
+        beIn(REMOVED);
+
+        assertThat(points.leave(player, REMOVED)).isTrue();
+
+        assertThat(points.of(player)).contains(HOME);
     }
 
     @Test

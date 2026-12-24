@@ -12,6 +12,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 
 /** Where each player left an ordinary world for a place. Kept until they are in an ordinary world again. */
@@ -20,6 +21,7 @@ public final class ReturnPoints implements FeatureModule {
 
     private final Places places;
     private final Bodies bodies;
+    private final OwnWorlds ownWorlds;
 
     /** Players whose point is saved while they still stand in the world they are leaving. */
     private final Set<PlayerId> leaving = ConcurrentHashMap.newKeySet();
@@ -30,9 +32,10 @@ public final class ReturnPoints implements FeatureModule {
     private volatile ReturnStore store;
     private Subscription goneOffline = () -> {};
 
-    public ReturnPoints(Places places, Bodies bodies) {
+    public ReturnPoints(Places places, Bodies bodies, OwnWorlds ownWorlds) {
         this.places = places;
         this.bodies = bodies;
+        this.ownWorlds = ownWorlds;
     }
 
     @Override
@@ -61,7 +64,7 @@ public final class ReturnPoints implements FeatureModule {
         if (now == null) {
             return false;
         }
-        if (places.in(from.world()).isPresent()) {
+        if (atPlace(from.world())) {
             return true;
         }
         leaving.add(player);
@@ -83,13 +86,18 @@ public final class ReturnPoints implements FeatureModule {
         return now == null ? Optional.empty() : now.find(player);
     }
 
+    /** A place whose sheet is gone still counts, or its players would lose their way back. */
+    private boolean atPlace(String world) {
+        return places.in(world).isPresent() || ownWorlds.made(world);
+    }
+
     private void turn(LivingBody body) {
         ReturnStore now = store;
         PlayerId player = body.player();
         if (now == null) {
             return;
         }
-        if (places.in(body.head().world()).isPresent()) {
+        if (atPlace(body.head().world())) {
             leaving.remove(player);
         } else if (!leaving.contains(player) && without.add(player)) {
             now.erase(player);

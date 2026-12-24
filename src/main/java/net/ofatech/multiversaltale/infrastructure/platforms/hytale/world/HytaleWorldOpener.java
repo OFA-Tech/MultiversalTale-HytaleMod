@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import org.bson.BsonArray;
@@ -30,7 +31,7 @@ import org.bson.BsonDocument;
 import org.bson.BsonString;
 
 /** Our worlds list this mod as required, which also tells them apart from any other world of the same name. */
-public final class HytaleWorldOpener implements WorldOpener {
+public final class HytaleWorldOpener implements WorldOpener, OwnWorlds {
 
     private static final String NO_TERRAIN = "none";
 
@@ -92,6 +93,12 @@ public final class HytaleWorldOpener implements WorldOpener {
                     return universe.makeWorld(name, folder, config);
                 })
                 .thenAccept(world -> {});
+    }
+
+    @Override
+    public boolean made(String name) {
+        World world = Universe.get().getWorld(name);
+        return world != null && ours(world.getWorldConfig());
     }
 
     private WorldConfig newWorld(PlaceSheet place) {
