@@ -6,6 +6,7 @@
 - Place sheets: one file per place, where every value has a unit and a source or is marked unknown. A wrong file turns
   off only its own place.
 - The Moon's sheet, and its jump, landing and day numbers.
+- Open space's sheet. A value can also be a game rule, which is kept apart from measured ones.
 - Air: players choke in places without breathable air. Off until an admin switches on `multiversaltale:air-danger`, and
   not seen in game yet.
 

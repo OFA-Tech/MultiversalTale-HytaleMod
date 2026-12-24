@@ -1,0 +1,58 @@
+package net.ofatech.multiversaltale.domain.model.space;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import org.junit.jupiter.api.Test;
+
+class DriftTest {
+
+    private static final Drift STILL = new Drift(new Vec(5, 5, 5), Vec.ZERO);
+
+    @Test
+    void onePushAddsHalfABlockPerSecondWhereThePlayerLooks() {
+        assertThat(STILL.pushed(new Vec(0, 0, 3)).speed()).isEqualTo(new Vec(0, 0, 0.5));
+    }
+
+    @Test
+    void neverGoesFasterThanTheTopSpeed() {
+        Drift fast = new Drift(Vec.ZERO, new Vec(20, 0, 0));
+
+        assertThat(fast.pushed(new Vec(1, 0, 0)).speed().length()).isCloseTo(20, within(1e-9));
+        assertThat(fast.pushed(new Vec(0, 1, 0)).speed().length()).isCloseTo(20, within(1e-9));
+    }
+
+    @Test
+    void brakingSlowsDownAndEndsAtAStop() {
+        assertThat(new Drift(Vec.ZERO, new Vec(0, -2, 0)).braked().speed()).isEqualTo(new Vec(0, -1.5, 0));
+        assertThat(new Drift(Vec.ZERO, new Vec(0.2, 0, 0)).braked().speed()).isEqualTo(Vec.ZERO);
+        assertThat(STILL.braked().speed()).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void aFullBasicSuitHasSixtyPushes() {
+        Suit suit = Suit.basic(Suit.BASIC_GAS);
+        int pushes = 0;
+        while (suit.canPush()) {
+            suit = suit.afterPush();
+            pushes++;
+        }
+
+        assertThat(pushes).isEqualTo(60);
+        assertThat(suit.gas()).isZero();
+    }
+
+    @Test
+    void aSuitWithTooLittleGasCannotPush() {
+        assertThat(Suit.basic(9.9).canPush()).isFalse();
+        assertThat(Suit.NONE.canPush()).isFalse();
+    }
+
+    @Test
+    void breathingNeverTakesGasBelowZero() {
+        assertThat(Suit.basic(10).afterBreathing(4).gas()).isEqualTo(6);
+        assertThat(Suit.basic(1).afterBreathing(4).gas()).isZero();
+    }
+}

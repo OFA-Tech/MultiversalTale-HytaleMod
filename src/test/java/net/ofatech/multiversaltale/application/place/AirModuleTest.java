@@ -100,6 +100,8 @@ class AirModuleTest {
                 unknown,
                 unknown,
                 unknown,
-                unknown);
+                unknown,
+                false,
+                List.of());
     }
 }

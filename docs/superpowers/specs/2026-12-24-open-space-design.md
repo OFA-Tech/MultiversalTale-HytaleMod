@@ -27,11 +27,11 @@ normal world.
 
 ## Open space as a place
 
-It is a place sheet like any other, `multiversaltale:open-space`, with three additions to the sheet:
+It is a place sheet like any other, `multiversaltale:open_space`, with three additions to the sheet:
 
 ```json
 {
-  "id": "multiversaltale:open-space",
+  "id": "multiversaltale:open_space",
   "name": "places.open_space.name",
   "world": { "terrain": "none", "weather": "MT_Open_Space_Sky" },
   "floating":       true,
@@ -259,7 +259,7 @@ emergency choice, and the return point. Suit gas is kept on the suit.
 
 ## Getting there before ships
 
-Admins only, by the same permission as the Moon: `/places go open-space` or the Places page. They arrive 10 radii from the
+Admins only, by the same permission as the Moon: `/places go open_space` or the Places page. They arrive 10 radii from the
 Moon, standing still, outside its pull. Without protection the page says so and asks again.
 
 ## Screens, commands and API

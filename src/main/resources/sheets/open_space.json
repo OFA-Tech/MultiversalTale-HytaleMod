@@ -1,0 +1,19 @@
+{
+  "id": "multiversaltale:open_space",
+  "name": "places.open_space.name",
+  "world": { "terrain": "none", "weather": "MT_Open_Space_Sky" },
+  "floating": true,
+  "bodies": [ { "place": "multiversaltale:moon", "position": [0, 0, 0], "radius": 64 } ],
+  "gravity": { "unknown": "Nothing falls here. Planets and moons nearby pull instead" },
+  "pressure": { "value": 0, "unit": "Pa", "rule": "Almost none. We count it as none" },
+  "air": { "unknown": "Too thin to matter" },
+  "temperatureMin": { "value": 116, "unit": "K", "source": "nasa-spacewalk", "note": "in the shade, near Earth; converted from -250 F" },
+  "temperatureMax": { "unknown": "Worked out from the sunlight" },
+  "sunlight": { "value": 1361.0, "unit": "W/m2", "source": "nssdc-moon" },
+  "dayLength": { "unknown": "There is no day here" },
+  "radiation": { "unknown": "No source we may ship was found yet" },
+  "sources": {
+    "nasa-spacewalk": { "url": "https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/", "checked": "2026-12-24" },
+    "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" }
+  }
+}

@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.domain.model.place;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -16,6 +17,8 @@ import java.util.Map;
  * @param sunlight W/m2
  * @param dayLength Earth days from sunrise to sunrise
  * @param radiation mSv/day
+ * @param floating nothing falls here
+ * @param bodies planets and moons nearby
  */
 public record PlaceSheet(
         String id,
@@ -29,7 +32,9 @@ public record PlaceSheet(
         Fact<Double> temperatureMax,
         Fact<Double> sunlight,
         Fact<Double> dayLength,
-        Fact<Double> radiation) {
+        Fact<Double> radiation,
+        boolean floating,
+        List<Body> bodies) {
 
     /** Name of this place's world in Hytale. */
     public String worldName() {

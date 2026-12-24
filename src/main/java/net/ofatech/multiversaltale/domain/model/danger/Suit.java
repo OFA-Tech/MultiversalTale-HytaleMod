@@ -15,6 +15,9 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     /** Seconds of breathing in a full basic suit. */
     public static final double BASIC_GAS = 600;
 
+    /** Seconds of breathing that one push of the thrusters costs. */
+    public static final double PUSH_GAS = 10;
+
     public static Suit basic(double gas) {
         return new Suit(
                 Map.of(
@@ -29,6 +32,19 @@ public record Suit(Map<Danger, Double> covers, double gas) {
                         Danger.RADIATION,
                         0.5),
                 gas);
+    }
+
+    public boolean canPush() {
+        return gas >= PUSH_GAS;
+    }
+
+    /** Only when {@link #canPush()}. */
+    public Suit afterPush() {
+        return afterBreathing(PUSH_GAS);
+    }
+
+    public Suit afterBreathing(double seconds) {
+        return new Suit(covers, Math.max(0, gas - seconds));
     }
 
     /** Without gas there is nothing to breathe and nothing to hold the pressure. */

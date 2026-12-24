@@ -61,6 +61,8 @@ Release. Versions below 1.0.0 are marked as pre-releases.
 ## Sources
 
 Numbers for the Moon: NASA, [Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) (NSSDCA).
+Numbers for open space: NASA, the same page, [Spacesuit Basics](https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/)
+and the [ebullism review of 2023](https://www.nasa.gov/wp-content/uploads/2026/08/ebullism-cliff-2023.pdf).
 NASA does not endorse this mod.
 
 ## License

@@ -26,7 +26,7 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 /** The mod's own place sheets, changed by an admin's file of the same name. A wrong file never stops the others. */
 public final class PlaceFiles implements PlaceSource {
 
-    private static final List<String> SHIPPED = List.of("moon.json");
+    private static final List<String> SHIPPED = List.of("moon.json", "open_space.json");
 
     private final Map<String, String> shipped;
     private final Path folder;
@@ -117,7 +117,7 @@ public final class PlaceFiles implements PlaceSource {
         return new PlaceSheetReader(merged, setByAdmin).read();
     }
 
-    /** A changed number no longer comes from the original's source, even if the admin copied that line too. */
+    /** A changed number no longer has the original's source or rule, even if the admin copied that line too. */
     private static JsonElement withoutBorrowedSource(JsonElement before, JsonElement now, Set<String> originalSources) {
         if (!now.isJsonObject() || sameNumbers(before, now.getAsJsonObject())) {
             return now;
@@ -126,6 +126,12 @@ public final class PlaceFiles implements PlaceSource {
         JsonElement source = changed.get("source");
         if (source != null && source.isJsonPrimitive() && originalSources.contains(source.getAsString())) {
             changed.remove("source");
+        }
+        if (before != null
+                && before.isJsonObject()
+                && changed.has("rule")
+                && changed.get("rule").equals(before.getAsJsonObject().get("rule"))) {
+            changed.remove("rule");
         }
         return changed;
     }

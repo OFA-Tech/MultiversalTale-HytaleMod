@@ -10,10 +10,14 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -88,6 +92,17 @@ class PlaceFilesTest {
             air            | { "shares": { "O2": 0.7, "N2": 0.7 }, "source": "book" }
             air            | { "shares": { "O2": -0.1 }, "source": "book" }
             air            | { "shares": {}, "source": "book" }
+            pressure       | { "value": 0, "unit": "Pa", "rule": "" }
+            pressure       | { "value": 0, "unit": "Pa", "rule": "ours", "source": "book" }
+            pressure       | { "value": 0, "unit": "Pa", "rule": "ours", "note": "two texts" }
+            floating       | "yes"
+            bodies         | {}
+            bodies         | [ "test:moon" ]
+            bodies         | [ { "place": "moon", "position": [0, 0, 0], "radius": 64 } ]
+            bodies         | [ { "place": "test:moon", "position": [0, 0], "radius": 64 } ]
+            bodies         | [ { "place": "test:moon", "position": [0, 0, "0"], "radius": 64 } ]
+            bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 0 } ]
+            bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 64, "size": 1 } ]
             gravty         | { "unknown": "typo" }
             sources        | { "book": { "url": "example.org", "checked": "2026-12-24" } }
             sources        | { "book": { "url": "https://example.org", "checked": "yesterday" } }
@@ -104,6 +119,57 @@ class PlaceFilesTest {
             assertThat(problem.reason()).contains(field);
         });
         assertThat(log.contains("rock.json")).isTrue();
+    }
+
+    @Test
+    void aGameRuleIsKeptApartFromAMeasuredValue() {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.add("pressure", JsonParser.parseString("""
+                { "value": 0, "unit": "Pa", "rule": "We count it as none" }
+                """));
+
+        PlaceSheet rock = only(load(sheet.toString()));
+
+        assertThat(known(rock.pressure()))
+                .isEqualTo(new Fact.Known<>(0.0, "We count it as none", Optional.empty(), true));
+        assertThat(known(rock.gravity()).gameRule()).isFalse();
+    }
+
+    @Test
+    void aCopiedGameRuleWithAChangedNumberIsTheAdminsOwn() throws IOException {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.add("pressure", JsonParser.parseString("""
+                { "value": 0, "unit": "Pa", "rule": "We count it as none" }
+                """));
+        admin("rock.json", """
+                { "pressure": { "value": 50, "unit": "Pa", "rule": "We count it as none" } }
+                """);
+
+        Fact.Known<Double> pressure = known(only(load(sheet.toString())).pressure());
+
+        assertThat(pressure).isEqualTo(new Fact.Known<>(50.0, "", Optional.empty()));
+    }
+
+    @Test
+    void aPlaceDoesNotFloatAndHasNoBodiesUnlessItSaysSo() {
+        PlaceSheet rock = only(load(ROCK));
+
+        assertThat(rock.floating()).isFalse();
+        assertThat(rock.bodies()).isEmpty();
+    }
+
+    @Test
+    void readsFloatingAndTheBodies() {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.addProperty("floating", true);
+        sheet.add("bodies", JsonParser.parseString("""
+                [ { "place": "test:moon", "position": [1, -2, 3.5], "radius": 64 } ]
+                """));
+
+        PlaceSheet rock = only(load(sheet.toString()));
+
+        assertThat(rock.floating()).isTrue();
+        assertThat(rock.bodies()).containsExactly(new Body("test:moon", new Vec(1, -2, 3.5), 64));
     }
 
     @Test
@@ -197,8 +263,7 @@ class PlaceFilesTest {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 
         assertThat(loaded.problems()).isEmpty();
-        PlaceSheet moon = only(loaded);
-        assertThat(moon.id()).isEqualTo("multiversaltale:moon");
+        PlaceSheet moon = shipped(loaded, "multiversaltale:moon");
         List<Fact<?>> facts = facts(moon).toList();
         assertThat(facts)
                 .filteredOn(Fact.Known.class::isInstance)
@@ -208,6 +273,32 @@ class PlaceFilesTest {
         assertThat(moon.radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(known(moon.gravity()).value()).isEqualTo(1.62);
         assertThat(known(moon.dayLength()).value()).isEqualTo(29.53);
+    }
+
+    @Test
+    void theShippedOpenSpaceIsNearTheMoonAndNamesWhereEveryNumberComesFrom() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        PlaceSheet space = shipped(loaded, "multiversaltale:open_space");
+        assertThat(space.floating()).isTrue();
+        assertThat(space.bodies()).containsExactly(new Body("multiversaltale:moon", new Vec(0, 0, 0), 64));
+        assertThat(facts(space))
+                .filteredOn(Fact.Known.class::isInstance)
+                .hasSize(3)
+                .allSatisfy(fact -> {
+                    Fact.Known<?> known = (Fact.Known<?>) fact;
+                    assertThat(known.gameRule() || known.source().isPresent()).isTrue();
+                });
+        assertThat(known(space.pressure()).gameRule()).isTrue();
+        assertThat(space.radiation()).isInstanceOf(Fact.Unknown.class);
+        assertThat(Air.of(space.pressure(), space.air())).isEqualTo(Air.NOT_BREATHABLE);
+    }
+
+    private static PlaceSheet shipped(PlaceCatalog loaded, String id) {
+        return loaded.places().stream()
+                .filter(place -> place.id().equals(id))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static Stream<Fact<?>> facts(PlaceSheet sheet) {
