@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
 
@@ -26,6 +27,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
         binder.provide(Combat.class, ControlCoreCombat::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
+        binder.provide(ReturnStore.class, ControlCoreReturnStore::connect);
         binder.provide(
                 CallDisplay.class,
                 () -> ControlCoreCallDisplay.connect(

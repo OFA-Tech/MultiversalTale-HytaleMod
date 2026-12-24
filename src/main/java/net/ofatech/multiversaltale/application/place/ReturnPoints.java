@@ -1,0 +1,98 @@
+package net.ofatech.multiversaltale.application.place;
+
+import com.google.auto.service.AutoService;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
+
+/** Where each player left an ordinary world for a place. Kept until they are in an ordinary world again. */
+@AutoService(FeatureModule.class)
+public final class ReturnPoints implements FeatureModule {
+
+    private final Places places;
+    private final Bodies bodies;
+
+    /** Players whose point is saved while they still stand in the world they are leaving. */
+    private final Set<PlayerId> leaving = ConcurrentHashMap.newKeySet();
+
+    /** Players known to have no point, so the store is not asked every second. */
+    private final Set<PlayerId> without = ConcurrentHashMap.newKeySet();
+
+    private volatile ReturnStore store;
+    private Subscription goneOffline = () -> {};
+
+    public ReturnPoints(Places places, Bodies bodies) {
+        this.places = places;
+        this.bodies = bodies;
+    }
+
+    @Override
+    public void setup(ModuleContext context) {
+        bodies.everySecond(this::turn);
+        goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
+            leaving.remove(event.player().id());
+            without.remove(event.player().id());
+        });
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(ReturnStore.class).ifPresent(found -> store = found);
+    }
+
+    @Override
+    public void shutdown() {
+        goneOffline.close();
+        store = null;
+    }
+
+    /** Call right before a trip to a place. The trip must not start if this is false. */
+    boolean leave(PlayerId player, Spot from) {
+        ReturnStore now = store;
+        if (now == null) {
+            return false;
+        }
+        if (places.in(from.world()).isPresent()) {
+            return true;
+        }
+        leaving.add(player);
+        without.remove(player);
+        if (now.save(player, from)) {
+            return true;
+        }
+        leaving.remove(player);
+        return false;
+    }
+
+    /** Call when a trip failed after {@link #leave}. */
+    void stayed(PlayerId player) {
+        leaving.remove(player);
+    }
+
+    Optional<Spot> of(PlayerId player) {
+        ReturnStore now = store;
+        return now == null ? Optional.empty() : now.find(player);
+    }
+
+    private void turn(LivingBody body) {
+        ReturnStore now = store;
+        PlayerId player = body.player();
+        if (now == null) {
+            return;
+        }
+        if (places.in(body.head().world()).isPresent()) {
+            leaving.remove(player);
+        } else if (!leaving.contains(player) && without.add(player)) {
+            now.erase(player);
+        }
+    }
+}

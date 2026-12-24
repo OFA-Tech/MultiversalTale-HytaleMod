@@ -24,6 +24,8 @@
 - The emergency call: `/space call` sends a floating player's place, position, speed and gas to their group or to everyone
   nearby, with a marker that follows them. Passing out calls the group, and only the group; `/space call auto off` stops
   that. Groups come from mods that offer `GroupSource`. Not seen in game yet.
+- Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
+  Nothing uses them until travel is built.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0
