@@ -124,7 +124,7 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
   against cold.
 - While a suit has gas, the player breathes and has pressure. At zero gas both stop, and cold and heat protection stays.
 - It uses gas only where air or pressure is missing and that danger is on. It fills up in 60 seconds where there is
-  breathable air **[call]**.
+  breathable air, but not under water **[call]**.
 - **Every space suit has thrusters [owner].**
 - MultiversalTale must work alone, so it needs one basic suit of its own (decision 1). It covers all five fully except
   radiation at 50%, and holds 10 minutes of gas **[call]**.
@@ -187,6 +187,7 @@ so they drift through it and out the other side, and cannot get stuck at its sur
   real SAFER backpack could change speed by only 3 m/s in all, so this is ten times kinder.
 - The suit shows gas left, speed, and distance to the place the player left from.
 - **Before spending what is needed to get back**, it warns and asks for a second press. It never refuses.
+  Holding the button is not an answer: the second press counts only after 1 second without one.
 - A jetpack, power or ship uses no breathing gas. They call the API to push.
 - How the player presses it: a hand control that comes with the suit, one click to push and the other to brake **[test]**.
   A key of our own would be better, but mod keys are not proven yet.
@@ -348,7 +349,8 @@ Everything marked **[call]** is a game rule, and the page never shows it as a re
 ## Decisions, all accepted as recommended
 
 The recipe in "Suits" changes 1. For 3: the version that turns the dangers on says so in the changelog, and a server
-where an admin has set a switch keeps it.
+where an admin has set a switch keeps it. The lead moved the moment on 2026-12-24: the dangers go on by default after the
+owner's big test and before the first release that opens travel.
 
 1. **A basic suit in MultiversalTale?** Recommendation: yes, one, given by admins and without a recipe. Without it, space is
    only a way to die when TechnicalCore is missing.

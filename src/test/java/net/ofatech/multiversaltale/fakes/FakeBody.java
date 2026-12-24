@@ -18,6 +18,7 @@ public final class FakeBody implements LivingBody {
     public final Map<Danger, Double> harm = new EnumMap<>(Danger.class);
     public Set<Affliction> afflictions = Set.of();
     public Spot head;
+    public boolean headInAir = true;
     public boolean dead;
     public boolean canBeHurt = true;
     public boolean inSun;
@@ -41,6 +42,11 @@ public final class FakeBody implements LivingBody {
     @Override
     public Spot head() {
         return head;
+    }
+
+    @Override
+    public boolean headInAir() {
+        return headInAir;
     }
 
     @Override

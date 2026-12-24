@@ -149,6 +149,17 @@ class SuitModuleTest {
     }
 
     @Test
+    void theSuitDoesNotFillUnderWater() {
+        gas(0);
+        body.head = AT_HOME;
+        body.headInAir = false;
+
+        seconds(5);
+
+        assertThat(gas()).isZero();
+    }
+
+    @Test
     void aPushChangesTheSpeedAndCostsGas() {
         floating();
 
@@ -222,10 +233,35 @@ class SuitModuleTest {
         seconds(1);
         assertThat(display.last().note()).isEqualTo(Note.ASKS_AGAIN);
 
+        clock.now = clock.now.plusSeconds(1);
         push(EAST);
         assertThat(gas()).isEqualTo(4);
         assertThat(floater.moving).isEqualTo(new Vec(0.5, 0, 0));
         assertThat(display.last().note()).isEqualTo(Note.CANNOT_RETURN);
+    }
+
+    /** Breathing makes the way back impossible in the meantime, and even then holding is not an answer. */
+    @Test
+    void holdingTheButtonIsNotAnAnswer() {
+        leaveABlock();
+        floater.position = new Vec(0, 0, 12);
+        ticks(1);
+        gas(45);
+
+        for (int second = 0; second < 3; second++) {
+            for (int i = 0; i < 4; i++) {
+                push(EAST);
+                clock.now = clock.now.plusMillis(250);
+            }
+            seconds(1);
+        }
+        assertThat(gas()).isEqualTo(42);
+        assertThat(floater.moving).isEqualTo(Vec.ZERO);
+        assertThat(display.last().note()).isEqualTo(Note.ASKS_AGAIN);
+
+        clock.now = clock.now.plusMillis(750);
+        push(EAST);
+        assertThat(gas()).isEqualTo(32);
     }
 
     @Test

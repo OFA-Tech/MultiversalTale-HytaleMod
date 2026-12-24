@@ -168,10 +168,12 @@ from S4.
 | S8 | While floating, hold the control, look somewhere and click the first button | One push that way of 0.5 blocks/s for each click, and 10 s of gas less |
 | S9 | Click the second button until you stop, then once more | Each click slows you. At rest it does nothing and costs nothing |
 | S10 | Hold the first button for 3 s | Write down whether it pushes once or goes on, about 4 times a second at most |
-| S11 | Click with little gas left, far from where you last stood | "Only enough to get back. Press again to push anyway". A second click within 5 s pushes |
+| S11 | Click with little gas left, far from where you last stood | "Only enough to get back. Press again to push anyway". A second click pushes, if it comes 1 to 5 s after the last one. Holding the button for 3 s keeps the question open and pushes nothing |
 | S12 | Click without a suit, then on the ground, then with less than 10 s of gas | A message says why, and nothing moves |
 | S13 | Use the gas for 5 minutes with the control in the hand and the inventory open | The hand does not shake and the inventory does not close or jump each second |
 | S14 | Leave with a half full suit, restart the server, join | The same gas |
+| S15 | At home with a half full suit, put your head under water for 10 s, then come up | It fills only above water |
+| S16 | Wear a suit with no gas in open space with cold and heat on | It stays on, no harm from cold or heat, and it fills again at home |
 
 ### Guesses behind these checks
 

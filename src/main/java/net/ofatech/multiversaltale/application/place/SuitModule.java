@@ -36,6 +36,9 @@ public final class SuitModule implements FeatureModule {
     /** How long a second press counts as the answer to "only enough to get back". */
     private static final Duration ANSWER_TIME = Duration.ofSeconds(5);
 
+    /** Without a press for this long, the next one is a new press and not a held button. */
+    private static final Duration LET_GO = Duration.ofSeconds(1);
+
     /** The pull of planets is built together with travel. */
     private static final List<Pull> NO_PULL = List.of();
 
@@ -51,7 +54,9 @@ public final class SuitModule implements FeatureModule {
 
     private final Map<PlayerId, SuitStatus> shown = new ConcurrentHashMap<>();
     private final Map<PlayerId, Boolean> hadGas = new ConcurrentHashMap<>();
+    /** The last press of players who were asked whether to push anyway. */
     private final Map<PlayerId, Instant> asked = new ConcurrentHashMap<>();
+
     private volatile Optional<SuitDisplay> display = Optional.empty();
     private volatile PlaceSettings settings;
     private Subscription leaving = () -> {};
@@ -105,7 +110,7 @@ public final class SuitModule implements FeatureModule {
             Suit next = worn;
             if (used) {
                 next = worn.afterBreathing(1);
-            } else if (air.fillsSuits(body.head())) {
+            } else if (body.headInAir() && air.fillsSuits(body.head())) {
                 next = worn.refilled(1);
             }
             if (next.gas() != worn.gas()) {
@@ -148,11 +153,16 @@ public final class SuitModule implements FeatureModule {
 
     private void push(Thrusters.Press press, Suit suit, Drift drift) {
         PlayerId player = press.player();
+        boolean answers = waitsForAnswer(player);
+        if (answers && asked.get(player).plus(LET_GO).isAfter(clock.now())) {
+            asked.put(player, clock.now());
+            return;
+        }
         Drift next = press.brake() ? drift.braked() : drift.pushed(press.look());
         if (next.speed().minus(drift.speed()).length() < SAME_SPEED) {
             return;
         }
-        if (!waitsForAnswer(player) && WayBack.asksFirst(drift, next, drifting.home(player), NO_PULL, suit.gas())) {
+        if (!answers && WayBack.asksFirst(drift, next, drifting.home(player), NO_PULL, suit.gas())) {
             asked.put(player, clock.now());
             show(player, suit);
             return;

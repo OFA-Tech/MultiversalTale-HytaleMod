@@ -8,10 +8,14 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.SystemGroup;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
+import com.hypixel.hytale.math.util.MathUtil;
+import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.Opacity;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
+import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.entity.LivingEntity;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.BreathingComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
@@ -145,6 +149,13 @@ public final class HytaleBodies implements Bodies {
         public Spot head() {
             var eyes = TargetUtil.getLook(entity, store).getPosition();
             return new Spot(store.getExternalData().getWorld().getName(), eyes.x(), eyes.y(), eyes.z());
+        }
+
+        @Override
+        public boolean headInAir() {
+            long found = LivingEntity.getPackedMaterialAndFluidAtBreathingHeight(entity, store);
+            return BlockMaterial.VALUES[MathUtil.unpackLeft(found)] == BlockMaterial.Empty
+                    && MathUtil.unpackRight(found) == Fluid.EMPTY_ID;
         }
 
         @Override

@@ -12,6 +12,9 @@ public interface LivingBody extends SuitWearer {
 
     Spot head();
 
+    /** Whether the head is in neither a liquid nor a block. Says nothing about the place's air. */
+    boolean headInAir();
+
     boolean dead();
 
     /** No in Creative mode and for protected players. */
