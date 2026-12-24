@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.place;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /**
@@ -20,6 +21,7 @@ import java.util.function.UnaryOperator;
  * @param radiation mSv/day
  * @param floating nothing falls here
  * @param bodies planets and moons nearby
+ * @param extras fields of the sheet that we do not know, as JSON text
  */
 public record PlaceSheet(
         String id,
@@ -35,7 +37,50 @@ public record PlaceSheet(
         Fact<Double> dayLength,
         Fact<Double> radiation,
         boolean floating,
-        List<Body> bodies) {
+        List<Body> bodies,
+        Map<String, String> extras) {
+
+    public PlaceSheet(
+            String id,
+            String name,
+            String terrain,
+            String weather,
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Map<String, Double>> air,
+            Fact<Double> temperatureMin,
+            Fact<Double> temperatureMax,
+            Fact<Double> sunlight,
+            Fact<Double> dayLength,
+            Fact<Double> radiation,
+            boolean floating,
+            List<Body> bodies) {
+        this(
+                id,
+                name,
+                terrain,
+                weather,
+                gravity,
+                pressure,
+                air,
+                temperatureMin,
+                temperatureMax,
+                sunlight,
+                dayLength,
+                radiation,
+                floating,
+                bodies,
+                Map.of());
+    }
+
+    /**
+     * A field that we do not know, as JSON text.
+     *
+     * @param field like {@code mymod:tier}, or {@code orbit.mymod:tier} inside a block
+     */
+    public Optional<String> extra(String field) {
+        return Optional.ofNullable(extras.get(field));
+    }
 
     /** Name of this place's world in Hytale. */
     public String worldName() {

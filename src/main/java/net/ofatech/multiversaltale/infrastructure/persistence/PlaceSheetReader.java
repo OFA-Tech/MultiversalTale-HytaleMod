@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,12 +20,12 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 
-/** Checks one place sheet. Every message starts with the field that is wrong. */
+/** Checks one place sheet. Every message starts with the field that is wrong. Fields we do not know are kept. */
 final class PlaceSheetReader {
 
     private static final String ID = "[a-z0-9_]+:[a-z0-9_]+";
 
-    private static final Set<String> FIELDS = Set.of(
+    static final Set<String> FIELDS = Set.of(
             "id",
             "name",
             "world",
@@ -49,9 +50,12 @@ final class PlaceSheetReader {
     private static final Set<String> SKY_FIELDS =
             Set.of("id", "name", "place", "radius", "axisTilt", "orbit", "seasons", "sources");
 
+    static final Set<String> ORBIT_FIELDS = Set.of("around", "distance", "period", "tilt", "facesParent");
+
     private final JsonObject sheet;
     private final Set<String> setByAdmin;
     private final Map<String, Fact.Source> sources = new HashMap<>();
+    private final Map<String, String> extras = new LinkedHashMap<>();
 
     /**
      * @param setByAdmin fields that may leave out their source
@@ -71,13 +75,20 @@ final class PlaceSheetReader {
      * @throws IllegalArgumentException if a field is wrong
      */
     Optional<PlaceSheet> place() {
+        keepUnknown(sheet, FIELDS, "");
         if (!flag(sheet, "place", "place", true)) {
             sheet.keySet()
                     .forEach(field -> check(
-                            SKY_FIELDS.contains(field), field + " does not belong in a file with \"place\": false"));
+                            SKY_FIELDS.contains(field) || !FIELDS.contains(field),
+                            field + " does not belong in a file with \"place\": false"));
             return Optional.empty();
         }
         return Optional.of(readPlace());
+    }
+
+    /** Fields we do not know, as JSON text. Complete once both the place and the body were read. */
+    Map<String, String> extras() {
+        return Collections.unmodifiableMap(extras);
     }
 
     /** @throws IllegalArgumentException if a field is wrong */
@@ -91,11 +102,12 @@ final class PlaceSheetReader {
                 number(sheet, "radius", "radius", "km", true),
                 tilt,
                 sheet.has("orbit") ? Optional.of(orbit(object(sheet.get("orbit"), "orbit"))) : Optional.empty(),
-                sheet.has("seasons") ? Optional.of(idIn(sheet, "seasons", "seasons")) : Optional.empty());
+                sheet.has("seasons") ? Optional.of(idIn(sheet, "seasons", "seasons")) : Optional.empty(),
+                extras());
     }
 
     private Orbit orbit(JsonObject orbit) {
-        onlyKeys(orbit, Set.of("around", "distance", "period", "tilt", "facesParent"), "orbit.");
+        keepUnknown(orbit, ORBIT_FIELDS, "orbit.");
         return new Orbit(
                 idIn(orbit, "around", "orbit.around"),
                 number(orbit, "distance", "orbit.distance", "km", true),
@@ -115,10 +127,9 @@ final class PlaceSheetReader {
     }
 
     private PlaceSheet readPlace() {
-        onlyKeys(sheet, FIELDS, "");
         String id = id();
         JsonObject world = object(sheet.get("world"), "world");
-        onlyKeys(world, Set.of("terrain", "weather"), "world.");
+        keepUnknown(world, Set.of("terrain", "weather"), "world.");
         Fact<Double> coldest = number("temperatureMin", "K", false);
         Fact<Double> hottest = number("temperatureMax", "K", false);
         if (coldest instanceof Fact.Known<Double> min && hottest instanceof Fact.Known<Double> max) {
@@ -138,7 +149,8 @@ final class PlaceSheetReader {
                 number("dayLength", "earth days", true),
                 number("radiation", "mSv/day", false),
                 flag(sheet, "floating", "floating", false),
-                bodies());
+                bodies(),
+                extras());
     }
 
     static boolean flag(JsonObject parent, String key, String field, boolean missing) {
@@ -158,7 +170,7 @@ final class PlaceSheetReader {
         for (JsonElement entry : list(sheet.get("bodies"), "bodies")) {
             String field = "bodies[" + bodies.size() + "]";
             JsonObject body = object(entry, field);
-            onlyKeys(body, Set.of("place", "position", "radius"), field + ".");
+            keepUnknown(body, Set.of("place", "position", "radius"), field + ".");
             String place = idIn(body, "place", field + ".place");
             JsonArray position = list(body.get("position"), field + ".position");
             check(position.size() == 3, field + ".position needs three numbers");
@@ -180,12 +192,11 @@ final class PlaceSheetReader {
     }
 
     private Fact<Double> number(JsonObject parent, String key, String field, String unit, boolean aboveZero) {
-        Optional<Fact<Double>> unknown = unknown(parent, key, field);
+        Optional<Fact<Double>> unknown = unknown(parent, key, field, Set.of("value", "unit", "source", "note", "rule"));
         if (unknown.isPresent()) {
             return unknown.get();
         }
         JsonObject fact = object(parent.get(key), field);
-        onlyKeys(fact, Set.of("value", "unit", "source", "note", "rule"), field + ".");
         double value = number(fact.get("value"), field);
         check(aboveZero ? value > 0 : value >= 0, field + " must be " + (aboveZero ? "above zero" : "zero or more"));
         check(text(fact, "unit", field + ".unit").equals(unit), field + " must be in " + unit);
@@ -193,12 +204,12 @@ final class PlaceSheetReader {
     }
 
     private Fact<Map<String, Double>> air() {
-        Optional<Fact<Map<String, Double>>> unknown = unknown(sheet, "air", "air");
+        Optional<Fact<Map<String, Double>>> unknown =
+                unknown(sheet, "air", "air", Set.of("shares", "source", "note", "rule"));
         if (unknown.isPresent()) {
             return unknown.get();
         }
         JsonObject fact = object(sheet.get("air"), "air");
-        onlyKeys(fact, Set.of("shares", "source", "note", "rule"), "air.");
         JsonObject listed = object(fact.get("shares"), "air.shares");
         check(!listed.isEmpty(), "air.shares is empty; write it as unknown instead");
         Map<String, Double> shares = new LinkedHashMap<>();
@@ -221,15 +232,19 @@ final class PlaceSheetReader {
         return new Fact.Known<>(value, note(fact, field), sourceOf(fact, field));
     }
 
-    private static <T> Optional<Fact<T>> unknown(JsonObject parent, String key, String field) {
+    /** @param parts what a known value may have */
+    private <T> Optional<Fact<T>> unknown(JsonObject parent, String key, String field, Set<String> parts) {
         if (!parent.has(key)) {
             return Optional.of(new Fact.Unknown<>("Not given"));
         }
         JsonObject fact = object(parent.get(key), field);
+        fact.entrySet().stream()
+                .filter(part -> !part.getKey().equals("unknown") && !parts.contains(part.getKey()))
+                .forEach(part -> keep(field + ".", part));
         if (!fact.has("unknown")) {
             return Optional.empty();
         }
-        check(fact.size() == 1, field + " is marked unknown but also has other entries");
+        check(parts.stream().noneMatch(fact::has), field + " is marked unknown but also has other entries");
         return Optional.of(new Fact.Unknown<>(text(fact, "unknown", field + ".unknown")));
     }
 
@@ -242,10 +257,10 @@ final class PlaceSheetReader {
         return Optional.of(sources.get(id));
     }
 
-    private static Fact.Source source(String id, JsonElement value) {
+    private Fact.Source source(String id, JsonElement value) {
         String field = "sources." + id;
         JsonObject source = object(value, field);
-        onlyKeys(source, Set.of("url", "checked"), field + ".");
+        keepUnknown(source, Set.of("url", "checked"), field + ".");
         String url = text(source, "url", field + ".url");
         check(url.startsWith("https://"), field + ".url must start with https://");
         try {
@@ -289,6 +304,16 @@ final class PlaceSheetReader {
     static JsonObject object(JsonElement value, String field) {
         check(value != null && value.isJsonObject(), field + " must be a { } block");
         return value.getAsJsonObject();
+    }
+
+    private void keepUnknown(JsonObject object, Set<String> known, String prefix) {
+        object.entrySet().stream()
+                .filter(part -> !known.contains(part.getKey()))
+                .forEach(part -> keep(prefix, part));
+    }
+
+    private void keep(String prefix, Map.Entry<String, JsonElement> part) {
+        extras.put(prefix + part.getKey(), part.getValue().toString());
     }
 
     static void onlyKeys(JsonObject object, Set<String> allowed, String prefix) {

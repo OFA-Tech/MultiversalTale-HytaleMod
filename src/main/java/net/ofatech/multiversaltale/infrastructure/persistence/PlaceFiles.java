@@ -81,6 +81,7 @@ public final class PlaceFiles implements PlaceSource {
                 }
             }
             entries.put(name, entry);
+            entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
         });
         reportUnknownFiles(problems);
         List<SkyBody> sky = checkOrbits(problems, entries);
@@ -90,6 +91,12 @@ public final class PlaceFiles implements PlaceSource {
                         .toList(),
                 sky,
                 List.copyOf(problems));
+    }
+
+    private static String whatHappensTo(String extra) {
+        return extra.contains(":")
+                ? " is not one of our fields. It is kept for the mod that uses it"
+                : " is not a field we know. It is kept but does nothing";
     }
 
     private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
@@ -170,7 +177,11 @@ public final class PlaceFiles implements PlaceSource {
             }
             PlaceSheetReader.check(
                     !field.equals("id") || value.equals(original.get("id")), "id cannot be changed; leave it out");
-            merged.add(field, withoutBorrowedSource(original.get(field), value, originalSources));
+            merged.add(
+                    field,
+                    PlaceSheetReader.FIELDS.contains(field)
+                            ? withoutBorrowedSource(original.get(field), value, originalSources)
+                            : value);
             setByAdmin.add(field);
         }
         merged.add("sources", sources);
@@ -185,7 +196,8 @@ public final class PlaceFiles implements PlaceSource {
         JsonObject changed = now.getAsJsonObject().deepCopy();
         if (changed.has("around")) {
             JsonObject orbit = before != null && before.isJsonObject() ? before.getAsJsonObject() : new JsonObject();
-            changed.entrySet()
+            changed.entrySet().stream()
+                    .filter(part -> PlaceSheetReader.ORBIT_FIELDS.contains(part.getKey()))
                     .forEach(part -> part.setValue(
                             withoutBorrowedSource(orbit.get(part.getKey()), part.getValue(), originalSources)));
             return changed;

@@ -89,7 +89,6 @@ class PlaceFilesTest {
             gravity        | { "value": 1.62, "unit": "m/s2" }
             gravity        | { "value": 1.62, "unit": "m/s2", "source": "rumour" }
             gravity        | { "value": 1.62, "unit": "m/s2", "source": "book", "unknown": "both" }
-            gravity        | { "value": 1.62, "unit": "m/s2", "source": "book", "nota": "typo" }
             gravity        | { "unknown": " " }
             pressure       | { "value": -1, "unit": "Pa", "source": "book" }
             dayLength      | { "value": 0, "unit": "earth days", "source": "book" }
@@ -107,8 +106,6 @@ class PlaceFilesTest {
             bodies         | [ { "place": "test:moon", "position": [0, 0], "radius": 64 } ]
             bodies         | [ { "place": "test:moon", "position": [0, 0, "0"], "radius": 64 } ]
             bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 0 } ]
-            bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 64, "size": 1 } ]
-            gravty         | { "unknown": "typo" }
             radius         | { "value": 0, "unit": "km", "source": "book" }
             axisTilt       | { "value": 181, "unit": "degrees", "source": "book" }
             seasons        | "spring"
@@ -129,6 +126,93 @@ class PlaceFilesTest {
             assertThat(problem.reason()).contains(field);
         });
         assertThat(log.contains("rock.json")).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            gravty     | { "value": 3 } | gravty              | { "value": 3 }
+            mymod:tier | 3              | mymod:tier          | 3
+            mymod:none | null           | mymod:none          | null
+            world      | { "terrain": "Rock", "weather": "Rock_Sky", "music": "calm" } | world.music | "calm"
+            gravity    | { "value": 1.62, "unit": "m/s2", "source": "book", "nota": "typo" } | gravity.nota | "typo"
+            sunlight   | { "unknown": "Nobody measured it", "since": 1969 } | sunlight.since | 1969
+            air        | { "shares": { "O2": 0.2 }, "source": "book", "smell": "dust" } | air.smell | "dust"
+            orbit      | { "around": "test:sun", "speed": 5 } | orbit.speed | 5
+            orbit      | { "around": "test:sun", "tilt": { "unknown": "?", "axis": "z" } } | orbit.tilt.axis | "z"
+            radius     | { "unknown": "Nobody measured it", "mymod:guess": 7 } | radius.mymod:guess | 7
+            bodies     | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 64, "size": 1 } ] | bodies[0].size | 1
+            sources    | { "book": { "url": "https://example.org", "checked": "2026-12-24", "page": 4 } } | sources.book.page | 4
+            """)
+    void aFieldWeDoNotKnowIsKeptAndNamed(String field, String value, String path, String kept) {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.add(field, JsonParser.parseString(value));
+
+        PlaceCatalog loaded = load(sheet.toString(), SUN);
+
+        assertThat(loaded.places()).hasSize(1);
+        assertThat(loaded.places().getFirst().extras())
+                .containsExactly(Map.entry(path, JsonParser.parseString(kept).toString()));
+        assertThat(loaded.places().getFirst().extra(path)).isPresent();
+        assertThat(loaded.problems()).singleElement().satisfies(problem -> {
+            assertThat(problem.file()).isEqualTo("rock.json");
+            assertThat(problem.reason()).startsWith(path + " ");
+        });
+        assertThat(log.contains(path)).isTrue();
+    }
+
+    @Test
+    void aFieldOfAnotherModIsNotCalledUseless() {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.addProperty("mymod:tier", 3);
+        sheet.addProperty("gravty", 3);
+
+        assertThat(load(sheet.toString()).problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactlyInAnyOrder(
+                        "mymod:tier is not one of our fields. It is kept for the mod that uses it",
+                        "gravty is not a field we know. It is kept but does nothing");
+    }
+
+    @Test
+    void aBodyThatIsNoPlaceKeepsFieldsWeDoNotKnow() {
+        PlaceCatalog loaded = load(ROCK, SUN.replace("\"place\"", "\"mymod:heat\": 5, \"place\""));
+
+        assertThat(body(loaded, "test:sun").extras()).containsExactly(Map.entry("mymod:heat", "5"));
+        assertThat(body(loaded, "test:sun").withoutOrbit().extras()).hasSize(1);
+        assertThat(loaded.problems()).hasSize(1);
+    }
+
+    @Test
+    void anAdminsFileAddsAndChangesFieldsWeDoNotKnowAsTheyAreWritten() throws IOException {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        sheet.addProperty("mymod:tier", 3);
+        admin("rock.json", """
+                { "mymod:tier": 4,
+                  "mymod:ore": { "source": "book", "rule": "mine" },
+                  "orbit": { "around": "test:sun", "mymod:path": { "source": "book" } } }
+                """);
+
+        PlaceCatalog loaded = load(sheet.toString(), SUN);
+
+        PlaceSheet rock = loaded.places().getFirst();
+        assertThat(rock.extra("mymod:tier")).contains("4");
+        assertThat(rock.extra("mymod:ore")).contains("{\"source\":\"book\",\"rule\":\"mine\"}");
+        assertThat(rock.extra("orbit.mymod:path")).contains("{\"source\":\"book\"}");
+        assertThat(loaded.problems()).as("each field is named once").hasSize(3);
+    }
+
+    @Test
+    void anAdminsFileThatIsIgnoredAddsNothing() throws IOException {
+        admin("rock.json", """
+                { "mymod:tier": 4, "gravity": 3 }
+                """);
+
+        PlaceCatalog loaded = load(ROCK);
+
+        assertThat(only(loaded).extras()).isEmpty();
+        assertThat(loaded.problems())
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.reason()).contains("gravity"));
     }
 
     @Test
@@ -353,7 +437,6 @@ class PlaceFilesTest {
             { "around": "test:sun", "distance": { "value": 5, "unit": "km" } }
             { "around": "test:sun", "facesParent": "yes" }
             { "around": "test:sun", "period": { "value": 0, "unit": "earth days", "source": "book" } }
-            { "around": "test:sun", "speed": 5 }
             """)
     void aBrokenOrbitLosesTheOrbitAndNotThePlace(String orbit) {
         JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
