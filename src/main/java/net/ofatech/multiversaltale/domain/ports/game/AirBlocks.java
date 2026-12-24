@@ -10,6 +10,12 @@ public interface AirBlocks {
     /** What {@link #changes} answers for land that is not loaded. */
     int NOT_LOADED = -1;
 
+    /** What {@link #rules} answers while other mods still have to be asked about a block that was read. */
+    int NOT_ASKED = -1;
+
+    /** Another number whenever what other mods say about blocks has changed, so that shapes read before may be wrong. */
+    int rules();
+
     /** A number that differs after every block change in this area. */
     int changes(Area area);
 

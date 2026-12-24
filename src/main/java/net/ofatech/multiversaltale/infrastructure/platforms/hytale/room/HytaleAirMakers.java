@@ -42,6 +42,7 @@ public final class HytaleAirMakers implements AirMakerBlocks {
         var worlds = blocks.registerResource(AirMakerWorld.class, () -> new AirMakerWorld(rules));
         blocks.registerSystem(new AirMakerSystems.Presence(type, worlds, rules));
         blocks.registerSystem(new AirMakerSystems.Ticking(worlds, rules));
+        blocks.registerSystem(new AirMakerSystems.Closing(rules));
 
         var guard = new AirMakerSystems.Guard(type, worlds, rules);
         var entities = plugin.getEntityStoreRegistry();

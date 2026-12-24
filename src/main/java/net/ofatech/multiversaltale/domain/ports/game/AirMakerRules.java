@@ -39,5 +39,11 @@ public interface AirMakerRules {
     /** Another number whenever {@link #tightness} may answer something else than before. Never negative. */
     int tightnessVersion();
 
+    /** Whether other mods were asked about every block. If not, {@link #tightness} may change before the next tick. */
+    boolean tightnessAsked();
+
+    /** The world has closed, and one of the same name that opens later may be another one. */
+    void closed(String world);
+
     AirMakerScreen open(PlayerId player, String world, Cell machine);
 }

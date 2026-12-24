@@ -12,6 +12,7 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.component.system.RefSystem;
+import com.hypixel.hytale.component.system.StoreSystem;
 import com.hypixel.hytale.component.system.WorldEventSystem;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
@@ -116,6 +117,24 @@ final class AirMakerSystems {
             world.placing.clear();
             ChunkStore chunks = store.getExternalData();
             rules.tick(chunks.getWorld().getName(), world.blocks(chunks));
+        }
+    }
+
+    /** Hytale keeps the name of a world taken until this is over, so it never hits a newer world. */
+    static final class Closing extends StoreSystem<ChunkStore> {
+
+        private final AirMakerRules rules;
+
+        Closing(AirMakerRules rules) {
+            this.rules = rules;
+        }
+
+        @Override
+        public void onSystemAddedToStore(Store<ChunkStore> store) {}
+
+        @Override
+        public void onSystemRemovedFromStore(Store<ChunkStore> store) {
+            rules.closed(store.getExternalData().getWorld().getName());
         }
     }
 

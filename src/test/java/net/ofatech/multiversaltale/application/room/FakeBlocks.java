@@ -17,6 +17,8 @@ final class FakeBlocks implements AirBlocks {
     final Set<Area> notLoaded = new HashSet<>();
     int shapesRead;
     int countersRead;
+    int rules;
+    Runnable whenRead = () -> {};
 
     private final Map<Cell, BlockShape> shapes = new HashMap<>();
     private final Map<Area, Integer> changes = new HashMap<>();
@@ -48,6 +50,11 @@ final class FakeBlocks implements AirBlocks {
     }
 
     @Override
+    public int rules() {
+        return rules;
+    }
+
+    @Override
     public int changes(Area area) {
         countersRead++;
         return notLoaded.contains(area) ? NOT_LOADED : changes.getOrDefault(area, 0);
@@ -59,6 +66,7 @@ final class FakeBlocks implements AirBlocks {
             throw new IllegalStateException("not loaded: " + cell);
         }
         shapesRead++;
+        whenRead.run();
         return shapes.getOrDefault(cell, BlockShape.EMPTY);
     }
 

@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakeWorldIds;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.fakes.TestPlaces;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,13 @@ class RoomServiceTest {
     void answersAboutSpotsAndSwitchesWithTheRightsOfThePlayer() {
         FakeClock clock = new FakeClock();
         Rooms rooms = new Rooms(TestPlaces.all(), clock);
-        AirMakers makers = new AirMakers(rooms, (who, node) -> false, new FakePlayerData());
+        AirMakers makers = new AirMakers(
+                rooms,
+                (who, node) -> false,
+                new FakePlayerData(),
+                TestPlaces.all(),
+                world -> false,
+                new FakeWorldIds());
         RoomService api = new RoomService(rooms, makers);
         rooms.start(new FakePlaceSettings(), new RecordingLog());
         FakeBlocks blocks = new FakeBlocks().room(new Cell(-11, 99, 9), new Cell(-9, 101, 11));

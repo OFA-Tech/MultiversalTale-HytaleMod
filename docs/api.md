@@ -31,6 +31,18 @@ Offer one in the `start` of a link, as ControlCore's `docs/api.md` describes und
 context.offer(AirTight.class, 0, block -> block.startsWith("My_Force_Field") ? Tightness.YES : Tightness.BY_SHAPE);
 ```
 
+Threads: `rooms().at(spot)` reads blocks, so call it only on the thread of the spot's world. `switchMachine` can be called
+from any thread. We ask `AirTight` and `AirMaker` on the thread of some world, not always the same one, and never while we hold
+a lock, so your mod may call ours while it answers.
+
+If an `AirTight` mod fails, our list and the shape decide, not "no". A "no" would take the air from everybody in every room with
+such a block. The price: a block that only your mod calls leaky, such as a grate with a full shape, holds air while your mod
+fails.
+
+Each time a machine of another mod stops, its full room keeps its air for a new 5 minutes. One second of power every few
+minutes is therefore enough to keep a room full. If your machine should cost more, decide that in your mod, for example by
+answering 0 until enough power for a longer run is there.
+
 ControlCore switches a link off after five failures in a row. A machine of your own also needs our component in its block
 file, see `AirMaker`.
 

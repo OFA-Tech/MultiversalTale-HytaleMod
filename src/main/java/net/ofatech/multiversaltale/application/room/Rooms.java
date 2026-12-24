@@ -77,6 +77,11 @@ public final class Rooms {
         in(world).ifPresent(rooms -> rooms.broken(machine, clock.now()));
     }
 
+    /** What a block has saved is enough to go on when the world opens again. */
+    public void closed(String world) {
+        worlds.remove(world);
+    }
+
     public void switchTo(String world, Cell machine, boolean on) {
         in(world).ifPresent(rooms -> rooms.switchTo(machine, on, clock.now()));
     }
@@ -100,10 +105,13 @@ public final class Rooms {
                 .filter(head -> head.world().equals(world))
                 .map(Rooms::cell)
                 .toList();
+        boolean needed = needed(world);
+        if (needed) {
+            askOthers(world, rooms);
+        }
         List<RoomChange> changes = rooms.tick(
                 blocks,
-                Optional.ofNullable(others),
-                needed(world),
+                needed,
                 limits(now),
                 now.roomSpeed(),
                 heads,
@@ -112,6 +120,15 @@ public final class Rooms {
                                 .formatted(machine.x(), machine.y(), machine.z(), world)
                         + " searched for 30 seconds. Until it is, it gives no air."));
         changes.forEach(change -> listeners.forEach(listener -> listener.accept(change)));
+    }
+
+    /** Outside the lock of the world, because a mod may ask us something in turn, or wait for another world that does. */
+    private void askOthers(String world, WorldRooms rooms) {
+        AirServices mods = others;
+        for (Cell machine : rooms.toAsk(clock.now())) {
+            int limit = mods == null ? 0 : mods.airLimit(world, machine).orElse(0);
+            rooms.answered(machine, limit, clock.now());
+        }
     }
 
     public RoomAir around(Spot head) {

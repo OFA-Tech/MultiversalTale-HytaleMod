@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakeWorldIds;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.fakes.TestPlaces;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +37,8 @@ class AirMakersTest {
     private final FakePlayerData data = new FakePlayerData();
     private final Set<PlayerId> admins = new HashSet<>(Set.of(ADMIN));
     private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
+    private final FakeWorldIds worlds = new FakeWorldIds();
+    private final Set<String> ownWorlds = new HashSet<>();
     private AirMakers makers = makers();
 
     @BeforeEach
@@ -183,6 +186,55 @@ class AirMakersTest {
     }
 
     @Test
+    void machinesInADeletedWorldDoNotCountButThoseInAClosedOneDo() {
+        ownWorlds.add(TestPlaces.FOG);
+        tenIn(TestPlaces.FOG);
+        makers.closed(TestPlaces.FOG);
+        assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
+
+        worlds.deleted.add(TestPlaces.FOG);
+
+        assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
+    }
+
+    @Test
+    void machinesOfAWorldThatWasMadeAgainDoNotCountAndNewOnesDo() {
+        tenIn(TestPlaces.FOG);
+        makers.closed(TestPlaces.FOG);
+
+        worlds.ids.put(TestPlaces.FOG, "second");
+
+        assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
+        tenIn(TestPlaces.FOG);
+        assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
+        makers.broken(TestPlaces.FOG, new Cell(3, 0, 0));
+        assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
+    }
+
+    @Test
+    void machinesInAPlaceWithoutItsSheetDoNotCountAndThoseInOrdinaryWorldsDo() {
+        tenIn("my old world");
+        assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
+
+        ownWorlds.add("my old world");
+
+        assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
+    }
+
+    @Test
+    void aClosedWorldIsForgottenAndTheOthersAreNot() {
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
+        makers.placed(TestPlaces.FOG, MACHINE, Optional.of(OWNER), false);
+
+        makers.closed(MOON);
+
+        assertThat(makers.mayUse(OWNER, MOON, MACHINE)).isFalse();
+        assertThat(rooms.status(MOON, MACHINE)).isEmpty();
+        assertThat(makers.mayUse(OWNER, TestPlaces.FOG, MACHINE)).isTrue();
+        assertThat(rooms.status(TestPlaces.FOG, MACHINE)).isPresent();
+    }
+
+    @Test
     void aMachineNobodyPlacedBelongsToAdmins() {
         makers.placed(MOON, MACHINE, Optional.empty(), false);
         seconds(12);
@@ -199,8 +251,20 @@ class AirMakersTest {
         assertThat(makers.mayUse(STRANGER, MOON, MACHINE)).isFalse();
     }
 
+    private void tenIn(String world) {
+        for (int i = 0; i < 10; i++) {
+            makers.placed(world, new Cell(i, 0, 0), Optional.of(OWNER), false);
+        }
+    }
+
     private AirMakers makers() {
-        return new AirMakers(rooms, (who, node) -> admins.contains(who) && node.equals(AirMakers.ADMIN), data);
+        return new AirMakers(
+                rooms,
+                (who, node) -> admins.contains(who) && node.equals(AirMakers.ADMIN),
+                data,
+                TestPlaces.all(),
+                ownWorlds::contains,
+                worlds);
     }
 
     private RoomState state() {

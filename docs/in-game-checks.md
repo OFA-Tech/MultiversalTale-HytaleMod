@@ -329,6 +329,8 @@ an admin.
 | H15 | Fill a room near the limit of 4,096 blocks and open and close its door for a minute, with the server's tick time in view | Below 1 ms more for each tick |
 | H16 | Place a machine in the main world | "The air is already good here." |
 | H17 | Place an eleventh machine | Refused: "You can have 10 Air Makers. Break one first." |
+| H18 | With a full room on the Moon and nobody there, remove the Moon's world with Hytale's own world command, keep its files, and load it again | The room is full again within about 10 s of somebody arriving, and the log shows no errors |
+| H19 | Remove the Moon's world and delete its folder, travel there again, and place a machine where the old one stood | It starts with "Looking for holes..." and no air. The old machines no longer count towards the 10 |
 
 ### Guesses behind these checks
 
@@ -346,5 +348,7 @@ same package, and its block is `MT_Air_Maker.json`.
 | The block's file loads, opens our page and has a recipe | H1, H2 | Correct the file the log names |
 | Our data on the block survives unloading and a restart | H12, H13 | Save the machines through ControlCore's `saves()` |
 | Breaking, damage and explosions can be refused | H10, H11 | It drops as an item and the room keeps 10 s of air |
+| Hytale tells us when a world closes, before another one can have its name (`AirMakerSystems.Closing`) | H18, H19 | Use Hytale's `RemoveWorldEvent`, and compare the world's id on every tick |
+| A world that was made again has another id, and one that is only closed keeps its id | H18, H19 | Save an id of our own in the world |
 | 2,000 searched blocks in a tick take less than 1 ms on a real server | H15 | Lower `multiversaltale:room-speed` |
 | Another mod can use our `AirTight` and `AirMaker` without either mod listing the other in its manifest | Same as G5 | List the other mod as an optional dependency |

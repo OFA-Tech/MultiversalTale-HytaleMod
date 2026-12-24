@@ -38,6 +38,7 @@ import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakeWorldIds;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.fakes.TestPlaces;
@@ -71,7 +72,13 @@ class AirMakerModuleTest {
 
     @BeforeEach
     void start() {
-        AirMakers makers = new AirMakers(rooms, (who, node) -> admins.contains(who), new FakePlayerData());
+        AirMakers makers = new AirMakers(
+                rooms,
+                (who, node) -> admins.contains(who),
+                new FakePlayerData(),
+                TestPlaces.all(),
+                world -> false,
+                new FakeWorldIds());
         AirMakerBlocks blocks = new AirMakerBlocks() {
             @Override
             public void connect(AirMakerRules connected) {
@@ -444,6 +451,16 @@ class AirMakerModuleTest {
     }
 
     @Test
+    void aClosedWorldIsForgotten() {
+        full();
+        AirMakerScreen page = open(owner);
+
+        rules.closed(MOON);
+
+        assertThat(page.view().state()).isEmpty();
+    }
+
+    @Test
     void otherModsAreAskedFromTheStartOn() {
         AirServices others = new AirServices() {
             @Override
@@ -474,6 +491,10 @@ class AirMakerModuleTest {
         rules.placed(MOON, MACHINE, Optional.of(owner), true);
         seconds(13);
 
+        assertThat(rules.tightness("Field", "Field")).isEqualTo(Tightness.BY_SHAPE);
+        assertThat(rules.tightnessAsked()).isFalse();
+        rules.tick(MOON, land);
+        assertThat(rules.tightnessAsked()).isTrue();
         assertThat(rules.tightness("Field", "Field")).isEqualTo(Tightness.YES);
         assertThat(open(owner).view().size()).isEqualTo("27 of 30 blocks");
     }

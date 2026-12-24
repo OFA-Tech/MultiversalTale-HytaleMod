@@ -16,7 +16,6 @@ import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.room.Side;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
-import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 
 /** One machine, the last closed room it found, and the times that are running for it. */
 final class Machine {
@@ -118,13 +117,16 @@ final class Machine {
         startOrStop(now);
     }
 
-    /** Asks the mod that runs this machine, once a second. */
-    void ask(Optional<AirServices> others, String world, Instant now) {
+    /** Whether to ask the mod that runs this machine, which is once a second. */
+    boolean asks(Instant now) {
         if (!runByMod || broken || unloaded || now.isBefore(nextAsk)) {
-            return;
+            return false;
         }
         nextAsk = now.plus(BETWEEN_CHECKS);
-        int answer = others.flatMap(mods -> mods.airLimit(world, cell)).orElse(0);
+        return true;
+    }
+
+    void answered(int answer, Instant now) {
         powered = answer > 0;
         if (powered) {
             modSize = Math.min(answer, MOST);

@@ -296,6 +296,11 @@ class PlaceAirTest {
         }
 
         @Override
+        public int rules() {
+            return 0;
+        }
+
+        @Override
         public int changes(Area area) {
             return changes;
         }

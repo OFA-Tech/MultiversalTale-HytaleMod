@@ -36,6 +36,11 @@ final class HytaleAirBlocks implements AirBlocks {
         this.rules = rules;
     }
 
+    @Override
+    public int rules() {
+        return rules.tightnessAsked() ? rules.tightnessVersion() : NOT_ASKED;
+    }
+
     /**
      * Hytale's counter is a short that wraps, so as it is it could look like {@link #NOT_LOADED}. The version of the rules above
      * it makes every room search again when a rule changes.

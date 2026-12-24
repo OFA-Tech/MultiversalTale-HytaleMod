@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import org.bson.BsonArray;
@@ -31,7 +32,7 @@ import org.bson.BsonDocument;
 import org.bson.BsonString;
 
 /** Our worlds list this mod as required, which also tells them apart from any other world of the same name. */
-public final class HytaleWorldOpener implements WorldOpener, OwnWorlds {
+public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds {
 
     private static final String NO_TERRAIN = "none";
 
@@ -99,6 +100,21 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds {
     public boolean made(String name) {
         World world = Universe.get().getWorld(name);
         return world != null && ours(world.getWorldConfig());
+    }
+
+    @Override
+    public String id(String name) {
+        return Universe.get().getWorld(name).getWorldConfig().getUuid().toString();
+    }
+
+    /**
+     * shortcut: a world made again and closed since counts as the old one until it opens. Hytale opens all saved worlds at
+     * start, so read the id from the closed world's file only if that ever changes.
+     */
+    @Override
+    public boolean gone(String name, String id) {
+        Universe universe = Universe.get();
+        return universe.getWorld(name) == null ? !universe.isWorldLoadable(name) : !id(name).equals(id);
     }
 
     private WorldConfig newWorld(PlaceSheet place) {

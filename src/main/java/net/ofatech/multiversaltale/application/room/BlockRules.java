@@ -2,10 +2,13 @@ package net.ofatech.multiversaltale.application.room;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.ofatech.multiversaltale.domain.model.room.LeakyBlocks;
 import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -20,9 +23,13 @@ public final class BlockRules {
 
     private final Clock clock;
     private final Map<Block, Tightness> known = new ConcurrentHashMap<>();
+    /** Our own answer stands for these until other mods were asked. */
+    private final Set<Block> notAsked = ConcurrentHashMap.newKeySet();
+
+    private final AtomicBoolean asking = new AtomicBoolean();
+    private final AtomicInteger version = new AtomicInteger();
     private volatile Sources sources;
-    private Instant nextCheck = Instant.MIN;
-    private int version;
+    private volatile Instant nextCheck = Instant.MIN;
 
     public BlockRules(Clock clock) {
         this.clock = clock;
@@ -33,28 +40,64 @@ public final class BlockRules {
     }
 
     /**
+     * Never asks another mod, so it can be called while a lock is held.
+     *
      * @param block the id of the block as it is now, for example of an open door
      * @param base the id of the block it is a state of
      */
     public Tightness of(String block, String base) {
-        return known.computeIfAbsent(new Block(block, base), this::ask);
+        Block asked = new Block(block, base);
+        Tightness answer = known.get(asked);
+        if (answer != null) {
+            return answer;
+        }
+        notAsked.add(asked);
+        Tightness ours = ours(asked, sources);
+        Tightness meanwhile = known.putIfAbsent(asked, ours);
+        return meanwhile == null ? ours : meanwhile;
     }
 
     /** Another number whenever an answer has changed. Never negative. */
-    public synchronized int version() {
+    public int version() {
+        return version.get() & Integer.MAX_VALUE;
+    }
+
+    /** Whether other mods were asked about every block. If so, {@link #version} already counts their answers. */
+    public boolean askedAll() {
+        return notAsked.isEmpty();
+    }
+
+    /**
+     * Asks other mods what is due. Call often, and never while a lock is held: a mod may ask us something in turn, or wait for
+     * another world that does. While one world asks, the others go on without waiting.
+     */
+    public void askOthers() {
         Instant now = clock.now();
-        if (!now.isBefore(nextCheck)) {
-            nextCheck = now.plus(BETWEEN_CHECKS);
+        boolean again = !now.isBefore(nextCheck);
+        if (!again && notAsked.isEmpty() || !asking.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            if (again) {
+                nextCheck = now.plus(BETWEEN_CHECKS);
+            }
+            List<Block> fresh = List.copyOf(notAsked);
             boolean changed = false;
-            for (Map.Entry<Block, Tightness> entry : known.entrySet()) {
-                Tightness answer = ask(entry.getKey());
-                changed |= entry.setValue(answer) != answer;
+            Set<Block> due = new HashSet<>(fresh);
+            if (again) {
+                due.addAll(known.keySet());
+            }
+            for (Block block : due) {
+                Tightness answer = ask(block);
+                changed |= known.put(block, answer) != answer;
             }
             if (changed) {
-                version = version + 1 & Integer.MAX_VALUE;
+                version.incrementAndGet();
             }
+            fresh.forEach(notAsked::remove);
+        } finally {
+            asking.set(false);
         }
-        return version;
     }
 
     private Tightness ask(Block block) {
@@ -66,6 +109,10 @@ public final class BlockRules {
         if (answers.contains(Tightness.YES)) {
             return Tightness.YES;
         }
+        return ours(block, from);
+    }
+
+    private static Tightness ours(Block block, Sources from) {
         Set<String> added = from == null ? Set.of() : Set.copyOf(from.settings().leakyBlocks());
         return new LeakyBlocks(added).leaks(block.base()) ? Tightness.NO : Tightness.BY_SHAPE;
     }

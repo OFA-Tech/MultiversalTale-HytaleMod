@@ -139,6 +139,7 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
 
     @Override
     public void tick(String world, AirBlocks land) {
+        blockRules.askOthers();
         rooms.tick(world, land);
     }
 
@@ -150,6 +151,16 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
     @Override
     public int tightnessVersion() {
         return blockRules.version();
+    }
+
+    @Override
+    public boolean tightnessAsked() {
+        return blockRules.askedAll();
+    }
+
+    @Override
+    public void closed(String world) {
+        makers.closed(world);
     }
 
     @Override

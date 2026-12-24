@@ -6,12 +6,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.result.Error;
 import net.ofatech.multiversaltale.domain.result.Result;
 
@@ -34,18 +37,32 @@ public final class AirMakers {
     private final Rooms rooms;
     private final Permissions permissions;
     private final PlayerData data;
+    private final Places places;
+    private final OwnWorlds ownWorlds;
+    private final WorldIds worldIds;
 
     /** The loaded machines. One that nobody placed has no owner. */
     private final Map<Place, Optional<PlayerId>> owners = new ConcurrentHashMap<>();
 
-    public AirMakers(Rooms rooms, Permissions permissions, PlayerData data) {
+    public AirMakers(
+            Rooms rooms,
+            Permissions permissions,
+            PlayerData data,
+            Places places,
+            OwnWorlds ownWorlds,
+            WorldIds worldIds) {
         this.rooms = rooms;
         this.permissions = permissions;
         this.data = data;
+        this.places = places;
+        this.ownWorlds = ownWorlds;
+        this.worldIds = worldIds;
     }
 
     public Result<Void> mayPlace(PlayerId player) {
-        return placedBy(player).size() < MOST_EACH ? Result.success() : Result.failure(TOO_MANY);
+        return placedBy(player).stream().filter(this::counts).count() < MOST_EACH
+                ? Result.success()
+                : Result.failure(TOO_MANY);
     }
 
     public void placed(String world, Cell machine, Optional<PlayerId> owner, boolean runByMod) {
@@ -72,6 +89,11 @@ public final class AirMakers {
             owner.ifPresent(player -> count(player, place, false));
         }
         rooms.broken(world, machine);
+    }
+
+    public void closed(String world) {
+        owners.keySet().removeIf(place -> place.world().equals(world));
+        rooms.closed(world);
     }
 
     /** Whether this player may switch it, and break it at any time. */
@@ -113,10 +135,21 @@ public final class AirMakers {
     }
 
     private synchronized void count(PlayerId player, Place place, boolean add) {
-        Set<String> places = placedBy(player);
-        if (add ? places.add(place.saved()) : places.remove(place.saved())) {
-            data.put(player, PLACED, String.join("\n", places));
+        Set<String> placed = placedBy(player);
+        Cell cell = place.cell();
+        String saved =
+                "%d %d %d %s %s".formatted(cell.x(), cell.y(), cell.z(), worldIds.id(place.world()), place.world());
+        if (add ? placed.add(saved) : placed.remove(saved)) {
+            data.put(player, PLACED, String.join("\n", placed));
         }
+    }
+
+    /** Machines nobody can reach any more do not count. They stay saved, because the sheet of a place can come back. */
+    private boolean counts(String saved) {
+        String[] parts = saved.split(" ", 5);
+        String world = parts[4];
+        boolean noSheet = ownWorlds.made(world) && places.in(world).isEmpty();
+        return !noSheet && !worldIds.gone(world, parts[3]);
     }
 
     private Set<String> placedBy(PlayerId player) {
@@ -126,10 +159,5 @@ public final class AirMakers {
                 .orElseGet(LinkedHashSet::new);
     }
 
-    private record Place(String world, Cell cell) {
-
-        String saved() {
-            return cell.x() + " " + cell.y() + " " + cell.z() + " " + world;
-        }
-    }
+    private record Place(String world, Cell cell) {}
 }
