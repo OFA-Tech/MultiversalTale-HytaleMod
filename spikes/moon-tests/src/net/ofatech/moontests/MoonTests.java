@@ -7,6 +7,7 @@ import com.hypixel.hytale.assetstore.codec.ContainedAssetCodec;
 import com.hypixel.hytale.builtin.fallingblocks.FallingBlock;
 import com.hypixel.hytale.builtin.fallingblocks.FallingBlockTickingSystem;
 import com.hypixel.hytale.builtin.weather.resources.WeatherResource;
+import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
@@ -22,6 +23,8 @@ import com.hypixel.hytale.protocol.ChangeVelocityType;
 import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.RotationTuple;
 import com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
 import com.hypixel.hytale.server.core.command.system.arguments.system.DefaultArg;
@@ -44,11 +47,14 @@ import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.SetBlockSettings;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.WorldConfig;
+import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.spawn.GlobalSpawnProvider;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.FlatWorldGenProvider;
+import com.hypixel.hytale.server.core.util.FillerBlockUtil;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,6 +72,9 @@ public final class MoonTests extends JavaPlugin {
     private static final String WORLD = "moontests_moon";
     private static final String RULES = "MoonTests_Moon";
     private static final double PULL = 32;
+    /** Height of a player's feet on the flat ground. */
+    private static final int GROUND = 64;
+    private static final int MAX_HEIGHT = 100;
     // The same numbers PlaceRules gives for the Moon on Balanced.
     private static final double SPEED = Math.sqrt(9.80665 / 1.62);
     private static final double DAYS = Math.sqrt(29.53);
@@ -158,7 +167,7 @@ public final class MoonTests extends JavaPlugin {
     private final class TestCommand extends AbstractPlayerCommand {
 
         private final RequiredArg<String> test = withRequiredArg(
-                "test", "go, back, rules, show, mass, drag, push, reset, items, sky, time, dead", ArgTypes.STRING);
+                "test", "go, back, up, barrel, rules, show, mass, drag, push, reset, items, sky, time, dead", ArgTypes.STRING);
         private final DefaultArg<Double> value = withDefaultArg("value", "number", ArgTypes.DOUBLE, 1.0, "1");
 
         private TestCommand() {
@@ -186,6 +195,8 @@ public final class MoonTests extends JavaPlugin {
                             .getSpawnPointAsync(main, player.getUuid())
                             .thenAccept(spawn -> world.execute(() -> teleport(context, ref, main, spawn)));
                 }
+                case "up" -> up(context, ref, world, (int) Math.round(number));
+                case "barrel" -> barrel(context, store, world);
                 case "rules" -> {
                     say(context, rules("Default"));
                     say(context, rules(RULES));
@@ -267,7 +278,51 @@ public final class MoonTests extends JavaPlugin {
                 say(context, "teleport to " + to.getName() + ": " + (error == null ? "arrived" : "FAILED " + error)));
     }
 
-    // Test 6: a teleport to a world that has already closed. The player has left the old world by then.
+    // Tests 3 and 5: a 3x3 platform to walk or drop things off. Clears the last one, so nothing is hit on the way down.
+
+    private void up(CommandContext context, Ref<EntityStore> ref, World world, int height) {
+        if (!WORLD.equals(world.getName()) || height < 1 || height > MAX_HEIGHT) {
+            say(context, "up works in the test world only, from 1 to " + MAX_HEIGHT + " blocks");
+            return;
+        }
+        int basalt = BlockType.getAssetMap().getIndex("Rock_Basalt");
+        for (int y = GROUND; y < GROUND + MAX_HEIGHT; y++) {
+            boolean floor = y == GROUND + height - 1;
+            int id = floor ? basalt : BlockType.EMPTY_ID;
+            BlockType type = floor ? BlockType.getAssetMap().getAsset(basalt) : BlockType.EMPTY;
+            for (int x = 8; x <= 10; x++) {
+                for (int z = 8; z <= 10; z++) {
+                    var section = world.getChunkStore().getChunkSectionReferenceAtBlock(x, y, z);
+                    if (section == null || !section.isValid()) {
+                        say(context, "the platform's place is not loaded, walk to 9, 9 and try again");
+                        return;
+                    }
+                    BlockOperations.setBlock(
+                            world.getChunkStore(), section, x, y, z, id, type,
+                            RotationTuple.NONE_INDEX, FillerBlockUtil.NO_FILLER, SetBlockSettings.NONE);
+                }
+            }
+        }
+        teleport(context, ref, world, new Transform(new Vector3d(9.5, GROUND + height, 9.5), new Rotation3f()));
+    }
+
+    private void barrel(CommandContext context, Store<EntityStore> store, World world) {
+        if (!WORLD.equals(world.getName())) {
+            say(context, "barrel works in the test world only");
+            return;
+        }
+        BlockType type = BlockType.getAssetMap().getAsset("Debug_Falling_Barrel");
+        var barrel = type == null ? null : FallingBlock.generateFallingBlock(
+                type, new Vector3d(13.5, GROUND + 10.5, 9.5), RotationTuple.NONE, type.getFallingBlockSettings());
+        if (barrel == null) {
+            say(context, "Hytale did not make the barrel");
+            return;
+        }
+        store.addEntity(barrel, AddReason.SPAWN);
+        say(context, "barrel falling from 10 blocks at 13, 9");
+    }
+
+    // Test 8: a teleport to a world that has already closed. The player has left the old world by then.
 
     private void deadWorld(
             CommandContext context, Store<EntityStore> store, Ref<EntityStore> ref, PlayerRef player, World world) {
@@ -315,6 +370,7 @@ public final class MoonTests extends JavaPlugin {
             double landY;
             double speed;
             float health;
+            boolean rolled;
         }
 
         private final Map<UUID, Flight> flights = new ConcurrentHashMap<>();
@@ -358,6 +414,7 @@ public final class MoonTests extends JavaPlugin {
                 }
                 return;
             }
+            flight.rolled |= states.rolling;
             if (flight.landed == 0) {
                 if (y > flight.topY) {
                     flight.topY = y;
@@ -381,16 +438,16 @@ public final class MoonTests extends JavaPlugin {
             }
             double down = (flight.landed - flight.top) / 1e9;
             String text = format(
-                    "%s: up %.2f blocks in %.2f s, down %.2f blocks in %.2f s (%.2f times normal), landed at %.1f, health %.1f -> %.1f",
+                    "%s: up %.2f blocks in %.2f s, down %.2f blocks in %.2f s (%.2f times normal), landed at %.1f, health %.1f -> %.1f, rolled: %s",
                     store.getExternalData().getWorld().getName(),
                     flight.topY - flight.startY, (flight.top - flight.start) / 1e9,
-                    height, down, down / Math.sqrt(2 * height / PULL), flight.speed, flight.health, health);
+                    height, down, down / Math.sqrt(2 * height / PULL), flight.speed, flight.health, health, flight.rolled);
             player.sendMessage(Message.raw(text));
             log(text);
         }
     }
 
-    // Test 4: give back part of the pull after Hytale has applied it and before it moves the item or block.
+    // Test 5: give back part of the pull after Hytale has applied it and before it moves the item or block.
 
     private static void giveBack(float dt, Velocity velocity, Store<EntityStore> store) {
         if (itemPull < 1 && WORLD.equals(store.getExternalData().getWorld().getName()) && velocity.getY() < 0) {
