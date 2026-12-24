@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
@@ -27,6 +28,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.system.SystemClock;
 
@@ -52,6 +54,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(Clock.class, new SystemClock());
         binder.bind(Players.class, players);
         binder.bind(Messenger.class, new HytaleMessenger());
+        binder.bind(Translations.class, new HytaleTranslations());
         binder.bind(Permissions.class, new HytalePermissions());
         binder.bind(Scheduler.class, new HytaleScheduler(plugin.getTaskRegistry(), log));
         binder.bind(

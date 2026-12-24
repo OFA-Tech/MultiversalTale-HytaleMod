@@ -5,7 +5,7 @@
     "ScreenEffect": "ScreenEffects/Snow.png",
     "HorizontalSpeedMultiplier": 0.5
   },
-  "Infinite": true,
+  "Duration": 3,
   "Debuff": true,
   "StatusEffectIcon": "UI/StatusEffects/Icon_Slow.png"
 }

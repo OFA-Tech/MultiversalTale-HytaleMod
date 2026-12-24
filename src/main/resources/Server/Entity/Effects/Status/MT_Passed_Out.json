@@ -6,6 +6,6 @@
       "Disabled": ["Primary", "Secondary", "Ability1", "Ability2", "Ability3", "Ability4", "Use", "Pick", "Dodge"]
     }
   },
-  "Infinite": true,
+  "Duration": 3,
   "Debuff": true
 }

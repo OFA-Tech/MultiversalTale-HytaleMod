@@ -10,6 +10,7 @@ import net.ofatech.controlcore.api.Setting;
 import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
+import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -23,23 +24,28 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Map<Danger, Setting<Double>> speeds = new EnumMap<>(Danger.class);
 
     public ControlCoreSettings(SettingsApi settings) {
-        settings.setModName(MOD, "MultiversalTale");
+        settings.setModName(MOD, text("mod_name", "MultiversalTale"));
+        Text category = text("settings.places", "Places");
         for (Danger danger : Danger.values()) {
-            String key = danger.name().toLowerCase(Locale.ROOT) + "-danger";
+            String id = danger.name().toLowerCase(Locale.ROOT);
+            String key = id + "-danger";
             String name = "Danger: " + name(danger);
             switches.put(
                     danger,
                     settings.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
-                                    .named(name)
-                                    .describedAs(description(danger) + " There is no suit yet.")
-                                    .inCategory("Places"))
+                                    .named(text("settings." + id, name))
+                                    .describedAs(text(
+                                            "settings." + id + ".desc", description(danger) + " There is no suit yet."))
+                                    .inCategory(category))
                             .value());
             speeds.put(
                     danger,
                     settings.register(SettingDefinition.server(MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
-                                    .named(name + ", speed")
-                                    .describedAs("How fast it acts. 1 is normal, 2 is twice as fast.")
-                                    .inCategory("Places"))
+                                    .named(text("settings." + id + ".speed", name + ", speed"))
+                                    .describedAs(text(
+                                            "settings.speed.desc",
+                                            "How fast it acts. 1 is normal, 2 is twice as fast."))
+                                    .inCategory(category))
                             .value());
         }
     }
@@ -59,6 +65,11 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .map(setting -> (Subscription) setting.onChange(change -> listener.run())::close)
                 .toList();
         return () -> all.forEach(Subscription::close);
+    }
+
+    /** The English text must match the English language file. */
+    private static Text text(String key, String english) {
+        return Text.key(MOD + "." + key, english);
     }
 
     private static String name(Danger danger) {

@@ -11,6 +11,7 @@ import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.protocol.Opacity;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
+import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
@@ -218,12 +219,13 @@ public final class HytaleBodies implements Bodies {
         private void effect(String id, boolean wanted) {
             int index = EntityEffect.getAssetMap().getIndex(id);
             EntityEffect effect = EntityEffect.getAssetMap().getAsset(id);
-            if (effect == null || effects.hasEffect(index) == wanted) {
+            if (effect == null) {
                 return;
             }
             if (wanted) {
-                effects.addEffect(entity, effect, commands);
-            } else {
+                // Starts its few seconds again, so it ends alone if our turns ever stop.
+                effects.addEffect(entity, effect, effect.getDuration(), OverlapBehavior.OVERWRITE, commands);
+            } else if (effects.hasEffect(index)) {
                 effects.removeEffect(entity, index, commands);
             }
         }

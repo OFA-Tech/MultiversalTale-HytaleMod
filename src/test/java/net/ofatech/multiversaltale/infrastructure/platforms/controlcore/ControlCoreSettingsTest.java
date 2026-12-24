@@ -14,13 +14,16 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingScope;
+import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 
 class ControlCoreSettingsTest {
 
     private final List<SettingDefinition<?>> registered = new ArrayList<>();
+    private Text modName;
     private final List<Consumer<?>> listeners = new ArrayList<>();
     private final Map<String, Object> stored = new HashMap<>();
     private final ControlCoreSettings settings = new ControlCoreSettings(api());
@@ -45,6 +48,17 @@ class ControlCoreSettingsTest {
             assertThat(setting.scope()).isEqualTo(SettingScope.SERVER);
             assertThat((Object) setting.defaultValue()).isEqualTo(expected);
         });
+    }
+
+    @Test
+    void everyTextIsTheSameInTheEnglishFile() {
+        Map<String, String> english = Lang.read("en-US");
+        List<Text> texts = new ArrayList<>(List.of(modName));
+        registered.forEach(setting ->
+                texts.addAll(List.of(setting.nameText(), setting.descriptionText(), setting.categoryText())));
+
+        assertThat(texts)
+                .allSatisfy(text -> assertThat(english).containsEntry(text.key().orElseThrow(), text.fallback()));
     }
 
     @Test
@@ -76,7 +90,10 @@ class ControlCoreSettingsTest {
                 registered.add(definition);
                 yield Result.success(handle(definition));
             }
-            case "setModName" -> null;
+            case "setModName" -> {
+                modName = (Text) arguments[1];
+                yield null;
+            }
             default -> throw new UnsupportedOperationException(method);
         });
     }

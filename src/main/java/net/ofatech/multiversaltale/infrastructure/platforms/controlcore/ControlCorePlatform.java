@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
 
@@ -17,6 +18,6 @@ public final class ControlCorePlatform implements ModPlatform {
     @Override
     public void bind(CapabilityBinder binder) {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
-        binder.provide(DangerWarnings.class, ControlCoreWarnings::connect);
+        binder.provide(DangerWarnings.class, () -> ControlCoreWarnings.connect(binder.service(Translations.class)));
     }
 }

@@ -1,4 +1,38 @@
 # MultiversalTale - English (United States). Keys are read as multiversaltale.<key>.
+mod_name = MultiversalTale
+
+settings.places = Places
+settings.pressure = Danger: no pressure
+settings.pressure.desc = Players pass out and die in places with almost no pressure. There is no suit yet.
+settings.pressure.speed = Danger: no pressure, speed
+settings.air = Danger: no air
+settings.air.desc = Players choke in places without breathable air. There is no suit yet.
+settings.air.speed = Danger: no air, speed
+settings.cold = Danger: cold
+settings.cold.desc = Players freeze in the shade of places with almost no pressure. There is no suit yet.
+settings.cold.speed = Danger: cold, speed
+settings.heat = Danger: heat
+settings.heat.desc = Players burn in the direct sunlight of places with almost no pressure. There is no suit yet.
+settings.heat.speed = Danger: heat, speed
+settings.radiation = Danger: radiation
+settings.radiation.desc = Players stop healing after a long time in radiation. There is no suit yet.
+settings.radiation.speed = Danger: radiation, speed
+settings.speed.desc = How fast it acts. 1 is normal, 2 is twice as fast.
+
+warnings.pressure.first_sign = No pressure! Get inside or put on a suit
+warnings.pressure.soon = No pressure! Get inside or put on a suit
+warnings.pressure.harm = You are passing out
+warnings.air.first_sign = No air here
+warnings.cold.first_sign = You are freezing. Find sunlight or shelter
+warnings.cold.soon = Frostbite soon
+warnings.cold.harm = The cold is hurting you
+warnings.heat.first_sign = Direct sunlight. Find shade
+warnings.heat.soon = Burns soon
+warnings.heat.harm = The sun is burning you
+warnings.radiation.first_sign = Radiation here
+warnings.radiation.soon = Radiation sickness soon
+warnings.radiation.harm = You have radiation sickness
+
 death.pressure = You died without air pressure!
 death.cold = You froze to death!
 death.heat = You were burned to death by the sun!

@@ -1,0 +1,38 @@
+# MultiversalTale - Português (Brasil). As chaves são lidas como multiversaltale.<chave>.
+mod_name = MultiversalTale
+
+settings.places = Lugares
+settings.pressure = Perigo: sem pressão
+settings.pressure.desc = Os jogadores desmaiam e morrem em lugares quase sem pressão. Ainda não há traje.
+settings.pressure.speed = Perigo: sem pressão, velocidade
+settings.air = Perigo: sem ar
+settings.air.desc = Os jogadores sufocam em lugares sem ar respirável. Ainda não há traje.
+settings.air.speed = Perigo: sem ar, velocidade
+settings.cold = Perigo: frio
+settings.cold.desc = Os jogadores congelam na sombra em lugares quase sem pressão. Ainda não há traje.
+settings.cold.speed = Perigo: frio, velocidade
+settings.heat = Perigo: calor
+settings.heat.desc = Os jogadores se queimam sob a luz direta do sol em lugares quase sem pressão. Ainda não há traje.
+settings.heat.speed = Perigo: calor, velocidade
+settings.radiation = Perigo: radiação
+settings.radiation.desc = Os jogadores param de se curar depois de muito tempo sob radiação. Ainda não há traje.
+settings.radiation.speed = Perigo: radiação, velocidade
+settings.speed.desc = A rapidez com que age. 1 é normal, 2 é duas vezes mais rápido.
+
+warnings.pressure.first_sign = Sem pressão! Entre em um abrigo ou vista um traje
+warnings.pressure.soon = Sem pressão! Entre em um abrigo ou vista um traje
+warnings.pressure.harm = Você está desmaiando
+warnings.air.first_sign = Não há ar aqui
+warnings.cold.first_sign = Você está congelando. Procure sol ou abrigo
+warnings.cold.soon = Queimaduras de frio em breve
+warnings.cold.harm = O frio está ferindo você
+warnings.heat.first_sign = Luz direta do sol. Procure sombra
+warnings.heat.soon = Queimaduras em breve
+warnings.heat.harm = O sol está queimando você
+warnings.radiation.first_sign = Há radiação aqui
+warnings.radiation.soon = Doença da radiação em breve
+warnings.radiation.harm = Você está com doença da radiação
+
+death.pressure = Você morreu por falta de pressão!
+death.cold = Você morreu congelado!
+death.heat = O sol queimou você até a morte!

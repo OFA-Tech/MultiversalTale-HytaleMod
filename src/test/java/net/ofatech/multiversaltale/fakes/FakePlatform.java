@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
@@ -43,6 +44,7 @@ public final class FakePlatform implements Platform {
         binder.bind(Clock.class, clock);
         binder.bind(Players.class, players);
         binder.bind(Messenger.class, messenger);
+        binder.bind(Translations.class, (player, key) -> key);
         binder.bind(Permissions.class, (player, node) -> true);
         binder.bind(PlayerData.class, playerData);
         binder.bind(Scheduler.class, scheduler);

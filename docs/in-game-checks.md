@@ -39,9 +39,11 @@ a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times c
 | D9 | Air on, air speed 2, then 0.5 | The breath bar empties twice as fast, then half as fast |
 | D10 | Die from a danger, then respawn | No warning, dark screen or slowness is left over |
 | D11 | Leave the server with frostbite and join again | Frostbite is still there, and goes away in a safe place |
-| D12 | Restart the server while a player is passed out or has frostbite | It ends within a second or two of joining. Meters are not saved yet |
+| D12 | Restart the server while a player is passed out or has frostbite | It ends within 3 s of joining, even if our mod is gone. Meters are not saved yet |
 | D13 | Creative mode with everything on | No warning and no harm |
 | D14 | Wear armour and repeat D2 | The same harm as without armour |
+| D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
+| D16 | Stay passed out, then keep frostbite for 20 s | The dark screen, the frost and the slowness stay steady, without a flicker each second |
 
 Radiation has no check yet: no place has a radiation value that we may ship.
 
@@ -58,4 +60,10 @@ All of them come from reading Hytale 0.8.3, and all of them are in `HytaleBodies
 | Hytale's sun direction matches the light players see. It is never lower than 45 degrees, so shade is not exact at sunrise and sunset | D5, D6 | Calculate the direction from the time of day |
 | A block with `Solid` opacity is one that gives shade | D6 | Use the block's material instead |
 | Changing the breath bar each second adds to Hytale's own 6% a second | D9 | Leave the air speed at 1 and hide the setting |
-| Hytale saves effects with the player, and our first turn after joining corrects them | D11, D12 | Remove both effects when a player joins |
+| Both effects last 3 s and are started again each second with `Overwrite`, which only resets their time. So they end alone if our turns stop | D12, D16 | If the renewal flickers, renew only when less than 2 s are left |
+| A saved effect goes on with the time it had left | D11, D12 | Remove both effects when a player joins |
+| Hytale's language module knows each player's game language | D15 | Ask ControlCore for a warning that takes a translation key |
+
+Read in the source, so not a guess: `setStatChangeSuppressed`, which stops healing during radiation sickness, is never
+saved. Its field is `transient` and its comment says "never persisted". A restart or rejoining clears it, so nobody can
+lose healing for good. If only our turns stopped, it would last until the player rejoins.
