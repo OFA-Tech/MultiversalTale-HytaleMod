@@ -383,3 +383,15 @@ Guess about ControlCore, to check once a mod adds a danger: a setting registered
 panel. If not, it shows after the panel is opened again or a restart.
 
 Known limit: a time dilation set in the Moon's own world is not taken into account, so its clock is put right each minute.
+
+## Places and trips of other mods
+
+These need a small test mod that adds a place and calls `travel` from a block.
+
+| # | Do | Expect |
+|---|---|---|
+| M1 | Add a place from a mod, travel there, stop, remove the mod, start | The world stays closed, nothing of it is lost |
+| M2 | Add a second mod with the same id that sorts first, start | The first mod keeps its world; `/places reload` says why the other is off |
+| M3 | Stand in a block that calls `travel` every tick, without a suit, towards the Moon | One question, repeated at most every 5 seconds, and no trip |
+| M4 | Step off the block and on again within 30 seconds | You travel |
+| M5 | Give a player only `ofatech.multiversaltale.travel.<mod>.<name>` | That place opens for them and the Moon does not |

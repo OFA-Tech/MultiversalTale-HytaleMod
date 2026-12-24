@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.result.ErrorType;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
@@ -98,6 +99,12 @@ class ModRuntimeTest {
         PlayerInfo alice = platform.players.join("Alice");
 
         assertThat(MultiversalTaleApi.get().places().list()).isEmpty();
+        assertThat(MultiversalTaleApi.get()
+                        .places()
+                        .travel(alice.id(), "test:nowhere")
+                        .join())
+                .isEqualTo(TripEnd.UNKNOWN_PLACE);
+        assertThat(MultiversalTaleApi.get().places().goBack(alice.id()).join()).isNotNull();
         assertThat(MultiversalTaleApi.get().places().reload(alice.id()).isSuccess())
                 .isTrue();
     }

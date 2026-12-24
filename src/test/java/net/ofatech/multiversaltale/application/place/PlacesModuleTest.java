@@ -395,6 +395,33 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aPlayerWhoMayNotTravelIsNotAskedAboutDangers() {
+        settings.speed(Danger.AIR, 1);
+        rights.clear();
+
+        assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+    }
+
+    @Test
+    void aQuestionAboutOnePlaceIsNoAnswerForAnother() {
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, "multiversaltale:moon");
+        clock.now = clock.now.plusSeconds(2);
+
+        assertThat(module.travelFor(player, SPACE)).isCompletedWithValue(TripEnd.ASKED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aBlockTripThatHasToWaitSaysSo() {
+        opening = new CompletableFuture<>();
+
+        module.travelFor(player, "multiversaltale:moon");
+
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.waiting"));
+    }
+
+    @Test
     void aSuitOrSwitchedOffDangersNeedNoQuestion() {
         settings.speed(Danger.AIR, 1);
         ana.suit = Optional.of(Suit.basic(600));
