@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
@@ -73,25 +74,6 @@ public final class Travel implements FeatureModule {
         this.log = log;
     }
 
-    /** How a trip ended. Only {@link #ARRIVED} moved the player. */
-    enum End {
-        ARRIVED,
-        UNKNOWN_PLACE,
-        NOT_ALLOWED,
-        ALREADY_THERE,
-        NOT_AWAY,
-        IN_FIGHT,
-        STRANDED,
-        ALREADY_TRAVELLING,
-        TOO_SOON,
-        UNAVAILABLE,
-        STILL_OPENING,
-        NO_SAFE_SPOT,
-        NOT_SAVED,
-        FAILED,
-        LEFT
-    }
-
     @Override
     public void setup(ModuleContext context) {
         movers.whenPlaced(this::instead);
@@ -99,7 +81,7 @@ public final class Travel implements FeatureModule {
             PlayerId player = event.player().id();
             Trip trip = trips.get(player);
             if (trip != null) {
-                finish(trip, End.LEFT);
+                finish(trip, TripEnd.LEFT);
             }
             arrivals.remove(player);
         });
@@ -114,7 +96,7 @@ public final class Travel implements FeatureModule {
     @Override
     public void shutdown() {
         goneOffline.close();
-        trips.values().forEach(trip -> finish(trip, End.FAILED));
+        trips.values().forEach(trip -> finish(trip, TripEnd.FAILED));
     }
 
     /** Before Hytale puts a player in a world it picked: a turn there would erase the point of a place that went away. */
@@ -134,19 +116,19 @@ public final class Travel implements FeatureModule {
         });
     }
 
-    CompletableFuture<End> go(PlayerId player, String placeId) {
+    CompletableFuture<TripEnd> go(PlayerId player, String placeId) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
-            return CompletableFuture.completedFuture(End.UNKNOWN_PLACE);
+            return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
         }
         if (!permissions.has(player, PERMISSION)) {
-            return CompletableFuture.completedFuture(End.NOT_ALLOWED);
+            return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
         }
         PlaceSheet place = found.get();
-        return begin(player, from -> from.world().equals(place.worldName()) ? End.ALREADY_THERE : null, trip -> {
+        return begin(player, from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null, trip -> {
             CompletableFuture<Optional<Spot>> entrance = worlds.open(place).thenCompose(ready -> {
                 if (!ready) {
-                    finish(trip, End.UNAVAILABLE);
+                    finish(trip, TripEnd.UNAVAILABLE);
                     return CompletableFuture.completedFuture(Optional.empty());
                 }
                 return movers.entrance(place.worldName(), !place.floating());
@@ -156,10 +138,10 @@ public final class Travel implements FeatureModule {
     }
 
     /** Free, without a permission, and also from a place that is broken or gone. */
-    CompletableFuture<End> back(PlayerId player) {
+    CompletableFuture<TripEnd> back(PlayerId player) {
         return begin(
                 player,
-                from -> points.atPlace(from.world()) ? null : End.NOT_AWAY,
+                from -> points.atPlace(from.world()) ? null : TripEnd.NOT_AWAY,
                 trip -> carry(trip, wayBack(player), false));
     }
 
@@ -181,21 +163,21 @@ public final class Travel implements FeatureModule {
         return Optional.empty();
     }
 
-    private CompletableFuture<End> begin(PlayerId player, Refusal refusal, Consumer<Trip> work) {
+    private CompletableFuture<TripEnd> begin(PlayerId player, Refusal refusal, Consumer<Trip> work) {
         Optional<Spot> from = movers.feet(player);
-        End no = from.isEmpty() ? End.LEFT : refusal.of(from.get());
+        TripEnd no = from.isEmpty() ? TripEnd.LEFT : refusal.of(from.get());
         if (no == null) {
             no = refused(player);
         }
         if (no == null && tooSoon(player)) {
-            no = End.TOO_SOON;
+            no = TripEnd.TOO_SOON;
         }
         if (no != null) {
             return CompletableFuture.completedFuture(no);
         }
         Trip trip = new Trip(player);
         if (trips.putIfAbsent(player, trip) != null) {
-            return CompletableFuture.completedFuture(End.ALREADY_TRAVELLING);
+            return CompletableFuture.completedFuture(TripEnd.ALREADY_TRAVELLING);
         }
         synchronized (trip) {
             trip.limit = scheduler.runLater(LIMIT, () -> stopWaiting(trip));
@@ -204,7 +186,7 @@ public final class Travel implements FeatureModule {
             work.accept(trip);
         } catch (RuntimeException e) {
             log.error("A trip failed", e);
-            finish(trip, End.FAILED);
+            finish(trip, TripEnd.FAILED);
         }
         return trip.end;
     }
@@ -212,29 +194,29 @@ public final class Travel implements FeatureModule {
     private void carry(Trip trip, CompletableFuture<Optional<Spot>> destination, boolean outward) {
         destination
                 .thenCompose(spot -> spot.map(to -> move(trip, to, outward))
-                        .orElseGet(() -> CompletableFuture.completedFuture(End.NO_SAFE_SPOT)))
+                        .orElseGet(() -> CompletableFuture.completedFuture(TripEnd.NO_SAFE_SPOT)))
                 .whenComplete((end, error) -> {
                     if (error != null) {
                         log.error("A trip failed", error);
                     }
-                    finish(trip, error == null ? end : End.FAILED);
+                    finish(trip, error == null ? end : TripEnd.FAILED);
                 });
     }
 
-    private CompletableFuture<End> move(Trip trip, Spot to, boolean outward) {
+    private CompletableFuture<TripEnd> move(Trip trip, Spot to, boolean outward) {
         PlayerId player = trip.player;
         Optional<Spot> from = movers.feet(player);
-        End no = from.isEmpty() ? End.LEFT : refused(player);
+        TripEnd no = from.isEmpty() ? TripEnd.LEFT : refused(player);
         if (no != null) {
             return CompletableFuture.completedFuture(no);
         }
         // Under the same lock as finish, so a trip that just ended cannot leave a point behind.
         synchronized (trip) {
             if (trip.over) {
-                return CompletableFuture.completedFuture(End.LEFT);
+                return CompletableFuture.completedFuture(TripEnd.LEFT);
             }
             if (outward && !points.leave(player, from.get())) {
-                return CompletableFuture.completedFuture(End.NOT_SAVED);
+                return CompletableFuture.completedFuture(TripEnd.NOT_SAVED);
             }
             trip.limit.cancel();
             trip.moving = true;
@@ -245,16 +227,16 @@ public final class Travel implements FeatureModule {
                 // Moved after we gave up on it: the point was let go, and the player needs it after all.
                 points.leave(player, from.get());
             }
-            return End.ARRIVED;
+            return TripEnd.ARRIVED;
         });
     }
 
     private void stopWaiting(Trip trip) {
-        finish(trip, trip.isMoving() ? End.FAILED : End.STILL_OPENING);
+        finish(trip, trip.isMoving() ? TripEnd.FAILED : TripEnd.STILL_OPENING);
     }
 
     /** The only way a trip ends. The first reason counts. */
-    private void finish(Trip trip, End end) {
+    private void finish(Trip trip, TripEnd end) {
         synchronized (trip) {
             if (trip.over) {
                 return;
@@ -262,7 +244,7 @@ public final class Travel implements FeatureModule {
             trip.over = true;
             trip.limit.cancel();
         }
-        if (end == End.ARRIVED) {
+        if (end == TripEnd.ARRIVED) {
             arrivals.put(trip.player, clock.now());
         } else {
             points.stayed(trip.player);
@@ -271,12 +253,12 @@ public final class Travel implements FeatureModule {
         trip.end.complete(end);
     }
 
-    private End refused(PlayerId player) {
+    private TripEnd refused(PlayerId player) {
         PlaceSettings now = settings;
         if (combat.fighting(player) && (now == null || !now.travelInFights())) {
-            return End.IN_FIGHT;
+            return TripEnd.IN_FIGHT;
         }
-        return givingUp.stranded(player) ? End.STRANDED : null;
+        return givingUp.stranded(player) ? TripEnd.STRANDED : null;
     }
 
     private boolean tooSoon(PlayerId player) {
@@ -286,13 +268,13 @@ public final class Travel implements FeatureModule {
 
     /** Null if the trip may start from here. */
     private interface Refusal {
-        End of(Spot from);
+        TripEnd of(Spot from);
     }
 
     private static final class Trip {
 
         private final PlayerId player;
-        private final CompletableFuture<End> end = new CompletableFuture<>();
+        private final CompletableFuture<TripEnd> end = new CompletableFuture<>();
         private Scheduler.ScheduledTask limit = () -> {};
         private boolean moving;
         private boolean over;

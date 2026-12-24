@@ -42,7 +42,11 @@ final class SpecCommand extends AbstractCommand {
         this.handler = handler;
         this.log = log;
         for (ArgSpec arg : spec.args()) {
-            arguments.put(arg, declare(arg, argumentType(arg.type())));
+            if (isFreeText(arg)) {
+                setAllowsExtraArguments(true);
+            } else {
+                arguments.put(arg, declare(arg, argumentType(arg.type())));
+            }
         }
         if (!spec.aliases().isEmpty()) {
             addAliases(spec.aliases().toArray(String[]::new));
@@ -79,7 +83,20 @@ final class SpecCommand extends AbstractCommand {
                 values.put(arg.name(), value instanceof PlayerRef ref ? Ids.player(ref) : value);
             }
         });
+        String typed = context.getInputString().strip();
+        int space = typed.indexOf(' ');
+        if (space > 0) {
+            spec.args().stream()
+                    .filter(SpecCommand::isFreeText)
+                    .forEach(arg ->
+                            values.put(arg.name(), typed.substring(space + 1).strip()));
+        }
         return values;
+    }
+
+    /** Hytale only takes optional arguments as --name=value, so this one is read from what was typed. */
+    private static boolean isFreeText(ArgSpec arg) {
+        return !arg.required() && arg.type() == ArgType.GREEDY_STRING;
     }
 
     private Argument<?, ?> declare(ArgSpec arg, ArgumentType<?> type) {

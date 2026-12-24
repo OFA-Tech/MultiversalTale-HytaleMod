@@ -141,6 +141,15 @@ public final class CallModule implements FeatureModule {
         }
     }
 
+    boolean isAutomatic(PlayerId player) {
+        return data.get(player, AUTOMATIC).isEmpty();
+    }
+
+    /** Whether the player is in a group with anyone else, online or not. */
+    boolean hasGroup(PlayerId player) {
+        return groups.membersWith(player).stream().anyMatch(member -> !member.equals(player));
+    }
+
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         OptionalInt gas = body.suit()
@@ -152,7 +161,7 @@ public final class CallModule implements FeatureModule {
                 player, (id, call) -> lost && call.since().plus(LASTS).isAfter(clock.now()) ? call : null);
         if (!lost || !dangers.passedOut(player)) {
             passedOut.remove(player);
-        } else if (passedOut.add(player) && data.get(player, AUTOMATIC).isEmpty()) {
+        } else if (passedOut.add(player) && isAutomatic(player)) {
             // Only ever the group: a helpless player's position is not for strangers.
             if (send(player, group(player))) {
                 display.calledForYou(player);

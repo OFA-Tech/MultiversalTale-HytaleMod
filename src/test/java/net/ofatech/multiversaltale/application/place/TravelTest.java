@@ -11,7 +11,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
-import net.ofatech.multiversaltale.application.place.Travel.End;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -19,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
@@ -96,7 +96,7 @@ class TravelTest {
     void goingSavesThePointBeforeThePlayerMoves() {
         hands.beforeMove = () -> assertThat(store.saved).containsEntry(player, HOME);
 
-        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
 
         assertThat(ana.head).isEqualTo(MOON);
         second();
@@ -105,18 +105,18 @@ class TravelTest {
 
     @Test
     void refusedBeforeAnythingHappens() {
-        assertThat(go("test:nowhere")).isCompletedWithValue(End.UNKNOWN_PLACE);
+        assertThat(go("test:nowhere")).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
 
         allowed = false;
-        assertThat(go("test:moon")).isCompletedWithValue(End.NOT_ALLOWED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NOT_ALLOWED);
 
         allowed = true;
         fighting = true;
-        assertThat(go("test:moon")).isCompletedWithValue(End.IN_FIGHT);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.IN_FIGHT);
 
         fighting = false;
         ana.head = MOON;
-        assertThat(go("test:moon")).isCompletedWithValue(End.ALREADY_THERE);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ALREADY_THERE);
 
         assertThat(openings).isZero();
         assertThat(store.saved).isEmpty();
@@ -127,9 +127,9 @@ class TravelTest {
         fighting = true;
         settings.travelInFights = true;
 
-        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
         nextMinute();
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test
@@ -140,7 +140,7 @@ class TravelTest {
 
         opening.complete(null);
 
-        assertThat(trip).isCompletedWithValue(End.IN_FIGHT);
+        assertThat(trip).isCompletedWithValue(TripEnd.IN_FIGHT);
         stayedHome();
     }
 
@@ -149,11 +149,11 @@ class TravelTest {
         opening = new CompletableFuture<>();
         var first = go("test:moon");
 
-        assertThat(go("test:space")).isCompletedWithValue(End.ALREADY_TRAVELLING);
+        assertThat(go("test:space")).isCompletedWithValue(TripEnd.ALREADY_TRAVELLING);
         assertThat(first).isNotDone();
 
         opening.complete(null);
-        assertThat(first).isCompletedWithValue(End.ARRIVED);
+        assertThat(first).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test
@@ -163,12 +163,12 @@ class TravelTest {
         assertThat(scheduler.entries.getLast().delay).hasSeconds(30);
 
         scheduler.runAll();
-        assertThat(trip).isCompletedWithValue(End.STILL_OPENING);
+        assertThat(trip).isCompletedWithValue(TripEnd.STILL_OPENING);
         opening.complete(null);
 
         stayedHome();
         assertThat(hands.moves).isZero();
-        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test
@@ -178,7 +178,7 @@ class TravelTest {
 
         scheduler.runAll();
 
-        assertThat(trip).isCompletedWithValue(End.FAILED);
+        assertThat(trip).isCompletedWithValue(TripEnd.FAILED);
         stayedHome();
     }
 
@@ -200,27 +200,27 @@ class TravelTest {
     @Test
     void everyFailureLeavesNothingBehind() {
         opening = CompletableFuture.failedFuture(new IllegalStateException("broken"));
-        assertThat(go("test:moon")).isCompletedWithValue(End.UNAVAILABLE);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.UNAVAILABLE);
         stayedHome();
 
         opening = CompletableFuture.completedFuture(null);
         hands.entrances.remove("test_moon");
-        assertThat(go("test:moon")).isCompletedWithValue(End.NO_SAFE_SPOT);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NO_SAFE_SPOT);
         stayedHome();
 
         hands.entrances.put("test_moon", MOON);
         store.works = false;
-        assertThat(go("test:moon")).isCompletedWithValue(End.NOT_SAVED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NOT_SAVED);
         assertThat(hands.moves).isZero();
         stayedHome();
 
         store.works = true;
         hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
-        assertThat(go("test:moon")).isCompletedWithValue(End.FAILED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.FAILED);
         stayedHome();
 
         hands.broken = true;
-        assertThat(go("test:moon")).isCompletedWithValue(End.FAILED);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.FAILED);
         stayedHome();
     }
 
@@ -230,7 +230,7 @@ class TravelTest {
         var trip = go("test:moon");
 
         events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
-        assertThat(trip).isCompletedWithValue(End.LEFT);
+        assertThat(trip).isCompletedWithValue(TripEnd.LEFT);
         opening.complete(null);
 
         assertThat(hands.moves).isZero();
@@ -245,7 +245,7 @@ class TravelTest {
 
         opening.complete(null);
 
-        assertThat(trip).isCompletedWithValue(End.FAILED);
+        assertThat(trip).isCompletedWithValue(TripEnd.FAILED);
         ana.dead = false;
         stayedHome();
     }
@@ -253,10 +253,10 @@ class TravelTest {
     @Test
     void arrivingStartsAShortWaitAndFailingDoesNot() {
         go("test:moon");
-        assertThat(travel.back(player)).isCompletedWithValue(End.TOO_SOON);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.TOO_SOON);
 
         clock.now = clock.now.plusSeconds(5);
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test
@@ -265,7 +265,7 @@ class TravelTest {
         nextMinute();
         allowed = false;
 
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
 
         assertThat(ana.head).isEqualTo(HOME);
         second();
@@ -277,14 +277,14 @@ class TravelTest {
         go("test:moon");
         nextMinute();
         hands.nearWorks = false;
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
         assertThat(ana.head).isEqualTo(SPAWN);
 
         nextMinute();
         go("test:moon");
         nextMinute();
         hands.entrances.remove("default");
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
         assertThat(ana.head).isEqualTo(MAIN);
     }
 
@@ -292,7 +292,7 @@ class TravelTest {
     void backWithoutAPointGoesToTheMainWorld() {
         ana.head = MOON;
 
-        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
 
         assertThat(ana.head).isEqualTo(MAIN);
     }
@@ -303,7 +303,7 @@ class TravelTest {
         nextMinute();
         hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
 
-        assertThat(travel.back(player)).isCompletedWithValue(End.FAILED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.FAILED);
         second();
 
         assertThat(store.saved).containsEntry(player, HOME);
@@ -311,19 +311,19 @@ class TravelTest {
 
     @Test
     void backIsRefusedAtHomeInAFightAndWhileStranded() {
-        assertThat(travel.back(player)).isCompletedWithValue(End.NOT_AWAY);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.NOT_AWAY);
 
         go("test:space");
         nextMinute();
         fighting = true;
-        assertThat(travel.back(player)).isCompletedWithValue(End.IN_FIGHT);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.IN_FIGHT);
 
         fighting = false;
         tick.take(new FakeFloatingBody(player), 1 / 30.0);
         for (int i = 0; i < 10; i++) {
             second();
         }
-        assertThat(travel.back(player)).isCompletedWithValue(End.STRANDED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.STRANDED);
     }
 
     @Test
@@ -409,7 +409,7 @@ class TravelTest {
         ana.head = hands.rule.instead(player, picked).join().orElse(new Spot(picked, 0, 70, 0));
     }
 
-    private CompletableFuture<End> go(String place) {
+    private CompletableFuture<TripEnd> go(String place) {
         return travel.go(player, place);
     }
 

@@ -44,6 +44,11 @@ public final class PlaceWorlds {
         return opened;
     }
 
+    public synchronized boolean isOpening(PlaceSheet place) {
+        CompletableFuture<Boolean> running = opening.get(place.id());
+        return running != null && !running.isDone();
+    }
+
     /** Why the last try to open this place failed. */
     public Optional<String> whyUnavailable(PlaceSheet place) {
         return Optional.ofNullable(unavailable.get(place.id()));

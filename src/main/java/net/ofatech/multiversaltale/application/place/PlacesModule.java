@@ -1,0 +1,551 @@
+package net.ofatech.multiversaltale.application.place;
+
+import com.google.auto.service.AutoService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.place.CallModule.To;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Rating;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
+import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
+
+/** What the Places page shows and does. The /places command does the same in the chat. */
+@AutoService(FeatureModule.class)
+public final class PlacesModule implements FeatureModule {
+
+    private static final String RELOAD = "ofatech.multiversaltale.reload";
+    private static final Duration ANSWER_TIME = Duration.ofSeconds(30);
+    private static final Duration HOLD = Duration.ofSeconds(3);
+    private static final double ZERO_CELSIUS = 273.15;
+
+    private final Places places;
+    private final PlaceWorlds worlds;
+    private final PlaceExposure exposure;
+    private final Travel travel;
+    private final ReturnPoints points;
+    private final GiveUpModule givingUp;
+    private final CallModule calls;
+    private final DriftModule drifting;
+    private final Bodies bodies;
+    private final Movers movers;
+    private final Permissions permissions;
+    private final Translations translations;
+    private final Messenger messenger;
+    private final Clock clock;
+    private final PlacesDisplay display;
+
+    private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
+    private final Map<PlayerId, Question> asked = new ConcurrentHashMap<>();
+
+    /** What everyone online wears, as of their last turn. */
+    private final Map<PlayerId, Suit> suits = new ConcurrentHashMap<>();
+
+    private volatile PlaceSettings settings;
+    private Subscription leaving = () -> {};
+
+    public PlacesModule(
+            Places places,
+            PlaceWorlds worlds,
+            PlaceExposure exposure,
+            Travel travel,
+            ReturnPoints points,
+            GiveUpModule givingUp,
+            CallModule calls,
+            DriftModule drifting,
+            Bodies bodies,
+            Movers movers,
+            Permissions permissions,
+            Translations translations,
+            Messenger messenger,
+            Clock clock,
+            PlacesDisplay display) {
+        this.places = places;
+        this.worlds = worlds;
+        this.exposure = exposure;
+        this.travel = travel;
+        this.points = points;
+        this.givingUp = givingUp;
+        this.calls = calls;
+        this.drifting = drifting;
+        this.bodies = bodies;
+        this.movers = movers;
+        this.permissions = permissions;
+        this.translations = translations;
+        this.messenger = messenger;
+        this.clock = clock;
+        this.display = display;
+    }
+
+    @Override
+    public void setup(ModuleContext context) {
+        bodies.everySecond(this::turn);
+        leaving = context.events().subscribe(PlayerLeft.class, event -> {
+            PlayerId player = event.player().id();
+            open.remove(player);
+            asked.remove(player);
+            suits.remove(player);
+        });
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+    }
+
+    @Override
+    public void shutdown() {
+        leaving.close();
+        open.clear();
+        settings = null;
+    }
+
+    void openPage(PlayerId player) {
+        Screen screen = new Screen(player);
+        open.put(player, screen);
+        display.open(player, screen);
+    }
+
+    String go(PlayerId player, String name) {
+        return find(player, name)
+                .map(place -> go(player, place, end -> tell(player, end)))
+                .orElseGet(() -> text(player, "travel.unknown_place"));
+    }
+
+    String back(PlayerId player) {
+        return back(player, end -> tell(player, end));
+    }
+
+    String info(PlayerId player, String name) {
+        Optional<PlaceSheet> place = find(player, name);
+        if (place.isEmpty()) {
+            return text(player, "travel.unknown_place");
+        }
+        PlacesView.Details details = details(player, place.get());
+        List<String> lines = new ArrayList<>();
+        lines.add(details.title());
+        lines.addAll(details.facts());
+        lines.add(details.dangers());
+        lines.add(text(player, "places.credit"));
+        return String.join("\n", lines);
+    }
+
+    String reload(PlayerId player) {
+        if (!permissions.has(player, RELOAD)) {
+            return text(player, "places.reload.not_allowed");
+        }
+        PlaceCatalog now = places.reload();
+        String done = text(player, "places.reload.done")
+                .replace("{n}", String.valueOf(now.places().size()));
+        return now.problems().stream()
+                .map(problem -> "\n" + problem.file() + ": " + problem.reason())
+                .collect(Collectors.joining("", done, ""));
+    }
+
+    String text(PlayerId player, String key) {
+        return translations.text(player, "multiversaltale." + key);
+    }
+
+    /** @param later gets the arrival, and any other end that comes after this returned */
+    private String go(PlayerId player, PlaceSheet place, Consumer<Ended> later) {
+        boolean stays = movers.feet(player)
+                .filter(feet -> !feet.world().equals(place.worldName()))
+                .isEmpty();
+        if (!stays && permissions.has(player, Travel.PERMISSION)) {
+            String unprotected = dangers(player, place, false);
+            if (!unprotected.isEmpty() && !answered(player, place)) {
+                return text(player, "places.ask").replace("{dangers}", unprotected);
+            }
+        }
+        String title = title(player, place);
+        return follow(
+                player,
+                travel.go(player, place.id()),
+                later,
+                end -> text(player, key(end))
+                        .replace("{place}", title)
+                        .replace("{reason}", worlds.whyUnavailable(place).orElse("?")));
+    }
+
+    private String back(PlayerId player, Consumer<Ended> later) {
+        return follow(
+                player,
+                travel.back(player),
+                later,
+                end -> text(player, end == TripEnd.ARRIVED ? "travel.returned" : key(end)));
+    }
+
+    private String follow(
+            PlayerId player, CompletableFuture<TripEnd> trip, Consumer<Ended> later, Function<TripEnd, String> words) {
+        if (trip.isDone()) {
+            Ended ended = new Ended(trip.join(), words.apply(trip.join()));
+            if (ended.end() == TripEnd.ARRIVED) {
+                later.accept(ended);
+                return "";
+            }
+            return ended.text();
+        }
+        trip.thenAccept(end -> later.accept(new Ended(end, words.apply(end))));
+        return text(player, "travel.waiting");
+    }
+
+    private void tell(PlayerId player, Ended ended) {
+        messenger.send(player, ended.text());
+    }
+
+    private static String key(TripEnd end) {
+        return "travel." + end.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** True if the player was just asked about this place. Otherwise they are asked now. */
+    private boolean answered(PlayerId player, PlaceSheet place) {
+        Instant now = clock.now();
+        Question before = asked.remove(player);
+        if (before != null
+                && before.place().equals(place.id())
+                && now.isBefore(before.at().plus(ANSWER_TIME))) {
+            return true;
+        }
+        asked.put(player, new Question(place.id(), now));
+        return false;
+    }
+
+    private Optional<PlaceSheet> find(PlayerId player, String name) {
+        String wanted = plain(name);
+        return sorted(player).stream()
+                .filter(place -> wanted.equals(plain(place.id()))
+                        || wanted.equals(plain(place.id().substring(place.id().indexOf(':') + 1)))
+                        || wanted.equals(plain(title(player, place))))
+                .findFirst();
+    }
+
+    private static String plain(String name) {
+        return name.strip().toLowerCase(Locale.ROOT).replace(' ', '_');
+    }
+
+    private List<PlaceSheet> sorted(PlayerId player) {
+        return places.all().stream()
+                .sorted(Comparator.comparing((PlaceSheet place) -> title(player, place))
+                        .thenComparing(PlaceSheet::id))
+                .toList();
+    }
+
+    private String title(PlayerId player, PlaceSheet place) {
+        return place.title(key -> translations.text(player, key));
+    }
+
+    private PlacesView.Details details(PlayerId player, PlaceSheet place) {
+        List<String> facts = List.of(
+                fact(player, "gravity", place.gravity(), value -> number(value) + " m/s2"),
+                fact(player, "pressure", place.pressure(), value -> number(value) + " Pa"),
+                fact(player, "air", place.air(), PlacesModule::gases),
+                fact(player, "coldest", place.temperatureMin(), PlacesModule::celsius),
+                fact(player, "hottest", place.temperatureMax(), PlacesModule::celsius),
+                fact(player, "sunlight", place.sunlight(), value -> number(value) + " W/m2"),
+                fact(
+                        player,
+                        "day",
+                        place.dayLength(),
+                        value -> text(player, "places.days").replace("{n}", number(value))),
+                fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
+        String dangers = dangers(player, place, true);
+        return new PlacesView.Details(
+                title(player, place),
+                facts,
+                dangers.isEmpty()
+                        ? text(player, "places.dangers.none")
+                        : text(player, "places.dangers").replace("{dangers}", dangers));
+    }
+
+    private <T> String fact(PlayerId player, String name, Fact<T> fact, Function<T, String> words) {
+        String label = text(player, "places.fact." + name) + ": ";
+        return switch (fact) {
+            case Fact.Unknown<T> unknown -> label + text(player, "places.unknown");
+            case Fact.Known<T> known ->
+                label + words.apply(known.value()) + " ("
+                        + known.source()
+                                .map(PlacesModule::site)
+                                .orElseGet(() ->
+                                        text(player, known.gameRule() ? "places.own_rule" : "places.set_by_server"))
+                        + ")";
+        };
+    }
+
+    private static String site(Fact.Source source) {
+        String host = URI.create(source.url()).getHost();
+        return host == null ? source.id() : host.replaceFirst("^www\\.", "");
+    }
+
+    private static String gases(Map<String, Double> shares) {
+        return shares.entrySet().stream()
+                .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                .map(gas -> gas.getKey() + " " + number(gas.getValue() * 100) + "%")
+                .collect(Collectors.joining(", "));
+    }
+
+    private static String celsius(double kelvin) {
+        return Math.round(kelvin - ZERO_CELSIUS) + " C";
+    }
+
+    private static String number(double value) {
+        double size = Math.abs(value);
+        if (size != 0 && (size < 0.01 || size >= 1e7)) {
+            return String.format(Locale.ROOT, "%.1e", value);
+        }
+        BigDecimal rounded = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
+        return rounded.signum() == 0 ? "0" : rounded.stripTrailingZeros().toPlainString();
+    }
+
+    /** The dangers there that the player's suit does not stop fully. */
+    private String dangers(PlayerId player, PlaceSheet place, boolean withSwitchedOff) {
+        PlaceSettings now = settings;
+        Map<Danger, Double> factors = exposure.worst(place)
+                .factors(danger -> Rating.NORMAL, suits.getOrDefault(player, Suit.NONE), danger -> 1);
+        return Arrays.stream(Danger.values())
+                .filter(danger -> factors.get(danger) > 0)
+                .filter(danger -> withSwitchedOff || isOn(now, danger))
+                .map(danger -> text(player, "places.danger." + danger.name().toLowerCase(Locale.ROOT))
+                        + (isOn(now, danger) ? "" : " (" + text(player, "places.danger.off") + ")"))
+                .collect(Collectors.joining(", "));
+    }
+
+    private static boolean isOn(PlaceSettings settings, Danger danger) {
+        return settings != null && settings.speed(danger) > 0;
+    }
+
+    private void turn(LivingBody body) {
+        suits.put(body.player(), body.suit().orElse(Suit.NONE));
+        Screen screen = open.get(body.player());
+        if (screen != null) {
+            screen.refresh();
+        }
+    }
+
+    private record Question(String place, Instant at) {}
+
+    private record Ended(TripEnd end, String text) {}
+
+    private final class Screen implements PlacesScreen {
+
+        private final PlayerId player;
+        private volatile String chosen = "";
+        private volatile String note = "";
+        private volatile boolean done;
+        private volatile boolean closed;
+        private volatile Instant heldSince;
+        private volatile PlacesView shown;
+        private volatile Consumer<PlacesView> listener = view -> {};
+
+        private Screen(PlayerId player) {
+            this.player = player;
+        }
+
+        @Override
+        public PlacesView view() {
+            PlacesView now = draw();
+            shown = now;
+            return now;
+        }
+
+        @Override
+        public void act(String action) {
+            switch (action) {
+                case "go" -> chosenPlace().ifPresent(place -> travel(() -> go(player, place, this::ended)));
+                case "back" -> travel(() -> back(player, this::ended));
+                case "call:group" -> note = call(To.GROUP);
+                case "call:near" -> note = call(To.NEAR);
+                case "auto" -> {
+                    boolean on = !calls.isAutomatic(player);
+                    calls.automatic(player, on);
+                    note = text(player, on ? "space.call.auto_on" : "space.call.auto_off");
+                }
+                case "reload" -> note = reload(player);
+                default -> choose(action);
+            }
+        }
+
+        @Override
+        public void hold(boolean on) {
+            if (!on) {
+                heldSince = null;
+            } else if (heldSince == null) {
+                heldSince = clock.now();
+            }
+        }
+
+        @Override
+        public void release() {
+            Instant since = heldSince;
+            heldSince = null;
+            if (since == null) {
+                return;
+            }
+            if (clock.now().isBefore(since.plus(HOLD))) {
+                note = text(player, "places.hold.too_short");
+                return;
+            }
+            GiveUpModule.Answer answer = givingUp.ask(player);
+            if (answer == GiveUpModule.Answer.OK) {
+                answer = givingUp.confirm(player);
+            }
+            note = text(
+                    player,
+                    "space.giveup."
+                            + (answer == GiveUpModule.Answer.OK
+                                    ? "done"
+                                    : answer.name().toLowerCase(Locale.ROOT)));
+        }
+
+        @Override
+        public void onChange(Consumer<PlacesView> newListener) {
+            view();
+            listener = newListener;
+        }
+
+        @Override
+        public void closed() {
+            closed = true;
+            open.remove(player, this);
+        }
+
+        private void refresh() {
+            // Redrawing would take the control out of the player's hand.
+            if (heldSince != null) {
+                return;
+            }
+            PlacesView before = shown;
+            PlacesView now = view();
+            if (!now.equals(before)) {
+                listener.accept(now);
+            }
+        }
+
+        /** The trip may end on another thread before this returns, so waiting is noted first. */
+        private void travel(Supplier<String> start) {
+            String waiting = text(player, "travel.waiting");
+            note = waiting;
+            String answer = start.get();
+            if (!answer.equals(waiting)) {
+                note = answer;
+            }
+        }
+
+        private void ended(Ended trip) {
+            if (trip.end() == TripEnd.ARRIVED) {
+                done = true;
+            }
+            if (closed || done) {
+                tell(player, trip);
+            } else {
+                note = trip.text();
+            }
+        }
+
+        private String call(To to) {
+            return text(
+                    player,
+                    "space.call." + calls.call(player, Optional.of(to)).name().toLowerCase(Locale.ROOT));
+        }
+
+        private void choose(String action) {
+            String id = action.startsWith("choose:") ? action.substring("choose:".length()) : "";
+            if (places.get(id).isPresent()) {
+                chosen = id;
+                note = "";
+            }
+        }
+
+        private Optional<PlaceSheet> chosenPlace() {
+            return places.get(chosen).or(() -> sorted(player).stream().findFirst());
+        }
+
+        private PlacesView draw() {
+            Optional<PlaceSheet> place = chosenPlace();
+            Optional<String> here = movers.feet(player).map(feet -> feet.world());
+            String chosenId = place.map(PlaceSheet::id).orElse("");
+            List<PlacesView.Row> rows = sorted(player).stream()
+                    .map(each -> new PlacesView.Row(
+                            each.id(),
+                            title(player, each),
+                            status(each, here),
+                            each.id().equals(chosenId)))
+                    .toList();
+            return new PlacesView(
+                    rows,
+                    place.map(each -> details(player, each)),
+                    buttons(place.isPresent(), here),
+                    note,
+                    text(player, "places.credit"),
+                    givingUp.stranded(player),
+                    done);
+        }
+
+        private String status(PlaceSheet place, Optional<String> here) {
+            if (here.filter(place.worldName()::equals).isPresent()) {
+                return text(player, "places.here");
+            }
+            if (worlds.isOpening(place)) {
+                return text(player, "places.opening");
+            }
+            return worlds.whyUnavailable(place)
+                    .map(reason -> text(player, "places.unavailable").replace("{reason}", reason))
+                    .orElse("");
+        }
+
+        private List<PlacesView.Button> buttons(boolean anyPlace, Optional<String> here) {
+            List<PlacesView.Button> buttons = new ArrayList<>();
+            buttons.add(button("go", "places.go", anyPlace && permissions.has(player, Travel.PERMISSION)));
+            buttons.add(
+                    button("back", "places.back", here.filter(points::atPlace).isPresent()));
+            if (drifting.drift(player).isPresent()) {
+                if (calls.hasGroup(player)) {
+                    buttons.add(button("call:group", "places.call.group", true));
+                }
+                buttons.add(button("call:near", "places.call.near", true));
+            }
+            buttons.add(button("auto", calls.isAutomatic(player) ? "places.auto.on" : "places.auto.off", true));
+            if (permissions.has(player, RELOAD)) {
+                buttons.add(button("reload", "places.reload", true));
+            }
+            return List.copyOf(buttons);
+        }
+
+        private PlacesView.Button button(String action, String key, boolean enabled) {
+            return new PlacesView.Button(action, text(player, key), enabled);
+        }
+    }
+}

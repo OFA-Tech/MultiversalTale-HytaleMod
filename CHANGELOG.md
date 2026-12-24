@@ -13,7 +13,6 @@
   own switch and speed, all are off until an admin switches them on, and none has been seen in game yet.
   Texts are in English, Spanish and Brazilian Portuguese.
 - One lasting world per place, made when it is first needed. One that cannot open says why and never stops the others.
-  Nothing opens them until travel is built.
 - The Moon's ground: low grey hills of basalt and stone. Not seen in game yet.
 - Drifting: in open space players keep their speed and direction until something stops them. Not seen in game yet.
 - The Basic Space Suit and its Thruster Control, made at the Workbench. The suit gives air and pressure for 10 minutes,
@@ -28,7 +27,10 @@
 - Travel to places and back: the player moves only when the other side is ready and a safe spot is found, and a trip that
   fails leaves them where they are. Refused in a fight unless an admin allows it with `multiversaltale:travel-in-fights`.
   Players whose place went away, while online or offline, land where they left the ordinary world.
-  Nothing starts a trip until the commands and the Places page are built. Not seen in game yet.
+  Not seen in game yet.
+- The Places page (`/places`): every place with its numbers, their sources and its dangers, and buttons to go, go back,
+  call for help, choose who gets the automatic call and give up. `/places go`, `back`, `info` and `reload` do the same in
+  the chat. Going needs `ofatech.multiversaltale.travel`, going back needs nothing. Not seen in game yet.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0

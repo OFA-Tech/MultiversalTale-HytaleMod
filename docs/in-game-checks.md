@@ -70,7 +70,7 @@ lose healing for good. If only our turns stopped, it would last until the player
 
 ## The places' worlds
 
-Needs travel, which is not built yet.
+Travel with `/places`. Going needs the permission `ofatech.multiversaltale.travel`, which only admins have at first.
 
 | # | Do | Expected |
 |---|---|---|
@@ -89,7 +89,7 @@ Needs travel, which is not built yet.
 ### Travel
 
 The rules are tested without the game. Finding a spot and moving the player are in `HytaleMovers` and were only read in
-Hytale 0.8.3. The commands and the page that start a trip are not built yet.
+Hytale 0.8.3.
 
 | # | Do | Expected |
 |---|---|---|
@@ -114,6 +114,31 @@ Hytale 0.8.3. The commands and the page that start a trip are not built yet.
 
 If a move takes longer than 30 seconds we call it failed. Should Hytale finish it after all, the return point is saved
 again, so the way back works.
+
+### The Places page and its commands
+
+What the page shows and does is tested without the game. How it is drawn (`PlacesPage`, the four `.ui` files) and how
+the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's source and its own pages.
+
+| # | Do | Expected |
+|---|---|---|
+| P1 | As an admin, type `/places` | A page with the places at the left, the chosen one's numbers and dangers at the right, the buttons and the NASA credit below. Nothing is cut off |
+| P2 | Repeat in Spanish and Brazilian Portuguese | Everything is in that language |
+| P3 | Choose the other place, then press Go | The first press names the dangers you are not protected from, if any are switched on. The next one travels, and the page closes on arrival |
+| P4 | As a player without the travel permission, open the page, and type `/places go moon` | Go is greyed out, and the command is refused with its reason |
+| P5 | On the Moon, as that player, press Go back | You return. No permission is needed |
+| P6 | Take the travel permission away while an admin has the page open, then press Go | Refused |
+| P7 | Do W5, then open the page | The place says "Unavailable" with the reason |
+| P8 | Float until stranded, open the page, drag the slider to its end, hold it for 1 s and let go. Then hold it for 3 s and let go | The first time it only says to hold for 3 s, and the slider goes back. The second time you die: "You gave up, lost in space" |
+| P9 | While floating, use both call buttons, and switch the automatic call off and on | As `/space call group`, `near` and `auto` |
+| P10 | Type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
+| P11 | Die, and type `/places` before respawning | The page does not open, and the respawn screen stays |
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| A slider reports its value while it is dragged, and when the mouse lets go. Hytale's own entity page listens for both | P8 | Two buttons, "Give up" and then "Yes, give up" after 3 s |
+| Extra words after a command reach us as they were typed. Hytale's `/ban` reads its reason that way | P10 | Make each word a subcommand |
+| Emptying the lists and filling them again keeps the page usable | P1, P3 | Draw the whole page again with `rebuild` |
 
 ### The Moon's ground
 
@@ -150,8 +175,8 @@ not covered.
 
 ## Drifting
 
-Needs travel to open space, which is not built yet, and one player in Adventure mode with every danger off. There is no
-pull of planets yet.
+Go there with `/places go open space`, which needs the travel permission. One player in Adventure mode with every danger off.
+There is no pull of planets yet.
 
 | # | Do | Expected |
 |---|---|---|
@@ -182,8 +207,8 @@ works, so another way replaces only that class.
 
 ## The suit and its thrusters
 
-Needs travel to open space, which is not built yet, except S1 to S3. One player in Adventure mode, with air and pressure on
-from S4.
+From S4 in open space. Go there with `/places go open space`, which needs the travel permission.
+One player in Adventure mode, with air and pressure on from S4.
 
 | # | Do | Expected |
 |---|---|---|
@@ -220,7 +245,8 @@ in `src/main/resources/Server/Item/Items/MultiversalTale/`.
 
 ## Giving up
 
-Needs travel to open space, which is not built yet. One player in Adventure mode, floating without a suit, with the dangers off.
+Go there with `/places go open space`, which needs the travel permission.
+One player in Adventure mode, floating without a suit, with the dangers off.
 
 | # | Do | Expected |
 |---|---|---|
@@ -240,7 +266,8 @@ Needs travel to open space, which is not built yet. One player in Adventure mode
 
 ## The emergency call
 
-Needs travel to open space, which is not built yet. Two players in open space, one of them floating. C3 also needs a mod that
+Go there with `/places go open space`, which needs the travel permission.
+Two players in open space, one of them floating. C3 also needs a mod that
 offers our service `GroupSource`; HelixCore does not offer it yet.
 
 | # | Do | Expected |

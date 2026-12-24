@@ -36,6 +36,21 @@ public final class PlaceExposure {
                 .orElse(NONE);
     }
 
+    /** The strongest each danger gets in this place, in the sun or out of it. */
+    public Exposure worst(PlaceSheet place) {
+        return of(place, true).orWorse(of(place, false));
+    }
+
+    private static Exposure of(PlaceSheet place, boolean inSun) {
+        return Exposure.of(
+                place.pressure(),
+                Air.of(place.pressure(), place.air()),
+                place.temperatureMin(),
+                place.sunlight(),
+                place.radiation(),
+                inSun);
+    }
+
     /** Whether a suit has to give air or pressure here, as far as those dangers are switched on. */
     public boolean needsGas(Spot spot, PlaceSettings settings) {
         return settings.speed(Danger.AIR) > 0 && air.at(spot) == Air.NOT_BREATHABLE

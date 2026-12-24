@@ -1,0 +1,30 @@
+package net.ofatech.multiversaltale.domain.model.place;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What the Places page shows to one player, in their language. Says nothing about how it is drawn.
+ *
+ * @param details the chosen place; empty if this server has no places
+ * @param note answer to the last click, or empty text
+ * @param canGiveUp whether to offer the control that is held to give up
+ * @param done the player travelled, so the page should close
+ */
+public record PlacesView(
+        List<Row> places,
+        Optional<Details> details,
+        List<Button> buttons,
+        String note,
+        String credit,
+        boolean canGiveUp,
+        boolean done) {
+
+    /** @param status why the place is special right now, or empty text */
+    public record Row(String id, String label, String status, boolean chosen) {}
+
+    public record Details(String title, List<String> facts, String dangers) {}
+
+    /** @param action what to give back when it is clicked */
+    public record Button(String action, String label, boolean enabled) {}
+}

@@ -1,20 +1,33 @@
 package net.ofatech.multiversaltale.application.place;
 
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 
 /** The places of this server, by the name of their world. */
 public final class Places {
 
-    private final Map<String, PlaceSheet> byWorld = new HashMap<>();
+    private final PlaceSource source;
+    private volatile Map<String, PlaceSheet> byWorld = Map.of();
 
     public Places(PlaceSource source) {
-        for (PlaceSheet place : source.load().places()) {
-            byWorld.put(place.worldName(), place);
-        }
+        this.source = source;
+        reload();
+    }
+
+    /** Reads all sheets again. Worlds that are already open keep their ground and sky. */
+    public PlaceCatalog reload() {
+        PlaceCatalog now = source.load();
+        byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));
+        return now;
+    }
+
+    public Collection<PlaceSheet> all() {
+        return byWorld.values();
     }
 
     public Optional<PlaceSheet> get(String id) {

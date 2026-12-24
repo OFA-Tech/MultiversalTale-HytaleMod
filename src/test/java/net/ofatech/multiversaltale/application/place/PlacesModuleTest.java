@@ -1,0 +1,645 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
+import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
+import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
+import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.Groups;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
+import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.Lang;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** The Places page and /places, with the real English texts. */
+class PlacesModuleTest {
+
+    private static final Map<String, String> ENGLISH = Lang.read("en-US");
+    private static final String MOON = "multiversaltale:moon";
+    private static final String SPACE = "multiversaltale:open_space";
+    private static final Spot HOME = new Spot("default", 1, 64, 2);
+    private static final String TRAVEL = "ofatech.multiversaltale.travel";
+    private static final String RELOAD = "ofatech.multiversaltale.reload";
+
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final FakeClock clock = new FakeClock();
+    private final FakeMessenger messenger = new FakeMessenger();
+    private final FakeBody ana = new FakeBody(HOME);
+    private final FakeBody friend = new FakeBody(HOME);
+    private final PlayerId player = ana.player();
+    private final FakeFloatingBody floater = new FakeFloatingBody(player);
+    private final List<Consumer<LivingBody>> turns = new ArrayList<>();
+    private final Set<String> rights = new HashSet<>(Set.of(TRAVEL, RELOAD));
+    private final Map<PlayerId, Spot> points = new HashMap<>();
+    private final List<PlayerId> called = new ArrayList<>();
+    private final List<PlacesScreen> opened = new ArrayList<>();
+    private PlaceCatalog catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+    private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
+    private Set<PlayerId> group = Set.of();
+    private boolean fighting;
+    private Floating.Turn tick;
+    private PlacesModule module;
+    private PlacesCommand command;
+
+    @BeforeEach
+    void start() {
+        RecordingLog log = new RecordingLog();
+        DomainEventBus events = new DomainEventBus(log);
+        FakeScheduler scheduler = new FakeScheduler();
+        Places places = new Places(() -> catalog);
+        PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
+        DangerModule dangers = new DangerModule(exposure, turns::add);
+        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
+        CallModule calls =
+                new CallModule(turns::add, places, drifting, dangers, new FakePlayerData(), clock, openCalls -> {});
+        ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
+        PlaceWorlds worlds = new PlaceWorlds(place -> opening, log);
+        Hands hands = new Hands();
+        Travel travel = new Travel(
+                places,
+                worlds,
+                returnPoints,
+                givingUp,
+                hands,
+                (who, node) -> rights.contains(node),
+                clock,
+                scheduler,
+                log);
+        module = new PlacesModule(
+                places,
+                worlds,
+                exposure,
+                travel,
+                returnPoints,
+                givingUp,
+                calls,
+                drifting,
+                turns::add,
+                hands,
+                (who, node) -> rights.contains(node),
+                (who, key) -> ENGLISH.getOrDefault(key, key),
+                messenger,
+                clock,
+                (who, screen) -> opened.add(screen));
+        command = new PlacesCommand(module);
+
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(PlaceSettings.class, settings);
+        offered.put(ReturnStore.class, new Store());
+        offered.put(Combat.class, (Combat) who -> fighting);
+        offered.put(Groups.class, (Groups) who -> group);
+        offered.put(CallDisplay.class, new CallDisplay() {
+            @Override
+            public void received(PlayerId to, EmergencyCall call) {
+                called.add(to);
+            }
+
+            @Override
+            public void calledForYou(PlayerId caller) {}
+        });
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, log);
+        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, module)
+                .forEach(each -> {
+                    each.setup(context);
+                    each.start(context);
+                });
+        seconds(1);
+    }
+
+    @Test
+    void theCommandAloneOpensThePage() {
+        assertThat(command.spec().name()).isEqualTo("places");
+        assertThat(places("")).isEmpty();
+
+        assertThat(opened).hasSize(1);
+        assertThat(opened.getFirst().view().places())
+                .extracting(PlacesView.Row::label)
+                .containsExactly("Moon", "Open Space");
+    }
+
+    @Test
+    void aPlaceThatCannotOpenSaysWhyAndOneThatIsOpeningSaysSo() {
+        PlacesScreen page = page();
+        opening = CompletableFuture.failedFuture(new IllegalStateException("there is no terrain file"));
+        page.act("go");
+        assertThat(status(page, "Moon")).isEqualTo("Unavailable: there is no terrain file");
+        assertThat(page.view().note()).contains("Moon").contains("there is no terrain file");
+
+        opening = new CompletableFuture<>();
+        page.act("go");
+        assertThat(status(page, "Moon")).isEqualTo("Still opening");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.travel.waiting"));
+
+        opening.complete(null);
+        assertThat(status(page, "Moon")).isEqualTo("You are here");
+        assertThat(status(page, "Open Space")).isEmpty();
+    }
+
+    @Test
+    void arrivingEndsThePageAndIsToldInTheChat() {
+        PlacesScreen page = page();
+
+        page.act("go");
+
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+        assertThat(page.view().done()).isTrue();
+        assertThat(messenger.textsTo(player)).singleElement().asString().contains("Moon");
+    }
+
+    @ParameterizedTest
+    @EnumSource(TripEnd.class)
+    void everyEndOfATripHasItsOwnText(TripEnd end) {
+        String key = "multiversaltale.travel." + end.name().toLowerCase(Locale.ROOT);
+        for (String language : Lang.LANGUAGES) {
+            Map<String, String> texts = Lang.read(language);
+            assertThat(texts.get(key)).as(language + " " + key).isNotBlank();
+            long sameText = java.util.Arrays.stream(TripEnd.values())
+                    .filter(other -> texts.get(key)
+                            .equals(texts.get(
+                                    "multiversaltale.travel." + other.name().toLowerCase(Locale.ROOT))))
+                    .count();
+            assertThat(sameText).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void rightsAreCheckedOnEveryClickAndNotOnlyWhenDrawn() {
+        PlacesScreen page = page();
+        assertThat(button(page, "go").enabled()).isTrue();
+        assertThat(button(page, "reload").enabled()).isTrue();
+
+        rights.clear();
+        page.act("go");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.travel.not_allowed"));
+        assertThat(ana.head).isEqualTo(HOME);
+
+        catalog = new PlaceCatalog(List.of(), List.of());
+        page.act("reload");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.places.reload.not_allowed"));
+        assertThat(page.view().places()).hasSize(2);
+
+        assertThat(button(page, "go").enabled()).isFalse();
+        assertThat(page.view().buttons()).extracting(PlacesView.Button::action).doesNotContain("reload");
+    }
+
+    @Test
+    void anUnknownActionDoesNothing() {
+        PlacesScreen page = page();
+        PlacesView before = page.view();
+
+        page.act("choose:nowhere");
+        page.act("dance");
+
+        assertThat(page.view()).isEqualTo(before);
+    }
+
+    @Test
+    void withoutProtectionItAsksFirst() {
+        settings.speed(Danger.AIR, 1);
+        settings.speed(Danger.PRESSURE, 1);
+
+        assertThat(places("go moon")).contains("no air").contains("no pressure");
+        assertThat(ana.head).isEqualTo(HOME);
+
+        clock.now = clock.now.plusSeconds(31);
+        assertThat(places("go moon")).contains("no air");
+        assertThat(places("go open_space")).contains("no air");
+        assertThat(places("go moon")).contains("no air");
+        assertThat(ana.head).isEqualTo(HOME);
+
+        places("go moon");
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+    }
+
+    @Test
+    void aSuitOrSwitchedOffDangersNeedNoQuestion() {
+        settings.speed(Danger.AIR, 1);
+        ana.suit = Optional.of(Suit.basic(600));
+        seconds(1);
+
+        places("go moon");
+
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
+    }
+
+    @Test
+    void thePageListsTheDangersThisPlayerIsNotProtectedFrom() {
+        PlacesScreen page = page();
+        assertThat(details(page).dangers())
+                .contains("no air")
+                .contains("no pressure")
+                .contains("cold")
+                .contains("heat")
+                .contains("off on this server");
+
+        settings.speed(Danger.AIR, 1);
+        assertThat(details(page).dangers()).contains("no air,");
+
+        ana.suit = Optional.of(Suit.basic(600));
+        seconds(1);
+        assertThat(details(page).dangers()).isEqualTo(ENGLISH.get("multiversaltale.places.dangers.none"));
+    }
+
+    @Test
+    void factsShowUnitSourceRulesAndUnknowns() {
+        PlacesScreen page = page();
+
+        assertThat(details(page).facts())
+                .contains("Gravity: 1.62 m/s2 (nssdc.gsfc.nasa.gov)")
+                .contains("Pressure: 3.0e-10 Pa (nssdc.gsfc.nasa.gov)")
+                .contains("Lowest temperature: -178 C (nssdc.gsfc.nasa.gov)")
+                .contains("Radiation: unknown");
+
+        page.act("choose:" + SPACE);
+        assertThat(details(page).title()).isEqualTo("Open Space");
+        assertThat(details(page).facts()).contains("Pressure: 0 Pa (our own rule)");
+        assertThat(details(page).facts()).contains("Sunlight: 1361 W/m2 (set by this server)");
+    }
+
+    @Test
+    void nasaIsCreditedOnThePageAndInTheCommandWithoutAnEndorsement() {
+        assertThat(page().view().credit()).contains("NASA").contains("does not endorse");
+        assertThat(places("info moon"))
+                .contains("Gravity: 1.62 m/s2")
+                .contains("NASA")
+                .contains("does not endorse");
+    }
+
+    @Test
+    void theCommandTakesShortNamesAndRefusesOthers() {
+        assertThat(places("info Open Space")).startsWith("Open Space");
+        assertThat(places("info " + MOON)).startsWith("Moon");
+        assertThat(places("info mars")).isEqualTo(ENGLISH.get("multiversaltale.travel.unknown_place"));
+        assertThat(places("go mars")).isEqualTo(ENGLISH.get("multiversaltale.travel.unknown_place"));
+        assertThat(places("dance")).isEqualTo(ENGLISH.get("multiversaltale.places.usage"));
+    }
+
+    @Test
+    void goingBackIsFreeAndRefusedInAFight() {
+        assertThat(button(page(), "back").enabled()).isFalse();
+        places("go moon");
+        seconds(1);
+        clock.now = clock.now.plusSeconds(60);
+        rights.clear();
+        PlacesScreen page = page();
+        assertThat(button(page, "back").enabled()).isTrue();
+
+        fighting = true;
+        page.act("back");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.travel.in_fight"));
+
+        fighting = false;
+        page.act("back");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void reloadReadsTheSheetsAgainAndTellsTheProblems() {
+        catalog =
+                new PlaceCatalog(List.of(space()), List.of(new PlaceCatalog.Problem("moon.json", "gravity is wrong")));
+
+        assertThat(places("reload")).contains("1").contains("moon.json: gravity is wrong");
+
+        assertThat(page().view().places()).extracting(PlacesView.Row::label).containsExactly("Open Space");
+    }
+
+    @Test
+    void aPageWhoseChosenPlaceIsGoneShowsAnotherOne() {
+        PlacesScreen page = page();
+        catalog = new PlaceCatalog(List.of(space()), List.of());
+        page.act("reload");
+        assertThat(details(page).title()).isEqualTo("Open Space");
+
+        catalog = new PlaceCatalog(List.of(), List.of());
+        page.act("reload");
+        assertThat(page.view().details()).isEmpty();
+        page.act("go");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void holdingForThreeSecondsGivesUp() {
+        strand();
+        PlacesScreen page = page();
+        assertThat(page.view().canGiveUp()).isTrue();
+
+        page.hold(true);
+        clock.now = clock.now.plus(Duration.ofMillis(1500));
+        page.hold(true);
+        clock.now = clock.now.plus(Duration.ofMillis(1500));
+        seconds(1);
+        assertThat(ana.deaths).isZero();
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isEqualTo(1);
+    }
+
+    @Test
+    void lettingGoTooEarlyOrSlidingBackDoesNotGiveUp() {
+        strand();
+        PlacesScreen page = page();
+
+        page.release();
+        page.hold(true);
+        clock.now = clock.now.plus(Duration.ofMillis(2900));
+        page.release();
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.places.hold.too_short"));
+
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(2);
+        page.hold(false);
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(2);
+        page.release();
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void aFightThatStartsDuringTheHoldRefusesIt() {
+        strand();
+        PlacesScreen page = page();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(4);
+        fighting = true;
+
+        page.release();
+        fighting = false;
+        seconds(1);
+
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.space.giveup.in_fight"));
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void givingUpIsNotOfferedOrDoneUnlessStranded() {
+        PlacesScreen page = page();
+        assertThat(page.view().canGiveUp()).isFalse();
+
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(4);
+        page.release();
+        seconds(1);
+
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
+    void callsAreOfferedWhileFloatingAndTheGroupOnlyIfThereIsOne() {
+        PlacesScreen page = page();
+        assertThat(actions(page)).doesNotContain("call:near", "call:group").contains("auto");
+
+        strand();
+        friend.head = ana.head;
+        seconds(1);
+        assertThat(actions(page)).contains("call:near").doesNotContain("call:group");
+
+        group = Set.of(player, friend.player());
+        assertThat(actions(page)).contains("call:near", "call:group");
+        page.act("call:group");
+        assertThat(called).containsExactly(friend.player());
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.space.call.sent"));
+    }
+
+    @Test
+    void theAutomaticCallCanBeSwitchedAndShowsWhatIsChosen() {
+        PlacesScreen page = page();
+        assertThat(button(page, "auto").label()).isEqualTo(ENGLISH.get("multiversaltale.places.auto.on"));
+
+        page.act("auto");
+        assertThat(button(page, "auto").label()).isEqualTo(ENGLISH.get("multiversaltale.places.auto.off"));
+
+        page.act("auto");
+        assertThat(button(page, "auto").label()).isEqualTo(ENGLISH.get("multiversaltale.places.auto.on"));
+    }
+
+    @Test
+    void anOpenPageIsRedrawnOnlyWhenSomethingChangedAndNeverDuringAHold() {
+        PlacesScreen page = page();
+        List<PlacesView> drawn = new ArrayList<>();
+        page.onChange(drawn::add);
+        seconds(3);
+        assertThat(drawn).isEmpty();
+
+        rights.clear();
+        seconds(3);
+        assertThat(drawn).hasSize(1);
+
+        page.hold(true);
+        rights.add(TRAVEL);
+        seconds(3);
+        assertThat(drawn).hasSize(1);
+
+        page.release();
+        page.closed();
+        rights.clear();
+        seconds(3);
+        assertThat(drawn).hasSize(1);
+    }
+
+    private PlacesScreen page() {
+        places("");
+        return opened.getLast();
+    }
+
+    private String places(String words) {
+        CommandContext context = new CommandContext() {
+            @Override
+            public CommandSender sender() {
+                return CommandSender.of(new PlayerInfo(player, "Ana"));
+            }
+
+            @Override
+            public Optional<Object> arg(String name) {
+                return words.isEmpty() ? Optional.empty() : Optional.of(words);
+            }
+        };
+        return command.execute(context).value().text().orElse("");
+    }
+
+    private static String status(PlacesScreen page, String label) {
+        return page.view().places().stream()
+                .filter(row -> row.label().equals(label))
+                .findFirst()
+                .orElseThrow()
+                .status();
+    }
+
+    private static PlacesView.Details details(PlacesScreen page) {
+        return page.view().details().orElseThrow();
+    }
+
+    private static List<String> actions(PlacesScreen page) {
+        return page.view().buttons().stream().map(PlacesView.Button::action).toList();
+    }
+
+    private static PlacesView.Button button(PlacesScreen page, String action) {
+        return page.view().buttons().stream()
+                .filter(button -> button.action().equals(action))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void strand() {
+        ana.head = new Spot("multiversaltale_open_space", 0, 0, 0);
+        floater.world = ana.head.world();
+        tick.take(floater, 1 / 30.0);
+        seconds(10);
+    }
+
+    private void seconds(int count) {
+        for (int i = 0; i < count; i++) {
+            turns.forEach(turn -> turn.accept(ana));
+            turns.forEach(turn -> turn.accept(friend));
+        }
+    }
+
+    private static PlaceSheet moon() {
+        return new PlaceSheet(
+                MOON,
+                "multiversaltale.places.moon.name",
+                "MT_Moon",
+                "weather",
+                nasa(1.62),
+                nasa(3e-10),
+                new Fact.Unknown<>("poorly known"),
+                nasa(95),
+                nasa(390),
+                nasa(1361),
+                nasa(29.53),
+                new Fact.Unknown<>("no source"),
+                false,
+                List.of());
+    }
+
+    private static PlaceSheet space() {
+        return new PlaceSheet(
+                SPACE,
+                "multiversaltale.places.open_space.name",
+                "none",
+                "weather",
+                new Fact.Unknown<>("nothing falls"),
+                new Fact.Known<>(0.0, "almost none", Optional.empty(), true),
+                new Fact.Unknown<>("too thin"),
+                nasa(116),
+                new Fact.Unknown<>("from the sunlight"),
+                new Fact.Known<>(1361.0, "", Optional.empty()),
+                new Fact.Unknown<>("no day"),
+                new Fact.Unknown<>("no source"),
+                true,
+                List.of());
+    }
+
+    private static Fact<Double> nasa(double value) {
+        return new Fact.Known<>(
+                value,
+                "",
+                Optional.of(new Fact.Source(
+                        "nssdc-moon",
+                        "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html",
+                        LocalDate.of(2026, 12, 24))));
+    }
+
+    private final class Hands implements Movers {
+
+        @Override
+        public Optional<Spot> feet(PlayerId who) {
+            return Optional.of(ana.head);
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> near(Spot spot) {
+            return CompletableFuture.completedFuture(Optional.of(spot));
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> entrance(String world, boolean ground) {
+            return CompletableFuture.completedFuture(Optional.of(new Spot(world, 0, 100, 0)));
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> mainEntrance() {
+            return CompletableFuture.completedFuture(Optional.of(HOME));
+        }
+
+        @Override
+        public void whenPlaced(Rule rule) {}
+
+        @Override
+        public CompletableFuture<Void> move(PlayerId who, Spot to) {
+            ana.head = to;
+            return CompletableFuture.completedFuture(null);
+        }
+    }
+
+    private final class Store implements ReturnStore {
+
+        @Override
+        public Optional<Spot> find(PlayerId who) {
+            return Optional.ofNullable(points.get(who));
+        }
+
+        @Override
+        public boolean save(PlayerId who, Spot point) {
+            points.put(who, point);
+            return true;
+        }
+
+        @Override
+        public void erase(PlayerId who) {
+            points.remove(who);
+        }
+    }
+}

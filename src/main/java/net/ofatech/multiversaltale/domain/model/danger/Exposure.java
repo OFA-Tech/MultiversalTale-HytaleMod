@@ -68,6 +68,15 @@ public record Exposure(Map<Danger, Double> strengths) {
         return Math.pow(sunlight / RADIATED_HEAT, 0.25);
     }
 
+    /** The higher strength of each danger. */
+    public Exposure orWorse(Exposure other) {
+        Map<Danger, Double> worse = new EnumMap<>(Danger.class);
+        for (Danger danger : Danger.values()) {
+            worse.put(danger, Math.max(strength(danger), other.strength(danger)));
+        }
+        return new Exposure(worse);
+    }
+
     public double strength(Danger danger) {
         return strengths.getOrDefault(danger, 0.0);
     }
