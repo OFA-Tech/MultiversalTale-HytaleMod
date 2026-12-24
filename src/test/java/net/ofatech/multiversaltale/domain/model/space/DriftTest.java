@@ -25,6 +25,16 @@ class DriftTest {
     }
 
     @Test
+    void aPushNeverTakesAwaySpeedGainedElsewhere() {
+        Drift thrown = new Drift(Vec.ZERO, new Vec(40, 0, 0));
+
+        assertThat(thrown.pushed(new Vec(1, 0, 0)).speed().length()).isCloseTo(40, within(1e-9));
+        assertThat(thrown.pushed(new Vec(0, 1, 0)).speed().length()).isCloseTo(40, within(1e-9));
+        assertThat(thrown.pushed(new Vec(0, 1, 0)).speed().y()).isCloseTo(0.5, within(0.001));
+        assertThat(thrown.pushed(new Vec(-1, 0, 0)).speed().length()).isCloseTo(39.5, within(1e-9));
+    }
+
+    @Test
     void brakingSlowsDownAndEndsAtAStop() {
         assertThat(new Drift(Vec.ZERO, new Vec(0, -2, 0)).braked().speed()).isEqualTo(new Vec(0, -1.5, 0));
         assertThat(new Drift(Vec.ZERO, new Vec(0.2, 0, 0)).braked().speed()).isEqualTo(Vec.ZERO);

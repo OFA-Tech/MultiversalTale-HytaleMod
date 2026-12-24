@@ -58,7 +58,7 @@ where that rule is skipped. Whether our world really gets them, and how far up a
 |---|---|
 | Planets and moons | `bodies`. Reaching one takes the player to that place, if it is open to them |
 | Stations, later | A room answers "what is the air at this spot?" before the place does. The same question decides pressure and temperature |
-| Ships, later | The same question, and a ship tells drifting to stop for people aboard |
+| Ships, later | The same question, and a ship tells drifting to stop for people aboard. "Back" is a fixed point today: once ships move, the way back has to follow the ship or station the player left |
 | Orbits, later | They move a body's `position`. Nothing else changes |
 
 ## The five dangers
@@ -149,7 +149,8 @@ Before travel, the Places page lists which dangers this player is not protected 
 **All of this depends on test 9** in `spikes/moon-tests/PLAN.md`. The rules below are the same whichever way passes.
 
 - A player who is not standing on something and not aboard keeps their speed and direction **[owner]**.
-- Top speed is 20 blocks/s **[call]**, so nobody outruns the loading of the world.
+- The thrusters take nobody above 20 blocks/s **[call]**. Speed gained elsewhere, from a fast ship or a planet's pull, is
+  kept: a push never takes away more than its own 0.5. Whether the world loads fast enough above 20 is **[test]**.
 - Leaving the place always ends floating, by any route: travel, death, another mod's teleport, disconnect.
 
 **Pull of a body.** Surface gravity from its sheet, weaker with the square of the distance, as in real life. Sizes are game
