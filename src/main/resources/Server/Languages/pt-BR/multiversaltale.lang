@@ -53,9 +53,23 @@ items.MT_Thruster_Control.name = Controle dos propulsores
 items.MT_Thruster_Control.description = Impulsiona você para onde olha, ou freia com o outro botão. Cada impulso gasta 10 segundos de gás do traje.
 
 death.gave_up = Você desistiu, perdido no espaço
-space.usage = Digite /space giveup
+space.usage = Digite /space call ou /space giveup
 space.giveup.asks = Desistir é uma morte normal. Para continuar, digite /space giveup confirm em até 30 segundos
 space.giveup.done = Você desistiu
 space.giveup.not_stranded = Você só pode desistir depois de flutuar 10 segundos sem ter como se mover
 space.giveup.in_fight = Você não pode desistir durante uma luta
 space.giveup.not_asked = Digite /space giveup primeiro
+
+call.received = {name} precisa de ajuda no espaço em {at}, à deriva a {speed} blocos/s. {gas}
+call.no_suit = Sem traje
+call.for_you = Você desmaiou. Seu grupo foi chamado
+space.call.sent = Seu chamado foi enviado
+space.call.nobody = Ninguém recebeu seu chamado. Tente /space call group ou /space call near
+space.call.too_soon = Espere um pouco antes de chamar de novo
+space.call.not_floating = Você só pode pedir ajuda enquanto flutua no espaço
+space.call.auto_on = Seu grupo será chamado quando você desmaiar
+space.call.auto_off = Ninguém será chamado quando você desmaiar
+settings.call_reach = Chamado de emergência: alcance
+settings.call_reach.desc = A quantos blocos um chamado para todos por perto é ouvido.
+settings.call_wait = Chamado de emergência: espera
+settings.call_wait.desc = Segundos entre dois chamados do mesmo jogador.

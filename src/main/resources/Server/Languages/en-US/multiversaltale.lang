@@ -53,9 +53,23 @@ items.MT_Thruster_Control.name = Thruster Control
 items.MT_Thruster_Control.description = Pushes you where you look, or brakes with the other button. Each push uses 10 seconds of suit gas.
 
 death.gave_up = You gave up, lost in space
-space.usage = Use /space giveup
+space.usage = Use /space call or /space giveup
 space.giveup.asks = Giving up is a normal death. To go on, type /space giveup confirm within 30 seconds
 space.giveup.done = You gave up
 space.giveup.not_stranded = You can only give up after 10 seconds of floating with no way to move
 space.giveup.in_fight = You cannot give up during a fight
 space.giveup.not_asked = Type /space giveup first
+
+call.received = {name} needs help in space at {at}, drifting at {speed} blocks/s. {gas}
+call.no_suit = No suit
+call.for_you = You passed out. Your group was called
+space.call.sent = Your call was sent
+space.call.nobody = Nobody got your call. Try /space call group or /space call near
+space.call.too_soon = Wait a moment before you call again
+space.call.not_floating = You can only call for help while you float in space
+space.call.auto_on = Your group is called when you pass out
+space.call.auto_off = Nobody is called when you pass out
+settings.call_reach = Emergency call: reach
+settings.call_reach.desc = How many blocks away a call to everyone nearby is heard.
+settings.call_wait = Emergency call: wait
+settings.call_wait.desc = Seconds between two calls of the same player.

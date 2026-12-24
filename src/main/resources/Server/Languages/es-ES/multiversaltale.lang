@@ -53,9 +53,23 @@ items.MT_Thruster_Control.name = Control de propulsores
 items.MT_Thruster_Control.description = Te impulsa hacia donde miras, o frena con el otro botón. Cada impulso gasta 10 segundos de gas del traje.
 
 death.gave_up = Te rendiste, perdido en el espacio
-space.usage = Usa /space giveup
+space.usage = Usa /space call o /space giveup
 space.giveup.asks = Rendirse es una muerte normal. Para seguir, escribe /space giveup confirm antes de 30 segundos
 space.giveup.done = Te has rendido
 space.giveup.not_stranded = Solo puedes rendirte tras flotar 10 segundos sin forma de moverte
 space.giveup.in_fight = No puedes rendirte durante un combate
 space.giveup.not_asked = Escribe primero /space giveup
+
+call.received = {name} necesita ayuda en el espacio en {at}, a la deriva a {speed} bloques/s. {gas}
+call.no_suit = Sin traje
+call.for_you = Te has desmayado. Se ha avisado a tu grupo
+space.call.sent = Tu llamada se ha enviado
+space.call.nobody = Nadie ha recibido tu llamada. Prueba /space call group o /space call near
+space.call.too_soon = Espera un momento antes de volver a llamar
+space.call.not_floating = Solo puedes pedir ayuda mientras flotas en el espacio
+space.call.auto_on = Se avisará a tu grupo cuando te desmayes
+space.call.auto_off = No se avisará a nadie cuando te desmayes
+settings.call_reach = Llamada de emergencia: alcance
+settings.call_reach.desc = A cuántos bloques se oye una llamada a todos los cercanos.
+settings.call_wait = Llamada de emergencia: espera
+settings.call_wait.desc = Segundos entre dos llamadas del mismo jugador.

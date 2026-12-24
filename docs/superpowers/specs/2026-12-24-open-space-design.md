@@ -242,9 +242,10 @@ sends everyone back at once, stranded or not.
 
 - One button sends position, gas left and drift speed. The player chooses who gets it: group and crew, or everyone within
   512 blocks **[call]**.
-- Groups come from HelixCore. Without it, only "everyone nearby" is shown. Crews come with ships.
+- Groups come from any mod that offers the service `GroupSource`, such as HelixCore. Without one, only "everyone nearby" is shown. Crews come with ships.
 - One call a minute **[call]**. The marker follows the player and ends with rescue, death, leaving, or after 10 minutes.
-- When the player passes out it goes out by itself, once, to their last choice, unless they switched that off (decision 5).
+- When the player passes out it goes out by itself, once, to their group only, whatever they chose before, unless they
+  switched that off (decision 5, and the lead on 2026-12-24).
 - A rescuer within 4 blocks can **share air**, which moves half of the difference between the two suits, or **pull** the
   player along until they let go **[call]**. Pulling aboard comes with ships. Nobody can pull a player who has not called
   and is awake, so it cannot be used to kidnap.
@@ -286,6 +287,7 @@ Moon, standing still, outside its pull. Without protection the page says so and 
 | Service `DangerSource` | "How strong is this danger at this spot?" For reactors, rooms and items. Answers are added up |
 | Service `DangerRating` | A player's rating for a danger. HelixCore offers it |
 | Service `SuitSource` | The suit a player wears. TechnicalCore offers its suits here |
+| Service `GroupSource` | Who is in a group with a player. They get the player's calls |
 | Service `CanMove` | "Can this player still move by themselves in space?" For flying races, powers and jetpacks |
 | `space().push(player, change)` | For jetpacks and powers. Costs no gas |
 | `places().register(...)` | A new open space is only a new sheet |

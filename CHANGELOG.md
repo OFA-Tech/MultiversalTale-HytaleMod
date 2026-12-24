@@ -21,6 +21,9 @@
   10 seconds of gas, and it asks first when only enough is left to get back. Not seen in game yet.
 - Giving up: players who float with no way to move for 10 seconds can end it with `/space giveup`, a normal death. It asks
   first and is refused in a fight. Other mods can say that a player can still move (`CanMove`). Not seen in game yet.
+- The emergency call: `/space call` sends a floating player's position, speed and gas to their group or to everyone
+  nearby, with a marker that follows them. Passing out calls the group, and only the group; `/space call auto off` stops
+  that. Groups come from mods that offer `GroupSource`. Not seen in game yet.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0

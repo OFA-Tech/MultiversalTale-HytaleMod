@@ -42,12 +42,18 @@ class ControlCoreSettingsTest {
                         "multiversaltale:heat-danger",
                         "multiversaltale:heat-danger-speed",
                         "multiversaltale:radiation-danger",
-                        "multiversaltale:radiation-danger-speed");
-        assertThat(registered).allSatisfy(setting -> {
-            Object expected = setting.id().toString().endsWith("-speed") ? (Object) 1.0 : (Object) false;
-            assertThat(setting.scope()).isEqualTo(SettingScope.SERVER);
-            assertThat((Object) setting.defaultValue()).isEqualTo(expected);
-        });
+                        "multiversaltale:radiation-danger-speed",
+                        "multiversaltale:call-reach",
+                        "multiversaltale:call-wait");
+        assertThat(settings.callReach()).isEqualTo(512);
+        assertThat(settings.callWait()).isEqualTo(60);
+        assertThat(registered)
+                .filteredOn(setting -> setting.id().toString().contains("danger"))
+                .allSatisfy(setting -> {
+                    Object expected = setting.id().toString().endsWith("-speed") ? (Object) 1.0 : (Object) false;
+                    assertThat(setting.scope()).isEqualTo(SettingScope.SERVER);
+                    assertThat((Object) setting.defaultValue()).isEqualTo(expected);
+                });
     }
 
     @Test

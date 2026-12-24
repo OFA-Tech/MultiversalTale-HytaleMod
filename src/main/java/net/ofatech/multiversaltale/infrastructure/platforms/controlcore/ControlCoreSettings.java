@@ -23,6 +23,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Map<Danger, Setting<Boolean>> switches = new EnumMap<>(Danger.class);
     private final Map<Danger, Setting<Double>> speeds = new EnumMap<>(Danger.class);
 
+    private final Setting<Integer> callReach;
+    private final Setting<Integer> callWait;
+
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
         Text category = text("settings.places", "Places");
@@ -47,6 +50,17 @@ public final class ControlCoreSettings implements PlaceSettings {
                                     .inCategory(category))
                             .value());
         }
+        callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)
+                        .named(text("settings.call_reach", "Emergency call: reach"))
+                        .describedAs(text(
+                                "settings.call_reach.desc", "How many blocks away a call to everyone nearby is heard."))
+                        .inCategory(category))
+                .value();
+        callWait = settings.register(SettingDefinition.server(MOD, "call-wait", SettingType.integer(5, 3600), 60)
+                        .named(text("settings.call_wait", "Emergency call: wait"))
+                        .describedAs(text("settings.call_wait.desc", "Seconds between two calls of the same player."))
+                        .inCategory(category))
+                .value();
     }
 
     static PlaceSettings connect() {
@@ -56,6 +70,16 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public double speed(Danger danger) {
         return switches.get(danger).get() ? speeds.get(danger).get() : 0;
+    }
+
+    @Override
+    public int callReach() {
+        return callReach.get();
+    }
+
+    @Override
+    public int callWait() {
+        return callWait.get();
     }
 
     @Override

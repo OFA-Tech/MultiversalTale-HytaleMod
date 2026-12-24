@@ -9,6 +9,12 @@ public interface PlaceSettings {
     /** How fast a danger acts; 1 is normal and 0 is switched off. */
     double speed(Danger danger);
 
+    /** How far a call to everyone nearby goes, in blocks. */
+    int callReach();
+
+    /** Seconds between two emergency calls of one player. */
+    int callWait();
+
     /** @param listener told when any danger is switched or its speed changes */
     Subscription onDangerChange(Runnable listener);
 }

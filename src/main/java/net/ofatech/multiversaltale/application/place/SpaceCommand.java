@@ -2,7 +2,9 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.util.Locale;
+import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModCommand;
+import net.ofatech.multiversaltale.application.place.CallModule.To;
 import net.ofatech.multiversaltale.application.place.GiveUpModule.Answer;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.command.ArgType;
@@ -17,10 +19,12 @@ import net.ofatech.multiversaltale.domain.result.Result;
 public final class SpaceCommand implements ModCommand {
 
     private final GiveUpModule givingUp;
+    private final CallModule calls;
     private final Translations translations;
 
-    public SpaceCommand(GiveUpModule givingUp, Translations translations) {
+    public SpaceCommand(GiveUpModule givingUp, CallModule calls, Translations translations) {
         this.givingUp = givingUp;
+        this.calls = calls;
         this.translations = translations;
     }
 
@@ -28,7 +32,10 @@ public final class SpaceCommand implements ModCommand {
     public CommandSpec spec() {
         return CommandSpec.named("space")
                 .description("Ways out when you are lost in space")
-                .arg("action", ArgType.GREEDY_STRING, "giveup, then giveup confirm")
+                .arg(
+                        "action",
+                        ArgType.GREEDY_STRING,
+                        "call, call group, call near, call auto on, call auto off, giveup")
                 .requirePlayer();
     }
 
@@ -38,9 +45,23 @@ public final class SpaceCommand implements ModCommand {
         String text = switch (context.string("action").strip().toLowerCase(Locale.ROOT)) {
             case "giveup" -> giveUp(givingUp.ask(player), "asks");
             case "giveup confirm" -> giveUp(givingUp.confirm(player), "done");
+            case "call" -> call(player, Optional.empty());
+            case "call group" -> call(player, Optional.of(To.GROUP));
+            case "call near" -> call(player, Optional.of(To.NEAR));
+            case "call auto on" -> automatic(player, true);
+            case "call auto off" -> automatic(player, false);
             default -> "usage";
         };
         return Result.success(Reply.of(translations.text(player, "multiversaltale.space." + text)));
+    }
+
+    private String call(PlayerId player, Optional<To> to) {
+        return "call." + calls.call(player, to).name().toLowerCase(Locale.ROOT);
+    }
+
+    private String automatic(PlayerId player, boolean on) {
+        calls.automatic(player, on);
+        return on ? "call.auto_on" : "call.auto_off";
     }
 
     private static String giveUp(Answer answer, String ok) {
