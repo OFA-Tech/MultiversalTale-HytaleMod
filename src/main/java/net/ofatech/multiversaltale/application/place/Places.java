@@ -17,6 +17,10 @@ public final class Places {
         }
     }
 
+    public Optional<PlaceSheet> get(String id) {
+        return byWorld.values().stream().filter(place -> place.id().equals(id)).findFirst();
+    }
+
     /** Empty in worlds that are not a place of ours. */
     public Optional<PlaceSheet> in(String world) {
         return Optional.ofNullable(byWorld.get(world));

@@ -15,6 +15,9 @@ public interface PlaceSettings {
     /** Seconds between two emergency calls of one player. */
     int callWait();
 
+    /** Whether players may travel to places and back while they are in a fight. */
+    boolean travelInFights();
+
     /** @param listener told when any danger is switched or its speed changes */
     Subscription onDangerChange(Runnable listener);
 }

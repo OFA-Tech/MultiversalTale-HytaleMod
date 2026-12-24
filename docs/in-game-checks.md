@@ -86,6 +86,30 @@ Needs travel, which is not built yet.
 | W10 | Add a terrain file of your own that names a biome `MT_Missing`, and use it as in W7 | The log names the missing biome, and the Moon stays closed |
 | W11 | In that file, add an entry without a biome name to `Biomes` | The Moon stays closed and the log says why. The server and the other worlds start |
 
+### Travel
+
+The rules are tested without the game. Finding a spot and moving the player are in `HytaleMovers` and were only read in
+Hytale 0.8.3. The commands and the page that start a trip are not built yet.
+
+| # | Do | Expected |
+|---|---|---|
+| T1 | Go to the Moon | You arrive standing on the ground, not in the air at height 140 |
+| T2 | Go to open space | You arrive floating near height 1, and do not fall |
+| T3 | Return | You stand exactly where you left |
+| T4 | Leave, have someone fill that spot with blocks, return | You arrive beside it or above it, never inside a block |
+| T5 | Leave from the air while flying, return | You arrive on the ground below, without damage |
+| T6 | Cut the connection during the loading screen, then join again | You are in one of the two worlds. On the Moon, the way back still works |
+| T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| `Teleport.setOnComplete` reports when the player is in the new world, and when that failed | T1, T6 | Wait for the player's first turn in the new world instead |
+| Loading the blocks around a spot first is enough to find ground | T1, T4 | Keep them loaded while searching, as Hytale's respawn does |
+| `PlayerRef` holds a position that is at most a moment old | T3 | Read it on the world's own thread |
+
+If a move takes longer than 30 seconds we call it failed. Should Hytale finish it after all, the return point is saved
+again, so the way back works.
+
 ### The Moon's ground
 
 Not seen in game. Hytale's own reader accepts both files, and the heights below were calculated with its terrain code.

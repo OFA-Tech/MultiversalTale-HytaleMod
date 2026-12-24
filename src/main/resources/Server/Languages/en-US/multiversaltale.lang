@@ -76,3 +76,5 @@ settings.call_reach = Emergency call: reach
 settings.call_reach.desc = How many blocks away a call to everyone nearby is heard.
 settings.call_wait = Emergency call: wait
 settings.call_wait.desc = Seconds between two calls of the same player.
+settings.travel_in_fights = Travel during a fight
+settings.travel_in_fights.desc = Players may travel to places and back while they are in a fight.

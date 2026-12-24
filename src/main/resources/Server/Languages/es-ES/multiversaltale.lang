@@ -76,3 +76,5 @@ settings.call_reach = Llamada de emergencia: alcance
 settings.call_reach.desc = A cuántos bloques se oye una llamada a todos los cercanos.
 settings.call_wait = Llamada de emergencia: espera
 settings.call_wait.desc = Segundos entre dos llamadas del mismo jugador.
+settings.travel_in_fights = Viajar durante un combate
+settings.travel_in_fights.desc = Los jugadores pueden viajar a los lugares y volver mientras están en combate.

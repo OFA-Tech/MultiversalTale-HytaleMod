@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
@@ -59,6 +60,7 @@ public final class FakePlatform implements Platform {
         binder.bind(Breathing.class, breathing);
         binder.bind(Bodies.class, turn -> {});
         binder.bind(Floating.class, turn -> {});
+        binder.bind(Movers.class, new NoMovers());
         binder.bind(Thrusters.class, action -> {});
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));

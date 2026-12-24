@@ -87,7 +87,7 @@ public final class ReturnPoints implements FeatureModule {
     }
 
     /** A place whose sheet is gone still counts, or its players would lose their way back. */
-    private boolean atPlace(String world) {
+    boolean atPlace(String world) {
         return places.in(world).isPresent() || ownWorlds.made(world);
     }
 

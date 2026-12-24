@@ -13,6 +13,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public final List<Runnable> listeners = new ArrayList<>();
     public int callReach = 512;
     public int callWait = 60;
+    public boolean travelInFights;
     private final Map<Danger, Double> speeds = new EnumMap<>(Danger.class);
 
     public void speed(Danger danger, double speed) {
@@ -33,6 +34,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public int callWait() {
         return callWait;
+    }
+
+    @Override
+    public boolean travelInFights() {
+        return travelInFights;
     }
 
     @Override

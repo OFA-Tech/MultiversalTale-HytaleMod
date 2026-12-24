@@ -25,6 +25,7 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
+    private final Setting<Boolean> travelInFights;
 
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
@@ -61,6 +62,13 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(text("settings.call_wait.desc", "Seconds between two calls of the same player."))
                         .inCategory(category))
                 .value();
+        travelInFights = settings.register(SettingDefinition.server(MOD, "travel-in-fights", SettingType.bool(), false)
+                        .named(text("settings.travel_in_fights", "Travel during a fight"))
+                        .describedAs(text(
+                                "settings.travel_in_fights.desc",
+                                "Players may travel to places and back while they are in a fight."))
+                        .inCategory(category))
+                .value();
     }
 
     static PlaceSettings connect() {
@@ -80,6 +88,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int callWait() {
         return callWait.get();
+    }
+
+    @Override
+    public boolean travelInFights() {
+        return travelInFights.get();
     }
 
     @Override

@@ -44,7 +44,9 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger",
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:call-reach",
-                        "multiversaltale:call-wait");
+                        "multiversaltale:call-wait",
+                        "multiversaltale:travel-in-fights");
+        assertThat(settings.travelInFights()).isFalse();
         assertThat(settings.callReach()).isEqualTo(512);
         assertThat(settings.callWait()).isEqualTo(60);
         assertThat(registered)

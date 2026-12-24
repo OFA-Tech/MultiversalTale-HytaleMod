@@ -1,0 +1,436 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.place.Travel.End;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class TravelTest {
+
+    private static final Spot HOME = new Spot("default", 1, 64, 2);
+    private static final Spot MOON = new Spot("test_moon", 0, 100, 0);
+    private static final Spot SPACE = new Spot("test_space", 0, 0, 0);
+    private static final Spot SPAWN = new Spot("default", 0, 70, 0);
+    private static final Spot MAIN = new Spot("main", 0, 70, 0);
+
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final FakeClock clock = new FakeClock();
+    private final FakeScheduler scheduler = new FakeScheduler();
+    private final DomainEventBus events = new DomainEventBus(new RecordingLog());
+    private final FakeBody ana = new FakeBody(HOME);
+    private final PlayerId player = ana.player();
+    private final Store store = new Store();
+    private final Hands hands = new Hands();
+    private final List<Consumer<LivingBody>> turns = new ArrayList<>();
+    private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
+    private int openings;
+    private boolean allowed = true;
+    private boolean fighting;
+    private Floating.Turn tick;
+    private Travel travel;
+
+    @BeforeEach
+    void start() {
+        Places places = new Places(
+                () -> new PlaceCatalog(List.of(place("test:moon", false), place("test:space", true)), List.of()));
+        DangerModule dangers = new DangerModule(new PlaceExposure(places, new PlaceAir(places)), turns::add);
+        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
+        ReturnPoints points = new ReturnPoints(places, turns::add, world -> false);
+        PlaceWorlds worlds = new PlaceWorlds(
+                place -> {
+                    openings++;
+                    return opening;
+                },
+                new RecordingLog());
+        travel = new Travel(
+                places, worlds, points, givingUp, hands, (who, node) -> allowed, clock, scheduler, new RecordingLog());
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(PlaceSettings.class, settings);
+        offered.put(ReturnStore.class, store);
+        offered.put(Combat.class, (Combat) who -> fighting);
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, null);
+        List.of(dangers, drifting, givingUp, points, travel).forEach(module -> {
+            module.setup(context);
+            module.start(context);
+        });
+    }
+
+    @Test
+    void goingSavesThePointBeforeThePlayerMoves() {
+        hands.beforeMove = () -> assertThat(store.saved).containsEntry(player, HOME);
+
+        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+
+        assertThat(ana.head).isEqualTo(MOON);
+        second();
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void refusedBeforeAnythingHappens() {
+        assertThat(go("test:nowhere")).isCompletedWithValue(End.UNKNOWN_PLACE);
+
+        allowed = false;
+        assertThat(go("test:moon")).isCompletedWithValue(End.NOT_ALLOWED);
+
+        allowed = true;
+        fighting = true;
+        assertThat(go("test:moon")).isCompletedWithValue(End.IN_FIGHT);
+
+        fighting = false;
+        ana.head = MOON;
+        assertThat(go("test:moon")).isCompletedWithValue(End.ALREADY_THERE);
+
+        assertThat(openings).isZero();
+        assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    void anAdminCanAllowTravelInFights() {
+        fighting = true;
+        settings.travelInFights = true;
+
+        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+        nextMinute();
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+    }
+
+    @Test
+    void aFightThatStartsWhileWaitingStopsTheTrip() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+        fighting = true;
+
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(End.IN_FIGHT);
+        stayedHome();
+    }
+
+    @Test
+    void onlyOneTripAtATime() {
+        opening = new CompletableFuture<>();
+        var first = go("test:moon");
+
+        assertThat(go("test:space")).isCompletedWithValue(End.ALREADY_TRAVELLING);
+        assertThat(first).isNotDone();
+
+        opening.complete(null);
+        assertThat(first).isCompletedWithValue(End.ARRIVED);
+    }
+
+    @Test
+    void aWorldThatOpensTooLateMovesNobody() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+        assertThat(scheduler.entries.getLast().delay).hasSeconds(30);
+
+        scheduler.runAll();
+        assertThat(trip).isCompletedWithValue(End.STILL_OPENING);
+        opening.complete(null);
+
+        stayedHome();
+        assertThat(hands.moves).isZero();
+        assertThat(go("test:moon")).isCompletedWithValue(End.ARRIVED);
+    }
+
+    @Test
+    void aMoveThatNeverEndsLetsThePlayerGo() {
+        hands.moving = new CompletableFuture<>();
+        var trip = go("test:moon");
+
+        scheduler.runAll();
+
+        assertThat(trip).isCompletedWithValue(End.FAILED);
+        stayedHome();
+    }
+
+    @Test
+    void aMoveThatSucceedsAfterTheLimitStillHasAWayBack() {
+        hands.moving = new CompletableFuture<>();
+        go("test:moon");
+        scheduler.runAll();
+        second();
+        assertThat(store.saved).isEmpty();
+
+        hands.moving.complete(null);
+        second();
+
+        assertThat(ana.head).isEqualTo(MOON);
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void everyFailureLeavesNothingBehind() {
+        opening = CompletableFuture.failedFuture(new IllegalStateException("broken"));
+        assertThat(go("test:moon")).isCompletedWithValue(End.UNAVAILABLE);
+        stayedHome();
+
+        opening = CompletableFuture.completedFuture(null);
+        hands.entrances.remove("test_moon");
+        assertThat(go("test:moon")).isCompletedWithValue(End.NO_SAFE_SPOT);
+        stayedHome();
+
+        hands.entrances.put("test_moon", MOON);
+        store.works = false;
+        assertThat(go("test:moon")).isCompletedWithValue(End.NOT_SAVED);
+        assertThat(hands.moves).isZero();
+        stayedHome();
+
+        store.works = true;
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
+        assertThat(go("test:moon")).isCompletedWithValue(End.FAILED);
+        stayedHome();
+
+        hands.broken = true;
+        assertThat(go("test:moon")).isCompletedWithValue(End.FAILED);
+        stayedHome();
+    }
+
+    @Test
+    void loggingOutWhileWaitingEndsTheTrip() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        assertThat(trip).isCompletedWithValue(End.LEFT);
+        opening.complete(null);
+
+        assertThat(hands.moves).isZero();
+        stayedHome();
+    }
+
+    @Test
+    void aDeadPlayerIsNotMoved() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+        ana.dead = true;
+
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(End.FAILED);
+        ana.dead = false;
+        stayedHome();
+    }
+
+    @Test
+    void arrivingStartsAShortWaitAndFailingDoesNot() {
+        go("test:moon");
+        assertThat(travel.back(player)).isCompletedWithValue(End.TOO_SOON);
+
+        clock.now = clock.now.plusSeconds(5);
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+    }
+
+    @Test
+    void backGoesToTheSavedPointAndNeedsNoPermission() {
+        go("test:moon");
+        nextMinute();
+        allowed = false;
+
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+
+        assertThat(ana.head).isEqualTo(HOME);
+        second();
+        assertThat(store.saved).isEmpty();
+    }
+
+    @Test
+    void backTriesTheNextWayWhenOneFails() {
+        go("test:moon");
+        nextMinute();
+        hands.nearWorks = false;
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(ana.head).isEqualTo(SPAWN);
+
+        nextMinute();
+        go("test:moon");
+        nextMinute();
+        hands.entrances.remove("default");
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+        assertThat(ana.head).isEqualTo(MAIN);
+    }
+
+    @Test
+    void backWithoutAPointGoesToTheMainWorld() {
+        ana.head = MOON;
+
+        assertThat(travel.back(player)).isCompletedWithValue(End.ARRIVED);
+
+        assertThat(ana.head).isEqualTo(MAIN);
+    }
+
+    @Test
+    void aFailedWayBackKeepsThePoint() {
+        go("test:moon");
+        nextMinute();
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
+
+        assertThat(travel.back(player)).isCompletedWithValue(End.FAILED);
+        second();
+
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void backIsRefusedAtHomeInAFightAndWhileStranded() {
+        assertThat(travel.back(player)).isCompletedWithValue(End.NOT_AWAY);
+
+        go("test:space");
+        nextMinute();
+        fighting = true;
+        assertThat(travel.back(player)).isCompletedWithValue(End.IN_FIGHT);
+
+        fighting = false;
+        tick.take(new FakeFloatingBody(player), 1 / 30.0);
+        for (int i = 0; i < 10; i++) {
+            second();
+        }
+        assertThat(travel.back(player)).isCompletedWithValue(End.STRANDED);
+    }
+
+    private CompletableFuture<End> go(String place) {
+        return travel.go(player, place);
+    }
+
+    /** The player can travel again, and a turn at home drops the point of the trip that failed. */
+    private void stayedHome() {
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(store.saved).isEmpty();
+    }
+
+    private void second() {
+        turns.forEach(turn -> turn.accept(ana));
+    }
+
+    private void nextMinute() {
+        second();
+        clock.now = clock.now.plusSeconds(60);
+    }
+
+    private static PlaceSheet place(String id, boolean floating) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                id,
+                "name",
+                "none",
+                "weather",
+                unknown,
+                unknown,
+                new Fact.Unknown<>("?"),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                floating,
+                List.of());
+    }
+
+    private final class Hands implements Movers {
+
+        private final Map<String, Spot> entrances =
+                new HashMap<>(Map.of("test_moon", MOON, "test_space", SPACE, "default", SPAWN));
+        private CompletableFuture<Void> moving = CompletableFuture.completedFuture(null);
+        private Runnable beforeMove = () -> {};
+        private boolean nearWorks = true;
+        private boolean broken;
+        private int moves;
+
+        @Override
+        public Optional<Spot> feet(PlayerId who) {
+            return Optional.of(ana.head);
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> near(Spot spot) {
+            return CompletableFuture.completedFuture(Optional.of(spot).filter(same -> nearWorks));
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> entrance(String world, boolean ground) {
+            assertThat(ground).isEqualTo(!world.equals("test_space"));
+            if (broken) {
+                throw new IllegalStateException("broken");
+            }
+            return CompletableFuture.completedFuture(Optional.ofNullable(entrances.get(world)));
+        }
+
+        @Override
+        public CompletableFuture<Optional<Spot>> mainEntrance() {
+            return CompletableFuture.completedFuture(Optional.of(MAIN));
+        }
+
+        @Override
+        public CompletableFuture<Void> move(PlayerId who, Spot to) {
+            beforeMove.run();
+            if (ana.dead) {
+                return CompletableFuture.failedFuture(new IllegalStateException("dead"));
+            }
+            moves++;
+            return moving.thenRun(() -> ana.head = to);
+        }
+    }
+
+    private static final class Store implements ReturnStore {
+
+        private final Map<PlayerId, Spot> saved = new HashMap<>();
+        private boolean works = true;
+
+        @Override
+        public Optional<Spot> find(PlayerId who) {
+            return Optional.ofNullable(saved.get(who));
+        }
+
+        @Override
+        public boolean save(PlayerId who, Spot point) {
+            if (works) {
+                saved.put(who, point);
+            }
+            return works;
+        }
+
+        @Override
+        public void erase(PlayerId who) {
+            saved.remove(who);
+        }
+    }
+}
