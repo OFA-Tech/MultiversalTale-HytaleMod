@@ -20,10 +20,11 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The mod's own place sheets, changed by an admin's file of the same name. A wrong file never stops the others. */
-public final class PlaceFiles {
+public final class PlaceFiles implements PlaceSource {
 
     private static final List<String> SHIPPED = List.of("moon.json");
 
@@ -50,6 +51,7 @@ public final class PlaceFiles {
         return sheets;
     }
 
+    @Override
     public PlaceCatalog load() {
         List<PlaceSheet> places = new ArrayList<>();
         List<PlaceCatalog.Problem> problems = new ArrayList<>();

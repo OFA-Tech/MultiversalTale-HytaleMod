@@ -141,8 +141,8 @@ together would give 80.
   air. Hytale then empties its own breath bar and deals 20 damage a second once it is empty.
 - Hytale asks only when the block or liquid at the player's head changes. So we also ask on arrival, or a player could
   land on the Moon and keep breathing.
-- We only ever change a yes to a no, and never for creative or protected players. HelixCore does the same for races, so
-  the order of the two mods does not matter.
+- We only ever change a yes to a no, and never for creative or protected players. In a liquid we do not answer at all:
+  there HelixCore turns a no into a yes for races that breathe water. So the order of the two mods does not matter.
 - One function answers "what is the air at this spot?". Today it returns the place's air. Rooms will answer first later,
   and ask again when a door opens.
 - **There is no suit yet, so with this on the Moon can only be visited for as long as one breath lasts.** See decision 2.

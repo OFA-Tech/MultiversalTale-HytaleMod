@@ -1,0 +1,20 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
+
+import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
+import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
+
+@AutoService(ModPlatform.class)
+public final class ControlCorePlatform implements ModPlatform {
+
+    @Override
+    public String modId() {
+        return "OFATech:ControlCore";
+    }
+
+    @Override
+    public void bind(CapabilityBinder binder) {
+        binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
+    }
+}

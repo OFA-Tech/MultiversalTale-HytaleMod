@@ -29,4 +29,10 @@ public record PlaceSheet(
         Fact<Double> temperatureMax,
         Fact<Double> sunlight,
         Fact<Double> dayLength,
-        Fact<Double> radiation) {}
+        Fact<Double> radiation) {
+
+    /** Name of this place's world in Hytale. */
+    public String worldName() {
+        return id.replace(':', '_');
+    }
+}

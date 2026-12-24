@@ -95,7 +95,7 @@ green and run CI on every pull request.
 **Allowed exception.** Code that must run every tick on the world thread (ECS systems, packet
 handlers) may live in `platforms/hytale/` and call our services. List each one here:
 
-- *(none yet)*
+- `HytaleBreathing`: answers Hytale's question whether a player can breathe, and makes it ask again on arrival.
 
 ## Lifecycle
 
