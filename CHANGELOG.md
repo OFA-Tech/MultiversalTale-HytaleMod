@@ -14,6 +14,7 @@
   yet. Texts are in English, Spanish and Brazilian Portuguese.
 - One lasting world per place, made when it is first needed. One that cannot open says why and never stops the others.
   Nothing opens them until travel is built.
+- The Moon's ground: low grey hills of basalt and stone. Not seen in game yet.
 
 ## 0.1.0
 

@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.worldgen.provider.VoidWorld
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
@@ -39,31 +40,32 @@ public final class HytaleWorldOpener implements WorldOpener {
     }
 
     /**
-     * When a world's settings are missing or damaged, Hytale would open its folder at start as a new, ordinary world and
-     * write into it. This event comes before anything is written.
+     * At start Hytale would open a world with missing or damaged settings as a new, ordinary one, and fill a world whose
+     * terrain file is missing with its own ground. This event comes before anything is written, and after the terrain
+     * files are loaded.
      */
-    public void keepDamagedWorldsClosed(EventRegistry events) {
+    public void keepBrokenWorldsClosed(EventRegistry events) {
         events.registerGlobal(AddWorldEvent.class, (AddWorldEvent event) -> {
             World world = event.getWorld();
-            if (world.getName().startsWith(OUR_WORLDS) && !ours(world.getWorldConfig())) {
-                event.setCancelled(true);
-                log.warn("Kept the world " + world.getName() + " closed: " + NOT_OURS);
+            if (!world.getName().startsWith(OUR_WORLDS)) {
+                return;
             }
+            problemWith(world.getWorldConfig()).ifPresent(problem -> {
+                event.setCancelled(true);
+                log.warn("Kept the world " + world.getName() + " closed: " + problem);
+            });
         });
     }
 
     @Override
     public CompletableFuture<Void> open(PlaceSheet place) {
-        // Hytale would only log a missing terrain and fill the world with its own ground.
-        check(
-                place.terrain().equals(NO_TERRAIN) || terrainExists(place.terrain()),
-                "there is no terrain file " + place.terrain());
+        check(place.terrain().equals(NO_TERRAIN) || terrainExists(place.terrain()), noTerrain(place.terrain()));
 
         Universe universe = Universe.get();
         String name = place.worldName();
         World loaded = universe.getWorld(name);
         if (loaded != null) {
-            checkOurs(loaded.getWorldConfig(), name);
+            checkUsable(loaded.getWorldConfig(), name);
             check(loaded.isAlive(), "the world " + name + " is stopping");
             return CompletableFuture.completedFuture(null);
         }
@@ -76,7 +78,7 @@ public final class HytaleWorldOpener implements WorldOpener {
         return universe.getWorldConfigProvider()
                 .load(folder, name)
                 .thenCompose(config -> {
-                    checkOurs(config, name);
+                    checkUsable(config, name);
                     return universe.makeWorld(name, folder, config);
                 })
                 .thenAccept(world -> {});
@@ -111,8 +113,23 @@ public final class HytaleWorldOpener implements WorldOpener {
                 && generator.getAssetManager().getWorldStructureAsset(terrain) != null;
     }
 
-    private void checkOurs(WorldConfig config, String name) {
-        check(ours(config), "the world " + name + " stays closed: " + NOT_OURS);
+    private void checkUsable(WorldConfig config, String name) {
+        problemWith(config).ifPresent(problem -> check(false, "the world " + name + " stays closed: " + problem));
+    }
+
+    private Optional<String> problemWith(WorldConfig config) {
+        if (!ours(config)) {
+            return Optional.of(NOT_OURS);
+        }
+        if (config.getWorldGenProvider() instanceof HandleProvider saved
+                && !terrainExists(saved.getWorldStructureName())) {
+            return Optional.of(noTerrain(saved.getWorldStructureName()));
+        }
+        return Optional.empty();
+    }
+
+    private static String noTerrain(String terrain) {
+        return "there is no terrain file " + terrain;
     }
 
     /** Hytale reads settings it cannot open as those of a new, ordinary world, which does not list this mod. */

@@ -152,10 +152,19 @@ together would give 80.
 **Going**
 
 1. Check the right to travel, that the place is available, and that the player is not already travelling.
-2. Create or load the world. After 30 seconds the player stays where they are and is told why **[call]**.
+2. Create or load the world. After 30 seconds travel stops waiting, tells the player why, and leaves them where they are
+   **[call]**. See "A world that never finishes opening".
 3. Find a safe spot: solid ground with two free blocks above it.
 4. Save the return point. If it cannot be saved, the trip does not start.
 5. Teleport, then apply air.
+
+**A world that never finishes opening.** Only the player's wait ends, not the opening.
+
+- No second opening starts while one runs, because two could touch the same folder.
+- The next traveller joins the running one, with 30 seconds of their own.
+- If it finishes late, nobody is moved. The place is simply ready for the next trip.
+- If it never finishes, the place shows "Still opening" and every trip there ends after 30 seconds, until a restart.
+- Nothing is saved or changed for the player before the world is ready, so a logout or restart while waiting is harmless.
 
 **Coming back** goes to the first of these that works: the saved point; a safe spot near it; that world's spawn; the
 main world's spawn.
@@ -241,6 +250,8 @@ requires ControlCore 0.23.0. Only steps 6 and 7 touch `saves()`, `AddonTable` an
 - **Air:** Moon, normal air, unknown air, water, protected player.
 - **Way back:** every step of the list failing in turn; a save that fails; two trips at once; Moon to another place and
   back; place removed with people in it.
+- **Waiting:** a world that never opens; one that opens after the limit moves nobody; a second traveller starts no second
+  opening; a logout while waiting.
 - **Fights:** refused after a hit given and after a hit taken; allowed after the delay; allowed while choking or after a
   fall; allowed with the admin setting; a closing place still sends a fighting player back.
 - **Joining after the place went away:** removed, switched off and missing, each with a saved point; the point's own world

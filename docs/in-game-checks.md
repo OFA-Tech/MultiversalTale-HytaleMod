@@ -70,7 +70,7 @@ lose healing for good. If only our turns stopped, it would last until the player
 
 ## The places' worlds
 
-Needs travel, which is not built yet. The Moon also needs its terrain file; until then it is "Unavailable".
+Needs travel, which is not built yet.
 
 | # | Do | Expected |
 |---|---|---|
@@ -80,6 +80,20 @@ Needs travel, which is not built yet. The Moon also needs its terrain file; unti
 | W4 | In open space, go below height 0 and above 320 | No harm, and blocks can be placed there |
 | W5 | Stop the server, move `config.json` out of the open space world's folder, start and travel | "Unavailable" with the reason, the other places work, and the other files in the folder are unchanged |
 | W6 | Start the server once without our mod, then with it again | The world stays unloaded without the mod, and is back unchanged with it |
+| W7 | Log out on the Moon and stop the server. In `config.json` of the Moon's world, change the terrain name `MT_Moon` to `MT_Missing`. Start and join | The log says there is no terrain file `MT_Missing`, and the Moon stays closed. The player joins at their return point. If there is none, Hytale puts them at the main world's spawn, says the old world was not found, and forgets the old position |
+| W8 | Put `MT_Moon` back, restart and go to the Moon | It opens as it was, with no ground of Hytale's own in it |
+| W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` is missing, our check runs too early |
+
+### The Moon's ground
+
+Not seen in game. Hytale's own reader accepts both files, and the heights below were calculated with its terrain code.
+
+| # | Do | Expected |
+|---|---|---|
+| G1 | Go to the Moon | Low, smooth grey hills between about height 90 and 110. No water, plants, creatures, holes or floating rocks |
+| G2 | Dig down | 4 blocks of basalt, then stone, then one layer of bedrock at height 0 |
+| G3 | Look at the sky | Hytale's own `Void` sky. The Moon's black sky with stars is not made yet |
+| G4 | Walk far in one direction | The hills go on without seams or a repeating pattern |
 
 ### Guesses behind these checks
 
@@ -89,12 +103,10 @@ All of them come from reading Hytale 0.8.3, and all of them are in `HytaleWorldO
 |---|---|---|
 | The `Void` generator gives a world without a lower limit | W4 | Put the Moon and the arrival point high above 0, and turn players back before they reach it |
 | A world that lists our mod as required is skipped, not damaged, without the mod | W6 | Tell admins to back up before removing the mod |
-| Cancelling `AddWorldEvent` at server start keeps a damaged world closed and leaves the server and the other worlds alone | W5 | Move the damaged folder aside before Hytale looks at it, and tell admins where it is |
+| Cancelling `AddWorldEvent` at server start keeps a broken world closed and leaves the server and the other worlds alone | W5, W7 | Move the damaged folder aside before Hytale looks at it, and tell admins where it is |
 
 Read in the source: a saved world that names a missing weather or rules file does not load at the next start. So we name
 the sky only when its file exists, and name no rules of our own yet. Hytale opens every folder in `universe/worlds` at
 start, and one with missing or damaged settings becomes an ordinary new world. We cancel that for our own places, because
-it would write into the damaged world.
-
-Not covered: if a place's terrain file goes missing later, travel there is refused, but Hytale still loads the saved world
-at start and would fill new areas with its own ground if someone who logged out there comes back.
+it would write into the damaged world. We also cancel it when the saved world's terrain file is missing. The order allows
+that: mods set up, then all asset files load, then mods start, and only then do saved worlds open.
