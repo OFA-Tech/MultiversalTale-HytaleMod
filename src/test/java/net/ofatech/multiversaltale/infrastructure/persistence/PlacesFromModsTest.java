@@ -24,8 +24,10 @@ class PlacesFromModsTest {
 
     private final RecordingLog log = new RecordingLog();
 
+    private OwnerFiles owners;
+
     private Places places() {
-        OwnerFiles owners = new OwnerFiles(world -> folder.resolve("worlds").resolve(world));
+        owners = new OwnerFiles(world -> folder.resolve("worlds").resolve(world));
         return new Places(new PlaceFiles(PlaceFiles.shipped(), folder.resolve("places"), log), owners);
     }
 
@@ -172,9 +174,16 @@ class PlacesFromModsTest {
         Places places = places();
         places.register("zed", 0, sheet("x:rock", "Zed"));
         make(places, "x:rock");
+        PlaceSheet rock = places.get("x:rock").orElseThrow();
+        assertThat(owners.isDisputed("x_rock")).isFalse();
         write(folder.resolve("worlds/x_rock").resolve(OwnerFiles.FILE), "damaged");
 
+        assertThatThrownBy(() -> places.claimWorld(rock)).isInstanceOf(IllegalStateException.class);
         places.reload();
+
+        assertThat(owners.isDisputed("x_rock"))
+                .as("stays closed at server start too")
+                .isTrue();
 
         assertThat(places.get("x:rock")).isEmpty();
         assertThat(places.problems())
@@ -219,6 +228,20 @@ class PlacesFromModsTest {
         assertThat(places.get("mars:mars").orElseThrow().gravity().toString()).contains("9.0");
         places.allModsStarted();
         assertThat(problemFiles(places)).isEmpty();
+    }
+
+    @Test
+    void theAdminsFileOfAPlaceThatIsOffIsNotCalledUnknown() {
+        write(folder.resolve("places/a.b_c.json"), "{}");
+        Places places = places();
+        places.register("zed", 0, sheet("a_b:c", "Zed"));
+        places.register("zoo", 0, sheet("a:b_c", "Zoo"));
+
+        places.allModsStarted();
+
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .noneMatch(reason -> reason.contains("no place with this file name"));
     }
 
     @Test
