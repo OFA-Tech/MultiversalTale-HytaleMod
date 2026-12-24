@@ -1,7 +1,8 @@
 # Open space
 
-Date: 2026-12-24. Status: **waiting for the lead's approval.** No code exists. It builds on
-[places and the Moon](2026-12-24-places-and-moon-design.md).
+Date: 2026-12-24. Status: **approved by the lead session on 2026-12-24,** with all seven recommendations and five
+additions: other ways to move, the way back under a pull, closed bodies, travel permission, and where the suit comes
+from. It builds on [places and the Moon](2026-12-24-places-and-moon-design.md).
 
 Marks: **[owner]** is a rule already approved in `FRAMEWORK-PLAN.md`, not reopened here. **[call]** is a proposal that can
 be changed. **[test]** must be proven in game first. Hytale facts come from reading the 0.8.3 server source.
@@ -55,7 +56,7 @@ where that rule is skipped. Whether our world really gets them, and how far up a
 
 | | Connects through |
 |---|---|
-| Planets and moons | `bodies`. Reaching one takes the player to that place (decision 4) |
+| Planets and moons | `bodies`. Reaching one takes the player to that place, if it is open to them |
 | Stations, later | A room answers "what is the air at this spot?" before the place does. The same question decides pressure and temperature |
 | Ships, later | The same question, and a ship tells drifting to stop for people aboard |
 | Orbits, later | They move a body's `position`. Nothing else changes |
@@ -66,6 +67,7 @@ Each danger is a meter from 0 to 100%. It fills while the player is exposed and 
 does its harm every second until the exposure ends.
 
 Speed of filling = human speed x race x (1 - what the suit covers) x how strong it is here x the admin's speed.
+Once full, the harm is multiplied by the same factors. A meter empties twice as fast as a human's fills **[call]**.
 
 Human values without a suit, at admin speed 1:
 
@@ -75,7 +77,7 @@ Human values without a suit, at admin speed 1:
 | Air | Nothing to breathe | Breath bar | Hytale's breath bar | Hytale's own drowning, 20 a second | Built in step A |
 | Cold | In the shade | Frost at 5 s | 60 s | Slower, 2% health a second | Faster than real **[owner]**, numbers **[call]** |
 | Heat | In direct sunlight | 5 s | 60 s | Burns, 2% health a second | **[call]** |
-| Radiation | A known level above 0 | 10% | Depends on the level | Sickness: no natural healing | Waits for a source (decision 2) |
+| Radiation | A known level above 0 | 10% | 10 minutes at 1000 mSv a day, longer below **[call]** | Sickness: no natural healing | Waits for a source (decision 2) |
 
 - **Air and pressure always kill first [owner].** A test checks this order for a human without a suit, at the default speeds.
 - **Passing out** means the player cannot push, use items or attack. They can still be saved. The meter falls again as soon
@@ -97,6 +99,8 @@ Human values without a suit, at admin speed 1:
 - **Temperature in the shade** is the sheet's low value.
 - Cold starts below 0 °C and is at full strength at -157 °C. Heat starts above 45 °C and is at full strength at 121 °C.
   Both go up in a straight line between and stay at full strength beyond **[call]**.
+- This is for places with almost no air (below 6.3 kPa). Where there is air, it decides the temperature, not the sunlight
+  alone. Until a design covers that, such places give no cold or heat.
 
 ### Races
 
@@ -121,6 +125,10 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
 - **Every space suit has thrusters [owner].**
 - MultiversalTale must work alone, so it needs one basic suit of its own (decision 1). It covers all five fully except
   radiation at 50%, and holds 10 minutes of gas **[call]**.
+- **Where it comes from.** Admins can give the travel permission to everyone at any moment, so the suit must not depend on
+  them by then. It has a recipe from the first version, at Hytale's own workbench and from Hytale's own materials. Before
+  travel is open the recipe does no harm: it is a suit with nowhere to go. This replaces "without a recipe" in
+  decision 1. The exact materials are chosen when the item is made (part 6).
 
 ### Warnings
 
@@ -146,7 +154,7 @@ Before travel, the Places page lists which dangers this player is not protected 
 
 **Pull of a body.** Surface gravity from its sheet, weaker with the square of the distance, as in real life. Sizes are game
 sizes: the Moon is a ball with a radius of 64 blocks **[call]**. Beyond 8 radii there is no pull, so there are safe places
-to wait.
+to wait. A body whose gravity is unknown does not pull.
 
 | Distance from the centre | Pull |
 |---|---|
@@ -155,17 +163,45 @@ to wait.
 | 4 radii | 0.10, the value tried in test 9e |
 | 8 radii | 0.03, then none |
 
+**A body is open or closed for each player.** It is closed when its place is switched off, missing or "Unavailable", or
+when the player may not travel there. A closed body does not pull that player and does not take them in. It has no blocks,
+so they drift through it and out the other side, and cannot get stuck at its surface.
+
+- We ask when the player comes within 8 radii, once a second while they are there, and again at the surface.
+- At 2 radii we start opening the place's world, so it is ready on arrival. If it cannot open, or is not open when the
+  player reaches the surface, the body is closed for them until they have been outside 8 radii.
+- The player is told once, and why: "The Moon is not available right now" or "You may not land on the Moon".
+- Speed gained before a body closes is kept, as always.
+- The dangers, the survivor's return and the other ways out go on as before.
+
 **Thrusters [owner].**
 
 - One push changes the speed by 0.5 blocks/s where the player looks. Braking pushes against the current speed.
 - Each push costs 10 seconds of breathing gas, so a full basic suit has 60 pushes or 30 blocks/s in all **[call]**. The
   real SAFER backpack could change speed by only 3 m/s in all, so this is ten times kinder.
 - The suit shows gas left, speed, and distance to the place the player left from.
-- **Before spending what is needed to get back**, it warns and asks for a second press. Needed gas = time to get back at
-  the current speed, plus one push to turn and one to stop. It never refuses.
+- **Before spending what is needed to get back**, it warns and asks for a second press. It never refuses.
 - A jetpack, power or ship uses no breathing gas. They call the API to push.
 - How the player presses it: a hand control that comes with the suit, one click to push and the other to brake **[test]**.
   A key of our own would be better, but mod keys are not proven yet.
+
+**Enough to get back.** "Back" is the last thing the player stood on or was aboard. We do not use the current speed alone:
+it says nothing for a player who hangs still or moves away. Instead we work out the cheapest straight trip:
+
+- For each return speed from 0.5 to 20 blocks/s: the pushes to turn the current speed into that one, the pushes to stop at
+  the end, the pushes that cancel the pull of every open body along the way, and the air breathed during the trip.
+- The smallest total is the gas needed. So hanging still, moving away and moving closer all give a real number.
+
+| Answer | Shown |
+|---|---|
+| More than enough | Gas left, and gas needed |
+| The next push would leave less than needed | "Only enough to get back. Press again to push anyway" |
+| Less than needed | "You cannot get back with this gas. Call for help", with the call button. No number |
+| An open body is in the way | "The Moon is in the way. Go around it first" |
+| Nothing to get back to, as after an admin's travel | Gas left only |
+
+The pull is counted as if the player always fights it. Someone who uses it cleverly may do better, so "cannot" is about the
+direct way, and pushing stays allowed.
 
 **If floating is impossible:** see the plan. The dangers, warnings, suits and ways out stay useful. Falling out of a ship
 would then use the safe return, which the owner has to agree to first.
@@ -180,9 +216,13 @@ would then use the safe return, which the owner has to agree to first.
 | Give up **[owner]** | Stranded | A normal death |
 | `/places back` | Not stranded, not in a fight | Nothing |
 
-**Stranded** means all of these for 10 seconds **[call]**: floating, no block within reach, and no gas for a push or passed
-out. `/places back` is refused while stranded, or it would make the wait and the call pointless. A place that closes
-still sends everyone back at once, stranded or not.
+**Stranded** means all of these for 10 seconds **[call]**: floating, no block within reach, and no way to move. Passed out
+always counts as no way to move. Otherwise it means no gas for a push **and** no other mod saying the player can move: a
+flying race, a power or a jetpack is not stranded. Other mods answer through the service `CanMove`. One yes is enough. A
+mod that fails to answer counts as no answer, so it can never lock a player out of giving up.
+
+`/places back` is refused while stranded, or it would make the wait and the call pointless. A place that closes still
+sends everyone back at once, stranded or not.
 
 - **Survivor's return:** the wait counts only while the player is online and in space. It goes to the last safe place,
   using the list in the places design.
@@ -239,6 +279,7 @@ Moon, standing still, outside its pull. Without protection the page says so and 
 | Service `DangerSource` | "How strong is this danger at this spot?" For reactors, rooms and items. Answers are added up |
 | Service `DangerRating` | A player's rating for a danger. HelixCore offers it |
 | Service `SuitSource` | The suit a player wears. TechnicalCore offers its suits here |
+| Service `CanMove` | "Can this player still move by themselves in space?" For flying races, powers and jetpacks |
 | `space().push(player, change)` | For jetpacks and powers. Costs no gas |
 | `places().register(...)` | A new open space is only a new sheet |
 | Events | `DangerStarted`, `PassedOut`, `Drifting`, `EmergencyCalled`, `Rescued`, `GaveUp` |
@@ -268,9 +309,13 @@ Parts 1 and 2 do not depend on any test result. Nothing is released before part 
 - **Each danger alone:** fills, warns once, harms, and empties again; each rating; each suit cover; each admin speed; switched
   off; unknown level.
 - **Sun and shade:** 1361 W/m2 gives 394 K; crossing between them removes frost before burning.
-- **Pull:** the table above; two bodies at once; none beyond 8 radii; at the exact centre.
+- **Pull:** the table above; two bodies at once; none beyond 8 radii; at the exact centre; a closed body; unknown gravity.
+- **Closed bodies:** switched off, missing, unavailable, no permission, and closing while the player is inside.
 - **Gas:** never below zero; the warning comes before the last useful push; no way to push while passed out.
-- **Stranded:** each condition missing in turn; the wait survives a logout; give up refused in a fight.
+- **Way back:** hanging still, moving away, moving closer, against a pull, with a body in the way, not possible any more,
+  nothing to get back to.
+- **Stranded:** each condition missing in turn; another mod says yes, says no, and fails; the wait survives a logout; give
+  up refused in a fight.
 - **Services:** none, one, several, one that fails. Without HelixCore everyone is Normal.
 - **Saving:** every row of the table above.
 
@@ -280,7 +325,7 @@ All pages below were opened on 2026-12-24.
 
 | Number | Source | May ship? |
 |---|---|---|
-| Body water boils below 47 mmHg (6.3 kPa). Unconscious in 9 to 11 s | [NASA ebullism review, 2023](https://www.nasa.gov/wp-content/uploads/2026/08/ebullism-cliff-2023.pdf), page 7 | Yes, under the lead's NASA rule: plain numbers with credit |
+| Body water boils below 47 mmHg (6.3 kPa). Unconscious in 9 to 11 s | [NASA ebullism review, 2023](https://www.nasa.gov/wp-content/uploads/2026/08/ebullism-cliff-2023.pdf), page 7. It names no paper there for either number | Yes, under the lead's NASA rule: plain numbers with credit |
 | -250 °F to +250 °F on spacewalks | [NASA, spacesuit basics](https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/) | The same |
 | 10 ft/s in all from 3 lb of nitrogen (SAFER) | [NASA, STS-64 press kit](https://www.nasa.gov/wp-content/uploads/2023/05/sts-064-press-kit.pdf), page 34 | The same. Only used as a comparison |
 | 2.7 K far from any star | [NASA Goddard](https://cosmicopia.gsfc.nasa.gov/qa_sp_ht.html) | The same. For later regions |
@@ -294,7 +339,10 @@ our request.
 
 Everything marked **[call]** is a game rule, and the page never shows it as a real measurement.
 
-## Decisions for the lead
+## Decisions, all accepted as recommended
+
+The recipe in "Suits" changes 1. For 3: the version that turns the dangers on says so in the changelog, and a server
+where an admin has set a switch keeps it.
 
 1. **A basic suit in MultiversalTale?** Recommendation: yes, one, given by admins and without a recipe. Without it, space is
    only a way to die when TechnicalCore is missing.
