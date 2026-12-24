@@ -10,6 +10,7 @@ devserver/
 src/main/resources/players.json
 src/main/resources/players.json.tmp
 src/main/resources/*.broken-*
+src/main/resources/places/
 
 ### IntelliJ IDEA ###
 .idea/

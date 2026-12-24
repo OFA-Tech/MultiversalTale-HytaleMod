@@ -1,0 +1,32 @@
+package net.ofatech.multiversaltale.domain.model.place;
+
+import java.util.Map;
+
+/**
+ * What a place is like.
+ *
+ * @param name translation key
+ * @param terrain id of the terrain file
+ * @param weather id of the weather file
+ * @param gravity m/s2
+ * @param pressure Pa
+ * @param air share of each gas, from 0 to 1
+ * @param temperatureMin K
+ * @param temperatureMax K
+ * @param sunlight W/m2
+ * @param dayLength Earth days from sunrise to sunrise
+ * @param radiation mSv/day
+ */
+public record PlaceSheet(
+        String id,
+        String name,
+        String terrain,
+        String weather,
+        Fact<Double> gravity,
+        Fact<Double> pressure,
+        Fact<Map<String, Double>> air,
+        Fact<Double> temperatureMin,
+        Fact<Double> temperatureMax,
+        Fact<Double> sunlight,
+        Fact<Double> dayLength,
+        Fact<Double> radiation) {}

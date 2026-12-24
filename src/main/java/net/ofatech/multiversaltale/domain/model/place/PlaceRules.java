@@ -1,0 +1,22 @@
+package net.ofatech.multiversaltale.domain.model.place;
+
+/**
+ * What a place changes in Hytale's own numbers.
+ *
+ * @param speedScale for the jump speed and for the landing speed that starts to hurt, always both
+ * @param dayScale for the length of a day
+ */
+public record PlaceRules(double speedScale, double dayScale) {
+
+    private static final double EARTH_GRAVITY = 9.80665;
+
+    public static PlaceRules of(Fact<Double> gravity, Fact<Double> dayLength, Realism realism) {
+        if (realism == Realism.OFF) {
+            return new PlaceRules(1, 1);
+        }
+        // The pull itself is fixed in Hytale, so the jump starts faster: height grows with the speed squared.
+        double speed = gravity instanceof Fact.Known<Double> known ? Math.sqrt(EARTH_GRAVITY / known.value()) : 1;
+        double days = dayLength instanceof Fact.Known<Double> known ? known.value() : 1;
+        return new PlaceRules(speed, realism == Realism.REAL ? days : Math.sqrt(days));
+    }
+}

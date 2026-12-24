@@ -1,0 +1,16 @@
+{
+  "id": "multiversaltale:moon",
+  "name": "places.moon.name",
+  "world": { "terrain": "MT_Moon", "weather": "MT_Moon_Sky" },
+  "gravity": { "value": 1.62, "unit": "m/s2", "source": "nssdc-moon" },
+  "pressure": { "value": 3e-10, "unit": "Pa", "source": "nssdc-moon", "note": "night value" },
+  "air": { "unknown": "The source gives no shares and calls the mix poorly known" },
+  "temperatureMin": { "value": 95, "unit": "K", "source": "nssdc-moon", "note": "equator" },
+  "temperatureMax": { "value": 390, "unit": "K", "source": "nssdc-moon", "note": "equator" },
+  "sunlight": { "value": 1361.0, "unit": "W/m2", "source": "nssdc-moon" },
+  "dayLength": { "value": 29.53, "unit": "earth days", "source": "nssdc-moon", "note": "sunrise to sunrise" },
+  "radiation": { "unknown": "Measured, but no source we may ship was found yet" },
+  "sources": {
+    "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" }
+  }
+}

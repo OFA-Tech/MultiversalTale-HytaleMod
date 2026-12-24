@@ -90,7 +90,7 @@ tasks.withType<Javadoc>().configureEach {
 
 // runServer links run/mods/<Group>_<Name> (the plugin's data folder) to src/main/resources,
 // so runtime files written there must never be packaged.
-val runtimeDataFiles = listOf("players.json", "players.json.tmp", "*.broken-*")
+val runtimeDataFiles = listOf("players.json", "players.json.tmp", "*.broken-*", "places/**")
 
 tasks.processResources {
     exclude(runtimeDataFiles)

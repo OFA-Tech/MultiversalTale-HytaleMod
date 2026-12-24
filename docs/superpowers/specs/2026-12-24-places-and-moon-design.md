@@ -1,6 +1,7 @@
 # Places and the Moon
 
-Date: 2026-12-24. Status: **draft, waiting for the lead session,** which decides from the owner's earlier decisions. Nothing here is built.
+Date: 2026-12-24. Status: **approved by the lead session on 2026-12-24,** with all seven recommendations and two
+additions: no return during a fight, and players who were offline when their place went away. Step 1 is built.
 This is the first part of step 9 of `FRAMEWORK-PLAN.md`. Target: MultiversalTale 0.2.0.
 
 Marks: **[owner, N]** is decision N of the plan. **[call]** is a proposal that can be changed. **[test]** must be
@@ -41,10 +42,9 @@ only needs the fields that differ. Addons register theirs through the API.
   "temperatureMax": { "value": 390, "unit": "K", "source": "nssdc-moon", "note": "equator" },
   "sunlight":       { "value": 1361.0, "unit": "W/m2", "source": "nssdc-moon" },
   "dayLength":      { "value": 29.53, "unit": "earth days", "source": "nssdc-moon", "note": "sunrise to sunrise" },
-  "radiation":      { "value": 1.369, "unit": "mSv/day", "source": "zhang-2020", "note": "behind about 1 g/cm2" },
+  "radiation":      { "unknown": "Measured, but no source we may ship was found yet" },
   "sources": {
-    "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" },
-    "zhang-2020": { "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7518862", "checked": "2026-12-24" }
+    "nssdc-moon": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html", "checked": "2026-12-24" }
   }
 }
 ```
@@ -159,14 +159,35 @@ main world's spawn.
 
 - The return point is where the player left an ordinary world. Going from the Moon to Mars later does not replace it.
 - Coming back is free, needs no permission, and works when the place's sheet is broken or switched off.
-- It is erased only after the player has arrived.
+- It is erased only after the player has arrived in an ordinary world, by our way back or by any other teleport.
+
+**Not during a fight.** `/places back` and the Return button are refused while the player is in combat, and say so:
+"You are in a fight. Try again in a few seconds." An admin setting, off by default, allows it.
+
+- A fight is a hit given to or taken from another player or a creature. It ends after the world's own
+  `OutOfCombatDelaySeconds`, which is 5 seconds unless a file changes it.
+- **Hytale's own mark is not enough.** `DamageDataComponent.getLastCombatAction()` exists in 0.8.3, but Hytale sets it for
+  every kind of damage. Choking and falling would count as a fight, so a player out of air on the Moon could never leave.
+  ControlCore's "in combat" context reads the same mark, and is not in its API.
+- So we note the time ourselves, in one small damage listener that only counts damage with an attacker
+  (`Damage.EntitySource`). It changes no damage. HelixCore already does this for creatures.
+- Being sent back because a place closes, or after death, is never refused.
+
+**Players who were offline when their place went away.** When a player joins, still has a return point, and the world
+Hytale picked is not an available place, we use the list above, starting with the saved point.
+
+- `PlayerConnectEvent` allows this: it fires before the player enters a world, and its world can be changed.
+- When the old world is missing, Hytale has already dropped the player's position and picked the main world. We set both
+  the world and the position. If the place is only switched off, its world still exists and Hytale would put the player
+  back in it, so the position must be replaced there too.
+- The point is erased after the player has arrived, so a lost connection while joining does not lose it.
 
 | What goes wrong | Result |
 |---|---|
 | Death on the Moon | **Respawn at the return point.** Hytale's default is to respawn in the same world, which without air would kill the player again and again |
 | Logging out there, or a restart | They come back on the Moon, and the way back still works |
-| The Moon's world is missing when they join | Hytale puts them in the main world and forgets the old position |
-| The mod is removed | The same. The Moon's files stay |
+| The Moon is removed, switched off or missing when they join | They join at their return point, then the rest of the list |
+| The mod is removed | Hytale puts them in the main world and forgets the old position. The Moon's files stay |
 | The teleport fails halfway | Hytale takes the player out of the old world before adding them to the new one. What they see is **[test]** |
 
 Beds on the Moon do not change the respawn until rooms hold air.
@@ -217,15 +238,26 @@ requires ControlCore 0.23.0. Steps 1 to 5 are written so that only the two new p
 - **Air:** Moon, normal air, unknown air, water, protected player.
 - **Way back:** every step of the list failing in turn; a save that fails; two trips at once; Moon to another place and
   back; place removed with people in it.
+- **Fights:** refused after a hit given and after a hit taken; allowed after the delay; allowed while choking or after a
+  fall; allowed with the admin setting; a closing place still sends a fighting player back.
+- **Joining after the place went away:** removed, switched off and missing, each with a saved point; the point's own world
+  gone too; no saved point; place still available, so nothing changes; connection lost while joining, then joining again.
 - **On a server, after the lead allows it:** go, die, log out, restart, return; the mod removed and put back.
 
 ## Open facts
 
-- NASA's terms of use are not read yet (`research/science/SOURCE-TERMS.md`). They must be before the sheet ships.
+- **NASA's fact sheet: the terms are read, and they do not name a table of numbers.** The sheet and its data centre state
+  no terms of their own. NASA's [media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) say its content
+  is "generally" not under copyright in the United States, may be used "for educational or informational purposes", and that
+  "NASA content used in a factual manner that does not imply endorsement may be used without needing explicit permission.
+  NASA should be acknowledged as the source". They list images, audio, video and 3D model files. The lead decides whether
+  that is clear enough before the sheet is released. We use no NASA logo and imply no endorsement.
+- **Zhang 2020 is CC BY-NC 4.0,** confirmed on the article page and in Crossref. Non-commercial only does not fit our MIT
+  licence, so its number is not shipped. Radiation is unknown until another source is found.
 - The fact sheet divides by 9.80 for Earth and we use 9.80665. Both give 0.165.
 - Moon pressure is a night value. No daytime value was found.
 
-## Decisions for the lead
+## Decisions, all accepted as recommended
 
 1. **Who can travel before rockets exist?** Recommendation: admins only at first, with a permission to open it to
    everyone. A free trip for all would spoil rockets later.
