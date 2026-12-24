@@ -151,7 +151,7 @@ Before travel, the Places page lists which dangers this player is not protected 
 
 ### Dangers are an open list
 
-**Proposed on 2026-12-24, waiting for the lead.** The code has a fixed list of five today (`enum Danger`). It becomes a list of
+**Approved by the lead on 2026-12-24, with changes that are written in here.** The code has a fixed list of five today (`enum Danger`). It becomes a list of
 entries with ids `modId:name` in ControlCore's `AddonTable`, before any other mod can read a danger. Ours are
 `multiversaltale:pressure`, `air`, `cold`, `heat` and `radiation`, added with the same call as everybody else's.
 
@@ -169,7 +169,13 @@ entries with ids `modId:name` in ControlCore's `AddonTable`, before any other mo
 - **How strong an addon's danger is** comes from the service `DangerSource` or from a zone, see below. Without either it is 0.
 - Several answers for one danger are added up, to 1 at most. Ratings and suits are asked by id: no rating is Normal, and a suit that
   does not name a danger does not cover it.
-- **If the danger is taken out while the server runs,** its meters, warnings and effects end at once.
+- **If a danger or a zone is taken out while the server runs,** only its own meters, warnings and effects end, at once. If another full
+  meter also slows the player or stops healing, that stays.
+- **Numbers are checked.** An entry with a number outside its range, or one that is not a real number, is refused, and the reason names the field.
+  The ranges are ours **[call]**: `secondsToFull` 1 to 86,400, `harmPerSecond` 0 to 1,000, `firstSign` 0 to 1, a zone's `strength` above 0 to 1.
+- **A `DangerSource` that throws, or answers NaN or below 0, counts as 0** and is logged once. The other sources still count.
+- **Two ids can give one setting key:** `a.b:c` and `a:b.c` are both `a.b.c-danger`. The second one is refused with the reason, so one switch never
+  works for two dangers.
 - An id never changes once it is released.
 
 **Saves and settings that use the old names:**
@@ -185,7 +191,7 @@ so it stays in the panel until a restart after the addon is gone. The chosen val
 
 ### Zones: rules for a part of a world
 
-**Proposed on 2026-12-24, waiting for the lead.** Example: a swamp harms everybody until the swamp's boss is dead. A zone only says how strong
+**Approved by the lead on 2026-12-24, with changes that are written in here.** Example: a swamp harms everybody until the swamp's boss is dead. A zone only says how strong
 one danger is in one area. Meters, warnings, suits, ratings and switches are the ones above.
 
 ```json
@@ -202,11 +208,12 @@ one danger is in one area. Meters, warnings, suits, ratings and switches are the
 
 - `area` is a list of biomes, or a box with two corners. `place` may be `multiversaltale:earth`, the main world.
 - Addons use `zones().register(modId, priority, zone)`. Admins put files in the folder `zones`. Both go through the same list as sky events.
-- `hint` is shown once on entering, so players know what ends it.
+- `hint` is shown on entering, so players know what ends it. It has the same pause as the travel message, so walking along the border does
+  not repeat it.
 - **`until` is optional.** The service `ProgressSource` answers "is this reached for this player?". Our link to HelixCore answers with
   `flags().has(name)`. One yes is enough, and it is asked outside our locks.
 - **HelixCore's flags belong to the whole server, not to one player.** Once anybody kills the boss, the zone is open to all. For a rule
-  per player, another mod can answer the same service, because it is asked with the player.
+  per player, another mod can answer the same service, because it is asked with the player. The wiki says this clearly.
 - **If nobody can answer, the zone does nothing,** and admins see why. That is the case without HelixCore. Otherwise the zone could never be
   opened. A zone without `until` always acts.
 - An unknown danger or place switches off that zone only.
@@ -391,9 +398,10 @@ Parts 1 and 2 do not depend on any test result. Nothing is released before part 
 - **Each danger alone:** fills, warns once, harms, and empties again; each rating; each suit cover; each admin speed; switched
   off; unknown level.
 - **Open list:** our five give the same numbers as before; the old setting keys still hold their values; an addon's danger that fills, harms and is
-  taken out halfway; two mods with one id; a second danger on the breath bar; no rating and no cover.
+  taken out halfway, also while another full meter has the same effect; two mods with one id; two ids with one setting key; a second danger on the
+  breath bar; no rating and no cover; each number too low, too high and NaN; a source that throws, answers NaN or below 0, beside a good one.
 - **Zones:** inside, outside and on the edge; flag set while inside; nobody to answer; an answer that fails; unknown danger, place and biome;
-  respawn inside; two zones on one spot; a full room.
+  respawn inside; two zones on one spot; a full room; the hint while walking in and out; taken out while another danger has the same effect.
 - **Sun and shade:** 1361 W/m2 gives 394 K; crossing between them removes frost before burning.
 - **Pull:** the table above; two bodies at once; none beyond 8 radii; at the exact centre; a closed body; unknown gravity.
 - **Closed bodies:** switched off, missing, unavailable, no permission, and closing while the player is inside.
