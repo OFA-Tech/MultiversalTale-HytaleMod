@@ -45,6 +45,7 @@ class ClockModuleTest {
     private boolean moonFacesUs = true;
     private String moonAround = SkyEvent.MAIN_WORLD;
     private ClockModule module;
+    private Places places;
 
     @Test
     void aBalancedMoonDayIsTheMonthOfFiveDays() {
@@ -217,6 +218,33 @@ class ClockModuleTest {
     }
 
     @Test
+    void aStoppedMoonGoesOnWhenItsSheetNoLongerFacesUs() {
+        open(MOON);
+        clocks.mainSpeed = OptionalDouble.of(0);
+        start();
+        assertThat(clocks.stopped).containsEntry(MOON, true);
+
+        moonFacesUs = false;
+        places.reload();
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(MOON, false);
+    }
+
+    @Test
+    void aStopThatIsOverIsForgotten() {
+        open(MOON);
+        clocks.mainSpeed = OptionalDouble.of(0);
+        start();
+        clocks.mainSpeed = OptionalDouble.empty();
+        scheduler.runAll();
+        clocks.stopped.clear();
+
+        settings.realism = Realism.OFF;
+        scheduler.runAll();
+        assertThat(clocks.stopped).as("a stop by an admin is not ours to end").isEmpty();
+    }
+
+    @Test
     void aMoonThatTurnsOrCirclesSomethingElseKeepsItsOwnClock() {
         moonFacesUs = false;
         open(MOON);
@@ -283,7 +311,7 @@ class ClockModuleTest {
     }
 
     private void start() {
-        Places places = new Places(() -> new PlaceCatalog(
+        places = new Places(() -> new PlaceCatalog(
                 List.of(place("test:moon", known(29.53)), place("test:mars", known(4)), place("test:fog", UNKNOWN)),
                 List.of(new SkyBody(
                         "test:moon",
