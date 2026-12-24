@@ -12,6 +12,7 @@ import net.ofatech.controlcore.domain.result.Error;
 import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 class ControlCoreReturnStoreTest {
@@ -23,11 +24,14 @@ class ControlCoreReturnStoreTest {
     private String onDisk;
     private boolean locked;
     private boolean diskFull;
-    private final ControlCoreReturnStore store =
-            new ControlCoreReturnStore(fake(SavesApi.class, () -> new Value()), fake(PlayerDataApi.class, () -> {
+    private final RecordingLog log = new RecordingLog();
+    private final ControlCoreReturnStore store = new ControlCoreReturnStore(
+            fake(SavesApi.class, () -> new Value()),
+            fake(PlayerDataApi.class, () -> {
                 saved = null;
                 return null;
-            }));
+            }),
+            log);
 
     @Test
     void readsBackWhatItSaved() {
@@ -59,6 +63,26 @@ class ControlCoreReturnStoreTest {
         store.erase(player);
 
         assertThat(store.find(player)).isEmpty();
+    }
+
+    @Test
+    void anErasedPointIsGoneFromTheDiskToo() {
+        store.save(player, HOME);
+
+        store.erase(player);
+
+        assertThat(onDisk).isNull();
+    }
+
+    @Test
+    void erasingGoesOnWhenTheDiskRefuses() {
+        store.save(player, HOME);
+        diskFull = true;
+
+        store.erase(player);
+
+        assertThat(store.find(player)).isEmpty();
+        assertThat(log.contains("WARN The return point")).isTrue();
     }
 
     @Test

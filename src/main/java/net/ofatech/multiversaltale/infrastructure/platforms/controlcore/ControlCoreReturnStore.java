@@ -11,8 +11,9 @@ import net.ofatech.controlcore.api.SavesApi;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
-/** A saved point is on disk at once. An erased one goes with ControlCore's next write, so a crash can bring it back. */
+/** Saving and erasing reach the disk at once: after a crash, an old point would move a player who is already home. */
 public final class ControlCoreReturnStore implements ReturnStore {
 
     private static final String MOD = "multiversaltale";
@@ -21,16 +22,18 @@ public final class ControlCoreReturnStore implements ReturnStore {
 
     private final SavesApi saves;
     private final PlayerDataApi data;
+    private final Log log;
     private final Gson gson = new Gson();
 
-    public ControlCoreReturnStore(SavesApi saves, PlayerDataApi data) {
+    public ControlCoreReturnStore(SavesApi saves, PlayerDataApi data, Log log) {
         this.saves = saves;
         this.data = data;
+        this.log = log;
     }
 
-    static ReturnStore connect() {
+    static ReturnStore connect(Log log) {
         ControlCoreApi api = ControlCoreApi.get();
-        return new ControlCoreReturnStore(api.saves(), api.playerData());
+        return new ControlCoreReturnStore(api.saves(), api.playerData(), log);
     }
 
     @Override
@@ -54,8 +57,14 @@ public final class ControlCoreReturnStore implements ReturnStore {
     /** A save that cannot be read, such as one from a newer version, is left alone. */
     @Override
     public void erase(PlayerId player) {
-        if (open(player).read().isPresent()) {
-            data.remove(id(player), MOD, KEY);
+        Save save = open(player);
+        if (save.read().isEmpty()) {
+            return;
+        }
+        data.remove(id(player), MOD, KEY);
+        if (!save.flush().isSuccess()) {
+            log.warn("The return point of " + player.value()
+                    + " is erased but not on disk yet. A crash before the next write would bring it back.");
         }
     }
 

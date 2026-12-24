@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 @AutoService(ModPlatform.class)
 public final class ControlCorePlatform implements ModPlatform {
@@ -27,7 +28,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
         binder.provide(Combat.class, ControlCoreCombat::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
-        binder.provide(ReturnStore.class, ControlCoreReturnStore::connect);
+        binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
         binder.provide(
                 CallDisplay.class,
                 () -> ControlCoreCallDisplay.connect(
