@@ -1,0 +1,155 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class SkyAgendaTest {
+
+    private static final String EARTH = SkyEvent.MAIN_WORLD;
+    private static final SkyModel MODEL = new SkyModel(
+            new SkyRules(Month.FIVE, false, OptionalInt.empty(), EclipseRate.OFTEN),
+            Optional.of(new EclipseLimits(5.145, 1.474, 0.946, 0.428)));
+
+    private static SkyEvent.Builder event(String id, SkyMoment when) {
+        return SkyEvent.builder(id, id, when);
+    }
+
+    private static SkyAgenda agenda(SkyEvent... events) {
+        return new SkyAgenda(MODEL, List.of(events), 7);
+    }
+
+    private static List<String> running(SkyAgenda agenda, double day) {
+        return agenda.running(EARTH, day).stream()
+                .map(found -> found.event().id())
+                .toList();
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {2.8, 3.0, 3.19})
+    void aNightEventRunsFromSunsetToSunrise(double day) {
+        assertThat(agenda(event("test:a", SkyMoment.NIGHT).build()).running(EARTH, day))
+                .singleElement()
+                .satisfies(found -> {
+                    assertThat(found.start()).isCloseTo(2.8, within(1e-9));
+                    assertThat(found.end()).isCloseTo(3.2, within(1e-9));
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {2.79, 3.2, 3.5})
+    void aNightEventDoesNotRunByDay(double day) {
+        assertThat(running(agenda(event("test:a", SkyMoment.NIGHT).build()), day))
+                .isEmpty();
+    }
+
+    @Test
+    void itsMinutesReplaceTheNaturalLength() {
+        SkyAgenda short_ = agenda(event("test:a", SkyMoment.NIGHT).minutes(60).build());
+        SkyAgenda long_ =
+                agenda(event("test:a", SkyMoment.NEW_MOON).minutes(2 * 1440).build());
+
+        assertThat(running(short_, 2.83)).containsExactly("test:a");
+        assertThat(running(short_, 2.85)).isEmpty();
+        assertThat(running(long_, 5.7)).containsExactly("test:a");
+        assertThat(running(long_, 5.9)).isEmpty();
+    }
+
+    @Test
+    void theFullMoonNightIsTheOneWhoseMidnightIsClosest() {
+        SkyAgenda agenda = agenda(event("test:full", SkyMoment.FULL_MOON).build());
+
+        assertThat(running(agenda, 1)).containsExactly("test:full");
+        assertThat(running(agenda, 2)).isEmpty();
+        assertThat(agenda.next(EARTH, "test:full", 1).orElseThrow().start()).isCloseTo(5.8, within(1e-9));
+    }
+
+    @Test
+    void ofTwoMidnightsAsCloseToTheNewMoonTheLaterOneCounts() {
+        SkyAgenda agenda = agenda(event("test:new", SkyMoment.NEW_MOON).build());
+
+        assertThat(agenda.next(EARTH, "test:new", 0).orElseThrow().start()).isCloseTo(3.8, within(1e-9));
+    }
+
+    @Test
+    void anEclipseEventLastsAsLongAsTheEclipse() {
+        Eclipse eclipse = MODEL.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+        SkyAgenda agenda = agenda(event("test:sun", SkyMoment.SOLAR_ECLIPSE).build());
+
+        SkyAgenda.Occurrence next = agenda.next(EARTH, "test:sun", 0).orElseThrow();
+
+        assertThat(next.start()).isEqualTo(eclipse.start());
+        assertThat(next.end()).isEqualTo(eclipse.end());
+        assertThat(running(agenda, eclipse.middle())).containsExactly("test:sun");
+        assertThat(running(agenda, eclipse.end())).isEmpty();
+    }
+
+    @Test
+    void aLunarEclipseEventFollowsTheLunarOnes() {
+        Eclipse eclipse = MODEL.nextEclipse(EclipseKind.LUNAR, 0).orElseThrow();
+
+        assertThat(running(agenda(event("test:moon", SkyMoment.LUNAR_ECLIPSE).build()), eclipse.middle()))
+                .containsExactly("test:moon");
+    }
+
+    @Test
+    void theOneShownComesFirstInEveryOrderOfLoading() {
+        SkyEvent low = event("test:a", SkyMoment.NIGHT).build();
+        SkyEvent high = event("test:z", SkyMoment.NIGHT).rank(1).build();
+        SkyEvent second = event("test:b", SkyMoment.NIGHT).build();
+
+        assertThat(running(agenda(low, high, second), 3)).containsExactly("test:z", "test:a", "test:b");
+        assertThat(running(agenda(second, high, low), 3)).containsExactly("test:z", "test:a", "test:b");
+    }
+
+    @Test
+    void anEventIsSeenOnlyInItsPlaces() {
+        SkyAgenda agenda =
+                agenda(event("test:a", SkyMoment.NIGHT).places("test:mars").build());
+
+        assertThat(running(agenda, 3)).isEmpty();
+        assertThat(agenda.running("test:mars", 3)).hasSize(1);
+        assertThat(agenda.next(EARTH, "test:a", 0)).isEmpty();
+    }
+
+    @Test
+    void chanceFollowsFromSeedEventAndNight() {
+        SkyEvent half = event("test:a", SkyMoment.NIGHT).chance(0.5).build();
+
+        assertThat(LongStream.range(1, 200)
+                        .filter(night -> !running(agenda(half), night).isEmpty()))
+                .containsExactlyElementsOf(LongStream.range(1, 200)
+                        .filter(night -> half.comes(7, night))
+                        .boxed()
+                        .toList());
+    }
+
+    @Test
+    void nextIsTheOneThatHasNotBegun() {
+        SkyAgenda agenda = agenda(event("test:a", SkyMoment.NIGHT).build());
+
+        assertThat(agenda.next(EARTH, "test:a", 3).orElseThrow().start()).isCloseTo(3.8, within(1e-9));
+        assertThat(agenda.next(EARTH, "test:a", 2.5).orElseThrow().start()).isCloseTo(2.8, within(1e-9));
+    }
+
+    @Test
+    void thereIsNoNextOneForWhatNeverComes() {
+        SkyAgenda agenda = agenda(
+                event("test:hand", SkyMoment.NEVER).minutes(10).build(),
+                event("test:no", SkyMoment.NIGHT).chance(0).build(),
+                event("test:full", SkyMoment.FULL_MOON).chance(0).build());
+
+        for (String id : Set.of("test:hand", "test:no", "test:full", "test:unknown")) {
+            assertThat(agenda.next(EARTH, id, 0)).as(id).isEmpty();
+        }
+        assertThat(running(agenda, 1)).isEmpty();
+    }
+}

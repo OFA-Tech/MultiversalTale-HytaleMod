@@ -1,0 +1,111 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Which events the orbits bring to each place, and when. Times are in days of the main world. What somebody starts or stops by
+ * hand is not known here.
+ */
+public final class SkyAgenda {
+
+    /** Hytale's sun is down from 0.8 of one day to 0.2 of the next. */
+    private static final double HALF_NIGHT = 0.2;
+
+    public record Occurrence(SkyEvent event, double start, double end) {}
+
+    private final SkyModel model;
+    private final List<SkyEvent> events;
+    private final long seed;
+
+    public SkyAgenda(SkyModel model, List<SkyEvent> events, long seed) {
+        this.model = model;
+        this.events = events.stream().sorted(SkyEvent.WINNER_FIRST).toList();
+        this.seed = seed;
+    }
+
+    /** What runs in a place at this time, the one that is shown first. */
+    public List<Occurrence> running(String place, double day) {
+        List<Occurrence> running = new ArrayList<>();
+        for (SkyEvent event : events) {
+            if (!event.places().contains(place) || event.when() == SkyMoment.NEVER) {
+                continue;
+            }
+            double longest = Math.max(1, event.minutes() / 1440.0);
+            long last = nearest(event.when(), day) + 1;
+            for (long moment = nearest(event.when(), day - longest) - 1; moment <= last; moment++) {
+                occurrence(event, moment)
+                        .filter(found -> found.start() <= day && day < found.end())
+                        .ifPresent(running::add);
+            }
+        }
+        running.sort(Comparator.comparing(Occurrence::event, SkyEvent.WINNER_FIRST));
+        return running;
+    }
+
+    /** The next time it begins; empty if it does not within {@link SkyModel#HORIZON}. */
+    public Optional<Occurrence> next(String place, String id, double day) {
+        return events.stream()
+                .filter(event -> event.id().equals(id) && event.places().contains(place))
+                .filter(event -> event.when() != SkyMoment.NEVER)
+                .findFirst()
+                .flatMap(event -> next(event, day));
+    }
+
+    private Optional<Occurrence> next(SkyEvent event, double day) {
+        double horizon = day + SkyModel.HORIZON;
+        for (long moment = nearest(event.when(), day) - 1; about(event.when(), moment) <= horizon + 1; moment++) {
+            Optional<Occurrence> found =
+                    occurrence(event, moment).filter(next -> next.start() > day && next.start() <= horizon);
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** @param moment a night, or a new or full moon, as {@link #nearest} counts them */
+    private Optional<Occurrence> occurrence(SkyEvent event, long moment) {
+        double start;
+        double end;
+        long night;
+        if (ofEclipses(event.when())) {
+            Optional<Eclipse> eclipse = model.eclipse(kind(event.when()), moment);
+            if (eclipse.isEmpty()) {
+                return Optional.empty();
+            }
+            start = eclipse.get().start();
+            end = eclipse.get().end();
+            night = SkyModel.nearestMidnight(eclipse.get().middle());
+        } else {
+            night = event.when() == SkyMoment.NIGHT
+                    ? moment
+                    : SkyModel.nearestMidnight(model.time(kind(event.when()), moment));
+            start = night - HALF_NIGHT;
+            end = night + HALF_NIGHT;
+        }
+        if (!event.comes(seed, night)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Occurrence(event, start, event.minutes() > 0 ? start + event.minutes() / 1440.0 : end));
+    }
+
+    private long nearest(SkyMoment when, double day) {
+        return when == SkyMoment.NIGHT ? SkyModel.nearestMidnight(day) : model.nearestMeeting(kind(when), day);
+    }
+
+    private double about(SkyMoment when, long moment) {
+        return when == SkyMoment.NIGHT ? moment : model.time(kind(when), moment);
+    }
+
+    private static boolean ofEclipses(SkyMoment when) {
+        return when == SkyMoment.SOLAR_ECLIPSE || when == SkyMoment.LUNAR_ECLIPSE;
+    }
+
+    /** A new moon is when the Sun can go dark, a full moon when the Moon can. */
+    private static EclipseKind kind(SkyMoment when) {
+        return when == SkyMoment.SOLAR_ECLIPSE || when == SkyMoment.NEW_MOON ? EclipseKind.SOLAR : EclipseKind.LUNAR;
+    }
+}

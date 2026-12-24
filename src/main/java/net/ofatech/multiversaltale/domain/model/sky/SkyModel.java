@@ -119,7 +119,7 @@ public final class SkyModel {
     }
 
     /** @param meeting which new moon or full moon, counted from the first night's full moon */
-    private Optional<Eclipse> eclipse(EclipseKind kind, long meeting) {
+    Optional<Eclipse> eclipse(EclipseKind kind, long meeting) {
         if (!comes(kind, meeting)) {
             return Optional.empty();
         }
@@ -175,11 +175,11 @@ public final class SkyModel {
         return kind == EclipseKind.SOLAR ? 0.5 : 0;
     }
 
-    private long nearestMeeting(EclipseKind kind, double day) {
+    long nearestMeeting(EclipseKind kind, double day) {
         return Math.round(moonDays(day) / rules.month().days() - offset(kind));
     }
 
-    private double time(EclipseKind kind, long meeting) {
+    double time(EclipseKind kind, long meeting) {
         double days = (meeting + offset(kind)) * rules.month().days();
         if (!waitsOnLeapDays()) {
             return days + 1;
@@ -216,7 +216,7 @@ public final class SkyModel {
         return LocalDate.ofEpochDay(FIRST_DAY + (long) Math.floor(day));
     }
 
-    private static long nearestMidnight(double day) {
+    static long nearestMidnight(double day) {
         return (long) Math.floor(day + 0.5);
     }
 }
