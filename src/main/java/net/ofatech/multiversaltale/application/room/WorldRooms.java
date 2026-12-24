@@ -50,7 +50,12 @@ final class WorldRooms {
     }
 
     synchronized Optional<RoomStatus> status(Cell cell, boolean needed, Machine.Limits limits, Instant now) {
-        return find(cell).map(machine -> machine.status(needed, limits, now));
+        return find(cell)
+                .map(machine -> machine.status(
+                        needed,
+                        machines.stream().anyMatch(other -> other != machine && other.keepsAirAround(machine)),
+                        limits,
+                        now));
     }
 
     synchronized RoomAir around(Spot head, int reach) {

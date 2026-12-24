@@ -1,0 +1,76 @@
+{
+  "TranslationProperties": {
+    "Name": "multiversaltale.items.MT_Air_Maker.name",
+    "Description": "multiversaltale.items.MT_Air_Maker.description"
+  },
+  "Quality": "Uncommon",
+  "ItemLevel": 20,
+  "MaxStack": 10,
+  "Icon": "Icons/ItemsGenerated/Metal_Bronze_Ornate.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "ItemSoundSetId": "ISS_Items_Metal",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.open",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "MultiversalTale_AirMaker"
+            }
+          }
+        ]
+      }
+    },
+    "Textures": [
+      {
+        "All": "BlockTextures/Metal_Bronze_Ornate.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "MultiversalTaleAirMaker": {}
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 12
+      },
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 8
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Id": "Workbench",
+        "Type": "Crafting",
+        "Categories": [
+          "Workbench_Survival"
+        ]
+      }
+    ],
+    "KnowledgeRequired": false,
+    "TimeSeconds": 3
+  }
+}

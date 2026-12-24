@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
@@ -41,6 +42,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleThrusters;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.room.HytaleAirMakers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldOpener;
 import net.ofatech.multiversaltale.infrastructure.system.SystemClock;
@@ -84,6 +86,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(PlacesDisplay.class, new HytalePlacesDisplay(log));
         binder.bind(Thrusters.class, new HytaleThrusters(plugin));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
+        binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());
         binder.bind(WorldOpener.class, worlds);

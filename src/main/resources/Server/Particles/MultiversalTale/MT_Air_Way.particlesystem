@@ -1,0 +1,10 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Block_Top_Glow_Alpha"
+    }
+  ],
+  "CullDistance": 75.0,
+  "BoundingRadius": 2.0,
+  "IsImportant": true
+}

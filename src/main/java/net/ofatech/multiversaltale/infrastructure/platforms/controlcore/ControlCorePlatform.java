@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.Groups;
 import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
+import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
@@ -35,6 +36,7 @@ public final class ControlCorePlatform implements ModPlatform {
                         binder.service(Players.class), binder.service(Translations.class)));
         binder.provide(OtherMovement.class, ControlCoreOtherMovement::connect);
         binder.provide(DangerWarnings.class, () -> ControlCoreWarnings.connect(binder.service(Translations.class)));
+        binder.provide(RoomWarnings.class, () -> ControlCoreRoomWarnings.connect(binder.service(Translations.class)));
         binder.provide(SuitDisplay.class, () -> ControlCoreSuitDisplay.connect(binder.service(Translations.class)));
     }
 }

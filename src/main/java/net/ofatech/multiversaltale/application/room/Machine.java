@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Side;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 
 /** One machine, the last closed room it found, and the times that are running for it. */
@@ -255,7 +256,18 @@ final class Machine {
         return new RoomEnd(end.equals(leakEnds), seconds(end, now));
     }
 
-    RoomStatus status(boolean needed, Limits limits, Instant now) {
+    /** Whether the air around that machine stays when it stops. A machine can fill its own block, so its neighbors count. */
+    boolean keepsAirAround(Machine other) {
+        return air
+                && room != null
+                && ends().isEmpty()
+                && Stream.of(Side.values())
+                        .map(other.cell::next)
+                        .anyMatch(next -> room.has(next) && (other.room == null || other.room.has(next)));
+    }
+
+    /** @param kept whether another machine keeps the air around this one */
+    RoomStatus status(boolean needed, boolean kept, Limits limits, Instant now) {
         RoomState state = state(needed);
         Instant until = switch (state) {
             case FILLING -> fullAt;
@@ -268,7 +280,10 @@ final class Machine {
                 room == null ? 0 : room.size(),
                 limits.size(),
                 limits.reach(),
-                last == null ? List.of() : last.way());
+                last == null ? List.of() : last.way(),
+                last != null && last.end().equals(Optional.of(AirSearch.End.OPEN)),
+                on,
+                kept);
     }
 
     /** Whether there is something to tell since the last time. */

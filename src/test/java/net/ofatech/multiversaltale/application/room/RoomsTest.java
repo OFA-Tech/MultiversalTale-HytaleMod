@@ -58,11 +58,12 @@ class RoomsTest {
         assertThat(state()).isEqualTo(RoomState.SEARCHING);
 
         seconds(9);
-        assertThat(status()).isEqualTo(new RoomStatus(RoomState.FILLING, 2, 27, 4096, 64, List.of()));
+        assertThat(status())
+                .isEqualTo(new RoomStatus(RoomState.FILLING, 2, 27, 4096, 64, List.of(), false, true, false));
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
 
         seconds(2);
-        assertThat(status()).isEqualTo(new RoomStatus(RoomState.FULL, 0, 27, 4096, 64, List.of()));
+        assertThat(status()).isEqualTo(new RoomStatus(RoomState.FULL, 0, 27, 4096, 64, List.of(), false, true, false));
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
         assertThat(rooms.around(new Spot(MOON, 13.5, 100.5, 10.5))).isEqualTo(RoomAir.NONE);
         assertThat(rooms.around(new Spot(TestPlaces.FOG, 11.5, 100.5, 11.5))).isEqualTo(RoomAir.NONE);
@@ -293,6 +294,20 @@ class RoomsTest {
         seconds(301);
 
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
+    }
+
+    /** The second machine is in the wall, and a panel shuts it off from the first room. */
+    @Test
+    void aMachineBehindAPanelIsNotKeptByTheRoomBeforeIt() {
+        blocks.room(new Cell(13, 99, 9), new Cell(15, 101, 11));
+        blocks.set(new Cell(11, 100, 10), BlockShape.of(List.of(new Box(0.8, 0, 0, 1, 1, 1))));
+        rooms.load(MOON, HOLE, SavedRoom.NEW);
+        full();
+        assertThat(rooms.status(MOON, HOLE).orElseThrow().state()).isEqualTo(RoomState.FULL);
+
+        rooms.switchTo(MOON, HOLE, false);
+
+        assertThat(rooms.status(MOON, HOLE).orElseThrow().kept()).isFalse();
     }
 
     @Test

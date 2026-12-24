@@ -1,0 +1,53 @@
+$C = "../../Common.ui";
+
+@TextStyle = (...$C.@DefaultLabelStyle, FontSize: 14, TextColor: #c8d2da, Wrap: true);
+
+$C.@PageOverlay {
+  LayoutMode: Middle;
+
+  $C.@DecoratedContainer {
+    Anchor: (Width: 520, Height: 320);
+
+    #Title {
+      $C.@Title {
+        @Text = %multiversaltale.room.title;
+      }
+    }
+
+    #Content {
+      LayoutMode: Top;
+      Padding: (Full: 16);
+
+      Label #State {
+        Anchor: (Bottom: 8);
+        Style: (...@TextStyle, FontSize: 17, TextColor: #f2efe6);
+      }
+
+      Label #Size {
+        Anchor: (Bottom: 8);
+        Style: @TextStyle;
+      }
+
+      Label #Note {
+        Anchor: (Bottom: 12);
+        Style: (...@TextStyle, TextColor: #d9b45a);
+      }
+
+      $C.@SmallSecondaryTextButton #ShowWay {
+        Anchor: (Height: 32, Bottom: 8);
+        Text: %multiversaltale.room.show_way;
+      }
+
+      $C.@SmallSecondaryTextButton #SwitchOn {
+        Anchor: (Height: 32);
+        Text: %multiversaltale.room.switch_on;
+        Visible: false;
+      }
+
+      $C.@SmallSecondaryTextButton #SwitchOff {
+        Anchor: (Height: 32);
+        Text: %multiversaltale.room.switch_off;
+      }
+    }
+  }
+}

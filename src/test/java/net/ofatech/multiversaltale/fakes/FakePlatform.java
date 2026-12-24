@@ -5,6 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
@@ -60,6 +61,7 @@ public final class FakePlatform implements Platform {
         binder.bind(ModLookup.class, mods);
         binder.bind(Breathing.class, breathing);
         binder.bind(Bodies.class, turn -> {});
+        binder.bind(AirMakerBlocks.class, new NoAirMakerBlocks());
         binder.bind(Floating.class, turn -> {});
         binder.bind(Movers.class, new NoMovers());
         binder.bind(Thrusters.class, action -> {});
