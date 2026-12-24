@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -30,6 +31,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldOpener;
 import net.ofatech.multiversaltale.infrastructure.system.SystemClock;
 
 /** Translates the Hytale server API into our ports. Built from the plugin instance. */
@@ -66,6 +68,9 @@ public final class HytalePlatform implements Platform {
         binder.bind(ModLookup.class, new HytaleModLookup());
         binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
+        HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
+        worlds.keepDamagedWorldsClosed(plugin.getEventRegistry());
+        binder.bind(WorldOpener.class, worlds);
         binder.bind(
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));

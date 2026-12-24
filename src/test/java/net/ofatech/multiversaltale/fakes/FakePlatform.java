@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.fakes;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -14,6 +15,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -52,6 +54,7 @@ public final class FakePlatform implements Platform {
         binder.bind(ModLookup.class, mods);
         binder.bind(Breathing.class, breathing);
         binder.bind(Bodies.class, turn -> {});
+        binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
     }
 

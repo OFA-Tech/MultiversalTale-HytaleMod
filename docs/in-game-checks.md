@@ -67,3 +67,34 @@ All of them come from reading Hytale 0.8.3, and all of them are in `HytaleBodies
 Read in the source, so not a guess: `setStatChangeSuppressed`, which stops healing during radiation sickness, is never
 saved. Its field is `transient` and its comment says "never persisted". A restart or rejoining clears it, so nobody can
 lose healing for good. If only our turns stopped, it would last until the player rejoins.
+
+## The places' worlds
+
+Needs travel, which is not built yet. The Moon also needs its terrain file; until then it is "Unavailable".
+
+| # | Do | Expected |
+|---|---|---|
+| W1 | Start a new server and look in its `universe/worlds` folder | No `multiversaltale_` world yet |
+| W2 | Go to open space for the first time | An empty world opens: no blocks, no creatures |
+| W3 | Build something there, restart, and go back | It is still there |
+| W4 | In open space, go below height 0 and above 320 | No harm, and blocks can be placed there |
+| W5 | Stop the server, move `config.json` out of the open space world's folder, start and travel | "Unavailable" with the reason, the other places work, and the other files in the folder are unchanged |
+| W6 | Start the server once without our mod, then with it again | The world stays unloaded without the mod, and is back unchanged with it |
+
+### Guesses behind these checks
+
+All of them come from reading Hytale 0.8.3, and all of them are in `HytaleWorldOpener`.
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| The `Void` generator gives a world without a lower limit | W4 | Put the Moon and the arrival point high above 0, and turn players back before they reach it |
+| A world that lists our mod as required is skipped, not damaged, without the mod | W6 | Tell admins to back up before removing the mod |
+| Cancelling `AddWorldEvent` at server start keeps a damaged world closed and leaves the server and the other worlds alone | W5 | Move the damaged folder aside before Hytale looks at it, and tell admins where it is |
+
+Read in the source: a saved world that names a missing weather or rules file does not load at the next start. So we name
+the sky only when its file exists, and name no rules of our own yet. Hytale opens every folder in `universe/worlds` at
+start, and one with missing or damaged settings becomes an ordinary new world. We cancel that for our own places, because
+it would write into the damaged world.
+
+Not covered: if a place's terrain file goes missing later, travel there is refused, but Hytale still loads the saved world
+at start and would fill new areas with its own ground if someone who logged out there comes back.

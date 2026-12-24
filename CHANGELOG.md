@@ -12,6 +12,8 @@
 - Pressure, cold, heat and radiation: warnings, passing out, frostbite and harm in places without air. Each danger has its
   own switch and speed, all are off until an admin switches them on, and none has been seen in game yet. There is no suit
   yet. Texts are in English, Spanish and Brazilian Portuguese.
+- One lasting world per place, made when it is first needed. One that cannot open says why and never stops the others.
+  Nothing opens them until travel is built.
 
 ## 0.1.0
 
