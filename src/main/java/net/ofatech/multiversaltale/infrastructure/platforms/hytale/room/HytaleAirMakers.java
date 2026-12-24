@@ -9,10 +9,8 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.ParticleUtil;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.util.List;
-import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
-import net.ofatech.multiversaltale.domain.model.room.LeakyBlocks;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
@@ -27,7 +25,6 @@ public final class HytaleAirMakers implements AirMakerBlocks {
     /** The name in the block's file. */
     private static final String PAGE = "MultiversalTale_AirMaker";
 
-    private static final String ITEM = "MT_Air_Maker";
     private static final String MARK = "MT_Air_Way";
     private static final int MOST_MARKS = 100;
 
@@ -42,11 +39,11 @@ public final class HytaleAirMakers implements AirMakerBlocks {
     public void connect(AirMakerRules rules) {
         var blocks = plugin.getChunkStoreRegistry();
         type = blocks.registerComponent(AirMakerBlock.class, COMPONENT, AirMakerBlock.CODEC);
-        var worlds = blocks.registerResource(AirMakerWorld.class, () -> new AirMakerWorld(new LeakyBlocks(Set.of())));
+        var worlds = blocks.registerResource(AirMakerWorld.class, () -> new AirMakerWorld(rules));
         blocks.registerSystem(new AirMakerSystems.Presence(type, worlds, rules));
         blocks.registerSystem(new AirMakerSystems.Ticking(worlds, rules));
 
-        var guard = new AirMakerSystems.Guard(worlds, rules, ITEM);
+        var guard = new AirMakerSystems.Guard(type, worlds, rules);
         var entities = plugin.getEntityStoreRegistry();
         entities.registerSystem(new AirMakerSystems.Breaking(guard));
         entities.registerSystem(new AirMakerSystems.Damaging(guard));

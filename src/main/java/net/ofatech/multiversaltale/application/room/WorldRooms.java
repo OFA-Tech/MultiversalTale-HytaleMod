@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 
 /** The machines of one world, which share one search at a time. */
 final class WorldRooms {
@@ -33,8 +34,10 @@ final class WorldRooms {
         this.world = world;
     }
 
-    synchronized void load(Cell cell, SavedRoom saved, Instant now) {
-        find(cell).ifPresentOrElse(kept -> kept.loadAgain(now), () -> machines.add(new Machine(cell, saved, now)));
+    synchronized void load(Cell cell, SavedRoom saved, boolean runByMod, Instant now) {
+        find(cell)
+                .ifPresentOrElse(
+                        kept -> kept.loadAgain(now), () -> machines.add(new Machine(cell, saved, runByMod, now)));
     }
 
     synchronized void unload(Cell cell) {
@@ -82,6 +85,7 @@ final class WorldRooms {
     /** @param heads where players are in this world */
     synchronized List<RoomChange> tick(
             AirBlocks blocks,
+            Optional<AirServices> others,
             boolean needed,
             Machine.Limits limits,
             int most,
@@ -91,6 +95,9 @@ final class WorldRooms {
         this.blocks = blocks;
         List<RoomChange> changes = new ArrayList<>();
         for (Machine machine : List.copyOf(machines)) {
+            if (needed) {
+                machine.ask(others, world, now);
+            }
             if (needed && machine.pass(now, machine == searching ? search : null, limits)) {
                 stopSearch();
             }
@@ -104,7 +111,13 @@ final class WorldRooms {
                 if (machine.broken()) {
                     machine.tell(needed)
                             .ifPresent(told -> changes.add(new RoomChange(
-                                    world, machine.cell, told.before(), told.now(), told.saved(), true)));
+                                    world,
+                                    machine.cell,
+                                    told.before(),
+                                    told.now(),
+                                    told.saved(),
+                                    told.hadAir(),
+                                    true)));
                 }
             }
         }
@@ -117,8 +130,8 @@ final class WorldRooms {
         for (Machine machine : machines) {
             if (!machine.broken() && !machine.unloaded()) {
                 machine.tell(needed)
-                        .ifPresent(told -> changes.add(
-                                new RoomChange(world, machine.cell, told.before(), told.now(), told.saved(), false)));
+                        .ifPresent(told -> changes.add(new RoomChange(
+                                world, machine.cell, told.before(), told.now(), told.saved(), told.hadAir(), false)));
             }
         }
         return changes;

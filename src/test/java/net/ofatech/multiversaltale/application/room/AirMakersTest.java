@@ -46,7 +46,7 @@ class AirMakersTest {
 
     @Test
     void onlyTheOwnerAndAdminsSwitchIt() {
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         seconds(12);
 
         assertRefused(makers.switchTo(STRANGER, MOON, MACHINE, false), "Room.NotYours");
@@ -60,7 +60,7 @@ class AirMakersTest {
 
     @Test
     void rightsAreAskedAgainEveryTime() {
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         assertThat(makers.switchTo(ADMIN, MOON, MACHINE, false).isSuccess()).isTrue();
 
         admins.clear();
@@ -75,7 +75,7 @@ class AirMakersTest {
 
     @Test
     void aStrangerBreaksItOnlyWhileItGivesNobodyAir() {
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         assertStrangerRefusedWhile(RoomState.SEARCHING);
         seconds(5);
         assertStrangerRefusedWhile(RoomState.FILLING);
@@ -91,7 +91,7 @@ class AirMakersTest {
 
     @Test
     void aSwitchedOffMachineIsKeptUntilItsAirIsGone() {
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         seconds(12);
         makers.switchTo(OWNER, MOON, MACHINE, false);
 
@@ -104,11 +104,11 @@ class AirMakersTest {
     @Test
     void aStrangerBreaksOneThatIsTooBigOrNotNeeded() {
         settings.roomSize = 20;
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         seconds(3);
         assertStrangerAllowedWhile(RoomState.TOO_BIG);
 
-        makers.placed(TestPlaces.GREEN, MACHINE, Optional.of(OWNER));
+        makers.placed(TestPlaces.GREEN, MACHINE, Optional.of(OWNER), false);
         assertThat(makers.mayBreak(TestPlaces.GREEN, MACHINE, Optional.of(STRANGER))
                         .isSuccess())
                 .isTrue();
@@ -122,7 +122,7 @@ class AirMakersTest {
         blocks.fill(new Cell(12, 99, 9), new Cell(40, 99, 11), BlockShape.FULL);
         blocks.fill(new Cell(12, 100, 9), new Cell(40, 101, 9), BlockShape.FULL);
         blocks.fill(new Cell(12, 100, 11), new Cell(40, 101, 11), BlockShape.FULL);
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         seconds(3);
 
         assertStrangerRefusedWhile(RoomState.NOT_LOADED);
@@ -130,7 +130,7 @@ class AirMakersTest {
 
     @Test
     void theOwnerAndAdminsAlwaysBreakItAndAnExplosionNever() {
-        makers.placed(MOON, MACHINE, Optional.of(OWNER));
+        makers.placed(MOON, MACHINE, Optional.of(OWNER), false);
         seconds(12);
 
         assertThat(makers.mayBreak(MOON, MACHINE, Optional.of(OWNER)).isSuccess())
@@ -156,7 +156,7 @@ class AirMakersTest {
     void theEleventhMachineIsRefusedAlsoAfterARestart() {
         for (int i = 0; i < 10; i++) {
             assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
-            makers.placed(i < 5 ? MOON : TestPlaces.FOG, new Cell(i, 0, 0), Optional.of(OWNER));
+            makers.placed(i < 5 ? MOON : TestPlaces.FOG, new Cell(i, 0, 0), Optional.of(OWNER), false);
         }
         assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
         assertThat(makers.mayPlace(STRANGER).isSuccess()).isTrue();
@@ -169,22 +169,22 @@ class AirMakersTest {
     @Test
     void loadingAndUnloadingDoNotCountAndBreakingGivesOneBack() {
         for (int i = 0; i < 10; i++) {
-            makers.placed(MOON, new Cell(i, 0, 0), Optional.of(OWNER));
+            makers.placed(MOON, new Cell(i, 0, 0), Optional.of(OWNER), false);
         }
         makers.unload(MOON, new Cell(3, 0, 0));
         assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
-        makers.load(MOON, new Cell(3, 0, 0), Optional.of(OWNER), SavedRoom.NEW);
+        makers.load(MOON, new Cell(3, 0, 0), Optional.of(OWNER), SavedRoom.NEW, false);
 
         makers.broken(MOON, new Cell(3, 0, 0));
 
         assertThat(makers.mayPlace(OWNER).isSuccess()).isTrue();
-        makers.placed(MOON, new Cell(3, 0, 0), Optional.of(OWNER));
+        makers.placed(MOON, new Cell(3, 0, 0), Optional.of(OWNER), false);
         assertRefused(makers.mayPlace(OWNER), "Room.TooMany");
     }
 
     @Test
     void aMachineNobodyPlacedBelongsToAdmins() {
-        makers.placed(MOON, MACHINE, Optional.empty());
+        makers.placed(MOON, MACHINE, Optional.empty(), false);
         seconds(12);
 
         assertRefused(makers.switchTo(STRANGER, MOON, MACHINE, false), "Room.NotYours");
@@ -193,7 +193,7 @@ class AirMakersTest {
 
     @Test
     void theOwnerIsKnownAgainAfterLoading() {
-        makers.load(MOON, MACHINE, Optional.of(OWNER), SavedRoom.NEW);
+        makers.load(MOON, MACHINE, Optional.of(OWNER), SavedRoom.NEW, false);
 
         assertThat(makers.mayUse(OWNER, MOON, MACHINE)).isTrue();
         assertThat(makers.mayUse(STRANGER, MOON, MACHINE)).isFalse();

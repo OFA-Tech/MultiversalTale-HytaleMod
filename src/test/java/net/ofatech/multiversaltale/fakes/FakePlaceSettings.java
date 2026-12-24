@@ -18,6 +18,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int roomSize = 4096;
     public int roomReach = 64;
     public int roomSpeed = 2000;
+    public List<String> leakyBlocks = List.of();
     private final Map<Danger, Double> speeds = new EnumMap<>(Danger.class);
 
     public void speed(Danger danger, double speed) {
@@ -58,6 +59,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public int roomSpeed() {
         return roomSpeed;
+    }
+
+    @Override
+    public List<String> leakyBlocks() {
+        return leakyBlocks;
     }
 
     @Override

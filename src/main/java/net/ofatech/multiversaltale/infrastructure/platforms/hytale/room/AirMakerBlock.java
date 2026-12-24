@@ -23,6 +23,8 @@ public final class AirMakerBlock implements Component<ChunkStore> {
             .add()
             .append(new KeyedCodec<>("AirEnds", Codec.INSTANT), (b, v) -> b.airEnds = v, b -> b.airEnds)
             .add()
+            .append(new KeyedCodec<>("RunByMod", Codec.BOOLEAN), (b, v) -> b.runByMod = v, b -> b.runByMod)
+            .add()
             .build();
 
     private UUID owner;
@@ -30,8 +32,15 @@ public final class AirMakerBlock implements Component<ChunkStore> {
     private boolean air;
     private Instant airEnds;
 
+    /** Set in the block's file. */
+    private boolean runByMod;
+
     Optional<PlayerId> owner() {
         return Optional.ofNullable(owner).map(PlayerId::of);
+    }
+
+    boolean runByMod() {
+        return runByMod;
     }
 
     SavedRoom room() {
@@ -55,6 +64,7 @@ public final class AirMakerBlock implements Component<ChunkStore> {
         copy.on = on;
         copy.air = air;
         copy.airEnds = airEnds;
+        copy.runByMod = runByMod;
         return copy;
     }
 }

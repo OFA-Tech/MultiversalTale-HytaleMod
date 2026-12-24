@@ -30,6 +30,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
     private final Setting<Integer> roomSpeed;
+    private final Setting<List<String>> leakyBlocks;
 
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
@@ -104,6 +105,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 "How many blocks each world may search for holes in one tick. Lower is easier on the server and slower to notice a hole."))
                                 .inCategory(category))
                 .value();
+        leakyBlocks = settings.register(
+                        SettingDefinition.server(MOD, "leaky-blocks", SettingType.textList(200, 100), List.<String>of())
+                                .named(text("settings.leaky_blocks", "Rooms: blocks that leak"))
+                                .describedAs(
+                                        text(
+                                                "settings.leaky_blocks.desc",
+                                                "Ids of blocks that let air through. Fences, bars, cages, ladders and leaves always do."))
+                                .inCategory(category))
+                .value();
     }
 
     static PlaceSettings connect() {
@@ -143,6 +153,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int roomSpeed() {
         return roomSpeed.get();
+    }
+
+    @Override
+    public List<String> leakyBlocks() {
+        return leakyBlocks.get();
     }
 
     @Override

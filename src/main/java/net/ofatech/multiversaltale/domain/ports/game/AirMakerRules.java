@@ -4,6 +4,7 @@ import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Tightness;
 
 /** What the game asks and tells us about the blocks of Air Makers. Called on the thread of their world. */
 public interface AirMakerRules {
@@ -17,9 +18,10 @@ public interface AirMakerRules {
      */
     Optional<String> whyNotBreak(String world, Cell machine, Optional<PlayerId> player);
 
-    void placed(String world, Cell machine, Optional<PlayerId> owner);
+    /** @param runByMod whether another mod says if it runs and how much it can fill */
+    void placed(String world, Cell machine, Optional<PlayerId> owner, boolean runByMod);
 
-    void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved);
+    void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved, boolean runByMod);
 
     void unload(String world, Cell machine);
 
@@ -27,6 +29,15 @@ public interface AirMakerRules {
 
     /** Call on every tick of a world, always with the same blocks. */
     void tick(String world, AirBlocks blocks);
+
+    /**
+     * @param block the id of the block as it is now, for example of an open door
+     * @param base the id of the block it is a state of
+     */
+    Tightness tightness(String block, String base);
+
+    /** Another number whenever {@link #tightness} may answer something else than before. Never negative. */
+    int tightnessVersion();
 
     AirMakerScreen open(PlayerId player, String world, Cell machine);
 }

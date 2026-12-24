@@ -11,17 +11,25 @@ import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.RoomEmptied;
+import net.ofatech.multiversaltale.domain.event.RoomFilled;
+import net.ofatech.multiversaltale.domain.event.RoomOpened;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.room.AirMakerView;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.RoomChange;
 import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Tightness;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerScreen;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -44,18 +52,28 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
     private final Translations translations;
     private final Bodies bodies;
     private final AirMakerBlocks blocks;
+    private final BlockRules blockRules;
+    private final EventPublisher events;
 
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private final Map<PlayerId, Marks> marks = new ConcurrentHashMap<>();
     private Subscription leaving = () -> {};
 
     public AirMakerModule(
-            AirMakers makers, Rooms rooms, Translations translations, Bodies bodies, AirMakerBlocks blocks) {
+            AirMakers makers,
+            Rooms rooms,
+            Translations translations,
+            Bodies bodies,
+            AirMakerBlocks blocks,
+            BlockRules blockRules,
+            EventPublisher events) {
         this.makers = makers;
         this.rooms = rooms;
         this.translations = translations;
         this.bodies = bodies;
         this.blocks = blocks;
+        this.blockRules = blockRules;
+        this.events = events;
     }
 
     @Override
@@ -66,10 +84,19 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
             if (!change.gone()) {
                 blocks.save(change.world(), change.machine(), change.saved());
             }
+            tell(change);
         });
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             open.remove(event.player().id());
             marks.remove(event.player().id());
+        });
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(AirServices.class).ifPresent(others -> {
+            rooms.askOthers(others);
+            context.capabilities().find(PlaceSettings.class).ifPresent(settings -> blockRules.start(settings, others));
         });
     }
 
@@ -91,13 +118,13 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
     }
 
     @Override
-    public void placed(String world, Cell machine, Optional<PlayerId> owner) {
-        makers.placed(world, machine, owner);
+    public void placed(String world, Cell machine, Optional<PlayerId> owner, boolean runByMod) {
+        makers.placed(world, machine, owner, runByMod);
     }
 
     @Override
-    public void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved) {
-        makers.load(world, machine, owner, saved);
+    public void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved, boolean runByMod) {
+        makers.load(world, machine, owner, saved, runByMod);
     }
 
     @Override
@@ -116,10 +143,33 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
     }
 
     @Override
+    public Tightness tightness(String block, String base) {
+        return blockRules.of(block, base);
+    }
+
+    @Override
+    public int tightnessVersion() {
+        return blockRules.version();
+    }
+
+    @Override
     public AirMakerScreen open(PlayerId player, String world, Cell machine) {
         Screen screen = new Screen(player, world, machine);
         open.put(player, screen);
         return screen;
+    }
+
+    private void tell(RoomChange change) {
+        boolean hasAir = change.saved().air();
+        if (hasAir && !change.hadAir()) {
+            events.publish(new RoomFilled(change.world(), change.machine()));
+        }
+        if (change.now() == RoomState.LEAKING && change.before() != RoomState.LEAKING) {
+            events.publish(new RoomOpened(change.world(), change.machine()));
+        }
+        if (!hasAir && change.hadAir()) {
+            events.publish(new RoomEmptied(change.world(), change.machine()));
+        }
     }
 
     private void turn(LivingBody body) {

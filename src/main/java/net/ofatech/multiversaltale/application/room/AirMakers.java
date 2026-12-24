@@ -48,16 +48,16 @@ public final class AirMakers {
         return placedBy(player).size() < MOST_EACH ? Result.success() : Result.failure(TOO_MANY);
     }
 
-    public void placed(String world, Cell machine, Optional<PlayerId> owner) {
-        load(world, machine, owner, SavedRoom.NEW);
+    public void placed(String world, Cell machine, Optional<PlayerId> owner, boolean runByMod) {
+        load(world, machine, owner, SavedRoom.NEW, runByMod);
     }
 
     /** Also counts it for its owner again, in case that was lost. */
-    public void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved) {
+    public void load(String world, Cell machine, Optional<PlayerId> owner, SavedRoom saved, boolean runByMod) {
         Place place = new Place(world, machine);
         owners.put(place, owner);
         owner.ifPresent(player -> count(player, place, true));
-        rooms.load(world, machine, saved);
+        rooms.load(world, machine, saved, runByMod);
     }
 
     public void unload(String world, Cell machine) {

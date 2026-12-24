@@ -49,10 +49,12 @@ class ControlCoreSettingsTest {
                         "multiversaltale:survivor-wait",
                         "multiversaltale:room-size",
                         "multiversaltale:room-reach",
-                        "multiversaltale:room-speed");
+                        "multiversaltale:room-speed",
+                        "multiversaltale:leaky-blocks");
         assertThat(settings.roomSize()).isEqualTo(4096);
         assertThat(settings.roomReach()).isEqualTo(64);
         assertThat(settings.roomSpeed()).isEqualTo(2000);
+        assertThat(settings.leakyBlocks()).isEmpty();
         assertThat(settings.travelInFights()).isFalse();
         assertThat(settings.callReach()).isEqualTo(512);
         assertThat(settings.callWait()).isEqualTo(60);

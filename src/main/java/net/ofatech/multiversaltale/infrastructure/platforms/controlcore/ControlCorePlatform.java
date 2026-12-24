@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
@@ -35,6 +36,7 @@ public final class ControlCorePlatform implements ModPlatform {
                 () -> ControlCoreCallDisplay.connect(
                         binder.service(Players.class), binder.service(Translations.class)));
         binder.provide(OtherMovement.class, ControlCoreOtherMovement::connect);
+        binder.provide(AirServices.class, ControlCoreAirServices::connect);
         binder.provide(DangerWarnings.class, () -> ControlCoreWarnings.connect(binder.service(Translations.class)));
         binder.provide(RoomWarnings.class, () -> ControlCoreRoomWarnings.connect(binder.service(Translations.class)));
         binder.provide(SuitDisplay.class, () -> ControlCoreSuitDisplay.connect(binder.service(Translations.class)));

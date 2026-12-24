@@ -14,6 +14,8 @@ import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.WorldEventSystem;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.event.events.ecs.BreakBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.DamageBlockEvent;
 import com.hypixel.hytale.server.core.event.events.ecs.PlaceBlockEvent;
@@ -69,14 +71,14 @@ final class AirMakerSystems {
             AirMakerWorld world = buffer.getResource(worlds);
             world.machines.put(ref, cell);
             if (reason == AddReason.LOAD) {
-                rules.load(world(store), cell, block.owner(), block.room());
+                rules.load(world(store), cell, block.owner(), block.room(), block.runByMod());
                 return;
             }
             Optional<PlayerId> owner = Optional.ofNullable(world.placing.remove(cell));
             block.own(owner);
             block.save(SavedRoom.NEW);
             info.markNeedsSaving(buffer);
-            rules.placed(world(store), cell, owner);
+            rules.placed(world(store), cell, owner, block.runByMod());
         }
 
         @Override
@@ -118,7 +120,10 @@ final class AirMakerSystems {
     }
 
     /** Refuses in chat what the rules do not allow. */
-    record Guard(ResourceType<ChunkStore, AirMakerWorld> worlds, AirMakerRules rules, String item) {
+    record Guard(
+            ComponentType<ChunkStore, AirMakerBlock> type,
+            ResourceType<ChunkStore, AirMakerWorld> worlds,
+            AirMakerRules rules) {
 
         /** @param player who does it, or null if it is no player */
         boolean refusesBreak(Store<EntityStore> store, ChunkGrid grid, Vector3i at, PlayerRef player) {
@@ -138,7 +143,7 @@ final class AirMakerSystems {
             if (player == null
                     || !event.getChunkGrid().isMainChunkGrid()
                     || event.getItemInHand() == null
-                    || !item.equals(event.getItemInHand().getItemId())) {
+                    || !isMachine(event.getItemInHand().getItemId())) {
                 return false;
             }
             if (refused(player, rules.whyNotPlace(id(player)))) {
@@ -152,6 +157,17 @@ final class AirMakerSystems {
                     .placing
                     .put(cell(event.getTargetBlock()), id(player));
             return false;
+        }
+
+        /** Also true for the machines of other mods. */
+        private boolean isMachine(String item) {
+            Item found = Item.getAssetMap().getAsset(item);
+            BlockType block = found == null || !found.hasBlockType()
+                    ? null
+                    : BlockType.getAssetMap().getAsset(found.getBlockId());
+            return block != null
+                    && block.getBlockEntity() != null
+                    && block.getBlockEntity().getComponent(type) != null;
         }
 
         private static boolean refused(PlayerRef player, Optional<String> why) {

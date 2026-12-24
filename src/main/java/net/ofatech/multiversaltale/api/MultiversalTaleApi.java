@@ -33,4 +33,6 @@ public interface MultiversalTaleApi {
     }
 
     MultiversalTaleEvents events();
+
+    RoomsApi rooms();
 }

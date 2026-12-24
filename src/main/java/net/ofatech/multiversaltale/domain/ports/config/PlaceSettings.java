@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.domain.ports.config;
 
+import java.util.List;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 
@@ -29,6 +30,9 @@ public interface PlaceSettings {
 
     /** How many blocks each world may search in one tick. */
     int roomSpeed();
+
+    /** Ids of blocks that let air through, besides the ones we know. */
+    List<String> leakyBlocks();
 
     /** @param listener told when any danger is switched or its speed changes */
     Subscription onDangerChange(Runnable listener);

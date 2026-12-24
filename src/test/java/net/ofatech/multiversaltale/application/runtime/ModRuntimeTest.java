@@ -9,6 +9,8 @@ import java.util.Map;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.result.ErrorType;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.TestModPlatforms;
@@ -81,6 +83,21 @@ class ModRuntimeTest {
         platform.connectedPublisher.publish(new PlayerJoined(alice));
 
         assertThat(heard).containsExactly(new PlayerJoined(alice));
+    }
+
+    @Test
+    void otherModsReachTheRoomsThroughTheApi() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+        Spot nowhere = new Spot("default", 0, 0, 0);
+
+        assertThat(MultiversalTaleApi.get().rooms().at(nowhere)).isEqualTo(RoomAir.NONE);
+        assertThat(MultiversalTaleApi.get()
+                        .rooms()
+                        .switchMachine(alice.id(), nowhere, true)
+                        .error()
+                        .code())
+                .isEqualTo("Room.NoMachine");
     }
 
     @Test

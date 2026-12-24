@@ -18,6 +18,8 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Tightness;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -44,17 +46,19 @@ class RoomsTest {
     private final RecordingLog log = new RecordingLog();
     private final List<RoomChange> changes = new ArrayList<>();
     private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
+    private final Others others = new Others();
 
     @BeforeEach
     void start() {
         rooms.start(settings, log);
+        rooms.askOthers(others);
         rooms.onChange(changes::add);
         blocks.room(new Cell(9, 99, 9), new Cell(11, 101, 11));
     }
 
     @Test
     void aClosedRoomFillsInTenSeconds() {
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         assertThat(state()).isEqualTo(RoomState.SEARCHING);
 
         seconds(9);
@@ -72,7 +76,7 @@ class RoomsTest {
     @Test
     void aRoomWithAHoleNeverFillsAndShowsTheWay() {
         blocks.set(HOLE, BlockShape.EMPTY);
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
 
         seconds(30);
 
@@ -84,7 +88,7 @@ class RoomsTest {
     @Test
     void aRoomAboveTheLimitSaysSoAndFillsOnceTheAdminRaisesIt() {
         settings.roomSize = 20;
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         seconds(12);
         assertThat(state()).isEqualTo(RoomState.TOO_BIG);
 
@@ -210,7 +214,7 @@ class RoomsTest {
 
     @Test
     void switchedOffWhileFillingItGivesNothing() {
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         seconds(5);
 
         rooms.switchTo(MOON, MACHINE, false);
@@ -256,7 +260,7 @@ class RoomsTest {
     void aNewMachineInThePlaceOfABrokenOneFillsTheRoomItself() {
         full();
         rooms.broken(MOON, MACHINE);
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
 
         seconds(9);
         assertThat(state()).isEqualTo(RoomState.FILLING);
@@ -268,7 +272,7 @@ class RoomsTest {
     @ParameterizedTest
     @ValueSource(strings = {"off", "broken", "unloaded"})
     void losingOneOfTwoMachinesChangesNothing(String loss) {
-        rooms.load(MOON, SECOND, SavedRoom.NEW);
+        rooms.load(MOON, SECOND, SavedRoom.NEW, false);
         full();
 
         lose(loss);
@@ -286,7 +290,7 @@ class RoomsTest {
     void aSecondMachineWhoseLimitDoesNotCoverTheRoomSavesNobody(String loss) {
         blocks.room(new Cell(9, 99, 9), new Cell(12, 101, 11));
         settings.roomReach = 2;
-        rooms.load(MOON, SECOND, SavedRoom.NEW);
+        rooms.load(MOON, SECOND, SavedRoom.NEW, false);
         full();
         assertThat(rooms.status(MOON, SECOND).orElseThrow().state()).isEqualTo(RoomState.TOO_BIG);
 
@@ -301,7 +305,7 @@ class RoomsTest {
     void aMachineBehindAPanelIsNotKeptByTheRoomBeforeIt() {
         blocks.room(new Cell(13, 99, 9), new Cell(15, 101, 11));
         blocks.set(new Cell(11, 100, 10), BlockShape.of(List.of(new Box(0.8, 0, 0, 1, 1, 1))));
-        rooms.load(MOON, HOLE, SavedRoom.NEW);
+        rooms.load(MOON, HOLE, SavedRoom.NEW, false);
         full();
         assertThat(rooms.status(MOON, HOLE).orElseThrow().state()).isEqualTo(RoomState.FULL);
 
@@ -332,7 +336,7 @@ class RoomsTest {
     @Test
     void anOpenRoomWithoutAirIsSearchedEveryFiveSecondsAtMost() {
         blocks.set(HOLE, BlockShape.EMPTY);
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         int oneSearch = readsFor(() -> seconds(4));
 
         int reads = readsFor(() -> {
@@ -356,8 +360,8 @@ class RoomsTest {
     @Test
     void noTickSearchesMoreThanItMay() {
         settings.roomSpeed = 5;
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
-        rooms.load(MOON, SECOND, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        rooms.load(MOON, SECOND, SavedRoom.NEW, false);
 
         for (int tick = 0; tick < 100; tick++) {
             assertThat(readsFor(this::tick)).isLessThanOrEqualTo(5 * 7 + 2);
@@ -375,7 +379,7 @@ class RoomsTest {
         Cell lived = new Cell(110, 99, 10);
         for (Cell machine : List.of(empty, lived)) {
             blocks.room(new Cell(machine.x() - 1, 99, 9), new Cell(machine.x() + 1, 101, 11));
-            rooms.load(MOON, machine, SavedRoom.NEW);
+            rooms.load(MOON, machine, SavedRoom.NEW, false);
         }
         full();
         rooms.playerAt(PLAYER, new Spot(MOON, 110.5, 100.5, 10.5));
@@ -385,7 +389,7 @@ class RoomsTest {
         settings.roomSpeed = 1;
         Cell slow = new Cell(72, 99, 10);
         blocks.room(new Cell(70, 99, 8), new Cell(74, 103, 12));
-        rooms.load(MOON, slow, SavedRoom.NEW);
+        rooms.load(MOON, slow, SavedRoom.NEW, false);
         tick();
         changes.clear();
 
@@ -475,7 +479,7 @@ class RoomsTest {
     @Test
     void theSearchOfABrokenMachineStops() {
         settings.roomSpeed = 1;
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         assertThat(readsFor(this::tick)).isPositive();
 
         rooms.broken(MOON, MACHINE);
@@ -485,7 +489,7 @@ class RoomsTest {
 
     @Test
     void withTwoMachinesOffTheLaterEndCounts() {
-        rooms.load(MOON, SECOND, SavedRoom.NEW);
+        rooms.load(MOON, SECOND, SavedRoom.NEW, false);
         full();
         rooms.switchTo(MOON, MACHINE, false);
         seconds(100);
@@ -496,7 +500,7 @@ class RoomsTest {
 
     @Test
     void aRoomThatHeldAirIsUnsureUntilItIsSearchedAndThenFullAtOnce() {
-        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()));
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()), false);
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.UNSURE);
         assertThat(rooms.around(new Spot(MOON, 200, 100, 10))).isEqualTo(RoomAir.NONE);
         assertThat(state()).isEqualTo(RoomState.SEARCHING);
@@ -509,14 +513,14 @@ class RoomsTest {
 
     @Test
     void anEmptyRoomIsNotUnsureAfterLoading() {
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
 
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
     }
 
     @Test
     void aMachineThatWasOffKeepsOnlyTheTimeItHadLeft() {
-        rooms.load(MOON, MACHINE, new SavedRoom(false, true, Optional.of(clock.now.plusSeconds(60))));
+        rooms.load(MOON, MACHINE, new SavedRoom(false, true, Optional.of(clock.now.plusSeconds(60))), false);
         seconds(5);
         assertThat(state()).isEqualTo(RoomState.SWITCHED_OFF);
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
@@ -527,7 +531,7 @@ class RoomsTest {
 
     @Test
     void airThatRanOutWhileTheServerWasDownIsGone() {
-        rooms.load(MOON, MACHINE, new SavedRoom(false, true, Optional.of(clock.now.minusSeconds(1))));
+        rooms.load(MOON, MACHINE, new SavedRoom(false, true, Optional.of(clock.now.minusSeconds(1))), false);
 
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
         seconds(5);
@@ -536,7 +540,7 @@ class RoomsTest {
 
     @Test
     void aRoomThatWasLeakingAndIsClosedNowIsFull() {
-        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.of(clock.now.plusSeconds(4))));
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.of(clock.now.plusSeconds(4))), false);
 
         seconds(30);
 
@@ -546,7 +550,7 @@ class RoomsTest {
     @Test
     void theDoubtEndsAfterThirtySecondsAndTheLogNamesTheRoom() {
         blocks.notLoaded.add(new Cell(10, 100, 10).area());
-        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()));
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()), false);
 
         seconds(29);
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.UNSURE);
@@ -557,8 +561,8 @@ class RoomsTest {
 
     @Test
     void withGoodAirTheMachineIsNotNeededAndDoesNotSearch() {
-        rooms.load(TestPlaces.GREEN, MACHINE, SavedRoom.NEW);
-        rooms.load("default", MACHINE, SavedRoom.NEW);
+        rooms.load(TestPlaces.GREEN, MACHINE, SavedRoom.NEW, false);
+        rooms.load("default", MACHINE, SavedRoom.NEW, false);
 
         int reads = readsFor(() -> {
             for (int tick = 0; tick < 100; tick++) {
@@ -575,7 +579,7 @@ class RoomsTest {
 
     @Test
     void itWorksWhereTheAirIsUnknown() {
-        rooms.load(TestPlaces.FOG, MACHINE, SavedRoom.NEW);
+        rooms.load(TestPlaces.FOG, MACHINE, SavedRoom.NEW, false);
         for (int tick = 0; tick < 12 * 20; tick++) {
             clock.now = clock.now.plusMillis(50);
             rooms.tick(TestPlaces.FOG, blocks);
@@ -618,7 +622,7 @@ class RoomsTest {
         seconds(20);
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
 
-        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()));
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.empty()), false);
         seconds(2);
         assertThat(state()).isEqualTo(RoomState.LEAKING);
     }
@@ -694,6 +698,7 @@ class RoomsTest {
                         RoomState.FILLING,
                         RoomState.FULL,
                         new SavedRoom(true, true, Optional.empty()),
+                        false,
                         false));
 
         rooms.switchTo(MOON, MACHINE, false);
@@ -715,7 +720,7 @@ class RoomsTest {
     void aMachineThatWasNotSearchedYetStillSavesWhatItHad() {
         SavedRoom saved = new SavedRoom(true, true, Optional.empty());
         blocks.notLoaded.add(MACHINE.area());
-        rooms.load(MOON, MACHINE, saved);
+        rooms.load(MOON, MACHINE, saved, false);
         seconds(5);
 
         assertThat(changes).allSatisfy(change -> assertThat(change.saved()).isEqualTo(saved));
@@ -726,6 +731,168 @@ class RoomsTest {
         assertThat(off.air()).isTrue();
         assertThat(Duration.between(clock.now, off.airEnds().orElseThrow()))
                 .isBetween(Duration.ofSeconds(299), Duration.ofSeconds(300));
+    }
+
+    @Test
+    void aMachineOfAnotherModFillsAsMuchAsThatModSays() {
+        others.limit = Optional.of(20);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.TOO_BIG);
+        assertThat(status().limit()).isEqualTo(20);
+
+        others.limit = Optional.of(27);
+        seconds(18);
+
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        assertThat(others.asked).isEqualTo(MOON + MACHINE);
+    }
+
+    @Test
+    void aMachineOfAnotherModNeverFillsMoreThanTheMost() {
+        others.limit = Optional.of(Integer.MAX_VALUE);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        tick();
+
+        assertThat(status().limit()).isEqualTo(32_768);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-5, 0, 1})
+    void withoutPowerTheRoomKeepsItsAirForFiveMinutes(int answer) {
+        others.limit = Optional.of(4096);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+
+        others.limit = answer == 1 ? Optional.empty() : Optional.of(answer);
+        seconds(2);
+
+        assertThat(state()).isEqualTo(RoomState.SWITCHED_OFF);
+        assertThat(status().on()).isTrue();
+        assertThat(secondsLeft()).isBetween(297, 300);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
+        seconds(301);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
+
+        others.limit = Optional.of(4096);
+        seconds(13);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+    }
+
+    @Test
+    void powerThatComesBackInTimeLosesNothing() {
+        others.limit = Optional.of(4096);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+        others.limit = Optional.of(0);
+        seconds(100);
+
+        others.limit = Optional.of(4096);
+        seconds(2);
+
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        seconds(300);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
+    }
+
+    @Test
+    void loadingAgainWithoutPowerDoesNotGiveNewTime() {
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.of(clock.now.plusSeconds(20))), true);
+        seconds(5);
+        assertThat(state()).isEqualTo(RoomState.SWITCHED_OFF);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
+
+        seconds(16);
+
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
+    }
+
+    @Test
+    void switchedOffByItsOwnerItStaysOffWithPower() {
+        others.limit = Optional.of(4096);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+
+        rooms.switchTo(MOON, MACHINE, false);
+        seconds(5);
+
+        assertThat(state()).isEqualTo(RoomState.SWITCHED_OFF);
+        assertThat(status().on()).isFalse();
+    }
+
+    @Test
+    void otherModsAreAskedOnceASecondAndNotAboutTheBasicMachine() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(others.questions).isZero();
+        assertThat(state()).isEqualTo(RoomState.FULL);
+
+        rooms.load(MOON, SECOND, SavedRoom.NEW, true);
+        seconds(10);
+        assertThat(others.questions).isBetween(9, 11);
+
+        rooms.unload(MOON, SECOND);
+        int before = others.questions;
+        rooms.playerAt(PLAYER, INSIDE);
+        seconds(5);
+        assertThat(others.questions).isEqualTo(before);
+    }
+
+    @Test
+    void aBrokenMachineIsNotAskedAboutAnyMore() {
+        others.limit = Optional.of(4096);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+        int before = others.questions;
+
+        rooms.broken(MOON, MACHINE);
+        seconds(5);
+
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
+        assertThat(others.questions).isEqualTo(before);
+    }
+
+    @Test
+    void aMachineOfAnotherModIsNotSearchedAgainWithoutAChange() {
+        others.limit = Optional.of(100);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, true);
+        seconds(12);
+
+        assertThat(readsFor(() -> seconds(60))).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aLeakThatWasRunningGoesOnAfterLoading(boolean runByMod) {
+        others.limit = Optional.of(4096);
+        blocks.notLoaded.add(new Cell(10, 100, 10).area());
+        rooms.load(MOON, MACHINE, new SavedRoom(true, true, Optional.of(clock.now.plusSeconds(4))), runByMod);
+        seconds(3);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.UNSURE);
+
+        seconds(2);
+
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.NONE);
+    }
+
+    private static final class Others implements AirServices {
+
+        private Optional<Integer> limit = Optional.empty();
+        private String asked;
+        private int questions;
+
+        @Override
+        public List<Tightness> holdsAir(String block) {
+            return List.of();
+        }
+
+        @Override
+        public Optional<Integer> airLimit(String world, Cell machine) {
+            asked = world + machine;
+            questions++;
+            return limit;
+        }
     }
 
     private void ticksUntilSecondsLeft(int seconds) {
@@ -744,7 +911,7 @@ class RoomsTest {
     }
 
     private void full() {
-        rooms.load(MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         seconds(12);
         assertThat(state()).isEqualTo(RoomState.FULL);
     }

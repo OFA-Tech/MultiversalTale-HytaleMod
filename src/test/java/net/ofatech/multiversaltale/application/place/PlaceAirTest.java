@@ -172,7 +172,7 @@ class PlaceAirTest {
         settle();
         assertThat(airAt(INSIDE)).isEqualTo(Air.NOT_BREATHABLE);
 
-        rooms.load(TestPlaces.MOON, MACHINE, new SavedRoom(true, true, Optional.empty()));
+        rooms.load(TestPlaces.MOON, MACHINE, new SavedRoom(true, true, Optional.empty()), false);
 
         assertThat(airAt(INSIDE)).isEqualTo(Air.UNKNOWN);
         assertThat(exposure.needsGas(body.player(), INSIDE, settings)).isFalse();
@@ -257,7 +257,7 @@ class PlaceAirTest {
     }
 
     private void fullRoom() {
-        rooms.load(TestPlaces.MOON, MACHINE, SavedRoom.NEW);
+        rooms.load(TestPlaces.MOON, MACHINE, SavedRoom.NEW, false);
         seconds(12);
     }
 

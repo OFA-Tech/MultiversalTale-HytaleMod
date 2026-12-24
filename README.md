@@ -3,7 +3,9 @@
 A Hytale framework for worlds, planets and space. Built on
 [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its architecture.
 
-**Status: early development.** The project, its build and its API entry point exist. There is no gameplay yet.
+**Status: early development.** The Moon, open space, travel, the space suit and rooms that hold air are built and covered by
+unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
+be looked at is in the [in-game checks](docs/in-game-checks.md).
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.22.2** or newer on the server

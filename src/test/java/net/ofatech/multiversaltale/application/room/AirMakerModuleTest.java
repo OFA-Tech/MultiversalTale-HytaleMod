@@ -12,9 +12,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.RoomEmptied;
+import net.ofatech.multiversaltale.domain.event.RoomFilled;
+import net.ofatech.multiversaltale.domain.event.RoomOpened;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -22,10 +27,13 @@ import net.ofatech.multiversaltale.domain.model.room.AirMakerView;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerScreen;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
@@ -59,6 +67,7 @@ class AirMakerModuleTest {
     private Map<String, String> language = Lang.read("en-US");
     private Consumer<LivingBody> everySecond;
     private AirMakerRules rules;
+    private AirMakerModule module;
 
     @BeforeEach
     void start() {
@@ -82,13 +91,15 @@ class AirMakerModuleTest {
                 marks.add(way);
             }
         };
-        new AirMakerModule(
-                        makers,
-                        rooms,
-                        (player, key) -> language.getOrDefault(key, key),
-                        turn -> everySecond = turn,
-                        blocks)
-                .setup(new ModuleContext(null, null, events, null, new RecordingLog()));
+        module = new AirMakerModule(
+                makers,
+                rooms,
+                (player, key) -> language.getOrDefault(key, key),
+                turn -> everySecond = turn,
+                blocks,
+                new BlockRules(clock),
+                events);
+        module.setup(new ModuleContext(null, null, events, null, new RecordingLog()));
         rooms.start(settings, new RecordingLog());
         land.room(new Cell(9, 99, 9), new Cell(11, 101, 11));
         land.set(MACHINE, BlockShape.FULL);
@@ -177,7 +188,7 @@ class AirMakerModuleTest {
     @Test
     void anotherMachineInTheRoomIsNamedAsKeepingTheAir() {
         land.set(SECOND, BlockShape.FULL);
-        rules.placed(MOON, SECOND, Optional.of(owner));
+        rules.placed(MOON, SECOND, Optional.of(owner), false);
         full();
         AirMakerScreen page = open(owner);
 
@@ -193,7 +204,7 @@ class AirMakerModuleTest {
     @Test
     void aMachineInAnotherRoomDoesNotCount() {
         land.room(new Cell(20, 99, 9), new Cell(22, 101, 11));
-        rules.placed(MOON, new Cell(21, 99, 10), Optional.of(owner));
+        rules.placed(MOON, new Cell(21, 99, 10), Optional.of(owner), false);
         full();
         AirMakerScreen page = open(owner);
 
@@ -373,7 +384,7 @@ class AirMakerModuleTest {
         assertThat(rules.whyNotBreak(MOON, MACHINE, Optional.empty())).isPresent();
         assertThat(rules.whyNotPlace(owner)).isEmpty();
         for (int i = 0; i < 9; i++) {
-            rules.placed(MOON, new Cell(i, 0, 0), Optional.of(owner));
+            rules.placed(MOON, new Cell(i, 0, 0), Optional.of(owner), false);
         }
         assertThat(rules.whyNotPlace(owner))
                 .contains(language.get("multiversaltale.room.toomany").replace("{n}", "10"));
@@ -389,6 +400,96 @@ class AirMakerModuleTest {
 
         assertThat(saved.get(MACHINE).on()).isFalse();
         assertThat(saved.get(MACHINE).airEnds()).isPresent();
+    }
+
+    @Test
+    void otherModsHearWhenARoomFillsOpensAndEmpties() {
+        List<DomainEvent> heard = new ArrayList<>();
+        events.subscribe(DomainEvent.class, heard::add);
+
+        full();
+        assertThat(heard).containsExactly(new RoomFilled(MOON, MACHINE));
+
+        heard.clear();
+        land.set(ROOF, BlockShape.EMPTY);
+        seconds(3);
+        assertThat(heard).containsExactly(new RoomOpened(MOON, MACHINE));
+        seconds(12);
+        assertThat(heard).containsExactly(new RoomOpened(MOON, MACHINE), new RoomEmptied(MOON, MACHINE));
+    }
+
+    @Test
+    void aBrokenMachineEmptiesItsRoomForOtherModsToo() {
+        full();
+        List<DomainEvent> heard = new ArrayList<>();
+        events.subscribe(DomainEvent.class, heard::add);
+
+        rules.broken(MOON, MACHINE);
+        seconds(5);
+        assertThat(heard).isEmpty();
+        seconds(7);
+
+        assertThat(heard).containsExactly(new RoomEmptied(MOON, MACHINE));
+    }
+
+    @Test
+    void aRoomThatWasFullBeforeARestartDoesNotFillAgainForOtherMods() {
+        List<DomainEvent> heard = new ArrayList<>();
+        events.subscribe(DomainEvent.class, heard::add);
+
+        rules.load(MOON, MACHINE, Optional.of(owner), new SavedRoom(true, true, Optional.empty()), false);
+        seconds(5);
+
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    void otherModsAreAskedFromTheStartOn() {
+        AirServices others = new AirServices() {
+            @Override
+            public List<Tightness> holdsAir(String block) {
+                return List.of(Tightness.YES);
+            }
+
+            @Override
+            public Optional<Integer> airLimit(String world, Cell machine) {
+                return Optional.of(30);
+            }
+        };
+        module.start(new ModuleContext(
+                new Capabilities() {
+                    @Override
+                    public <T> Optional<T> find(Class<T> capability) {
+                        return Stream.of(settings, others)
+                                .filter(capability::isInstance)
+                                .map(capability::cast)
+                                .findFirst();
+                    }
+                },
+                null,
+                events,
+                null,
+                new RecordingLog()));
+
+        rules.placed(MOON, MACHINE, Optional.of(owner), true);
+        seconds(13);
+
+        assertThat(rules.tightness("Field", "Field")).isEqualTo(Tightness.YES);
+        assertThat(open(owner).view().size()).isEqualTo("27 of 30 blocks");
+    }
+
+    @Test
+    void switchingOffALeakingRoomDoesNotOpenItAgainForOtherMods() {
+        full();
+        List<DomainEvent> heard = new ArrayList<>();
+        events.subscribe(DomainEvent.class, heard::add);
+        land.set(ROOF, BlockShape.EMPTY);
+        seconds(3);
+
+        open(owner).switchTo(false);
+        seconds(2);
+
+        assertThat(heard).containsExactly(new RoomOpened(MOON, MACHINE));
     }
 
     @Test
@@ -433,7 +534,7 @@ class AirMakerModuleTest {
     }
 
     private void place() {
-        rules.placed(MOON, MACHINE, Optional.of(owner));
+        rules.placed(MOON, MACHINE, Optional.of(owner), false);
     }
 
     private void full() {

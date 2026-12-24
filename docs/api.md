@@ -7,10 +7,32 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
+| `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 
-Events today: the translated game events `PlayerJoined` and `PlayerLeft`.
+Events today: the translated game events `PlayerJoined` and `PlayerLeft`, and `RoomFilled`, `RoomOpened` and `RoomEmptied`
+for the room of one Air Maker.
+
+## Services your mod can offer
+
+We ask these through ControlCore's links. Without an answer everything works as if your mod were not there.
+
+| Service | Question | If it fails |
+|---|---|---|
+| `AirTight` | Does this block hold air: yes, no, or by its shape? | Our list of leaking blocks and the shape decide |
+| `AirMaker` | Does your machine run, and how many blocks can it fill? | It counts as switched off, so a full room keeps its air for 5 minutes |
+| `CanMove` | Can this player still move by themselves in space? | No answer |
+| `GroupSource` | Who is in a group with this player? | No answer |
+
+Offer one in the `start` of a link, as ControlCore's `docs/api.md` describes under "Links between mods and services":
+
+```java
+context.offer(AirTight.class, 0, block -> block.startsWith("My_Force_Field") ? Tightness.YES : Tightness.BY_SHAPE);
+```
+
+ControlCore switches a link off after five failures in a row. A machine of your own also needs our component in its block
+file, see `AirMaker`.
 
 ## Using it from another mod
 

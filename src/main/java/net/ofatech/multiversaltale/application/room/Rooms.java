@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -31,6 +32,7 @@ public final class Rooms {
     private final List<Consumer<RoomChange>> listeners = new CopyOnWriteArrayList<>();
     private volatile PlaceSettings settings;
     private volatile Log log;
+    private volatile AirServices others;
 
     public Rooms(Places places, Clock clock) {
         this.places = places;
@@ -45,6 +47,7 @@ public final class Rooms {
 
     public void stop() {
         settings = null;
+        others = null;
         worlds.clear();
         players.clear();
         listeners.clear();
@@ -55,8 +58,14 @@ public final class Rooms {
         listeners.add(listener);
     }
 
-    public void load(String world, Cell machine, SavedRoom saved) {
-        worlds.computeIfAbsent(world, WorldRooms::new).load(machine, saved, clock.now());
+    /** @param runByMod whether another mod says if it runs and how much it can fill */
+    public void load(String world, Cell machine, SavedRoom saved, boolean runByMod) {
+        worlds.computeIfAbsent(world, WorldRooms::new).load(machine, saved, runByMod, clock.now());
+    }
+
+    /** Who says whether the machines of other mods run. Until then they do not. */
+    public void askOthers(AirServices services) {
+        others = services;
     }
 
     /** Its room stays as it was while a player is near. */
@@ -93,6 +102,7 @@ public final class Rooms {
                 .toList();
         List<RoomChange> changes = rooms.tick(
                 blocks,
+                Optional.ofNullable(others),
                 needed(world),
                 limits(now),
                 now.roomSpeed(),

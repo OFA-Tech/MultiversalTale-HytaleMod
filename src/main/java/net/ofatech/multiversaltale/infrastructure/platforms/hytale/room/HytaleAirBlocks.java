@@ -16,28 +16,42 @@ import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Box;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
-import net.ofatech.multiversaltale.domain.model.room.LeakyBlocks;
+import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
 
 /** Reads one world. Only for the thread of that world. Not seen in game. */
 final class HytaleAirBlocks implements AirBlocks {
 
     private final ChunkStore chunks;
-    private final LeakyBlocks leaky;
+    private final AirMakerRules rules;
 
     /** shortcut: a block file edited while the server runs keeps its old shape until the world opens again. */
     private final Map<Part, BlockShape> shapes = new HashMap<>();
 
-    HytaleAirBlocks(ChunkStore chunks, LeakyBlocks leaky) {
+    private int version;
+
+    HytaleAirBlocks(ChunkStore chunks, AirMakerRules rules) {
         this.chunks = chunks;
-        this.leaky = leaky;
+        this.rules = rules;
     }
 
-    /** Hytale's counter is a short that wraps, so as it is it could look like {@link #NOT_LOADED}. */
+    /**
+     * Hytale's counter is a short that wraps, so as it is it could look like {@link #NOT_LOADED}. The version of the rules above
+     * it makes every room search again when a rule changes.
+     */
     @Override
     public int changes(Area area) {
         BlockSection section = section(area);
-        return section == null ? NOT_LOADED : Short.toUnsignedInt(section.getLocalChangeCounter());
+        if (section == null) {
+            return NOT_LOADED;
+        }
+        int now = rules.tightnessVersion();
+        if (now != version) {
+            version = now;
+            shapes.clear();
+        }
+        return (now & Short.MAX_VALUE) << Short.SIZE | Short.toUnsignedInt(section.getLocalChangeCounter());
     }
 
     @Override
@@ -76,7 +90,14 @@ final class HytaleAirBlocks implements AirBlocks {
 
     private BlockShape shape(Part part) {
         BlockType block = BlockType.getAssetMap().getAsset(part.block());
-        if (block == null || block.getMaterial() == BlockMaterial.Empty || leaky.leaks(base(block))) {
+        if (block == null) {
+            return BlockShape.EMPTY;
+        }
+        Tightness tightness = rules.tightness(block.getId(), base(block));
+        if (tightness == Tightness.YES) {
+            return BlockShape.FULL;
+        }
+        if (tightness == Tightness.NO || block.getMaterial() == BlockMaterial.Empty) {
             return BlockShape.EMPTY;
         }
         BlockBoundingBoxes boxes = BlockBoundingBoxes.getAssetMap().getAsset(block.getHitboxTypeIndex());

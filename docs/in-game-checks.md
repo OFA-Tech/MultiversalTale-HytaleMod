@@ -303,3 +303,48 @@ offers our service `GroupSource`; HelixCore does not offer it yet.
 |---|---|---|
 | A marker of our own shows on the map and the compass, also in a world without ground (`HytaleCallMarkers`) | C1, C2 | Send the position again every 10 s in ControlCore's warning bar |
 | Hytale's picture for players fits the marker | C1 | Use another of its marker pictures |
+
+## Rooms that hold air
+
+Go to the Moon with `/places go moon`, which needs the travel permission. One player in Adventure mode, with
+`multiversaltale:air-danger` on, a suit, two Air Makers, stone, glass and a door. H11 also needs a second player who is not
+an admin.
+
+| # | Do | Expected |
+|---|---|---|
+| H1 | Craft the Air Maker at the Workbench, under Survival: 12 iron bars, 8 copper bars. Look at it in Spanish and Brazilian Portuguese too | The item with its name and text. It looks like Hytale's ornate bronze block |
+| H2 | Build a closed stone room, place the Air Maker inside, and use it | The page opens: "Filling", then after 10 s "This room holds air." with the size, and nothing is cut off |
+| H3 | Take the suit off inside | No harm. The suit fills up |
+| H4 | Break a wall block | Within about 2 s the warning "The room is open!" counts down from 10 s, then breathing stops |
+| H5 | Break it again after filling, and close it within 8 s | The warning goes away and the air stays |
+| H6 | Leave a hole and press "Show where the air goes" | Marks lead from the machine through the hole for about 10 s, and the page names a position. Only you see them |
+| H7 | Close the hole with a glass block, then make the whole roof of glass | Both times the room fills |
+| H8 | Put a closed door in the wall, fill the room, open the door, then close it within 8 s | Full with the door closed, a leak while it is open, and nothing lost |
+| H9 | Put a fence, iron bars, leaves, then a lower slab in the hole | Each leaks. A stone wall block and a full block do not |
+| H10 | Blow a hole in the wall, and set off an explosion beside the machine | The hole is noticed. The machine stays |
+| H11 | The other player tries to switch the machine off and to break it, while it is full and then while the room is open and empty | Refused with a reason, except breaking the one that gives no air, which drops as an item |
+| H12 | Log out inside without a suit, restart the server the usual way, join | No harm, and the room is full again within about 10 s. The machine still knows its owner |
+| H13 | Switch the machine off, restart, join | Its 5 minutes went on running |
+| H14 | Put two machines in one room and break one | No warning, and the air stays |
+| H15 | Fill a room near the limit of 4,096 blocks and open and close its door for a minute, with the server's tick time in view | Below 1 ms more for each tick |
+| H16 | Place a machine in the main world | "The air is already good here." |
+| H17 | Place an eleventh machine | Refused: "You can have 10 Air Makers. Break one first." |
+
+### Guesses behind these checks
+
+All of them come from reading Hytale 0.8.3. Reading blocks is in `HytaleAirBlocks`, everything else about the machine is in the
+same package, and its block is `MT_Air_Maker.json`.
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| Hytale's counter for each area rises on every block change, doors and explosions included | H4, H8, H10 | Also search again on the place, break and use events |
+| An open door has another shape for the server, also in the second block it swings into | H8 | Go by whether the door is open or closed |
+| Blocks close as their collision shape shows, apart from our list of leaking blocks | H7, H9 | Add the block to `multiversaltale:leaky-blocks`, then to our list |
+| A block without a shape of its own counts as full | H2, H9 | Count it as empty |
+| Hytale's map of the highest blocks counts glass as a roof (`openToSky`) | H7 | Always say no there. The page then says "too big" instead of "open" |
+| Our marks are visible, last about 10 s, and are sent only to the player who pressed | H6 | Use another particle. The page names the position either way |
+| The block's file loads, opens our page and has a recipe | H1, H2 | Correct the file the log names |
+| Our data on the block survives unloading and a restart | H12, H13 | Save the machines through ControlCore's `saves()` |
+| Breaking, damage and explosions can be refused | H10, H11 | It drops as an item and the room keeps 10 s of air |
+| 2,000 searched blocks in a tick take less than 1 ms on a real server | H15 | Lower `multiversaltale:room-speed` |
+| Another mod can use our `AirTight` and `AirMaker` without either mod listing the other in its manifest | Same as G5 | List the other mod as an optional dependency |

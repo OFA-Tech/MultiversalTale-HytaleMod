@@ -35,6 +35,14 @@
 - The Places page (`/places`): every place with its numbers, their sources and its dangers, and buttons to go, go back,
   call for help, choose who gets the automatic call and give up. `/places go`, `back`, `info` and `reload` do the same in
   the chat. Going needs `ofatech.multiversaltale.travel`, going back needs nothing. Not seen in game yet.
+- Rooms that hold air: the Air Maker, made at the Workbench from 12 iron and 8 copper bars, fills a closed room of up to
+  4,096 blocks in 10 seconds. Inside there is no harm from missing air, pressure, cold or heat, and suits fill up. Doors
+  and partial blocks count by their real shape; fences, bars, cages, ladders and leaves always leak. A hole leaves 10
+  seconds of air with a warning, and the machine's page shows where the air goes. Admins set the size, the distance, the
+  search speed and more leaking blocks (`multiversaltale:room-size`, `room-reach`, `room-speed`, `leaky-blocks`). Not seen
+  in game yet.
+- For other mods: `MultiversalTaleApi.rooms()`, the events `RoomFilled`, `RoomOpened` and `RoomEmptied`, and the services
+  `AirMaker`, for machines of their own, and `AirTight`, for blocks that look different from how they work.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0

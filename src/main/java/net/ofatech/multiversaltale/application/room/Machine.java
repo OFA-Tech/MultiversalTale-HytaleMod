@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.room.Side;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 
 /** One machine, the last closed room it found, and the times that are running for it. */
 final class Machine {
@@ -31,9 +32,23 @@ final class Machine {
     private static final Duration BETWEEN_SEARCHES = Duration.ofSeconds(1);
     private static final Duration BETWEEN_SEARCHES_WITHOUT_A_ROOM = Duration.ofSeconds(5);
 
+    /** The most blocks a search is made for. */
+    private static final int MOST = 32_768;
+
     final Cell cell;
 
+    private final boolean runByMod;
+    private boolean powered;
+    /** What the other mod said last, or 0 as long as it said nothing. */
+    private int modSize;
+
+    private Instant nextAsk = Instant.MIN;
+
+    /** The switch. */
     private boolean on;
+    /** Switched on, and powered if it needs that. */
+    private boolean runs;
+
     private boolean air;
     private boolean broken;
     private boolean unloaded;
@@ -65,15 +80,19 @@ final class Machine {
     private RoomState toldState = RoomState.SEARCHING;
     private SavedRoom toldSaved;
 
-    Machine(Cell cell, SavedRoom saved, Instant now) {
+    /** @param runByMod whether another mod says if it runs and how much it can fill */
+    Machine(Cell cell, SavedRoom saved, boolean runByMod, Instant now) {
         this.cell = cell;
+        this.runByMod = runByMod;
+        powered = !runByMod;
         toldSaved = saved;
         on = saved.on();
+        runs = on && powered;
         air = saved.air() && saved.airEnds().map(now::isBefore).orElse(true);
         if (air) {
             doubtEnds = now.plus(DOUBT);
             leakEnds = on ? saved.airEnds().orElse(null) : null;
-            offEnds = on ? null : saved.airEnds().orElse(now.plus(SWITCHED_OFF));
+            offEnds = runs ? null : saved.airEnds().orElse(now.plus(SWITCHED_OFF));
         }
         queuedSince = now;
         nextCheck = now.plusMillis(Math.floorMod(cell.hashCode(), BETWEEN_CHECKS.toMillis()));
@@ -95,13 +114,33 @@ final class Machine {
     }
 
     void switchTo(boolean on, Instant now) {
-        if (this.on == on) {
+        this.on = on;
+        startOrStop(now);
+    }
+
+    /** Asks the mod that runs this machine, once a second. */
+    void ask(Optional<AirServices> others, String world, Instant now) {
+        if (!runByMod || broken || unloaded || now.isBefore(nextAsk)) {
             return;
         }
-        this.on = on;
+        nextAsk = now.plus(BETWEEN_CHECKS);
+        int answer = others.flatMap(mods -> mods.airLimit(world, cell)).orElse(0);
+        powered = answer > 0;
+        if (powered) {
+            modSize = Math.min(answer, MOST);
+        }
+        startOrStop(now);
+    }
+
+    private void startOrStop(Instant now) {
+        boolean before = runs;
+        runs = on && powered;
+        if (runs == before) {
+            return;
+        }
         fullAt = null;
-        offEnds = !on && air ? now.plus(SWITCHED_OFF) : null;
-        if (on && !air) {
+        offEnds = !runs && air ? now.plus(SWITCHED_OFF) : null;
+        if (runs && !air) {
             last = null;
             loadAgain(now);
         }
@@ -121,7 +160,7 @@ final class Machine {
     }
 
     boolean searches() {
-        return !broken && !unloaded && (on || air);
+        return !broken && !unloaded && (runs || air);
     }
 
     /**
@@ -207,8 +246,8 @@ final class Machine {
     AirSearch search(AirBlocks blocks, Limits limits, Instant now) {
         queuedSince = null;
         searchedAt = now;
-        searchedWith = limits;
-        return new AirSearch(blocks, cell, limits.size(), limits.reach());
+        searchedWith = own(limits);
+        return new AirSearch(blocks, cell, searchedWith.size(), searchedWith.reach());
     }
 
     void found(AirSearch search, Instant now) {
@@ -218,7 +257,7 @@ final class Machine {
             room = search.room().orElseThrow();
             leakEnds = null;
             deciding = false;
-            if (on && !air && fullAt == null) {
+            if (!air && fullAt == null) {
                 fullAt = now.plus(FILLING);
             }
         } else if (deciding || !air || room == null && end != AirSearch.End.NOT_LOADED) {
@@ -278,7 +317,7 @@ final class Machine {
                 state,
                 until == null ? 0 : seconds(until, now),
                 room == null ? 0 : room.size(),
-                limits.size(),
+                own(limits).size(),
                 limits.reach(),
                 last == null ? List.of() : last.way(),
                 last != null && last.end().equals(Optional.of(AirSearch.End.OPEN)),
@@ -293,13 +332,13 @@ final class Machine {
         if (state == toldState && saved.equals(toldSaved)) {
             return Optional.empty();
         }
-        Told told = new Told(toldState, state, saved);
+        Told told = new Told(toldState, state, saved, toldSaved.air());
         toldState = state;
         toldSaved = saved;
         return Optional.of(told);
     }
 
-    record Told(RoomState before, RoomState now, SavedRoom saved) {}
+    record Told(RoomState before, RoomState now, SavedRoom saved, boolean hadAir) {}
 
     private RoomState state(boolean needed) {
         if (unloaded) {
@@ -311,7 +350,7 @@ final class Machine {
         if (leakEnds != null && last != null) {
             return RoomState.LEAKING;
         }
-        if (!on) {
+        if (!runs) {
             return RoomState.SWITCHED_OFF;
         }
         if (last == null) {
@@ -326,7 +365,11 @@ final class Machine {
     }
 
     private boolean changed(Limits limits) {
-        return last != null && (last.changed() || !Objects.equals(limits, searchedWith));
+        return last != null && (last.changed() || !Objects.equals(own(limits), searchedWith));
+    }
+
+    private Limits own(Limits limits) {
+        return modSize == 0 ? limits : new Limits(modSize, limits.reach());
     }
 
     private void empty() {
