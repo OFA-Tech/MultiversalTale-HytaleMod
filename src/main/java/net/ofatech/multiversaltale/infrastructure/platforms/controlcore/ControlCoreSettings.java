@@ -34,8 +34,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                     danger,
                     settings.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
                                     .named(text("settings." + id, name))
-                                    .describedAs(text(
-                                            "settings." + id + ".desc", description(danger) + " There is no suit yet."))
+                                    .describedAs(text("settings." + id + ".desc", description(danger)))
                                     .inCategory(category))
                             .value());
             speeds.put(

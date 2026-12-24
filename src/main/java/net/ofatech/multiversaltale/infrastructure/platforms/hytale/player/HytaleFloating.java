@@ -152,6 +152,13 @@ public final class HytaleFloating implements Floating {
         }
 
         @Override
+        public boolean standing() {
+            return chunk.getComponent(index, MovementStatesComponent.getComponentType())
+                    .getMovementStates()
+                    .onGround;
+        }
+
+        @Override
         public Vec ownSpeed() {
             var own = velocity.getClientVelocity();
             return new Vec(own.x(), own.y(), own.z());

@@ -47,7 +47,7 @@ public record Exposure(Map<Danger, Double> strengths) {
             strengths.put(Danger.RADIATION, share(level.value() / RADIATION_STRONGEST));
         }
         // With air around, the air decides the temperature and not the sunlight alone, so nothing is said about it.
-        if (pressure instanceof Fact.Known<Double> known && known.value() < BOILING_PRESSURE) {
+        if (noPressure(pressure)) {
             strengths.put(Danger.PRESSURE, 1.0);
             if ((inSun ? sunlight : shade) instanceof Fact.Known<Double> source) {
                 double kelvin = inSun ? sunTemperature(source.value()) : source.value();
@@ -56,6 +56,11 @@ public record Exposure(Map<Danger, Double> strengths) {
             }
         }
         return new Exposure(strengths);
+    }
+
+    /** Whether a body needs a suit's pressure here. Unknown is a no. */
+    public static boolean noPressure(Fact<Double> pressure) {
+        return pressure instanceof Fact.Known<Double> known && known.value() < BOILING_PRESSURE;
     }
 
     /** K at which a dark surface facing the star gives off as much heat as it takes in. */

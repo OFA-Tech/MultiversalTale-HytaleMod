@@ -14,6 +14,8 @@ public interface FloatingBody {
     /** No while something else carries or holds the player: ground, water, a seat, flight, or death. */
     boolean canFloat();
 
+    boolean standing();
+
     /** How the player moves by themselves, before we first move them. */
     Vec ownSpeed();
 

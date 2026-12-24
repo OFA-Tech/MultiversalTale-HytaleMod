@@ -1,0 +1,80 @@
+{
+  "TranslationProperties": {
+    "Name": "multiversaltale.items.MT_Thruster_Control.name",
+    "Description": "multiversaltale.items.MT_Thruster_Control.description"
+  },
+  "Quality": "Uncommon",
+  "ItemLevel": 20,
+  "PlayerAnimationsId": "Item",
+  "ItemSoundSetId": "ISS_Items_Gems",
+  "Categories": [
+    "Items.Tools"
+  ],
+  "Icon": "Icons/ItemsGenerated/Tool_Spyglass_Scrap.png",
+  "IconProperties": {
+    "Scale": 0.5,
+    "Rotation": [
+      309,
+      121,
+      0
+    ],
+    "Translation": [
+      21,
+      -12
+    ]
+  },
+  "Model": "Items/Tools/Spyglass/Scrap.blockymodel",
+  "Texture": "Items/Tools/Spyglass/Scrap.png",
+  "MaxStack": 1,
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 2
+      },
+      {
+        "ItemId": "Ingredient_Leather_Light",
+        "Quantity": 1
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Id": "Workbench",
+        "Type": "Crafting",
+        "Categories": [
+          "Workbench_Survival"
+        ]
+      }
+    ],
+    "KnowledgeRequired": false,
+    "TimeSeconds": 1
+  },
+  "Interactions": {
+    "Primary": {
+      "Cooldown": {
+        "Cooldown": 0.25
+      },
+      "Interactions": [
+        {
+          "Type": "MT_Thruster"
+        }
+      ]
+    },
+    "Secondary": {
+      "Cooldown": {
+        "Cooldown": 0.25
+      },
+      "Interactions": [
+        {
+          "Type": "MT_Thruster",
+          "Brake": true
+        }
+      ]
+    }
+  },
+  "Tags": {
+    "Type": [
+      "Tool"
+    ]
+  }
+}

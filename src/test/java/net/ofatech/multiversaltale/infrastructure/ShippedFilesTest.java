@@ -9,6 +9,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,17 +41,43 @@ class ShippedFilesTest {
                         "multiversaltale.death." + Danger.HEAT.name().toLowerCase());
     }
 
+    @Test
+    void theSuitsDurabilityIsItsGasAndOnlyWeChangeIt() throws IOException {
+        JsonObject suit = json("/Server/Item/Items/MultiversalTale/MT_Space_Suit.json");
+
+        assertThat(suit.get("MaxDurability").getAsDouble()).isEqualTo(Suit.BASIC_GAS);
+        assertThat(suit.get("DurabilityLossOnHit").getAsDouble()).isZero();
+        assertThat(suit.get("DurabilityLossOnDeath").getAsBoolean()).isFalse();
+        assertThat(suit.get("Repairable").getAsBoolean()).isFalse();
+        assertThat(suit.getAsJsonObject("Recipe").getAsJsonArray("Output").toString())
+                .contains("MT_Space_Suit", "MT_Thruster_Control");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MT_Space_Suit", "MT_Thruster_Control"})
+    void ourItemsHaveTexts(String item) throws IOException {
+        JsonObject texts =
+                json("/Server/Item/Items/MultiversalTale/" + item + ".json").getAsJsonObject("TranslationProperties");
+
+        assertThat(Lang.read("en-US"))
+                .containsKeys(
+                        texts.get("Name").getAsString(),
+                        texts.get("Description").getAsString());
+    }
+
     /** They are renewed every second, and must end alone if that ever stops. */
     @ParameterizedTest
     @ValueSource(strings = {"MT_Passed_Out", "MT_Frostbite"})
     void ourEffectsEndByThemselves(String effect) throws IOException {
-        String file = "/Server/Entity/Effects/Status/" + effect + ".json";
-        JsonObject json;
-        try (var in = new InputStreamReader(getClass().getResourceAsStream(file), StandardCharsets.UTF_8)) {
-            json = JsonParser.parseReader(in).getAsJsonObject();
-        }
+        JsonObject json = json("/Server/Entity/Effects/Status/" + effect + ".json");
 
         assertThat(json.has("Infinite")).isFalse();
         assertThat(json.get("Duration").getAsDouble()).isBetween(2.0, 5.0);
+    }
+
+    private JsonObject json(String file) throws IOException {
+        try (var in = new InputStreamReader(getClass().getResourceAsStream(file), StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(in).getAsJsonObject();
+        }
     }
 }

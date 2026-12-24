@@ -18,6 +18,9 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     /** Seconds of breathing that one push of the thrusters costs. */
     public static final double PUSH_GAS = 10;
 
+    /** Seconds of breathing that a suit takes in each second where there is air. A game rule. */
+    private static final double REFILL = 10;
+
     public static Suit basic(double gas) {
         return new Suit(
                 Map.of(
@@ -41,6 +44,10 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     /** Only when {@link #canPush()}. */
     public Suit afterPush() {
         return afterBreathing(PUSH_GAS);
+    }
+
+    public Suit refilled(double seconds) {
+        return new Suit(covers, Math.min(BASIC_GAS, gas + seconds * REFILL));
     }
 
     public Suit afterBreathing(double seconds) {

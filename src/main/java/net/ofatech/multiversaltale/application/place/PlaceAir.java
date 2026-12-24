@@ -12,6 +12,11 @@ public final class PlaceAir {
         this.places = places;
     }
 
+    /** Whether a suit can take in air here. Worlds that are not a place of ours are ordinary ones, with air. */
+    public boolean fillsSuits(Spot spot) {
+        return places.in(spot.world()).isEmpty() || at(spot) == Air.BREATHABLE;
+    }
+
     /** Unknown in worlds that are not a place of ours. */
     public Air at(Spot spot) {
         return places.in(spot.world())

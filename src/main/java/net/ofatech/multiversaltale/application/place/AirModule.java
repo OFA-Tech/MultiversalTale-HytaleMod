@@ -6,7 +6,6 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Air;
-import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 
@@ -43,8 +42,11 @@ public final class AirModule implements FeatureModule {
         settings = null;
     }
 
-    private boolean takesBreath(Spot spot) {
+    private boolean takesBreath(Breathing.Breather breather) {
         PlaceSettings now = settings;
-        return now != null && now.speed(Danger.AIR) > 0 && air.at(spot) == Air.NOT_BREATHABLE;
+        return now != null
+                && now.speed(Danger.AIR) > 0
+                && breather.suit().gas() <= 0
+                && air.at(breather.spot()) == Air.NOT_BREATHABLE;
     }
 }

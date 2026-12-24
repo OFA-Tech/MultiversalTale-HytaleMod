@@ -123,13 +123,16 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
 - "Covers what the race lacks" follows from the formula: a race immune to cold loses nothing with a suit that is weak
   against cold.
 - While a suit has gas, the player breathes and has pressure. At zero gas both stop, and cold and heat protection stays.
+- It uses gas only where air or pressure is missing and that danger is on. It fills up in 60 seconds where there is
+  breathable air **[call]**.
 - **Every space suit has thrusters [owner].**
 - MultiversalTale must work alone, so it needs one basic suit of its own (decision 1). It covers all five fully except
   radiation at 50%, and holds 10 minutes of gas **[call]**.
 - **Where it comes from.** Admins can give the travel permission to everyone at any moment, so the suit must not depend on
   them by then. It has a recipe from the first version, at Hytale's own workbench and from Hytale's own materials. Before
   travel is open the recipe does no harm: it is a suit with nowhere to go. This replaces "without a recipe" in
-  decision 1. The exact materials are chosen when the item is made (part 6).
+  decision 1. The suit takes 10 iron bars, 8 light leather
+  and 10 linen scraps, and gives the hand control too. The control alone takes 2 iron bars and 1 light leather.
 
 ### Warnings
 

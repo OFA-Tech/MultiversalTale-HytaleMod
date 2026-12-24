@@ -55,6 +55,12 @@ class DriftTest {
     }
 
     @Test
+    void aSuitFillsInAMinuteAndNeverAboveFull() {
+        assertThat(Suit.basic(0).refilled(60).gas()).isEqualTo(Suit.BASIC_GAS);
+        assertThat(Suit.basic(595).refilled(1).gas()).isEqualTo(Suit.BASIC_GAS);
+    }
+
+    @Test
     void aSuitWithTooLittleGasCannotPush() {
         assertThat(Suit.basic(9.9).canPush()).isFalse();
         assertThat(Suit.NONE.canPush()).isFalse();

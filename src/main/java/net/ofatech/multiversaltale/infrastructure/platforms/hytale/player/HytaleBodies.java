@@ -13,6 +13,7 @@ import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
+import com.hypixel.hytale.server.core.modules.entity.component.BreathingComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
@@ -28,16 +29,19 @@ import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
@@ -52,6 +56,7 @@ public final class HytaleBodies implements Bodies {
     private static final double SHADE_REACH = 64;
 
     private final ComponentRegistryProxy<EntityStore> registry;
+    private final List<Consumer<LivingBody>> turns = new CopyOnWriteArrayList<>();
 
     /** Whose healing we stopped, so we never end a stop that something else asked for. */
     private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
@@ -62,16 +67,17 @@ public final class HytaleBodies implements Bodies {
 
     @Override
     public void everySecond(Consumer<LivingBody> turn) {
-        registry.registerSystem(new Turns(turn));
+        // One system for all of them: Hytale refuses a second system of the same class.
+        if (turns.isEmpty()) {
+            registry.registerSystem(new Turns());
+        }
+        turns.add(turn);
     }
 
     private final class Turns extends DelayedEntitySystem<EntityStore> {
 
-        private final Consumer<LivingBody> turn;
-
-        Turns(Consumer<LivingBody> turn) {
+        Turns() {
             super(1);
-            this.turn = turn;
         }
 
         @Override
@@ -101,7 +107,8 @@ public final class HytaleBodies implements Bodies {
                 @Nonnull ArchetypeChunk<EntityStore> chunk,
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
-            turn.accept(new HytaleBody(index, chunk, store, commands));
+            HytaleBody body = new HytaleBody(index, chunk, store, commands);
+            turns.forEach(turn -> turn.accept(body));
         }
     }
 
@@ -201,6 +208,21 @@ public final class HytaleBodies implements Bodies {
             if (oxygen != null) {
                 stats.addStatValue(DefaultEntityStatTypes.getOxygen(), (float) (oxygen.getMax() * share));
             }
+        }
+
+        @Override
+        public Optional<Suit> suit() {
+            return WornSuit.of(entity, store).map(WornSuit::suit);
+        }
+
+        @Override
+        public void keepGas(double seconds) {
+            WornSuit.of(entity, store).ifPresent(worn -> worn.keepGas(seconds));
+        }
+
+        @Override
+        public void askBreathAgain() {
+            HytaleBreathing.forget(store.getComponent(entity, BreathingComponent.getComponentType()));
         }
 
         @Override

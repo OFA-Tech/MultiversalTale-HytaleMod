@@ -10,13 +10,15 @@
 - Air: players choke in places without breathable air. Off until an admin switches on `multiversaltale:air-danger`, and
   not seen in game yet.
 - Pressure, cold, heat and radiation: warnings, passing out, frostbite and harm in places without air. Each danger has its
-  own switch and speed, all are off until an admin switches them on, and none has been seen in game yet. There is no suit
-  yet. Texts are in English, Spanish and Brazilian Portuguese.
+  own switch and speed, all are off until an admin switches them on, and none has been seen in game yet.
+  Texts are in English, Spanish and Brazilian Portuguese.
 - One lasting world per place, made when it is first needed. One that cannot open says why and never stops the others.
   Nothing opens them until travel is built.
 - The Moon's ground: low grey hills of basalt and stone. Not seen in game yet.
-- Drifting: in open space players keep their speed and direction until something stops them. Not seen in game yet, and
-  there are no thrusters yet.
+- Drifting: in open space players keep their speed and direction until something stops them. Not seen in game yet.
+- The Basic Space Suit and its Thruster Control, made at the Workbench. The suit gives air and pressure for 10 minutes,
+  fills up again where there is air, and shows gas, speed and the distance to the last foothold. Each push or brake uses
+  10 seconds of gas, and it asks first when only enough is left to get back. Not seen in game yet.
 - A place whose terrain file names a missing biome stays closed, so it is never filled with other ground.
 
 ## 0.1.0

@@ -1,0 +1,98 @@
+{
+  "TranslationProperties": {
+    "Name": "multiversaltale.items.MT_Space_Suit.name",
+    "Description": "multiversaltale.items.MT_Space_Suit.description"
+  },
+  "Quality": "Uncommon",
+  "ItemLevel": 20,
+  "PlayerAnimationsId": "Block",
+  "ItemSoundSetId": "ISS_Armor_Heavy",
+  "Categories": [
+    "Items.Armors"
+  ],
+  "Icon": "Icons/ItemsGenerated/Armor_Diving_Crude_Chest.png",
+  "IconProperties": {
+    "Rotation": [
+      22.5,
+      35.44,
+      2.23
+    ],
+    "Scale": 0.5,
+    "Translation": [
+      2.1,
+      -2.1
+    ]
+  },
+  "Model": "Items/Armors/Diving_Crude/Chest.blockymodel",
+  "Texture": "Items/Armors/Diving_Crude/Chest_Texture.png",
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 10
+      },
+      {
+        "ItemId": "Ingredient_Leather_Light",
+        "Quantity": 8
+      },
+      {
+        "ItemId": "Ingredient_Fabric_Scrap_Linen",
+        "Quantity": 10
+      }
+    ],
+    "Output": [
+      {
+        "ItemId": "MT_Space_Suit",
+        "Quantity": 1
+      },
+      {
+        "ItemId": "MT_Thruster_Control",
+        "Quantity": 1
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Id": "Workbench",
+        "Type": "Crafting",
+        "Categories": [
+          "Workbench_Survival"
+        ]
+      }
+    ],
+    "KnowledgeRequired": false,
+    "TimeSeconds": 3
+  },
+  "Interactions": {
+    "Primary": {
+      "Interactions": [
+        {
+          "Type": "EquipItem"
+        }
+      ]
+    },
+    "Secondary": {
+      "Interactions": [
+        {
+          "Type": "EquipItem"
+        }
+      ]
+    }
+  },
+  "Armor": {
+    "ArmorSlot": "Chest",
+    "BaseDamageResistance": 0,
+    "CosmeticsToHide": [
+      "Overtop",
+      "Cape"
+    ]
+  },
+  "MaxDurability": 600,
+  "DurabilityLossOnHit": 0,
+  "DurabilityLossOnDeath": false,
+  "Repairable": false,
+  "Tags": {
+    "Type": [
+      "Armor"
+    ]
+  }
+}

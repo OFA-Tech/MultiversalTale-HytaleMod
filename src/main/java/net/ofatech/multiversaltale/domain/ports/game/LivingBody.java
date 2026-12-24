@@ -2,16 +2,13 @@ package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.Optional;
 import java.util.Set;
-import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 
 /** A player's body during one turn of {@link Bodies}. Not to be kept after it. */
-public interface LivingBody {
-
-    PlayerId player();
+public interface LivingBody extends SuitWearer {
 
     Spot head();
 
@@ -31,6 +28,9 @@ public interface LivingBody {
 
     /** @param share of a full breath bar; below 0 takes breath away */
     void addBreath(double share);
+
+    /** Makes the game ask again whether this player can breathe. */
+    void askBreathAgain();
 
     /** Replaces what was set before, so an empty set ends everything. */
     void suffer(Set<Affliction> now);

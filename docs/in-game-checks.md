@@ -121,8 +121,8 @@ not covered.
 
 ## Drifting
 
-Needs travel to open space, which is not built yet, and one player in Adventure mode with every danger off. There are no
-thrusters and no pull of planets yet.
+Needs travel to open space, which is not built yet, and one player in Adventure mode with every danger off. There is no
+pull of planets yet.
 
 | # | Do | Expected |
 |---|---|---|
@@ -150,3 +150,39 @@ works, so another way replaces only that class.
 | The speed the game reports is the player's real speed when they leave the ground | F1, F2 | Work it out from the last positions |
 | Moving at less than half the speed for a second means a wall, not lag | F4, F9 | Look for a block in the way instead |
 | Putting back the seven air settings is enough to walk and jump as usual. HelixCore changes none of the seven, and when it resets all settings, ours are set again on the next tick | F5, F7, F10 | Reset all movement settings, and tell HelixCore to apply its own again |
+
+## The suit and its thrusters
+
+Needs travel to open space, which is not built yet, except S1 to S3. One player in Adventure mode, with air and pressure on
+from S4.
+
+| # | Do | Expected |
+|---|---|---|
+| S1 | Craft the Basic Space Suit at the Workbench, under Survival: 10 iron bars, 8 light leather, 10 linen scraps | One suit and one Thruster Control. The control can also be crafted alone |
+| S2 | Look at both items, wear the suit, hold the control. Repeat in Spanish and Brazilian Portuguese | Names and texts in that language. The suit looks like Hytale's diving chest piece, the control like its spyglass |
+| S3 | Wear the suit in the main world, get hit, and die | The suit's bar does not drop, and it cannot be repaired |
+| S4 | Go to open space with the suit, and wait 60 s | No harm. The bar at the top shows the gas falling by 10% a minute |
+| S5 | Take the suit off, then put it on again | The dangers start at once, then stop. The breath bar follows without moving |
+| S6 | Wait until the gas is at 25%, 10% and 0% | "Suit gas low", "Suit gas almost empty", then the dangers start |
+| S7 | Go home with an empty suit on | It is full after 60 s, and the bar at the top goes away |
+| S8 | While floating, hold the control, look somewhere and click the first button | One push that way of 0.5 blocks/s for each click, and 10 s of gas less |
+| S9 | Click the second button until you stop, then once more | Each click slows you. At rest it does nothing and costs nothing |
+| S10 | Hold the first button for 3 s | Write down whether it pushes once or goes on, about 4 times a second at most |
+| S11 | Click with little gas left, far from where you last stood | "Only enough to get back. Press again to push anyway". A second click within 5 s pushes |
+| S12 | Click without a suit, then on the ground, then with less than 10 s of gas | A message says why, and nothing moves |
+| S13 | Use the gas for 5 minutes with the control in the hand and the inventory open | The hand does not shake and the inventory does not close or jump each second |
+| S14 | Leave with a half full suit, restart the server, join | The same gas |
+
+### Guesses behind these checks
+
+All of them come from reading Hytale 0.8.3. The gas is in `WornSuit`, the buttons are in `HytaleThrusters`, and the items are
+in `src/main/resources/Server/Item/Items/MultiversalTale/`.
+
+| Guess | Check | If it is wrong |
+|---|---|---|
+| The suit's durability can hold the gas. Hytale then saves it and draws the item's bar | S3, S6, S14 | Keep the gas in the item's own data, without a bar |
+| Changing the durability once a second is not seen or heard | S13 | Write it every 5 s and at each push |
+| An interaction of our own runs for each click, on the server only | S8, S9, S10 | A command and a button on our own screen |
+| A push from the interaction is used on the next tick, because we set the whole speed anyway | S8 | See the guesses under "Drifting" |
+| Both items of the recipe reach the player | S1 | Nothing is lost: the control has its own recipe |
+| Hytale's pictures and models for the diving chest piece and the spyglass fit until we have our own | S2 | Make our own first |

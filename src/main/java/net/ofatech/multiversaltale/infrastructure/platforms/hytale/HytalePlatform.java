@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
@@ -31,6 +32,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleThrusters;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldOpener;
@@ -71,6 +73,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
+        binder.bind(Thrusters.class, new HytaleThrusters(plugin));
         HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());
         binder.bind(WorldOpener.class, worlds);

@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -23,6 +24,9 @@ public final class FakeBody implements LivingBody {
     public boolean night;
     public int looksAtTheSun;
     public double breath;
+    public Optional<Suit> suit = Optional.empty();
+    public int gasWrites;
+    public int askedAgain;
     private final PlayerId player = PlayerId.of(UUID.randomUUID());
 
     public FakeBody(Spot head) {
@@ -68,6 +72,22 @@ public final class FakeBody implements LivingBody {
     @Override
     public void addBreath(double share) {
         breath += share;
+    }
+
+    @Override
+    public Optional<Suit> suit() {
+        return suit;
+    }
+
+    @Override
+    public void keepGas(double seconds) {
+        gasWrites++;
+        suit = suit.map(worn -> new Suit(worn.covers(), seconds));
+    }
+
+    @Override
+    public void askBreathAgain() {
+        askedAgain++;
     }
 
     @Override

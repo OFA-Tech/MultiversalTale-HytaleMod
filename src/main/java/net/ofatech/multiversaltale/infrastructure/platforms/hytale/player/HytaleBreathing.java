@@ -21,6 +21,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.function.Predicate;
 import javax.annotation.Nonnull;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 
@@ -33,7 +34,7 @@ public final class HytaleBreathing implements Breathing {
     }
 
     @Override
-    public void stopWhere(Predicate<Spot> noAir) {
+    public void stopWhere(Predicate<Breather> noAir) {
         registry.registerSystem(new Check(noAir));
         registry.registerSystem(new Arrival());
     }
@@ -55,7 +56,7 @@ public final class HytaleBreathing implements Breathing {
     }
 
     /** Without a last answer, Hytale's own breathing system asks again on its next turn. */
-    private static void forget(BreathingComponent breathing) {
+    static void forget(BreathingComponent breathing) {
         if (breathing != null) {
             breathing.setLastFluidId(-1);
         }
@@ -63,9 +64,9 @@ public final class HytaleBreathing implements Breathing {
 
     private static final class Check extends EntityEventSystem<EntityStore, BreathingCheckEvent> {
 
-        private final Predicate<Spot> noAir;
+        private final Predicate<Breather> noAir;
 
-        Check(Predicate<Spot> noAir) {
+        Check(Predicate<Breather> noAir) {
             super(BreathingCheckEvent.class);
             this.noAir = noAir;
         }
@@ -86,7 +87,11 @@ public final class HytaleBreathing implements Breathing {
             var position = chunk.getComponent(index, TransformComponent.getComponentType())
                     .getPosition();
             String world = store.getExternalData().getWorld().getName();
-            if (noAir.test(new Spot(world, position.x(), position.y(), position.z()))) {
+            Spot spot = new Spot(world, position.x(), position.y(), position.z());
+            Suit suit = WornSuit.of(chunk.getReferenceTo(index), store)
+                    .map(WornSuit::suit)
+                    .orElse(Suit.NONE);
+            if (noAir.test(new Breather(spot, suit))) {
                 event.setCanBreathe(false);
             }
         }

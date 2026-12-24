@@ -69,6 +69,10 @@ public final class DangerModule implements FeatureModule {
         settings = null;
     }
 
+    boolean passedOut(PlayerId player) {
+        return meters.getOrDefault(player, Meters.EMPTY).passedOut();
+    }
+
     private void turn(LivingBody body) {
         PlaceSettings now = settings;
         if (now == null) {
@@ -93,7 +97,7 @@ public final class DangerModule implements FeatureModule {
         if (allOff || !body.canBeHurt()) {
             return Map.of();
         }
-        return exposure.of(body).factors(danger -> Rating.NORMAL, Suit.NONE, now::speed);
+        return exposure.of(body).factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), now::speed);
     }
 
     private void update(LivingBody body, Meters next, boolean noAir) {
