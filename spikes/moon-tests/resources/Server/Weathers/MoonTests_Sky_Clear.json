@@ -1,0 +1,10 @@
+{
+  "Stars": "Sky/Stars.png",
+  "SkyTopColors": [{ "Hour": 0, "Color": "#00000000" }],
+  "SkyBottomColors": [{ "Hour": 0, "Color": "#00000000" }],
+  "SkySunsetColors": [{ "Hour": 0, "Color": "#00000000" }],
+  "FogColors": [{ "Hour": 0, "Color": "#000000" }],
+  "SunColors": [{ "Hour": 0, "Color": "#ffffff" }],
+  "SunScales": [{ "Hour": 0, "Value": 0.8 }],
+  "FogDistance": [-96, 1024]
+}

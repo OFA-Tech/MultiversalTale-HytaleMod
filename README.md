@@ -58,6 +58,11 @@ src/main/java/net/ofatech/multiversaltale/
 publishes the jar, sources and javadoc to GitHub Packages, and attaches the mod jar to a GitHub
 Release. Versions below 1.0.0 are marked as pre-releases.
 
+## Sources
+
+Numbers for the Moon: NASA, [Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) (NSSDCA).
+NASA does not endorse this mod.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

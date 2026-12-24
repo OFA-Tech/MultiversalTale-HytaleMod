@@ -117,6 +117,7 @@ At 0.165 of normal pull, ignoring air drag:
 
 The jump must never ship without the landing change. A 13-block jump lands at 29 blocks/s, and Hytale starts hurting
 at 21, so every full jump would cost about 31% of the player's health. The limit moves from 21 to 51.7.
+The two limits for rolling out of a fall (25 and 31) must move by the same factor, or a roll would stop helping.
 
 HelixCore resets movement to the world's rules before adding its own speed. Because our numbers are in those rules, both
 work together.
@@ -131,6 +132,8 @@ work together.
 4. Leaving the Moon puts everything back to normal, also after a disconnect.
 
 If test 2 fails, the page says "Higher jumps, normal falling" instead of claiming Moon gravity.
+If it passes, the jump speed and landing limits stay Hytale's own: a weaker pull already gives the 13.2 blocks, and both
+together would give 80.
 
 ## Air
 
@@ -161,16 +164,15 @@ main world's spawn.
 - Coming back is free, needs no permission, and works when the place's sheet is broken or switched off.
 - It is erased only after the player has arrived in an ordinary world, by our way back or by any other teleport.
 
-**Not during a fight.** `/places back` and the Return button are refused while the player is in combat, and say so:
-"You are in a fight. Try again in a few seconds." An admin setting, off by default, allows it.
+**Not during a fight.** `/places go`, `/places back` and their buttons are refused while the player is in combat, and say
+so: "You are in a fight. Try again in a few seconds." One admin setting, off by default, allows all of them.
 
-- A fight is a hit given to or taken from another player or a creature. It ends after the world's own
-  `OutOfCombatDelaySeconds`, which is 5 seconds unless a file changes it.
-- **Hytale's own mark is not enough.** `DamageDataComponent.getLastCombatAction()` exists in 0.8.3, but Hytale sets it for
-  every kind of damage. Choking and falling would count as a fight, so a player out of air on the Moon could never leave.
-  ControlCore's "in combat" context reads the same mark, and is not in its API.
-- So we note the time ourselves, in one small damage listener that only counts damage with an attacker
-  (`Damage.EntitySource`). It changes no damage. HelixCore already does this for creatures.
+- A fight is a hit given to or taken from another player or a creature. Choking and falling are not a fight, so a player
+  out of air on the Moon can always leave.
+- **We ask ControlCore.** The lead is asking for "in combat" in its 0.23.0 API, counting only damage with an attacker.
+- Hytale's own mark is not enough. `DamageDataComponent.getLastCombatAction()` is set for every kind of damage.
+- Fallback, only if ControlCore cannot offer it: one small damage listener of our own that notes the time of damage with an
+  attacker (`Damage.EntitySource`), with the world's `OutOfCombatDelaySeconds` (5 seconds unless a file changes it).
 - Being sent back because a place closes, or after death, is never refused.
 
 **Players who were offline when their place went away.** When a player joins, still has a return point, and the world
@@ -199,7 +201,7 @@ Everything on screen has an API, and every command has a screen.
 | Screen: Places | Command | API |
 |---|---|---|
 | List, with "Unavailable" and why | `/places` | `places().list()` |
-| Facts of a place, with sources and unknowns | `/places info <place>` | `places().get(id)` |
+| Facts of a place, with unknowns, and the credit to each source | `/places info <place>` | `places().get(id)` |
 | Travel, with a warning about air | `/places go <place>` | `places().travel(player, id)` |
 | Return | `/places back` | `places().goBack(player)` |
 | Admin: problems, reload | `/places reload` | `places().problems()`, `reload()` |
@@ -221,7 +223,7 @@ Everything on screen has an API, and every command has a screen.
 | Step | ControlCore |
 |---|---|
 | 1. Sheet reader, checks, the Moon's sheet, and the jump, landing and day numbers. No game needed | 0.22.2 |
-| 2. In-game tests with throwaway code: world rules filled from the sheet, the four gravity tests, stars by day, the failed teleport. Needs the lead's go-ahead for the server | 0.22.2 |
+| 2. In-game tests with throwaway code (`spikes/moon-tests/PLAN.md`): world rules filled from the sheet, the four gravity tests, stars by day, the failed teleport. Needs the lead's go-ahead for the server | 0.22.2 |
 | 3. The world, its ground and sky | 0.22.2 |
 | 4. Air, jump and landing | 0.22.2 |
 | 5. Places page with list and facts, `/places`, `/places info`, `/places reload`, their API and texts | 0.22.2 |
@@ -229,7 +231,8 @@ Everything on screen has an API, and every command has a screen.
 | 7. Places from addons, with `AddonTable` | **0.23.0** |
 
 Nothing is released before step 6, because a place without a safe way back must not ship. MultiversalTale 0.2.0 therefore
-requires ControlCore 0.23.0. Steps 1 to 5 are written so that only the two new parts touch `saves()` and `AddonTable`.
+requires ControlCore 0.23.0. Only steps 6 and 7 touch `saves()`, `AddonTable` and "in combat".
+
 ## Tests
 
 - **Sheets:** each wrong field alone; unknown stays unknown; an admin's partial file; one bad file among good ones; every
@@ -246,14 +249,13 @@ requires ControlCore 0.23.0. Steps 1 to 5 are written so that only the two new p
 
 ## Open facts
 
-- **NASA's fact sheet: the terms are read, and they do not name a table of numbers.** The sheet and its data centre state
-  no terms of their own. NASA's [media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) say its content
-  is "generally" not under copyright in the United States, may be used "for educational or informational purposes", and that
-  "NASA content used in a factual manner that does not imply endorsement may be used without needing explicit permission.
-  NASA should be acknowledged as the source". They list images, audio, video and 3D model files. The lead decides whether
-  that is clear enough before the sheet is released. We use no NASA logo and imply no endorsement.
-- **Zhang 2020 is CC BY-NC 4.0,** confirmed on the article page and in Crossref. Non-commercial only does not fit our MIT
-  licence, so its number is not shipped. Radiation is unknown until another source is found.
+- **NASA: decided by the lead on 2026-12-24.** The plain numbers may ship, with credit. We use no logo, copy no text or
+  whole table, and imply no endorsement. The credit is on the Places page, where players see it, and in the README. The
+  fact sheet states no terms of its own. NASA's
+  [media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) allow factual use with credit, but do not
+  name tables of numbers.
+- **Zhang 2020 is not shipped, agreed by the lead.** It is CC BY-NC 4.0, and non-commercial only does not fit our MIT
+  licence. Radiation stays unknown until another source is found.
 - The fact sheet divides by 9.80 for Earth and we use 9.80665. Both give 0.165.
 - Moon pressure is a night value. No daytime value was found.
 
