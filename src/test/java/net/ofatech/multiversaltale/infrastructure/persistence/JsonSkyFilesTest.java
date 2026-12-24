@@ -1,0 +1,238 @@
+package net.ofatech.multiversaltale.infrastructure.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.Season;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class JsonSkyFilesTest {
+
+    private static final SkyEvent ORIGINAL = new SkyEvent(
+            "test:moon",
+            "Moon",
+            SkyMoment.FULL_MOON,
+            0.5,
+            Set.of(SkyEvent.MAIN_WORLD),
+            30,
+            Optional.of("Red_Sky"),
+            5,
+            true);
+
+    @TempDir
+    Path folder;
+
+    private final RecordingLog log = new RecordingLog();
+
+    @Test
+    void withoutFoldersThereIsNothingToChange() {
+        assertThat(files().events()).isEmpty();
+        assertThat(files().seasons()).isEmpty();
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void aNewEventTakesTheUsualValuesForWhatItLeavesOut() throws IOException {
+        event("new.json", """
+                { "id": "test:stars", "name": "Falling stars", "when": "night" }
+                """);
+
+        EntryChange<SkyEvent> change = files().events().getFirst();
+
+        assertThat(change.file()).isEqualTo("new.json");
+        assertThat(change.id()).isEqualTo("test:stars");
+        assertThat(change.change().apply(Optional.empty()))
+                .isEqualTo(new SkyEvent(
+                        "test:stars",
+                        "Falling stars",
+                        SkyMoment.NIGHT,
+                        1,
+                        Set.of(SkyEvent.MAIN_WORLD),
+                        0,
+                        Optional.empty(),
+                        0,
+                        true));
+    }
+
+    @Test
+    void everyFieldOfAnEventIsRead() throws IOException {
+        event("moon.json", """
+                { "id": "test:moon", "name": "Other", "when": "lunar_eclipse", "chance": 0.25,
+                  "places": ["test:rock", "test:ice"], "minutes": 90, "weather": "Blue_Sky", "rank": -3, "warn": false }
+                """);
+
+        assertThat(changed(ORIGINAL))
+                .isEqualTo(new SkyEvent(
+                        "test:moon",
+                        "Other",
+                        SkyMoment.LUNAR_ECLIPSE,
+                        0.25,
+                        Set.of("test:rock", "test:ice"),
+                        90,
+                        Optional.of("Blue_Sky"),
+                        -3,
+                        false));
+    }
+
+    @Test
+    void aKnownEventKeepsWhatTheFileDoesNotName() throws IOException {
+        event("moon.json", """
+                { "id": "test:moon", "chance": 0.1 }
+                """);
+
+        assertThat(changed(ORIGINAL))
+                .isEqualTo(new SkyEvent(
+                        "test:moon",
+                        "Moon",
+                        SkyMoment.FULL_MOON,
+                        0.1,
+                        Set.of(SkyEvent.MAIN_WORLD),
+                        30,
+                        Optional.of("Red_Sky"),
+                        5,
+                        true));
+    }
+
+    @Test
+    void aNewEventNeedsItsNameAndItsMoment() throws IOException {
+        event("a.json", """
+                { "id": "test:stars", "when": "night" }
+                """);
+        event("b.json", """
+                { "id": "test:stars", "name": "Stars" }
+                """);
+
+        assertThat(files().events())
+                .hasSize(2)
+                .allSatisfy(change -> assertThatIllegalArgumentException()
+                        .isThrownBy(() -> change.change().apply(Optional.empty())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{ \"id\": \"test:moon\", \"chanse\": 1 }",
+                "{ \"id\": \"test:moon\", \"when\": \"sometimes\" }",
+                "{ \"id\": \"test:moon\", \"when\": \"FULL_MOON\" }",
+                "{ \"id\": \"test:moon\", \"minutes\": 1.5 }",
+                "{ \"id\": \"test:moon\", \"rank\": 99999999999 }",
+                "{ \"id\": \"test:moon\", \"chance\": \"1\" }",
+                "{ \"id\": \"test:moon\", \"places\": \"test:rock\" }",
+                "{ \"id\": \"test:moon\", \"places\": [1] }",
+                "{ \"id\": \"test:moon\", \"warn\": \"no\" }",
+                "{ \"chance\": 1 }",
+                "[]",
+                "{ \"id\": "
+            })
+    void aBrokenFileIsReportedAndTheOthersStay(String text) throws IOException {
+        event("broken.json", text);
+        event("good.json", """
+                { "id": "test:moon", "rank": 7 }
+                """);
+
+        List<EntryChange<SkyEvent>> events = files().events();
+
+        assertThat(events).extracting(EntryChange::file).containsExactly("good.json");
+        assertThat(log.contains("sky_events/broken.json")).isTrue();
+    }
+
+    @Test
+    void aFileThatWouldMakeAWrongEventIsRefusedWhenItIsApplied() throws IOException {
+        event("moon.json", """
+                { "id": "test:moon", "places": ["test:rock"] }
+                """);
+
+        EntryChange<SkyEvent> change = files().events().getFirst();
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> change.change().apply(Optional.of(ORIGINAL)))
+                .withMessageContaining("test:rock");
+    }
+
+    @Test
+    void filesComeInTheOrderOfTheirNamesAndOthersAreLeftAlone() throws IOException {
+        event("b.json", "{ \"id\": \"test:b\" }");
+        event("a.json", "{ \"id\": \"test:a\" }");
+        event("notes.txt", "not for us");
+
+        assertThat(files().events()).extracting(EntryChange::file).containsExactly("a.json", "b.json");
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void aSetOfSeasonsIsRead() throws IOException {
+        write("seasons", "two.json", """
+                { "id": "test:two", "seasons": [
+                    { "id": "wet", "name": "Wet", "share": 1, "crops": 2 },
+                    { "id": "dry", "name": "Dry", "share": 3 } ] }
+                """);
+
+        assertThat(files().seasons().getFirst().change().apply(Optional.empty()))
+                .isEqualTo(new SeasonSet(
+                        "test:two", List.of(new Season("wet", "Wet", 1, 2), new Season("dry", "Dry", 3, 1))));
+    }
+
+    @Test
+    void theAdminsListReplacesTheSeasonsOfAKnownSet() throws IOException {
+        write("seasons", "two.json", """
+                { "id": "test:two", "seasons": [ { "id": "dry", "name": "Dry", "share": 1 } ] }
+                """);
+        SeasonSet original = new SeasonSet("test:two", List.of(new Season("wet", "Wet", 1, 2)));
+
+        assertThat(files().seasons()
+                        .getFirst()
+                        .change()
+                        .apply(Optional.of(original))
+                        .seasons())
+                .extracting(Season::id)
+                .containsExactly("dry");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{ \"id\": \"test:two\" }",
+                "{ \"id\": \"test:two\", \"seasons\": [] }",
+                "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\" } ] }",
+                "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1, \"days\": 9 } ] }",
+                "{ \"id\": \"test:two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1, \"crops\": 0 } ] }",
+                "{ \"id\": \"two\", \"seasons\": [ { \"id\": \"dry\", \"name\": \"Dry\", \"share\": 1 } ] }"
+            })
+    void aBrokenSetIsReported(String text) throws IOException {
+        write("seasons", "broken.json", text);
+
+        assertThat(files().seasons()).isEmpty();
+        assertThat(log.contains("seasons/broken.json")).isTrue();
+    }
+
+    private SkyEvent changed(SkyEvent original) {
+        return files().events().getFirst().change().apply(Optional.of(original));
+    }
+
+    private JsonSkyFiles files() {
+        return new JsonSkyFiles(folder, log);
+    }
+
+    private void event(String name, String text) throws IOException {
+        write("sky_events", name, text);
+    }
+
+    private void write(String kind, String name, String text) throws IOException {
+        Files.createDirectories(folder.resolve(kind));
+        Files.writeString(folder.resolve(kind).resolve(name), text);
+    }
+}

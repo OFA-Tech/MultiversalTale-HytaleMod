@@ -108,7 +108,7 @@ final class PlaceSheetReader {
         return idIn(sheet, "id", "id");
     }
 
-    private static String idIn(JsonObject parent, String key, String field) {
+    static String idIn(JsonObject parent, String key, String field) {
         String id = text(parent, key, field);
         check(id.matches(ID), field + " must look like mod:name, in small letters");
         return id;
@@ -141,7 +141,7 @@ final class PlaceSheetReader {
                 bodies());
     }
 
-    private static boolean flag(JsonObject parent, String key, String field, boolean missing) {
+    static boolean flag(JsonObject parent, String key, String field, boolean missing) {
         JsonElement value = parent.get(key);
         if (value == null) {
             return missing;
@@ -259,7 +259,7 @@ final class PlaceSheetReader {
         return fact.has("note") ? text(fact, "note", field + ".note") : "";
     }
 
-    private static double number(JsonElement value, String field) {
+    static double number(JsonElement value, String field) {
         check(
                 value != null
                         && value.isJsonPrimitive()
@@ -270,7 +270,7 @@ final class PlaceSheetReader {
         return number;
     }
 
-    private static String text(JsonObject parent, String key, String field) {
+    static String text(JsonObject parent, String key, String field) {
         JsonElement value = parent.get(key);
         check(
                 value != null
@@ -281,7 +281,7 @@ final class PlaceSheetReader {
         return value.getAsString();
     }
 
-    private static JsonArray list(JsonElement value, String field) {
+    static JsonArray list(JsonElement value, String field) {
         check(value != null && value.isJsonArray(), field + " must be a [ ] list");
         return value.getAsJsonArray();
     }
@@ -291,7 +291,7 @@ final class PlaceSheetReader {
         return value.getAsJsonObject();
     }
 
-    private static void onlyKeys(JsonObject object, Set<String> allowed, String prefix) {
+    static void onlyKeys(JsonObject object, Set<String> allowed, String prefix) {
         for (String key : object.keySet()) {
             check(allowed.contains(key), prefix + key + " is not a known field");
         }

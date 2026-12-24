@@ -141,7 +141,7 @@ public final class PlaceFiles implements PlaceSource {
         return Optional.empty();
     }
 
-    private static JsonObject parse(String text) {
+    static JsonObject parse(String text) {
         try {
             return PlaceSheetReader.object(JsonParser.parseString(text), "the file");
         } catch (JsonParseException e) {
