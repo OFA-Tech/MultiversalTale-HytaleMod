@@ -91,7 +91,8 @@ Human values without a suit, at admin speed 1:
 
 ### Shade and direct sunlight
 
-- The star has a fixed direction in the sheet's sky. A player is in the shade when a full block stands between their head
+- The star's direction is the one Hytale draws shadows with, so shade matches what players see. Hytale never lowers it
+  below 45 degrees. A player is in the shade when a full block stands between their head
   and the star, up to 64 blocks away, or when a body does **[call]**. We look once a second, only at loaded blocks.
 - **Temperature in the sun** is calculated from the sheet's sunlight: the temperature at which a dark surface facing the
   star gives off as much heat as it takes in. For 1361 W/m2 that is 394 K, or 120 °C. NASA gives 250 °F (121 °C) for
@@ -132,7 +133,8 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
 
 ### Warnings
 
-Every danger has its own icon, word and message, so colour is never the only sign.
+Every danger has its own message, so colour is never the only sign. ControlCore's warning bar has no icons, so icons wait
+for a screen of our own.
 
 | Danger | First sign | At 75% | When it does harm |
 |---|---|---|---|

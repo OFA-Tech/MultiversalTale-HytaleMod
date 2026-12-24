@@ -1,0 +1,251 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Affliction;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class DangerModuleTest {
+
+    private static final Spot IN_SPACE = new Spot("test_space", 0, 0, 0);
+    private static final Spot AT_HOME = new Spot("default", 0, 0, 0);
+
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final List<String> warnings = new ArrayList<>();
+    private final DomainEventBus events = new DomainEventBus(new RecordingLog());
+    private final FakeBody body = new FakeBody(IN_SPACE);
+    private Consumer<LivingBody> turn;
+    private final Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
+    private final DangerModule module =
+            new DangerModule(new PlaceExposure(places, new PlaceAir(places)), everySecond -> turn = everySecond);
+
+    @Test
+    void everyDangerShipsOff() {
+        start(settings);
+
+        seconds(100);
+
+        assertThat(body.harm).isEmpty();
+        assertThat(body.afflictions).isEmpty();
+        assertThat(warnings).isEmpty();
+        assertThat(body.looksAtTheSun).isZero();
+    }
+
+    @Test
+    void withoutControlCoresSettingsNothingHappens() {
+        start(null);
+
+        seconds(100);
+
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void noPressureMakesAPlayerPassOutAndThenHurts() {
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+
+        seconds(9);
+        assertThat(body.afflictions).isEmpty();
+        assertThat(body.harm).isEmpty();
+
+        seconds(11);
+        assertThat(body.afflictions).containsExactly(Affliction.PASSED_OUT);
+        assertThat(body.harm.get(Danger.PRESSURE)).isCloseTo(0.5, within(1e-6));
+        assertThat(warnings).containsExactly("PRESSURE FIRST_SIGN", "PRESSURE HARM");
+    }
+
+    @Test
+    void aFrozenPlayerIsSlowAndTheSunWarmsThemFirst() {
+        settings.speed(Danger.COLD, 1);
+        settings.speed(Danger.HEAT, 1);
+        start(settings);
+
+        seconds(60);
+        assertThat(body.afflictions).containsExactly(Affliction.SLOWED);
+        assertThat(warnings).containsExactly("COLD FIRST_SIGN", "COLD SOON", "COLD HARM");
+
+        body.inSun = true;
+        seconds(10);
+        assertThat(body.afflictions).isEmpty();
+        assertThat(body.harm).doesNotContainKey(Danger.HEAT);
+        assertThat(warnings).endsWith("COLD FIRST_SIGN").noneMatch(warning -> warning.startsWith("HEAT"));
+    }
+
+    @Test
+    void radiationSicknessStopsHealing() {
+        settings.speed(Danger.RADIATION, 10);
+        start(settings);
+
+        seconds(61);
+
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void theAirSpeedChangesHytalesBreathAndLeavesItAloneAtOne() {
+        settings.speed(Danger.AIR, 1);
+        start(settings);
+        seconds(1);
+        assertThat(body.breath).isZero();
+        assertThat(warnings).containsExactly("AIR FIRST_SIGN");
+
+        settings.speed(Danger.AIR, 2);
+        seconds(1);
+        assertThat(body.breath).isCloseTo(-0.06, within(1e-9));
+
+        settings.speed(Danger.AIR, 0.5);
+        seconds(1);
+        assertThat(body.breath).isCloseTo(-0.03, within(1e-9));
+    }
+
+    @Test
+    void leavingThePlaceEmptiesTheMetersAndClearsTheWarnings() {
+        allOn();
+        start(settings);
+        seconds(20);
+
+        body.head = AT_HOME;
+        seconds(60);
+
+        assertThat(body.afflictions).isEmpty();
+        assertThat(warnings).contains("PRESSURE NONE", "COLD NONE", "AIR NONE");
+        int before = body.looksAtTheSun;
+        seconds(1);
+        assertThat(body.looksAtTheSun).isEqualTo(before);
+    }
+
+    @Test
+    void aPlayerWhoCannotBeHurtIsNotExposed() {
+        allOn();
+        start(settings);
+        body.canBeHurt = false;
+
+        seconds(60);
+
+        assertThat(body.harm).isEmpty();
+        assertThat(body.breath).isZero();
+        assertThat(body.afflictions).isEmpty();
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
+    void deathClearsEverything() {
+        allOn();
+        start(settings);
+        seconds(20);
+        double harmed = body.harm.get(Danger.PRESSURE);
+
+        body.dead = true;
+        seconds(1);
+        assertThat(body.afflictions).isEmpty();
+        assertThat(body.harm.get(Danger.PRESSURE)).isEqualTo(harmed);
+
+        body.dead = false;
+        seconds(9);
+        assertThat(body.harm.get(Danger.PRESSURE)).isEqualTo(harmed);
+    }
+
+    @Test
+    void leavingTheServerNeitherHealsNorHarmsAndTheWarningIsShownAgain() {
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        seconds(5);
+        warnings.clear();
+
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "Ana")));
+        seconds(1);
+        assertThat(warnings).containsExactly("PRESSURE FIRST_SIGN");
+
+        seconds(4);
+        assertThat(body.afflictions).containsExactly(Affliction.PASSED_OUT);
+    }
+
+    @Test
+    void shuttingDownStopsTheDangers() {
+        allOn();
+        start(settings);
+
+        module.shutdown();
+        seconds(60);
+
+        assertThat(body.harm).isEmpty();
+    }
+
+    private void allOn() {
+        for (Danger danger : Danger.values()) {
+            settings.speed(danger, 1);
+        }
+    }
+
+    private void seconds(int count) {
+        for (int i = 0; i < count; i++) {
+            turn.accept(body);
+        }
+    }
+
+    private void start(FakePlaceSettings found) {
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(
+                DangerWarnings.class, (DangerWarnings) (player, danger, stage) -> warnings.add(danger + " " + stage));
+        if (found != null) {
+            offered.put(PlaceSettings.class, found);
+        }
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, events, null, null);
+        module.setup(context);
+        module.start(context);
+    }
+
+    private static PlaceSheet space() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                "test:space",
+                "name",
+                "none",
+                "weather",
+                unknown,
+                known(0),
+                new Fact.Unknown<>("?"),
+                known(116),
+                unknown,
+                known(1361),
+                unknown,
+                known(1000),
+                true,
+                List.of());
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+}

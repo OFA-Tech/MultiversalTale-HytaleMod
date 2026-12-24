@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -32,7 +33,7 @@ public final class AirModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
-            changes = found.onAirDangerChange(breathing::askAgain);
+            changes = found.onDangerChange(breathing::askAgain);
         });
     }
 
@@ -44,6 +45,6 @@ public final class AirModule implements FeatureModule {
 
     private boolean takesBreath(Spot spot) {
         PlaceSettings now = settings;
-        return now != null && now.airDanger() && air.at(spot) == Air.NOT_BREATHABLE;
+        return now != null && now.speed(Danger.AIR) > 0 && air.at(spot) == Air.NOT_BREATHABLE;
     }
 }

@@ -1,0 +1,92 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Optional;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Exposure;
+import net.ofatech.multiversaltale.domain.model.place.Body;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import org.junit.jupiter.api.Test;
+
+class PlaceExposureTest {
+
+    private final Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
+    private final PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
+    private final FakeBody body = new FakeBody(new Spot("test_space", 0, 0, 0));
+
+    @Test
+    void sunlightHeatsAndABlockGivesShade() {
+        body.inSun = true;
+        assertHeated(true);
+
+        body.inSun = false;
+        assertHeated(false);
+    }
+
+    @Test
+    void nightIsShade() {
+        body.inSun = true;
+        body.night = true;
+
+        assertHeated(false);
+    }
+
+    @Test
+    void aPlanetGivesShadeOnlyBehindIt() {
+        body.inSun = true;
+
+        body.head = new Spot("test_space", 500, 0, 9);
+        assertHeated(false);
+        body.head = new Spot("test_space", 500, 0, 11);
+        assertHeated(true);
+        body.head = new Spot("test_space", 500, 200, 0);
+        assertHeated(true);
+        body.head = new Spot("test_space", 500, 105, 0);
+        assertHeated(false);
+    }
+
+    @Test
+    void otherWorldsHaveNoDanger() {
+        body.head = new Spot("default", 0, 0, 0);
+
+        Exposure here = exposure.of(body);
+
+        assertThat(Danger.values()).allMatch(danger -> here.strength(danger) == 0);
+    }
+
+    private void assertHeated(boolean expected) {
+        Exposure here = exposure.of(body);
+        assertThat(here.strength(Danger.HEAT) > 0.9).isEqualTo(expected);
+        assertThat(here.strength(Danger.COLD) > 0.9).isEqualTo(!expected);
+    }
+
+    private static PlaceSheet space() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                "test:space",
+                "name",
+                "none",
+                "weather",
+                unknown,
+                known(0),
+                new Fact.Unknown<>("?"),
+                known(116),
+                unknown,
+                known(1361),
+                unknown,
+                unknown,
+                true,
+                List.of(new Body("test:moon", new Vec(500, 100, 0), 10)));
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+}

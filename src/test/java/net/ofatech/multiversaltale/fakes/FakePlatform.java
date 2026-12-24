@@ -4,6 +4,7 @@ import java.util.List;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -48,6 +49,7 @@ public final class FakePlatform implements Platform {
         binder.bind(CommandRegistrar.class, commands);
         binder.bind(ModLookup.class, mods);
         binder.bind(Breathing.class, breathing);
+        binder.bind(Bodies.class, turn -> {});
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
     }
 

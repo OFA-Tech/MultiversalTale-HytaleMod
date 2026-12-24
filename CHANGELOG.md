@@ -9,6 +9,9 @@
 - Open space's sheet. A value can also be a game rule, which is kept apart from measured ones.
 - Air: players choke in places without breathable air. Off until an admin switches on `multiversaltale:air-danger`, and
   not seen in game yet.
+- Pressure, cold, heat and radiation: warnings, passing out, frostbite and harm in places without air. Each danger has its
+  own switch and speed, all are off until an admin switches them on, and none has been seen in game yet. There is no suit
+  yet.
 
 ## 0.1.0
 

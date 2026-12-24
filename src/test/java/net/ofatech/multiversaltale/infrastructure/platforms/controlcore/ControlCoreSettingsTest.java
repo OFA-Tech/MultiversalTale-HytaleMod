@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.ofatech.controlcore.api.Setting;
 import net.ofatech.controlcore.api.SettingsApi;
@@ -13,59 +15,80 @@ import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingScope;
 import net.ofatech.controlcore.domain.result.Result;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import org.junit.jupiter.api.Test;
 
 class ControlCoreSettingsTest {
 
     private final List<SettingDefinition<?>> registered = new ArrayList<>();
     private final List<Consumer<?>> listeners = new ArrayList<>();
-    private final AtomicBoolean stored = new AtomicBoolean();
+    private final Map<String, Object> stored = new HashMap<>();
     private final ControlCoreSettings settings = new ControlCoreSettings(api());
 
     @Test
-    void theAirDangerIsAServerSettingThatShipsOff() {
-        assertThat(registered).singleElement().satisfies(setting -> {
-            assertThat(setting.id()).hasToString("multiversaltale:air-danger");
+    void everyDangerHasAServerSwitchThatShipsOffAndASpeed() {
+        assertThat(registered)
+                .extracting(setting -> setting.id().toString())
+                .containsExactlyInAnyOrder(
+                        "multiversaltale:pressure-danger",
+                        "multiversaltale:pressure-danger-speed",
+                        "multiversaltale:air-danger",
+                        "multiversaltale:air-danger-speed",
+                        "multiversaltale:cold-danger",
+                        "multiversaltale:cold-danger-speed",
+                        "multiversaltale:heat-danger",
+                        "multiversaltale:heat-danger-speed",
+                        "multiversaltale:radiation-danger",
+                        "multiversaltale:radiation-danger-speed");
+        assertThat(registered).allSatisfy(setting -> {
+            Object expected = setting.id().toString().endsWith("-speed") ? (Object) 1.0 : (Object) false;
             assertThat(setting.scope()).isEqualTo(SettingScope.SERVER);
-            assertThat(setting.defaultValue()).isEqualTo(false);
+            assertThat((Object) setting.defaultValue()).isEqualTo(expected);
         });
     }
 
     @Test
-    void readsTheValueEachTime() {
-        assertThat(settings.airDanger()).isFalse();
-        stored.set(true);
-        assertThat(settings.airDanger()).isTrue();
+    void aDangerThatIsOffHasNoSpeed() {
+        stored.put("multiversaltale:cold-danger-speed", 3.0);
+        assertThat(settings.speed(Danger.COLD)).isZero();
+
+        stored.put("multiversaltale:cold-danger", true);
+        assertThat(settings.speed(Danger.COLD)).isEqualTo(3);
+        assertThat(settings.speed(Danger.HEAT)).isZero();
     }
 
     @Test
-    void tellsAboutChangesUntilClosed() {
-        AtomicBoolean told = new AtomicBoolean();
+    void tellsAboutEveryChangeUntilClosed() {
+        AtomicInteger told = new AtomicInteger();
 
-        var subscription = settings.onAirDangerChange(() -> told.set(true));
-        listeners.getFirst().accept(null);
+        var subscription = settings.onDangerChange(told::incrementAndGet);
+        List.copyOf(listeners).forEach(listener -> listener.accept(null));
         subscription.close();
 
-        assertThat(told).isTrue();
+        assertThat(told).hasValue(10);
         assertThat(listeners).isEmpty();
     }
 
     private SettingsApi api() {
-        Setting<?> handle = fake(Setting.class, (method, arguments) -> switch (method) {
-            case "get" -> stored.get();
+        return fake(SettingsApi.class, (method, arguments) -> switch (method) {
+            case "register" -> {
+                SettingDefinition<?> definition = (SettingDefinition<?>) arguments[0];
+                registered.add(definition);
+                yield Result.success(handle(definition));
+            }
+            case "setModName" -> null;
+            default -> throw new UnsupportedOperationException(method);
+        });
+    }
+
+    private Setting<?> handle(SettingDefinition<?> definition) {
+        return fake(Setting.class, (method, arguments) -> switch (method) {
+            case "get" -> stored.getOrDefault(definition.id().toString(), definition.defaultValue());
             case "onChange" -> {
                 Consumer<?> listener = (Consumer<?>) arguments[0];
                 listeners.add(listener);
                 yield (Subscription) () -> listeners.remove(listener);
             }
-            default -> throw new UnsupportedOperationException(method);
-        });
-        return fake(SettingsApi.class, (method, arguments) -> switch (method) {
-            case "register" -> {
-                registered.add((SettingDefinition<?>) arguments[0]);
-                yield Result.success(handle);
-            }
-            case "setModName" -> null;
             default -> throw new UnsupportedOperationException(method);
         });
     }

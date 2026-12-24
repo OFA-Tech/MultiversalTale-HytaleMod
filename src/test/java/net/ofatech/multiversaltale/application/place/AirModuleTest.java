@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -23,11 +24,11 @@ class AirModuleTest {
     private final FakeBreathing breathing = new FakeBreathing();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final AirModule module = new AirModule(
-            new PlaceAir(() -> new PlaceCatalog(
+            new PlaceAir(new Places(() -> new PlaceCatalog(
                     List.of(
                             place("test:moon", new Fact.Known<>(3e-10, "", Optional.empty())),
                             place("test:fog", new Fact.Unknown<>("?"))),
-                    List.of())),
+                    List.of()))),
             breathing);
 
     @Test
@@ -40,7 +41,7 @@ class AirModuleTest {
     @Test
     void switchedOnItStopsBreathOnlyWhereThereIsNoAir() {
         start(settings);
-        settings.airDanger(true);
+        settings.speed(Danger.AIR, 1);
 
         assertThat(breathing.stopped.test(ON_THE_MOON)).isTrue();
         assertThat(breathing.stopped.test(IN_THE_FOG)).isFalse();
@@ -51,8 +52,8 @@ class AirModuleTest {
     void theSwitchReachesPlayersWhoStandStill() {
         start(settings);
 
-        settings.airDanger(true);
-        settings.airDanger(false);
+        settings.speed(Danger.AIR, 1);
+        settings.speed(Danger.AIR, 0);
 
         assertThat(breathing.askedAgain).isEqualTo(2);
         assertThat(breathing.stopped.test(ON_THE_MOON)).isFalse();

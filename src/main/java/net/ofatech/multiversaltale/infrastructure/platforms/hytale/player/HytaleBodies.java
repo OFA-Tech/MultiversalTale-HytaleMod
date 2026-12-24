@@ -1,0 +1,231 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
+
+import com.hypixel.hytale.component.ArchetypeChunk;
+import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.ComponentRegistryProxy;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.component.SystemGroup;
+import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
+import com.hypixel.hytale.protocol.Opacity;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
+import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
+import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
+import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
+import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
+import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
+import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
+import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import com.hypixel.hytale.server.core.util.TargetUtil;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import javax.annotation.Nonnull;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.danger.Affliction;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+
+public final class HytaleBodies implements Bodies {
+
+    private static final String PASSED_OUT = "MT_Passed_Out";
+    private static final String FROSTBITE = "MT_Frostbite";
+
+    /** Blocks. */
+    private static final double SHADE_REACH = 64;
+
+    private final ComponentRegistryProxy<EntityStore> registry;
+
+    /** Whose healing we stopped, so we never end a stop that something else asked for. */
+    private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
+
+    public HytaleBodies(ComponentRegistryProxy<EntityStore> registry) {
+        this.registry = registry;
+    }
+
+    @Override
+    public void everySecond(Consumer<LivingBody> turn) {
+        registry.registerSystem(new Turns(turn));
+    }
+
+    private final class Turns extends DelayedEntitySystem<EntityStore> {
+
+        private final Consumer<LivingBody> turn;
+
+        Turns(Consumer<LivingBody> turn) {
+            super(1);
+            this.turn = turn;
+        }
+
+        @Override
+        public SystemGroup<EntityStore> getGroup() {
+            return DamageModule.get().getGatherDamageGroup();
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return Query.and(
+                    PlayerRef.getComponentType(),
+                    TransformComponent.getComponentType(),
+                    HeadRotation.getComponentType(),
+                    EntityStatMap.getComponentType(),
+                    EffectControllerComponent.getComponentType());
+        }
+
+        @Override
+        public boolean isParallel(int chunkSize, int taskCount) {
+            return false;
+        }
+
+        @Override
+        public void tick(
+                float seconds,
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            turn.accept(new HytaleBody(index, chunk, store, commands));
+        }
+    }
+
+    private final class HytaleBody implements LivingBody {
+
+        private final ArchetypeChunk<EntityStore> chunk;
+        private final Store<EntityStore> store;
+        private final CommandBuffer<EntityStore> commands;
+        private final Ref<EntityStore> entity;
+        private final UUID player;
+        private final EntityStatMap stats;
+        private final EffectControllerComponent effects;
+
+        HytaleBody(
+                int index,
+                ArchetypeChunk<EntityStore> chunk,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {
+            this.chunk = chunk;
+            this.store = store;
+            this.commands = commands;
+            entity = chunk.getReferenceTo(index);
+            player = chunk.getComponent(index, PlayerRef.getComponentType()).getUuid();
+            stats = chunk.getComponent(index, EntityStatMap.getComponentType());
+            effects = chunk.getComponent(index, EffectControllerComponent.getComponentType());
+        }
+
+        @Override
+        public PlayerId player() {
+            return PlayerId.of(player);
+        }
+
+        @Override
+        public Spot head() {
+            var eyes = TargetUtil.getLook(entity, store).getPosition();
+            return new Spot(store.getExternalData().getWorld().getName(), eyes.x(), eyes.y(), eyes.z());
+        }
+
+        @Override
+        public boolean dead() {
+            return chunk.getArchetype().contains(DeathComponent.getComponentType());
+        }
+
+        @Override
+        public boolean canBeHurt() {
+            return !chunk.getArchetype().contains(Invulnerable.getComponentType());
+        }
+
+        @Override
+        public Optional<Vec> toSun() {
+            WorldTimeResource time = store.getResource(WorldTimeResource.getResourceType());
+            if (time.getSunlightFactor() <= 0) {
+                return Optional.empty();
+            }
+            // The direction Hytale draws shadows with, which is never flatter than 45 degrees.
+            var light = time.getSunDirection();
+            return Optional.of(new Vec(-light.x(), -light.y(), -light.z()).withLength(1));
+        }
+
+        @Override
+        public boolean blockTowards(Vec direction) {
+            Spot head = head();
+            return TargetUtil.getTargetBlock(
+                            store.getExternalData().getWorld().getChunkStore(),
+                            (block, fluid) -> stopsLight(block),
+                            head.x(),
+                            head.y(),
+                            head.z(),
+                            direction.x(),
+                            direction.y(),
+                            direction.z(),
+                            SHADE_REACH)
+                    != null;
+        }
+
+        private static boolean stopsLight(int block) {
+            BlockType type = block == 0 ? null : BlockType.getAssetMap().getAsset(block);
+            return type != null && type.getOpacity() == Opacity.Solid;
+        }
+
+        @Override
+        public void hurt(Danger danger, double share) {
+            // The kind of damage that armour does not stop, as with choking.
+            DamageCause cause = DamageCause.getAssetMap().getAsset("Environment");
+            var health = stats.get(DefaultEntityStatTypes.getHealth());
+            if (cause == null || health == null) {
+                return;
+            }
+            var source = new Damage.EnvironmentSource(
+                    "multiversaltale.death." + danger.name().toLowerCase(Locale.ROOT));
+            DamageSystems.executeDamage(entity, commands, new Damage(source, cause, (float) (health.getMax() * share)));
+        }
+
+        @Override
+        public void addBreath(double share) {
+            var oxygen = stats.get(DefaultEntityStatTypes.getOxygen());
+            if (oxygen != null) {
+                stats.addStatValue(DefaultEntityStatTypes.getOxygen(), (float) (oxygen.getMax() * share));
+            }
+        }
+
+        @Override
+        public void suffer(Set<Affliction> now) {
+            effect(PASSED_OUT, now.contains(Affliction.PASSED_OUT));
+            effect(FROSTBITE, now.contains(Affliction.SLOWED));
+            int health = DefaultEntityStatTypes.getHealth();
+            if (now.contains(Affliction.NOT_HEALING)) {
+                notHealing.add(player);
+                stats.setStatChangeSuppressed(health, StatChangeDirection.RAISE, true);
+            } else if (notHealing.remove(player)) {
+                stats.setStatChangeSuppressed(health, StatChangeDirection.RAISE, false);
+            }
+        }
+
+        private void effect(String id, boolean wanted) {
+            int index = EntityEffect.getAssetMap().getIndex(id);
+            EntityEffect effect = EntityEffect.getAssetMap().getAsset(id);
+            if (effect == null || effects.hasEffect(index) == wanted) {
+                return;
+            }
+            if (wanted) {
+                effects.addEffect(entity, effect, commands);
+            } else {
+                effects.removeEffect(entity, index, commands);
+            }
+        }
+    }
+}

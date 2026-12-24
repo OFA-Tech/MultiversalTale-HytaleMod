@@ -1,0 +1,77 @@
+package net.ofatech.multiversaltale.fakes;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.danger.Affliction;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+
+public final class FakeBody implements LivingBody {
+
+    public final Map<Danger, Double> harm = new EnumMap<>(Danger.class);
+    public Set<Affliction> afflictions = Set.of();
+    public Spot head;
+    public boolean dead;
+    public boolean canBeHurt = true;
+    public boolean inSun;
+    public boolean night;
+    public int looksAtTheSun;
+    public double breath;
+    private final PlayerId player = PlayerId.of(UUID.randomUUID());
+
+    public FakeBody(Spot head) {
+        this.head = head;
+    }
+
+    @Override
+    public PlayerId player() {
+        return player;
+    }
+
+    @Override
+    public Spot head() {
+        return head;
+    }
+
+    @Override
+    public boolean dead() {
+        return dead;
+    }
+
+    @Override
+    public boolean canBeHurt() {
+        return canBeHurt;
+    }
+
+    @Override
+    public Optional<Vec> toSun() {
+        return Optional.of(new Vec(0, 1, 0)).filter(sun -> !night);
+    }
+
+    @Override
+    public boolean blockTowards(Vec direction) {
+        looksAtTheSun++;
+        return !inSun;
+    }
+
+    @Override
+    public void hurt(Danger danger, double share) {
+        harm.merge(danger, share, Double::sum);
+    }
+
+    @Override
+    public void addBreath(double share) {
+        breath += share;
+    }
+
+    @Override
+    public void suffer(Set<Affliction> now) {
+        afflictions = now;
+    }
+}

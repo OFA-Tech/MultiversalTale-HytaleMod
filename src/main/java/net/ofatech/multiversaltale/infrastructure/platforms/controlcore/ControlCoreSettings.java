@@ -1,11 +1,17 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Setting;
 import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 /** Our settings in ControlCore's registry, so they show in its panel and commands. */
@@ -13,15 +19,29 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     private static final String MOD = "multiversaltale";
 
-    private final Setting<Boolean> airDanger;
+    private final Map<Danger, Setting<Boolean>> switches = new EnumMap<>(Danger.class);
+    private final Map<Danger, Setting<Double>> speeds = new EnumMap<>(Danger.class);
 
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, "MultiversalTale");
-        airDanger = settings.register(SettingDefinition.server(MOD, "air-danger", SettingType.bool(), false)
-                        .named("Danger: no air")
-                        .describedAs("Players choke in places without breathable air. There is no suit yet.")
-                        .inCategory("Places"))
-                .value();
+        for (Danger danger : Danger.values()) {
+            String key = danger.name().toLowerCase(Locale.ROOT) + "-danger";
+            String name = "Danger: " + name(danger);
+            switches.put(
+                    danger,
+                    settings.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
+                                    .named(name)
+                                    .describedAs(description(danger) + " There is no suit yet.")
+                                    .inCategory("Places"))
+                            .value());
+            speeds.put(
+                    danger,
+                    settings.register(SettingDefinition.server(MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
+                                    .named(name + ", speed")
+                                    .describedAs("How fast it acts. 1 is normal, 2 is twice as fast.")
+                                    .inCategory("Places"))
+                            .value());
+        }
     }
 
     static PlaceSettings connect() {
@@ -29,12 +49,35 @@ public final class ControlCoreSettings implements PlaceSettings {
     }
 
     @Override
-    public boolean airDanger() {
-        return airDanger.get();
+    public double speed(Danger danger) {
+        return switches.get(danger).get() ? speeds.get(danger).get() : 0;
     }
 
     @Override
-    public Subscription onAirDangerChange(Runnable listener) {
-        return airDanger.onChange(change -> listener.run())::close;
+    public Subscription onDangerChange(Runnable listener) {
+        List<Subscription> all = Stream.concat(switches.values().stream(), speeds.values().stream())
+                .map(setting -> (Subscription) setting.onChange(change -> listener.run())::close)
+                .toList();
+        return () -> all.forEach(Subscription::close);
+    }
+
+    private static String name(Danger danger) {
+        return switch (danger) {
+            case PRESSURE -> "no pressure";
+            case AIR -> "no air";
+            case COLD -> "cold";
+            case HEAT -> "heat";
+            case RADIATION -> "radiation";
+        };
+    }
+
+    private static String description(Danger danger) {
+        return switch (danger) {
+            case PRESSURE -> "Players pass out and die in places with almost no pressure.";
+            case AIR -> "Players choke in places without breathable air.";
+            case COLD -> "Players freeze in the shade of places with almost no pressure.";
+            case HEAT -> "Players burn in the direct sunlight of places with almost no pressure.";
+            case RADIATION -> "Players stop healing after a long time in radiation.";
+        };
     }
 }

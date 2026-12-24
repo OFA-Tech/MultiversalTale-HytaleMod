@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -21,6 +22,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.command.Hytal
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.event.HytaleGameEvents;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.log.HytaleLog;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.mods.HytaleModLookup;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleBodies;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleBreathing;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
@@ -59,6 +61,7 @@ public final class HytalePlatform implements Platform {
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
         binder.bind(ModLookup.class, new HytaleModLookup());
+        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
         binder.bind(
                 PlaceSource.class,

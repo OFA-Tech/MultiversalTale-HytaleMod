@@ -1,0 +1,11 @@
+{
+  "ApplicationEffects": {
+    "EntityTopTint": "#e3fbff",
+    "EntityBottomTint": "#80ecff",
+    "ScreenEffect": "ScreenEffects/Snow.png",
+    "HorizontalSpeedMultiplier": 0.5
+  },
+  "Infinite": true,
+  "Debuff": true,
+  "StatusEffectIcon": "UI/StatusEffects/Icon_Slow.png"
+}
