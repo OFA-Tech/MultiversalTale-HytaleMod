@@ -88,6 +88,8 @@ class PlacesModuleTest {
     private Set<PlayerId> group = Set.of();
     private boolean fighting;
     private boolean allModsReported;
+    private boolean moveFails;
+    private final List<String> translated = new ArrayList<>();
     private Floating.Turn tick;
     private PlacesModule module;
     private PlacesCommand command;
@@ -150,7 +152,10 @@ class PlacesModuleTest {
                 turns::add,
                 hands,
                 (who, node) -> rights.contains(node),
-                (who, key) -> ENGLISH.getOrDefault(key, key),
+                (who, key) -> {
+                    translated.add(key);
+                    return ENGLISH.getOrDefault(key, key);
+                },
                 messenger,
                 clock,
                 (who, screen) -> opened.add(screen));
@@ -316,7 +321,7 @@ class PlacesModuleTest {
         assertThat(ana.head).isEqualTo(HOME);
         assertThat(messenger.textsTo(player)).singleElement().asString().contains("no air");
 
-        clock.now = clock.now.plusSeconds(1);
+        stepAwayAndBack();
         assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
         assertThat(ana.head.world()).isEqualTo("multiversaltale_moon");
         assertThat(messenger.textsTo(player)).as("arriving needs no words").hasSize(1);
@@ -334,6 +339,7 @@ class PlacesModuleTest {
         assertThat(ana.head).isEqualTo(HOME);
         assertThat(messenger.textsTo(player)).hasSize(2);
         clock.now = clock.now.plusMillis(900);
+        stepAwayAndBack();
         assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
@@ -342,7 +348,7 @@ class PlacesModuleTest {
         settings.speed(Danger.AIR, 1);
         opening = new CompletableFuture<>();
         module.travelFor(player, "multiversaltale:moon");
-        clock.now = clock.now.plusSeconds(1);
+        stepAwayAndBack();
         CompletableFuture<TripEnd> first = module.travelFor(player, "multiversaltale:moon");
 
         assertThat(module.travelFor(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ALREADY_TRAVELLING);
@@ -392,6 +398,88 @@ class PlacesModuleTest {
         clock.now = clock.now.plusSeconds(10);
         assertThat(module.goBackFor(player)).isCompletedWithValue(TripEnd.ARRIVED);
         assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void howOftenABlockCallsNeverMakesStandingStillAnAnswer() {
+        settings.speed(Danger.AIR, 1);
+
+        for (int pause : new int[] {0, 2, 5, 20, 29, 31, 2}) {
+            clock.now = clock.now.plusSeconds(pause);
+            assertThat(module.travelFor(player, MOON)).as("after " + pause).isCompletedWithValue(TripEnd.ASKED);
+        }
+        ana.head = new Spot("default", 2.5, 64, 2);
+        clock.now = clock.now.plusSeconds(2);
+        assertThat(module.travelFor(player, MOON)).as("a step is not leaving").isCompletedWithValue(TripEnd.ASKED);
+    }
+
+    @Test
+    void aBlockIsAnsweredByLeavingAndComingBack() {
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, MOON);
+
+        stepAwayAndBack();
+
+        assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void aBlockIsAnsweredByATryFromSomewhereElse() {
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, MOON);
+        clock.now = clock.now.plusSeconds(2);
+        ana.head = new Spot("default", 1, 64, 6);
+
+        assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void goOnThePageStillAnswersWhatABlockAsked() {
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, MOON);
+        clock.now = clock.now.plusSeconds(2);
+
+        assertThat(places("go moon")).isEmpty();
+        assertThat(ana.head.world()).isNotEqualTo("default");
+    }
+
+    @Test
+    void theNamesOfTheDangersAreOnlyLookedUpForTheQuestion() {
+        settings.speed(Danger.AIR, 1);
+        rights.clear();
+        translated.clear();
+
+        module.travelFor(player, MOON);
+
+        assertThat(translated).doesNotContain(Danger.AIR.title());
+    }
+
+    @Test
+    void nothingIsSaidToAPlayerWhoLeft() {
+        opening = new CompletableFuture<>();
+        module.travelFor(player, MOON);
+
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.waiting"));
+    }
+
+    @Test
+    void aTripThatEndsInAnErrorIsSaidToThePlayer() {
+        moveFails = true;
+
+        assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.FAILED);
+
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.failed"));
+    }
+
+    private void stepAwayAndBack() {
+        Spot here = ana.head;
+        ana.head = new Spot(here.world(), here.x() + 10, here.y(), here.z());
+        seconds(1);
+        clock.now = clock.now.plusSeconds(1);
+        ana.head = here;
+        seconds(1);
     }
 
     @Test
@@ -988,6 +1076,9 @@ class PlacesModuleTest {
 
         @Override
         public CompletableFuture<Void> move(PlayerId who, Spot to) {
+            if (moveFails) {
+                return CompletableFuture.failedFuture(new IllegalStateException("no"));
+            }
             ana.head = to;
             return CompletableFuture.completedFuture(null);
         }

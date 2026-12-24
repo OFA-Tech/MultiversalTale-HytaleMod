@@ -34,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
@@ -55,6 +56,9 @@ public final class PlacesModule implements FeatureModule {
 
     /** A second click that comes sooner is a double-click, not an answer. */
     private static final Duration READING_TIME = Duration.ofSeconds(1);
+
+    /** In blocks: further than this from where a block's question was asked counts as having left. */
+    private static final double AWAY = 3;
 
     private static final Duration SAME_TEXT = Duration.ofSeconds(5);
 
@@ -167,7 +171,7 @@ public final class PlacesModule implements FeatureModule {
         return reported(
                 player,
                 place,
-                place.map(found -> trip(player, found))
+                place.map(found -> trip(player, found, true))
                         .orElseGet(() -> CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE)));
     }
 
@@ -181,8 +185,9 @@ public final class PlacesModule implements FeatureModule {
             tellOnce(player, text(player, "travel.waiting"));
         }
         trip.thenAccept(end -> {
-            if (end != TripEnd.ARRIVED) {
-                tellOnce(player, words(player, place, end));
+            // Whoever left reads nothing, and must not be noted again.
+            if (end != TripEnd.ARRIVED && end != TripEnd.LEFT) {
+                tellOnce(player, words(player, place, end == TripEnd.ASKED ? "travel.asked_block" : key(end), end));
             }
         });
         return trip;
@@ -201,7 +206,7 @@ public final class PlacesModule implements FeatureModule {
     }
 
     /** The one way to a place, for the page, the command and other mods, so that none skips the question. */
-    private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place) {
+    private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place, boolean fromBlock) {
         boolean stays = movers.feet(player)
                 .filter(feet -> !feet.world().equals(place.worldName()))
                 .isEmpty();
@@ -209,20 +214,20 @@ public final class PlacesModule implements FeatureModule {
                 && travel.mayTravel(player, place.id())
                 && !travel.isTravelling(player)
                 && !dangers(player, place, false).isEmpty()
-                && !answered(player, place)) {
+                && !answered(player, place, fromBlock)) {
             return CompletableFuture.completedFuture(TripEnd.ASKED);
         }
         return travel.go(player, place.id());
     }
 
-    private String words(PlayerId player, Optional<PlaceSheet> place, TripEnd end) {
-        String words = text(player, key(end));
+    private String words(PlayerId player, Optional<PlaceSheet> place, String key, TripEnd end) {
+        String words = text(player, key);
         if (place.isEmpty()) {
             return words;
         }
-        return words.replace("{place}", title(player, place.get()))
-                .replace("{reason}", worlds.whyUnavailable(place.get()).orElse("?"))
-                .replace("{dangers}", dangers(player, place.get(), false));
+        words = words.replace("{place}", title(player, place.get()))
+                .replace("{reason}", worlds.whyUnavailable(place.get()).orElse("?"));
+        return end == TripEnd.ASKED ? words.replace("{dangers}", dangers(player, place.get(), false)) : words;
     }
 
     String go(PlayerId player, String name) {
@@ -272,7 +277,8 @@ public final class PlacesModule implements FeatureModule {
 
     /** @param later gets the arrival, and any other end that comes after this returned */
     private String go(PlayerId player, PlaceSheet place, Consumer<Ended> later) {
-        return follow(player, trip(player, place), later, end -> words(player, Optional.of(place), end));
+        return follow(
+                player, trip(player, place, false), later, end -> words(player, Optional.of(place), key(end), end));
     }
 
     private String back(PlayerId player, Consumer<Ended> later) {
@@ -317,23 +323,37 @@ public final class PlacesModule implements FeatureModule {
     }
 
     /**
-     * True if the player was asked about this place and tries again after a pause. Tries without a pause, as from
-     * standing in a portal, are no answer. A player who was not asked is asked now.
+     * True if the player was asked about this place and now says yes. On the page and with the command that is trying
+     * again after a pause. A block may call as often or as seldom as its mod likes, so there the player has to have left
+     * the spot, and then come back or try from elsewhere. A player who was not asked is asked now.
      */
-    private boolean answered(PlayerId player, PlaceSheet place) {
+    private boolean answered(PlayerId player, PlaceSheet place, boolean fromBlock) {
         Instant now = clock.now();
+        Spot feet = movers.feet(player).orElse(null);
         Question before = asked.get(player);
         if (before == null
                 || !before.place().equals(place.id())
                 || !now.isBefore(before.at().plus(ANSWER_TIME))) {
-            asked.put(player, new Question(place.id(), now, now));
+            asked.put(player, new Question(place.id(), now, now, feet, false));
             return false;
         }
+        if (fromBlock) {
+            boolean moved = before.left() || isAway(before.from(), feet);
+            return moved && !now.isBefore(before.at().plus(READING_TIME)) && asked.remove(player, before);
+        }
         if (now.isBefore(before.last().plus(READING_TIME))) {
-            asked.put(player, new Question(place.id(), before.at(), now));
+            asked.put(player, new Question(place.id(), before.at(), now, before.from(), before.left()));
             return false;
         }
         return asked.remove(player, before);
+    }
+
+    private static boolean isAway(Spot from, Spot now) {
+        if (from == null || now == null) {
+            return false;
+        }
+        return !from.world().equals(now.world())
+                || Math.hypot(Math.hypot(now.x() - from.x(), now.y() - from.y()), now.z() - from.z()) > AWAY;
     }
 
     private Optional<PlaceSheet> find(PlayerId player, String name) {
@@ -449,13 +469,19 @@ public final class PlacesModule implements FeatureModule {
 
     private void turn(LivingBody body) {
         suits.put(body.player(), body.suit().orElse(Suit.NONE));
+        asked.computeIfPresent(
+                body.player(),
+                (player, question) -> isAway(question.from(), body.head())
+                        ? new Question(question.place(), question.at(), question.last(), question.from(), true)
+                        : question);
         Screen screen = open.get(body.player());
         if (screen != null) {
             screen.refresh();
         }
     }
 
-    private record Question(String place, Instant at, Instant last) {}
+    /** @param from where the player stood when asked, and {@code left} whether they have been away from there */
+    private record Question(String place, Instant at, Instant last, Spot from, boolean left) {}
 
     private record Told(String text, Instant at) {}
 

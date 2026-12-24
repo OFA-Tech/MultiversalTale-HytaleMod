@@ -95,8 +95,9 @@ same right as `/places reload`.
 on the thread of the player's world. All checks of the Places page apply and cannot be switched off, and the player is
 told the reason in the chat. It needs `ofatech.multiversaltale.travel`, or for one place
 `ofatech.multiversaltale.travel.<mod>.<name>`, which nobody has by default. An answer of `ASKED` means the player was
-told which dangers they are not protected from. A call within 30 seconds takes them anyway, but only after 1 second
-without any call for that place, so a portal that calls all the time never answers for them.
+told which of our dangers they are not protected from. A call takes them anyway if it comes 1 to 30 seconds later and
+the player has been more than 3 blocks from where they were asked, and either came back or calls from there. How often
+you call makes no difference, so standing in a portal is never an answer. The player can also use `/places go`.
 
 ## Using it from another mod
 

@@ -137,6 +137,7 @@ travel.closed = This place was closed, so you were sent back
 travel.arrived = You arrived at {place}
 travel.unknown_place = There is no place with that name
 travel.asked = You are not protected from: {dangers}. Go again within 30 seconds to travel anyway
+travel.asked_block = You are not protected from: {dangers}. To travel anyway, step away and come back within 30 seconds, or type /places go {place}
 travel.not_allowed = You may not travel to places yet
 travel.already_there = You are already there
 travel.not_away = You are not at a place you can go back from
