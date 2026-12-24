@@ -1,11 +1,13 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.util.Map;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Surroundings;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -25,10 +27,11 @@ public final class PlaceExposure {
 
     public Exposure of(LivingBody body) {
         Spot head = body.head();
+        Surroundings here = air.around(body.player(), head);
         return places.in(head.world())
                 .map(place -> Exposure.of(
-                        place.pressure(),
-                        air.at(head),
+                        here.pressure(),
+                        here.air(),
                         place.temperatureMin(),
                         place.sunlight(),
                         place.radiation(),
@@ -52,12 +55,10 @@ public final class PlaceExposure {
     }
 
     /** Whether a suit has to give air or pressure here, as far as those dangers are switched on. */
-    public boolean needsGas(Spot spot, PlaceSettings settings) {
-        return settings.speed(Danger.AIR) > 0 && air.at(spot) == Air.NOT_BREATHABLE
-                || settings.speed(Danger.PRESSURE) > 0
-                        && places.in(spot.world())
-                                .filter(place -> Exposure.noPressure(place.pressure()))
-                                .isPresent();
+    public boolean needsGas(PlayerId player, Spot spot, PlaceSettings settings) {
+        Surroundings here = air.around(player, spot);
+        return settings.speed(Danger.AIR) > 0 && here.air() == Air.NOT_BREATHABLE
+                || settings.speed(Danger.PRESSURE) > 0 && Exposure.noPressure(here.pressure());
     }
 
     private static boolean inSun(PlaceSheet place, Spot spot, LivingBody body) {

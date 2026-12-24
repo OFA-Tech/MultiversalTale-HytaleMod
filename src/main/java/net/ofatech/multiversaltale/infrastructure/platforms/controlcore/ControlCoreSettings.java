@@ -27,6 +27,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
     private final Setting<Integer> survivorWait;
+    private final Setting<Integer> roomSize;
+    private final Setting<Integer> roomReach;
+    private final Setting<Integer> roomSpeed;
 
     public ControlCoreSettings(SettingsApi settings) {
         settings.setModName(MOD, text("mod_name", "MultiversalTale"));
@@ -79,6 +82,28 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 "Minutes a player has to survive in space before they may go back without losing anything."))
                                 .inCategory(category))
                 .value();
+        roomSize = settings.register(SettingDefinition.server(MOD, "room-size", SettingType.integer(64, 32_768), 4096)
+                        .named(text("settings.room_size", "Rooms: size"))
+                        .describedAs(
+                                text("settings.room_size.desc", "How many blocks of air a basic Air Maker can fill."))
+                        .inCategory(category))
+                .value();
+        roomReach = settings.register(SettingDefinition.server(MOD, "room-reach", SettingType.integer(8, 127), 64)
+                        .named(text("settings.room_reach", "Rooms: distance"))
+                        .describedAs(text(
+                                "settings.room_reach.desc",
+                                "How many blocks from its Air Maker a room can reach in each direction."))
+                        .inCategory(category))
+                .value();
+        roomSpeed = settings.register(
+                        SettingDefinition.server(MOD, "room-speed", SettingType.integer(100, 20_000), 2000)
+                                .named(text("settings.room_speed", "Rooms: search speed"))
+                                .describedAs(
+                                        text(
+                                                "settings.room_speed.desc",
+                                                "How many blocks each world may search for holes in one tick. Lower is easier on the server and slower to notice a hole."))
+                                .inCategory(category))
+                .value();
     }
 
     static PlaceSettings connect() {
@@ -103,6 +128,21 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int survivorWait() {
         return survivorWait.get();
+    }
+
+    @Override
+    public int roomSize() {
+        return roomSize.get();
+    }
+
+    @Override
+    public int roomReach() {
+        return roomReach.get();
+    }
+
+    @Override
+    public int roomSpeed() {
+        return roomSpeed.get();
     }
 
     @Override

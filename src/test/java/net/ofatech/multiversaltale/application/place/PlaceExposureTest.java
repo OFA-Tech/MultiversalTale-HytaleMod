@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class PlaceExposureTest {
 
     private final Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
-    private final PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
+    private final PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
     private final FakeBody body = new FakeBody(new Spot("test_space", 0, 0, 0));
 
     @Test

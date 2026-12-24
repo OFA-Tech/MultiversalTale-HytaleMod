@@ -15,6 +15,9 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int callWait = 60;
     public boolean travelInFights;
     public int survivorWait = 10;
+    public int roomSize = 4096;
+    public int roomReach = 64;
+    public int roomSpeed = 2000;
     private final Map<Danger, Double> speeds = new EnumMap<>(Danger.class);
 
     public void speed(Danger danger, double speed) {
@@ -40,6 +43,21 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public int survivorWait() {
         return survivorWait;
+    }
+
+    @Override
+    public int roomSize() {
+        return roomSize;
+    }
+
+    @Override
+    public int roomReach() {
+        return roomReach;
+    }
+
+    @Override
+    public int roomSpeed() {
+        return roomSpeed;
     }
 
     @Override

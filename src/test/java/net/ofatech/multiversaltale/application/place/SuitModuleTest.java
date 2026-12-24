@@ -57,7 +57,7 @@ class SuitModuleTest {
     @BeforeEach
     void start() {
         Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
-        PlaceAir air = new PlaceAir(places);
+        PlaceAir air = SettledAir.of(places);
         PlaceExposure exposure = new PlaceExposure(places, air);
         DangerModule dangers = new DangerModule(exposure, turns::add);
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);

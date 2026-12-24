@@ -21,6 +21,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.function.Predicate;
 import javax.annotation.Nonnull;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
@@ -88,10 +89,12 @@ public final class HytaleBreathing implements Breathing {
                     .getPosition();
             String world = store.getExternalData().getWorld().getName();
             Spot spot = new Spot(world, position.x(), position.y(), position.z());
+            PlayerId player = PlayerId.of(
+                    chunk.getComponent(index, PlayerRef.getComponentType()).getUuid());
             Suit suit = WornSuit.of(chunk.getReferenceTo(index), store)
                     .map(WornSuit::suit)
                     .orElse(Suit.NONE);
-            if (noAir.test(new Breather(spot, suit))) {
+            if (noAir.test(new Breather(player, spot, suit))) {
                 event.setCanBreathe(false);
             }
         }

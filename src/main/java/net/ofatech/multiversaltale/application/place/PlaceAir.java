@@ -1,26 +1,53 @@
 package net.ofatech.multiversaltale.application.place;
 
+import java.util.Optional;
+import net.ofatech.multiversaltale.application.room.Rooms;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Surroundings;
+import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 
-/** The one answer to "what is the air at this spot?". Rooms that hold air will answer here first. */
+/** The one answer to "what surrounds this player's head?": a room that holds air first, then the place. */
 public final class PlaceAir {
 
-    private final Places places;
+    private static final Surroundings ROOM = new Surroundings(
+            new Fact.Known<>(101_325.0, "Rooms hold the same air as an ordinary world.", Optional.empty(), true),
+            Air.BREATHABLE);
+    private static final Surroundings UNKNOWN =
+            new Surroundings(new Fact.Unknown<>("Nothing is known about this spot."), Air.UNKNOWN);
 
-    public PlaceAir(Places places) {
+    private final Places places;
+    private final Rooms rooms;
+    private final Arrivals arrivals;
+
+    public PlaceAir(Places places, Rooms rooms, Arrivals arrivals) {
         this.places = places;
+        this.rooms = rooms;
+        this.arrivals = arrivals;
     }
 
     /** Whether a suit can take in air here. Worlds that are not a place of ours are ordinary ones, with air. */
-    public boolean fillsSuits(Spot spot) {
-        return places.in(spot.world()).isEmpty() || at(spot) == Air.BREATHABLE;
+    public boolean fillsSuits(PlayerId player, Spot spot) {
+        return places.in(spot.world()).isEmpty() || around(player, spot).air() == Air.BREATHABLE;
     }
 
-    /** Unknown in worlds that are not a place of ours. */
-    public Air at(Spot spot) {
-        return places.in(spot.world())
-                .map(place -> Air.of(place.pressure(), place.air()))
-                .orElse(Air.UNKNOWN);
+    /** Unknown in worlds that are not a place of ours, and while a room may be here that was not searched yet. */
+    public Surroundings around(PlayerId player, Spot spot) {
+        boolean justArrived = arrivals.justArrived(player, spot.world());
+        Optional<PlaceSheet> place = places.in(spot.world());
+        if (place.isEmpty()) {
+            return UNKNOWN;
+        }
+        RoomAir room = rooms.around(spot);
+        if (room == RoomAir.FULL) {
+            return ROOM;
+        }
+        Fact<Double> pressure = place.get().pressure();
+        Air air = Air.of(pressure, place.get().air());
+        boolean unsure = justArrived || room == RoomAir.UNSURE;
+        return unsure && air != Air.BREATHABLE ? UNKNOWN : new Surroundings(pressure, air);
     }
 }

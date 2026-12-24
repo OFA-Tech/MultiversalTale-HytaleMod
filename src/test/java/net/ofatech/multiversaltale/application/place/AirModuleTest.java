@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -23,10 +25,12 @@ class AirModuleTest {
     private static final Spot IN_THE_FOG = new Spot("test_fog", 1, 2, 3);
     private static final Spot AT_HOME = new Spot("default", 1, 2, 3);
 
+    private static final PlayerId PLAYER = PlayerId.of(new UUID(0, 1));
+
     private final FakeBreathing breathing = new FakeBreathing();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final AirModule module = new AirModule(
-            new PlaceAir(new Places(() -> new PlaceCatalog(
+            SettledAir.of(new Places(() -> new PlaceCatalog(
                     List.of(
                             place("test:moon", new Fact.Known<>(3e-10, "", Optional.empty())),
                             place("test:fog", new Fact.Unknown<>("?"))),
@@ -55,9 +59,9 @@ class AirModuleTest {
         start(settings);
         settings.speed(Danger.AIR, 1);
 
-        assertThat(breathing.stopped.test(new Breathing.Breather(ON_THE_MOON, Suit.basic(1))))
+        assertThat(breathing.stopped.test(new Breathing.Breather(PLAYER, ON_THE_MOON, Suit.basic(1))))
                 .isFalse();
-        assertThat(breathing.stopped.test(new Breathing.Breather(ON_THE_MOON, Suit.basic(0))))
+        assertThat(breathing.stopped.test(new Breathing.Breather(PLAYER, ON_THE_MOON, Suit.basic(0))))
                 .isTrue();
     }
 
@@ -89,7 +93,7 @@ class AirModuleTest {
     }
 
     private static Breathing.Breather without(Spot spot) {
-        return new Breathing.Breather(spot, Suit.NONE);
+        return new Breathing.Breather(PLAYER, spot, Suit.NONE);
     }
 
     private void start(FakePlaceSettings found) {

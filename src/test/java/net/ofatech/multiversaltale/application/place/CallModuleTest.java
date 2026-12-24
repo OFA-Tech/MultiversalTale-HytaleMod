@@ -67,7 +67,7 @@ class CallModuleTest {
     @BeforeEach
     void start() {
         Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
-        PlaceExposure exposure = new PlaceExposure(places, new PlaceAir(places));
+        PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
         DangerModule dangers = new DangerModule(exposure, turns::add);
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         calls = new CallModule(turns::add, places, drifting, dangers, data, clock, source -> markers = source);

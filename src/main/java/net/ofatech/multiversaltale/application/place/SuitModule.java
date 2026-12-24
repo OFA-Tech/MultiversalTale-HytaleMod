@@ -105,12 +105,12 @@ public final class SuitModule implements FeatureModule {
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         PlaceSettings now = settings;
-        boolean used = now != null && !body.dead() && body.canBeHurt() && exposure.needsGas(body.head(), now);
+        boolean used = now != null && !body.dead() && body.canBeHurt() && exposure.needsGas(player, body.head(), now);
         Optional<Suit> suit = body.suit().map(worn -> {
             Suit next = worn;
             if (used) {
                 next = worn.afterBreathing(1);
-            } else if (body.headInAir() && air.fillsSuits(body.head())) {
+            } else if (body.headInAir() && air.fillsSuits(player, body.head())) {
                 next = worn.refilled(1);
             }
             if (next.gas() != worn.gas()) {

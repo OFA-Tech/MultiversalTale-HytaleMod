@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 
@@ -8,7 +9,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 public interface Breathing {
 
     /** @param suit {@link Suit#NONE} without one */
-    record Breather(Spot spot, Suit suit) {}
+    record Breather(PlayerId player, Spot spot, Suit suit) {}
 
     /**
      * Turns the game's yes into a no at these spots. A no is never turned into a yes, and players who cannot be hurt

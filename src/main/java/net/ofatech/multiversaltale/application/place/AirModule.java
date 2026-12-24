@@ -47,6 +47,6 @@ public final class AirModule implements FeatureModule {
         return now != null
                 && now.speed(Danger.AIR) > 0
                 && breather.suit().gas() <= 0
-                && air.at(breather.spot()) == Air.NOT_BREATHABLE;
+                && air.around(breather.player(), breather.spot()).air() == Air.NOT_BREATHABLE;
     }
 }
