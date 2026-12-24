@@ -58,9 +58,27 @@ public final class PlaceFiles implements PlaceSource {
 
     @Override
     public PlaceCatalog load() {
+        return load(List.of(), Set.of(), true);
+    }
+
+    @Override
+    public String idOf(String sheet) {
+        PlaceSheetReader reader = new PlaceSheetReader(parse(sheet), Set.of());
+        reader.place();
+        return reader.body().id();
+    }
+
+    private static String fileOf(String id) {
+        return id.replace(':', '.') + ".json";
+    }
+
+    @Override
+    public PlaceCatalog load(List<String> fromMods, Set<String> off, boolean allModsStarted) {
+        Map<String, String> originals = new LinkedHashMap<>(shipped);
+        fromMods.forEach(sheet -> originals.put(fileOf(idOf(sheet)), sheet));
         Map<String, Entry> entries = new LinkedHashMap<>();
         List<PlaceCatalog.Problem> problems = new ArrayList<>();
-        shipped.forEach((name, text) -> {
+        originals.forEach((name, text) -> {
             JsonObject original;
             Entry entry;
             try {
@@ -83,7 +101,11 @@ public final class PlaceFiles implements PlaceSource {
             entries.put(name, entry);
             entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
         });
-        reportUnknownFiles(problems);
+        if (allModsStarted) {
+            Set<String> known = new HashSet<>(originals.keySet());
+            off.forEach(id -> known.add(fileOf(id)));
+            reportUnknownFiles(problems, known);
+        }
         List<SkyBody> sky = checkOrbits(problems, entries);
         return new PlaceCatalog(
                 entries.values().stream()
@@ -226,13 +248,13 @@ public final class PlaceFiles implements PlaceSource {
                 .allMatch(key -> Objects.equals(before.getAsJsonObject().get(key), now.get(key)));
     }
 
-    private void reportUnknownFiles(List<PlaceCatalog.Problem> problems) {
+    private void reportUnknownFiles(List<PlaceCatalog.Problem> problems, Set<String> known) {
         if (!Files.isDirectory(folder)) {
             return;
         }
         try (Stream<Path> files = Files.list(folder)) {
             files.map(file -> file.getFileName().toString())
-                    .filter(name -> name.endsWith(".json") && !shipped.containsKey(name))
+                    .filter(name -> name.endsWith(".json") && !known.contains(name))
                     .sorted()
                     .forEach(name -> report(problems, name, "there is no place with this file name"));
         } catch (IOException e) {

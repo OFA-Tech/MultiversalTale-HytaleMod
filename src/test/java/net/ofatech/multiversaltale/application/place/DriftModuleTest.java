@@ -22,7 +22,7 @@ class DriftModuleTest {
     private Floating.Turn turn;
 
     DriftModuleTest() {
-        Places places = new Places(
+        Places places = Places.withoutOwners(
                 () -> new PlaceCatalog(List.of(place("test:space", true), place("test:moon", false)), List.of()));
         module = new DriftModule(places, everyTick -> turn = everyTick);
         module.setup(null);

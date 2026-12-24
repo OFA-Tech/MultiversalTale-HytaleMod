@@ -49,7 +49,7 @@ import net.ofatech.multiversaltale.domain.ports.system.Clock;
 @AutoService(FeatureModule.class)
 public final class PlacesModule implements FeatureModule {
 
-    private static final String RELOAD = "ofatech.multiversaltale.reload";
+    static final String RELOAD = "ofatech.multiversaltale.reload";
     private static final Duration ANSWER_TIME = Duration.ofSeconds(30);
 
     /** A second click that comes sooner is a double-click, not an answer. */
@@ -140,6 +140,7 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        places.allModsStarted();
     }
 
     @Override

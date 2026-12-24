@@ -67,6 +67,21 @@ Answers of all mods are added up, to 1 at most, also for our own dangers. It is 
 the player's world, only for dangers that are switched on. A full room keeps out dangers with `stoppedByRooms`.
 Each danger can have one `opposite`; ours keep each other.
 
+## Places
+
+`places().register(modId, priority, sheet)` adds a place from the JSON text of a place sheet, the same text as a file
+in `places/`. A wrong sheet is refused and the message starts with the field. Ids starting with `multiversaltale` are
+ours. Register in your setup, before Hytale opens saved worlds; its terrain and weather come from your asset pack.
+Admins change your place with `places/<mod>.<name>.json`.
+
+A world stays with the mod and id it was made for, also while that mod is away. Another mod giving the same id, or
+another id with the same world name (`a_b:c` and `a:b_c`), is off and `places().problems()` says why. While no world
+exists, the higher priority wins, then the mod that comes first in the alphabet. Closing the returned handle takes the
+place out, sends the players there back and leaves the world's files.
+
+`list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
+same right as `/places reload`. Other mods cannot start trips yet.
+
 ## Using it from another mod
 
 1. **Repository and dependency** (GitHub Packages needs a token with `read:packages`):

@@ -30,7 +30,7 @@ class AirModuleTest {
     private final FakeBreathing breathing = new FakeBreathing();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final AirModule module = new AirModule(
-            SettledAir.of(new Places(() -> new PlaceCatalog(
+            SettledAir.of(Places.withoutOwners(() -> new PlaceCatalog(
                     List.of(
                             place("test:moon", new Fact.Known<>(3e-10, "", Optional.empty())),
                             place("test:fog", new Fact.Unknown<>("?"))),

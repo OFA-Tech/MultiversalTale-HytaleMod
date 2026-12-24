@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
+import com.hypixel.hytale.server.core.universe.Universe;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
@@ -24,12 +25,14 @@ import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonPlayerDataStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
+import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.command.HytaleCommandRegistrar;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.event.HytaleGameEvents;
@@ -92,7 +95,9 @@ public final class HytalePlatform implements Platform {
         binder.bind(Thrusters.class, new HytaleThrusters(plugin));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
         binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
-        HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), log);
+        OwnerFiles owners = new OwnerFiles(world -> Universe.get().validateWorldPath(world));
+        binder.bind(WorldOwners.class, owners);
+        HytaleWorldOpener worlds = new HytaleWorldOpener(plugin.getIdentifier(), owners, log);
         worlds.keepBrokenWorldsClosed(plugin.getEventRegistry());
         binder.bind(WorldOpener.class, worlds);
         binder.bind(OwnWorlds.class, worlds);

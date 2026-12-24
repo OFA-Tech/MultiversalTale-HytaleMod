@@ -66,7 +66,7 @@ class CallModuleTest {
 
     @BeforeEach
     void start() {
-        Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
         PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
         DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);

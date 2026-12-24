@@ -4,11 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.fakes.TestPlaces;
 import org.junit.jupiter.api.Test;
 
 class PlaceWorldsTest {
@@ -19,6 +24,7 @@ class PlaceWorldsTest {
     private final List<String> asked = new ArrayList<>();
     private CompletableFuture<Void> answer = new CompletableFuture<>();
     private final PlaceWorlds worlds = new PlaceWorlds(
+            TestPlaces.all(),
             place -> {
                 asked.add(place.id());
                 return answer;
@@ -57,6 +63,7 @@ class PlaceWorldsTest {
     @Test
     void anErrorThrownAtOnceIsAFailureToo() {
         PlaceWorlds broken = new PlaceWorlds(
+                TestPlaces.all(),
                 place -> {
                     throw new IllegalArgumentException("already exists");
                 },
@@ -76,6 +83,34 @@ class PlaceWorldsTest {
         assertThat(worlds.open(MOON)).isCompletedWithValue(true);
         assertThat(worlds.whyUnavailable(MOON)).isEmpty();
         assertThat(asked).hasSize(2);
+    }
+
+    @Test
+    void aWorldOfAnotherPlaceIsNotOpened() {
+        WorldOwners other = new WorldOwners() {
+            @Override
+            public Saved read(String world) {
+                return new Saved(Optional.of(new Owner("other", "other:place")), true);
+            }
+
+            @Override
+            public void claim(String world, Owner owner) {}
+
+            @Override
+            public void disputed(Set<String> worlds) {}
+        };
+        PlaceWorlds taken = new PlaceWorlds(
+                new Places(() -> new PlaceCatalog(List.of(), List.of()), other),
+                place -> {
+                    asked.add(place.id());
+                    return answer;
+                },
+                new RecordingLog());
+
+        assertThat(taken.open(MOON)).isCompletedWithValue(false);
+        assertThat(asked).isEmpty();
+        assertThat(taken.whyUnavailable(MOON))
+                .hasValueSatisfying(why -> assertThat(why).contains("test_moon"));
     }
 
     private static PlaceSheet place(String id) {

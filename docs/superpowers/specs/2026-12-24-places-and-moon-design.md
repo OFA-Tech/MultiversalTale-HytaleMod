@@ -241,6 +241,9 @@ Approved by the lead on 2026-12-24, with changes that are written in here.
 
 - `sheet` is the same JSON text as a file, so there is one reader and one set of checks. A wrong sheet is refused with the field and the
   reason, and touches no other place.
+- Built as: `places().reload(player)` checks the player's right, like the button. Which mod wins an id is decided here and
+  not in ControlCore's AddonTable, because the owner of a saved world goes before priority; clashes show in`problems()`.
+  Ids starting with `multiversaltale` are refused.
 - Terrain and weather come from the addon's own asset pack. If one is missing, the place stays closed, as for ours.
 - Addons register in their setup, before Hytale opens saved worlds. One registered later works from then on.
 - An admin's file for it is `places/<mod>.<name>.json`. Files without a place are reported only after all mods have started.

@@ -39,7 +39,7 @@ class DangerModuleTest {
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody body = new FakeBody(IN_SPACE);
     private Consumer<LivingBody> turn;
-    private final Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
+    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
     private final DangerModule module = new DangerModule(
             new PlaceExposure(places, SettledAir.of(places)),
             everySecond -> turn = everySecond,

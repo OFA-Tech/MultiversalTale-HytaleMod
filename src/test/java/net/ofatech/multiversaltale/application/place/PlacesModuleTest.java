@@ -39,6 +39,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Groups;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
+import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
@@ -86,23 +87,40 @@ class PlacesModuleTest {
     private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
     private Set<PlayerId> group = Set.of();
     private boolean fighting;
+    private boolean allModsReported;
     private Floating.Turn tick;
     private PlacesModule module;
     private PlacesCommand command;
+
+    @Test
+    void onceStartedFilesWithoutAPlaceAreReported() {
+        assertThat(allModsReported).isTrue();
+    }
 
     @BeforeEach
     void start() {
         RecordingLog log = new RecordingLog();
         events = new DomainEventBus(log);
         FakeScheduler scheduler = new FakeScheduler();
-        Places places = new Places(() -> catalog);
+        Places places = Places.withoutOwners(new PlaceSource() {
+            @Override
+            public PlaceCatalog load() {
+                return catalog;
+            }
+
+            @Override
+            public PlaceCatalog load(List<String> fromMods, Set<String> off, boolean allModsStarted) {
+                allModsReported |= allModsStarted;
+                return catalog;
+            }
+        });
         PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
         DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
-        PlaceWorlds worlds = new PlaceWorlds(place -> opening, log);
+        PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log);
         Hands hands = new Hands();
         Travel travel = new Travel(
                 places,

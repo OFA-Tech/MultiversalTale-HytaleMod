@@ -44,7 +44,8 @@ class ReturnPointsTest {
     @BeforeEach
     void start() {
         points = new ReturnPoints(
-                new Places(() -> new PlaceCatalog(List.of(place("test:moon"), place("test:mars")), List.of())),
+                Places.withoutOwners(
+                        () -> new PlaceCatalog(List.of(place("test:moon"), place("test:mars")), List.of())),
                 turns::add,
                 REMOVED.world()::equals);
         start(Optional.of(store));
@@ -77,8 +78,8 @@ class ReturnPointsTest {
 
     @Test
     void withoutAStoreNoTripStarts() {
-        ReturnPoints alone =
-                new ReturnPoints(new Places(() -> new PlaceCatalog(List.of(), List.of())), turn -> {}, world -> false);
+        ReturnPoints alone = new ReturnPoints(
+                Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of())), turn -> {}, world -> false);
 
         assertThat(alone.leave(player, HOME)).isFalse();
         assertThat(alone.of(player)).isEmpty();

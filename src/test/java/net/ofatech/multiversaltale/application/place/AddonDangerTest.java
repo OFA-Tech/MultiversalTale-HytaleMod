@@ -44,7 +44,7 @@ class AddonDangerTest {
     private final FakeBody body = new FakeBody(HOME);
     private final Map<String, Danger> shared = new LinkedHashMap<>();
     private final List<Double> answers = new ArrayList<>();
-    private final Places places = new Places(() -> new PlaceCatalog(List.of(), List.of()));
+    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
     private final Dangers registry = new Dangers(log);
     private Consumer<LivingBody> turn;
     private final DangerModule module = new DangerModule(

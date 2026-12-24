@@ -56,7 +56,7 @@ class SuitModuleTest {
 
     @BeforeEach
     void start() {
-        Places places = new Places(() -> new PlaceCatalog(List.of(space()), List.of()));
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
         PlaceAir air = SettledAir.of(places);
         PlaceExposure exposure = new PlaceExposure(places, air);
         DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));

@@ -311,7 +311,7 @@ class ClockModuleTest {
     }
 
     private void start() {
-        places = new Places(() -> new PlaceCatalog(
+        places = Places.withoutOwners(() -> new PlaceCatalog(
                 List.of(place("test:moon", known(29.53)), place("test:mars", known(4)), place("test:fog", UNKNOWN)),
                 List.of(new SkyBody(
                         "test:moon",

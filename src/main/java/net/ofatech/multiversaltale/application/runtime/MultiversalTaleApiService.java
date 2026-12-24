@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.api.DangersApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
+import net.ofatech.multiversaltale.api.PlacesApi;
 import net.ofatech.multiversaltale.api.RoomsApi;
 import net.ofatech.multiversaltale.api.SkyApi;
 
@@ -14,12 +15,15 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     private final RoomsApi rooms;
     private final SkyApi sky;
     private final DangersApi dangers;
+    private final PlacesApi places;
 
-    public MultiversalTaleApiService(MultiversalTaleEvents events, RoomsApi rooms, SkyApi sky, DangersApi dangers) {
+    public MultiversalTaleApiService(
+            MultiversalTaleEvents events, RoomsApi rooms, SkyApi sky, DangersApi dangers, PlacesApi places) {
         this.events = events;
         this.rooms = rooms;
         this.sky = sky;
         this.dangers = dangers;
+        this.places = places;
     }
 
     @Override
@@ -35,6 +39,11 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     @Override
     public SkyApi sky() {
         return sky;
+    }
+
+    @Override
+    public PlacesApi places() {
+        return places;
     }
 
     @Override

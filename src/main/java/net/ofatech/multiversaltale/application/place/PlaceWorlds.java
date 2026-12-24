@@ -13,12 +13,14 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 /** Opens each place's world when someone first needs it. One that cannot open never stops the others. */
 public final class PlaceWorlds {
 
+    private final Places places;
     private final WorldOpener opener;
     private final Log log;
     private final Map<String, CompletableFuture<Boolean>> opening = new HashMap<>();
     private final Map<String, String> unavailable = new ConcurrentHashMap<>();
 
-    public PlaceWorlds(WorldOpener opener, Log log) {
+    public PlaceWorlds(Places places, WorldOpener opener, Log log) {
+        this.places = places;
         this.opener = opener;
         this.log = log;
     }
@@ -56,6 +58,7 @@ public final class PlaceWorlds {
 
     private CompletableFuture<Void> ask(PlaceSheet place) {
         try {
+            places.claimWorld(place);
             return opener.open(place);
         } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);

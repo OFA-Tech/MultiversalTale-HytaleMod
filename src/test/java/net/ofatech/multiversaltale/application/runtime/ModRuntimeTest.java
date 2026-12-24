@@ -93,6 +93,16 @@ class ModRuntimeTest {
     }
 
     @Test
+    void otherModsReachThePlacesThroughTheApi() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+
+        assertThat(MultiversalTaleApi.get().places().list()).isEmpty();
+        assertThat(MultiversalTaleApi.get().places().reload(alice.id()).isSuccess())
+                .isTrue();
+    }
+
+    @Test
     void otherModsReachTheSkyThroughTheApi() {
         runtime.setup();
 

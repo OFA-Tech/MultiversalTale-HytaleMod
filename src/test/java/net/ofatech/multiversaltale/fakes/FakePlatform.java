@@ -26,6 +26,7 @@ import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -73,6 +74,7 @@ public final class FakePlatform implements Platform {
         binder.bind(PlacesDisplay.class, (player, screen) -> {});
         binder.bind(OwnWorlds.class, world -> false);
         binder.bind(WorldIds.class, new FakeWorldIds());
+        binder.bind(WorldOwners.class, WorldOwners.NONE);
         binder.bind(WorldClocks.class, new FakeWorldClocks());
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
         binder.bind(SkyFiles.class, new FakeSkyFiles());

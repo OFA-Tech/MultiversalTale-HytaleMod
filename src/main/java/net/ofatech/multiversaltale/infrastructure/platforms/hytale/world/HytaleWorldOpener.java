@@ -15,7 +15,6 @@ import com.hypixel.hytale.server.core.universe.world.WorldConfig;
 import com.hypixel.hytale.server.core.universe.world.events.AddWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.IWorldGenProvider;
 import com.hypixel.hytale.server.core.universe.world.worldgen.provider.VoidWorldGenProvider;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +26,7 @@ import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
 import org.bson.BsonArray;
 import org.bson.BsonDocument;
 import org.bson.BsonString;
@@ -38,14 +38,16 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
 
     private static final String NOT_OURS = "it was not made by this mod, or its settings file is missing or damaged";
 
-    /** shortcut: every place is ours for now, ask the place sheets once addons can add places. */
+    /** Our own places. Those of other mods are known by the file in their world's folder. */
     private static final String OUR_WORLDS = "multiversaltale_";
 
     private final PluginIdentifier mod;
+    private final OwnerFiles owners;
     private final Log log;
 
-    public HytaleWorldOpener(PluginIdentifier mod, Log log) {
+    public HytaleWorldOpener(PluginIdentifier mod, OwnerFiles owners, Log log) {
         this.mod = mod;
+        this.owners = owners;
         this.log = log;
     }
 
@@ -57,10 +59,14 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
     public void keepBrokenWorldsClosed(EventRegistry events) {
         events.registerGlobal(AddWorldEvent.class, (AddWorldEvent event) -> {
             World world = event.getWorld();
-            if (!world.getName().startsWith(OUR_WORLDS)) {
+            boolean disputed = owners.isDisputed(world.getName());
+            if (!disputed && !world.getName().startsWith(OUR_WORLDS) && !OwnerFiles.isIn(world.getSavePath())) {
                 return;
             }
-            problemWith(world.getWorldConfig()).ifPresent(problem -> {
+            Optional<String> found = disputed
+                    ? Optional.of("two or more places want it and nothing says whose it is")
+                    : problemWith(world.getWorldConfig());
+            found.ifPresent(problem -> {
                 event.setCancelled(true);
                 log.warn("Kept the world " + world.getName() + " closed: " + problem);
             });
@@ -83,7 +89,8 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
         }
 
         Path folder = universe.validateWorldPath(name);
-        if (Files.notExists(folder)) {
+        // A folder with only our file is a world that was never finished.
+        if (!owners.holdsWorld(name)) {
             return universe.makeWorld(name, folder, newWorld(place)).thenAccept(world -> {});
         }
         check(universe.isWorldLoadable(name), "the folder of the world " + name + " has no settings file");

@@ -39,4 +39,6 @@ public interface MultiversalTaleApi {
     SkyApi sky();
 
     DangersApi dangers();
+
+    PlacesApi places();
 }

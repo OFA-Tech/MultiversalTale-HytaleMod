@@ -22,7 +22,7 @@ public final class TestPlaces {
                 place("test:moon", known(3e-10), new Fact.Unknown<>("?")),
                 place("test:fog", new Fact.Unknown<>("?"), new Fact.Unknown<>("?")),
                 place("test:green", known(101_325.0), known(Map.of("N2", 0.79, "O2", 0.21))));
-        return new Places(() -> new PlaceCatalog(sheets, List.of()));
+        return Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
     }
 
     private static PlaceSheet place(String id, Fact<Double> pressure, Fact<Map<String, Double>> air) {
