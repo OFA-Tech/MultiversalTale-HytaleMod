@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
 /**
@@ -23,6 +24,9 @@ public interface SkyApi {
 
     /** Empty while nothing happens. */
     Optional<SkyEventNow> now(String world);
+
+    /** The weather of the whole world, looked at once a second; empty for a world that is not open. Any thread. */
+    Optional<WeatherNow> weather(String world);
 
     /**
      * @param event id of the event

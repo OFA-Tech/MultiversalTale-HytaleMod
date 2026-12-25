@@ -12,6 +12,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
 @AutoService(SkyApi.class)
@@ -34,6 +35,11 @@ public final class SkyService implements SkyApi {
     @Override
     public Optional<SkyEventNow> now(String world) {
         return runner.now(world);
+    }
+
+    @Override
+    public Optional<WeatherNow> weather(String world) {
+        return runner.weather(world);
     }
 
     @Override

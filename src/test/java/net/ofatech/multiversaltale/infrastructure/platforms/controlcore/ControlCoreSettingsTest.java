@@ -47,6 +47,8 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:realism",
                         "multiversaltale:sky-events",
+                        "multiversaltale:weather-storm",
+                        "multiversaltale:weather-aurora",
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
                         "multiversaltale:seasons",

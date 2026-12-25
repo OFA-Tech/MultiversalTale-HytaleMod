@@ -1,0 +1,60 @@
+package net.ofatech.multiversaltale.domain.model.sky;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+
+/**
+ * One kind of weather that a place's sheet asks for.
+ *
+ * @param everyDays the average gap in game days
+ * @param minutes game minutes it lasts, 0 for the usual length
+ * @param strength how often it strikes, once a kind can strike
+ * @param weather a weather of Hytale to show in place of the kind's own
+ */
+public record PlanetWeather(String kind, double everyDays, int minutes, double strength, Optional<String> weather) {
+
+    public static final String STORM = "multiversaltale:storm";
+    public static final String AURORA = "multiversaltale:aurora";
+
+    private static final Map<String, String> WEATHERS = Map.of(STORM, "Zone1_Storm", AURORA, "MT_Aurora");
+    private static final Map<String, Integer> RANKS = Map.of(STORM, 10, AURORA, 5);
+
+    // A game rule: Mars passes, the Moon does not.
+    private static final double THINNEST_AIR = 100;
+
+    /** Why a kind cannot be in a place with this air pressure. Empty for a kind that can. */
+    public static Optional<String> problem(String kind, Fact<Double> pressure) {
+        if (!known(kind)) {
+            return Optional.of("there is no weather kind " + kind);
+        }
+        boolean air = pressure instanceof Fact.Known<Double> known && known.value() >= THINNEST_AIR;
+        return air
+                ? Optional.empty()
+                : Optional.of(kind + " needs air of " + (int) THINNEST_AIR + " Pa or more, and a known pressure");
+    }
+
+    public static boolean known(String kind) {
+        return WEATHERS.containsKey(kind);
+    }
+
+    /** The sky event this is in that place; empty where it does not fit. */
+    public Optional<SkyEvent> event(PlaceSheet place) {
+        if (problem(kind, place.pressure()).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(new SkyEvent(
+                kind + "_" + place.worldName(),
+                "multiversaltale.sky." + kind.substring(kind.indexOf(':') + 1),
+                SkyMoment.ANY_TIME,
+                1 / everyDays,
+                Set.of(place.id()),
+                minutes,
+                weather.or(() -> Optional.of(WEATHERS.get(kind))),
+                RANKS.get(kind),
+                true,
+                Optional.of(kind)));
+    }
+}

@@ -59,7 +59,9 @@ public final class SkyPanel {
             "sky.season.begins",
             "sky.season.faster",
             "sky.season.slower",
-            "sky.season.same");
+            "sky.season.same",
+            "sky.storm",
+            "sky.aurora");
 
     private final SkyRunner runner;
     private final Movers movers;

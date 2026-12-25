@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 
@@ -41,6 +42,7 @@ final class PlaceSheetReader {
             "airDensity",
             "floating",
             "bodies",
+            "planetWeather",
             "place",
             "radius",
             "axisTilt",
@@ -181,7 +183,36 @@ final class PlaceSheetReader {
                 flag(sheet, "floating", "floating", false),
                 bodies(),
                 extras(),
-                number("airDensity", "kg/m3", false));
+                number("airDensity", "kg/m3", false),
+                planetWeather());
+    }
+
+    private List<PlanetWeather> planetWeather() {
+        if (!sheet.has("planetWeather")) {
+            return List.of();
+        }
+        Map<String, PlanetWeather> entries = new LinkedHashMap<>();
+        int index = 0;
+        for (JsonElement listed : list(sheet.get("planetWeather"), "planetWeather")) {
+            String field = "planetWeather[" + index++ + "]";
+            JsonObject entry = object(listed, field);
+            keepUnknown(entry, Set.of("kind", "everyDays", "minutes", "strength", "weather"), field + ".");
+            String kind = idIn(entry, "kind", field + ".kind");
+            double everyDays = number(entry.get("everyDays"), field + ".everyDays");
+            check(everyDays >= 1 && everyDays <= 1000, field + ".everyDays must be from 1 to 1000");
+            double minutes = entry.has("minutes") ? number(entry.get("minutes"), field + ".minutes") : 0;
+            check(
+                    minutes == (int) minutes && minutes >= 0 && minutes <= SkyEvent.MAX_MINUTES,
+                    field + ".minutes must be a whole number from 0 to " + SkyEvent.MAX_MINUTES);
+            double strength = entry.has("strength") ? number(entry.get("strength"), field + ".strength") : 1;
+            check(strength >= 0.1 && strength <= 3, field + ".strength must be from 0.1 to 3");
+            Optional<String> weather =
+                    entry.has("weather") ? Optional.of(text(entry, "weather", field + ".weather")) : Optional.empty();
+            check(
+                    entries.put(kind, new PlanetWeather(kind, everyDays, (int) minutes, strength, weather)) == null,
+                    field + " has " + kind + " twice");
+        }
+        return List.copyOf(entries.values());
     }
 
     static boolean flag(JsonObject parent, String key, String field, boolean missing) {

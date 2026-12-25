@@ -52,6 +52,22 @@ class SkyAgendaTest {
     }
 
     @Test
+    void anyTimeComesOnceADayAtATimeTheSeedDraws() {
+        SkyEvent gust = event("test:a", SkyMoment.ANY_TIME).minutes(1).build();
+        List<Double> times = new java.util.ArrayList<>();
+        for (long day = 3; day < 13; day++) {
+            double start =
+                    agenda(gust).next(EARTH, "test:a", day - 1e-9).orElseThrow().start();
+            assertThat(start).isBetween((double) day, day + 1.0);
+            times.add(start - day);
+            // The same after a restart.
+            assertThat(agenda(gust).running(EARTH, start)).singleElement();
+        }
+        assertThat(times.stream().distinct().count()).isGreaterThan(5);
+        assertThat(gust.timeOfDay(7, 3)).isNotEqualTo(gust.timeOfDay(8, 3));
+    }
+
+    @Test
     void itsMinutesReplaceTheNaturalLength() {
         SkyAgenda short_ = agenda(event("test:a", SkyMoment.NIGHT).minutes(60).build());
         SkyAgenda long_ =

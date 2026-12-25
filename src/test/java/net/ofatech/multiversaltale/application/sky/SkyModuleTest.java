@@ -72,14 +72,20 @@ class SkyModuleTest {
     }
 
     @Test
-    void weBringThreeEclipsesAndNothingElse() {
+    void weBringThreeEclipsesAndTheMainWorldsAurora() {
         start();
 
         assertThat(entries.events().all())
                 .containsExactlyInAnyOrder(
                         eclipse("solar_eclipse", SkyMoment.SOLAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Solar_Eclipse"),
                         eclipse("lunar_eclipse", SkyMoment.LUNAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Lunar_Eclipse"),
-                        eclipse("moon_eclipse", SkyMoment.LUNAR_ECLIPSE, "multiversaltale:moon", "MT_Moon_Eclipse"));
+                        eclipse("moon_eclipse", SkyMoment.LUNAR_ECLIPSE, "multiversaltale:moon", "MT_Moon_Eclipse"),
+                        SkyEvent.builder("multiversaltale:aurora", "multiversaltale.sky.aurora", SkyMoment.NIGHT)
+                                .chance(0.05)
+                                .weather("MT_Aurora")
+                                .rank(5)
+                                .kind("multiversaltale:aurora")
+                                .build());
     }
 
     @Test
@@ -111,7 +117,7 @@ class SkyModuleTest {
                                 .map(Season::name))
                 .toList();
 
-        assertThat(names).hasSize(7);
+        assertThat(names).hasSize(8);
         for (String language : Lang.LANGUAGES) {
             assertThat(Lang.read(language)).containsKeys(names.toArray(String[]::new));
         }

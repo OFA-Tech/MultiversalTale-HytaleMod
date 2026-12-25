@@ -26,6 +26,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -106,6 +107,10 @@ public final class PlaceFiles implements PlaceSource {
             }
             entries.put(name, entry);
             entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
+            entry.place()
+                    .ifPresent(place -> place.planetWeather()
+                            .forEach(weather -> PlanetWeather.problem(weather.kind(), place.pressure())
+                                    .ifPresent(why -> report(problems, name, why + ", so it does nothing"))));
         });
         if (allModsStarted) {
             Set<String> known = new HashSet<>(originals.keySet());

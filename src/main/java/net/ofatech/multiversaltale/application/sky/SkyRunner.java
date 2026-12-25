@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -22,6 +24,7 @@ import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
 import net.ofatech.multiversaltale.domain.event.SeasonChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
+import net.ofatech.multiversaltale.domain.event.WorldWeatherChanged;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -31,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.sky.EclipseKind;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonYear;
@@ -40,6 +44,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.sky.SkyStage;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
@@ -89,7 +94,9 @@ public final class SkyRunner implements FeatureModule {
     private final Map<String, Sky> skies = new HashMap<>();
 
     /** The weather we set in each world, so that only that one is ever taken back. */
-    private final Map<String, String> ours = new ConcurrentHashMap<>();
+    private final Map<String, Mine> ours = new ConcurrentHashMap<>();
+    // Read from any thread, so it is what the last turn saw.
+    private final Map<String, WeatherNow> seen = new ConcurrentHashMap<>();
 
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
@@ -159,6 +166,7 @@ public final class SkyRunner implements FeatureModule {
             worlds.addAll(skies.keySet());
             skies.clear();
             years.clear();
+            seen.clear();
             seasonSeen.clear();
             found.clear();
             settings = null;
@@ -179,8 +187,10 @@ public final class SkyRunner implements FeatureModule {
             if (place.isEmpty() || day.isEmpty() || agenda.isEmpty()) {
                 return Result.failure(NO_SKY);
             }
-            Optional<SkyEvent> wanted =
-                    entries.events().find(event).filter(found -> found.places().contains(place.get()));
+            Optional<SkyEvent> wanted = allEvents().stream()
+                    .filter(one -> one.id().equals(event))
+                    .findFirst()
+                    .filter(found -> found.places().contains(place.get()));
             if (wanted.isEmpty()) {
                 return Result.failure(NO_EVENT);
             }
@@ -234,6 +244,72 @@ public final class SkyRunner implements FeatureModule {
     }
 
     /** When the event starts next in this world by itself. */
+    public Optional<WeatherNow> weather(String world) {
+        return Optional.ofNullable(seen.get(world));
+    }
+
+    /** The list's events and those the places' sheets ask for, without what is switched off or does not fit. */
+    private List<SkyEvent> allEvents() {
+        List<SkyEvent> all = new ArrayList<>(entries.events().all());
+        places.all()
+                .forEach(place -> place.planetWeather()
+                        .forEach(weather -> weather.event(place).ifPresent(all::add)));
+        return all.stream().flatMap(event -> fitting(event).stream()).toList();
+    }
+
+    private Optional<SkyEvent> fitting(SkyEvent event) {
+        Optional<String> kind = event.kind().filter(PlanetWeather::known);
+        PlaceSettings current = settings;
+        if (kind.isEmpty() || current == null) {
+            return Optional.of(event);
+        }
+        Set<String> there = event.places().stream()
+                .filter(place -> (place.equals(SkyEvent.MAIN_WORLD) ? places.main() : places.get(place))
+                        .filter(sheet -> PlanetWeather.problem(kind.get(), sheet.pressure())
+                                .isPresent())
+                        .isEmpty())
+                .collect(Collectors.toSet());
+        if (!current.weatherKind(kind.get()) || there.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                there.equals(event.places())
+                        ? event
+                        : new SkyEvent(
+                                event.id(),
+                                event.name(),
+                                event.when(),
+                                event.chance(),
+                                there,
+                                event.minutes(),
+                                event.weather(),
+                                event.rank(),
+                                event.warn(),
+                                event.kind()));
+    }
+
+    private void look() {
+        Collection<String> open = worlds.all();
+        seen.keySet().retainAll(open);
+        open.forEach(world -> guard(world, () -> worlds.weather(world, weather -> look(world, weather.forced()))));
+    }
+
+    private void look(String world, Optional<String> forced) {
+        if (stopped) {
+            return;
+        }
+        Mine mine = ours.get(world);
+        WeatherNow now = new WeatherNow(
+                forced,
+                Optional.ofNullable(mine)
+                        .filter(one -> forced.equals(Optional.of(one.weather())))
+                        .map(Mine::event));
+        WeatherNow before = seen.put(world, now);
+        if (before != null && !before.equals(now)) {
+            events.publish(new WorldWeatherChanged(world, before, now));
+        }
+    }
+
     public synchronized Optional<LocalDateTime> next(String world, String event) {
         return placeIn(world)
                 .flatMap(place -> day().flatMap(day -> agenda().flatMap(agenda -> {
@@ -243,7 +319,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private OptionalDouble nextStart(SkyAgenda agenda, String place, String id, double day) {
-        List<SkyEvent> events = entries.events().all();
+        List<SkyEvent> events = allEvents();
         long seed = worlds.seed();
         if (model != foundModel || seed != foundSeed || !events.equals(foundEvents)) {
             found.clear();
@@ -270,7 +346,7 @@ public final class SkyRunner implements FeatureModule {
         return settings == null || !settings.skyEvents()
                 ? List.of()
                 : placeIn(world)
-                        .map(place -> entries.events().all().stream()
+                        .map(place -> allEvents().stream()
                                 .filter(event -> event.places().contains(place))
                                 .sorted(SkyEvent.WINNER_FIRST)
                                 .toList())
@@ -438,7 +514,7 @@ public final class SkyRunner implements FeatureModule {
                             events,
                             now(world),
                             Optional.ofNullable(skies.get(world)).flatMap(sky2 -> sky2.stage.showing()),
-                            entries.events().all().stream()
+                            allEvents().stream()
                                     .filter(event -> events && event.places().contains(place))
                                     .sorted(SkyEvent.WINNER_FIRST)
                                     .map(event ->
@@ -485,6 +561,7 @@ public final class SkyRunner implements FeatureModule {
                 guard("the worlds", () -> turn(written, then));
             }
         }
+        then.add(() -> guard("the weather", this::look));
         // Weather, messages and other mods are all reached outside our lock.
         then.forEach(work -> {
             try {
@@ -516,7 +593,7 @@ public final class SkyRunner implements FeatureModule {
         seasonSeen.keySet().retainAll(open);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();
-        entries.events().all().forEach(event -> ids.addAll(event.places()));
+        allEvents().forEach(event -> ids.addAll(event.places()));
         skies.values().forEach(sky -> ids.add(sky.place));
         for (String place : ids) {
             guard(
@@ -585,8 +662,7 @@ public final class SkyRunner implements FeatureModule {
                     .ifPresent(ended -> then.add(() -> events.publish(
                             new SkyEventEnded(world, ended.shown().event(), ended.why()))));
             Optional<SkyEvent> next = change.started().map(SkyStage.Shown::event);
-            Optional<String> wanted = next.flatMap(SkyEvent::weather);
-            then.add(() -> weather(world, wanted, () -> tell(world, "sky.hidden", next.orElseThrow())));
+            then.add(() -> weather(world, next, () -> tell(world, "sky.hidden", next.orElseThrow())));
             change.started()
                     .ifPresent(shown ->
                             then.add(() -> events.publish(new SkyEventStarted(world, shown.event(), shown.byHand()))));
@@ -620,7 +696,10 @@ public final class SkyRunner implements FeatureModule {
             Optional<String> forced = weather.forced();
             boolean seen = event.weather().isEmpty()
                     || weather.exists(event.weather().get())
-                            && (forced.isEmpty() || forced.get().equals(ours.get(world)));
+                            && (forced.isEmpty()
+                                    || ours.containsKey(world)
+                                            && forced.get()
+                                                    .equals(ours.get(world).weather()));
             if (seen && !stopped) {
                 tell(world, "sky.soon", event);
             }
@@ -645,10 +724,11 @@ public final class SkyRunner implements FeatureModule {
     }
 
     /** Takes our weather back and shows the wanted one, never touching one that somebody else set. */
-    private void weather(String world, Optional<String> wanted, Runnable hidden) {
+    private void weather(String world, Optional<SkyEvent> event, Runnable hidden) {
+        Optional<String> wanted = event.flatMap(SkyEvent::weather);
         worlds.weather(world, weather -> {
-            String mine = ours.remove(world);
-            if (mine != null && weather.forced().equals(Optional.of(mine))) {
+            Mine mine = ours.remove(world);
+            if (mine != null && weather.forced().equals(Optional.of(mine.weather()))) {
                 weather.force(weather.configured());
             }
             wanted.filter(id -> !stopped).ifPresent(id -> {
@@ -660,7 +740,7 @@ public final class SkyRunner implements FeatureModule {
                     hidden.run();
                 } else {
                     weather.force(wanted);
-                    ours.put(world, id);
+                    ours.put(world, new Mine(id, event.orElseThrow().id()));
                 }
             });
         });
@@ -700,7 +780,7 @@ public final class SkyRunner implements FeatureModule {
         if (settings == null || !settings.skyEvents()) {
             return Optional.empty();
         }
-        return model().map(sky -> new SkyAgenda(sky, entries.events().all(), worlds.seed()));
+        return model().map(sky -> new SkyAgenda(sky, allEvents(), worlds.seed()));
     }
 
     private Optional<String> worldOf(String place) {
@@ -715,6 +795,8 @@ public final class SkyRunner implements FeatureModule {
         }
         return places.in(world).filter(place -> ownWorlds.made(world)).map(PlaceSheet::id);
     }
+
+    private record Mine(String weather, String event) {}
 
     private static final class Sky {
 

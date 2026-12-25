@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -24,7 +25,14 @@ public final class SkyModule implements FeatureModule {
             eclipse("solar_eclipse", SkyMoment.SOLAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Solar_Eclipse"),
             eclipse("lunar_eclipse", SkyMoment.LUNAR_ECLIPSE, SkyEvent.MAIN_WORLD, "MT_Lunar_Eclipse"),
             // While the Earth's shadow is on the Moon, the Earth covers the Sun there.
-            eclipse("moon_eclipse", SkyMoment.LUNAR_ECLIPSE, "multiversaltale:moon", "MT_Moon_Eclipse"));
+            eclipse("moon_eclipse", SkyMoment.LUNAR_ECLIPSE, "multiversaltale:moon", "MT_Moon_Eclipse"),
+            // The main world has no sheet, so its one kind of weather is an entry like any other.
+            SkyEvent.builder(MOD + ":aurora", MOD + ".sky.aurora", SkyMoment.NIGHT)
+                    .chance(0.05)
+                    .weather("MT_Aurora")
+                    .rank(5)
+                    .kind(PlanetWeather.AURORA)
+                    .build());
 
     /** The crop numbers average 1, so a whole year grows as much as without seasons. */
     private static final SeasonSet SEASONS = new SeasonSet(

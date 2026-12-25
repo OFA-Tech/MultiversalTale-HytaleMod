@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 
 /**
  * What a place is like.
@@ -39,7 +40,45 @@ public record PlaceSheet(
         boolean floating,
         List<Body> bodies,
         Map<String, String> extras,
-        Fact<Double> airDensity) {
+        Fact<Double> airDensity,
+        List<PlanetWeather> planetWeather) {
+
+    public PlaceSheet(
+            String id,
+            String name,
+            String terrain,
+            String weather,
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Map<String, Double>> air,
+            Fact<Double> temperatureMin,
+            Fact<Double> temperatureMax,
+            Fact<Double> sunlight,
+            Fact<Double> dayLength,
+            Fact<Double> radiation,
+            boolean floating,
+            List<Body> bodies,
+            Map<String, String> extras,
+            Fact<Double> airDensity) {
+        this(
+                id,
+                name,
+                terrain,
+                weather,
+                gravity,
+                pressure,
+                air,
+                temperatureMin,
+                temperatureMax,
+                sunlight,
+                dayLength,
+                radiation,
+                floating,
+                bodies,
+                extras,
+                airDensity,
+                List.of());
+    }
 
     public PlaceSheet(
             String id,

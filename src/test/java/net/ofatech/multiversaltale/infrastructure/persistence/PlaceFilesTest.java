@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -635,6 +636,75 @@ class PlaceFilesTest {
     void anotherBodyThatIsNoPlaceIsNotTakenForTheMainWorld() {
         assertThat(new PlaceFiles(Map.of("sun.json", SUN), folder, log).load().main())
                 .isEmpty();
+    }
+
+    @Test
+    void aSheetSaysWhatWeatherItsPlaceHas() throws IOException {
+        admin("rock.json", """
+                { "pressure": { "value": 600, "unit": "Pa", "rule": "ours" },
+                  "planetWeather": [
+                    { "kind": "multiversaltale:storm", "everyDays": 20, "minutes": 60, "weather": "Sand" },
+                    { "kind": "multiversaltale:aurora", "everyDays": 5, "strength": 2 } ] }
+                """);
+
+        PlaceCatalog loaded = load(ROCK);
+
+        assertThat(loaded.places().get(0).planetWeather())
+                .containsExactly(
+                        new PlanetWeather(PlanetWeather.STORM, 20, 60, 1, Optional.of("Sand")),
+                        new PlanetWeather(PlanetWeather.AURORA, 5, 0, 2, Optional.empty()));
+        assertThat(loaded.problems()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "{ 'kind': 'multiversaltale:storm', 'everyDays': 0 }|everyDays",
+                "{ 'kind': 'multiversaltale:storm', 'everyDays': 1001 }|everyDays",
+                "{ 'kind': 'multiversaltale:storm' }|everyDays",
+                "{ 'kind': 'multiversaltale:storm', 'everyDays': 2, 'strength': 4 }|strength",
+                "{ 'kind': 'multiversaltale:storm', 'everyDays': 2, 'minutes': 20000 }|minutes",
+                "{ 'kind': 'storm', 'everyDays': 2 }|kind",
+                "{ 'kind': 'a:b', 'everyDays': 2 }, { 'kind': 'a:b', 'everyDays': 3 }|twice",
+            })
+    void aWrongWeatherEntryIsRefused(String entry, String says) throws IOException {
+        admin("rock.json", "{ \"planetWeather\": [ " + entry.replace('\'', '"') + " ] }");
+
+        PlaceCatalog loaded = load(ROCK);
+
+        assertThat(loaded.places().get(0).planetWeather()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .anyMatch(reason -> reason.contains(says));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "multiversaltale:storm, 99, needs air",
+        "multiversaltale:meteors, 600, there is no weather kind",
+    })
+    void weatherThatCannotBeThereIsKeptAndReported(String kind, int pascal, String says) throws IOException {
+        admin("rock.json", """
+                { "pressure": { "value": %d, "unit": "Pa", "rule": "ours" },
+                  "planetWeather": [ { "kind": "%s", "everyDays": 2 } ] }
+                """.formatted(pascal, kind));
+
+        PlaceCatalog loaded = load(ROCK);
+
+        assertThat(loaded.places().get(0).planetWeather()).hasSize(1);
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .anyMatch(reason -> reason.contains(says));
+    }
+
+    @Test
+    void unknownPressureIsNoAirForWeather() throws IOException {
+        admin("rock.json", "{ \"planetWeather\": [ { \"kind\": \"multiversaltale:aurora\", \"everyDays\": 2 } ] }");
+
+        assertThat(load(ROCK).problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .anyMatch(reason -> reason.contains("needs air"));
     }
 
     private static <T> T rule(Fact<T> fact) {

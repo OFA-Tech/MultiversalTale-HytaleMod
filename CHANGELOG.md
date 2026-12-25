@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
+  Only the sky changes; nothing is hurt or broken. Admins switch each kind off. Other mods can read the weather a world is
+  made to show and hear it change. Not seen in game yet.
 - Other mods can read gravity, air and day length of the main world too, marked as game rules.
 - Place sheets: one file per place, where every value has a unit and a source or is marked unknown. A wrong file turns
   off only its own place. A field we do not know is kept and named in the log and by `/places reload`, and the place

@@ -23,6 +23,9 @@ public interface PlaceSettings {
     /** How far a call to everyone nearby goes, in blocks. */
     boolean skyEvents();
 
+    /** If this kind of weather is switched on. True for a kind we have no switch for. */
+    boolean weatherKind(String kind);
+
     boolean skyNotices();
 
     /** The player's own choice. */

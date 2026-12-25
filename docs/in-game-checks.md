@@ -437,3 +437,11 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Change and save a `LightLevel` rule file while the server runs, then remove it: crops follow the new rule and the
       season each time, and the log shows no error.- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
 - [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
+
+## Planet weather (sky only)
+
+- [ ] An aurora night in the main world (`/places sky start multiversaltale:aurora`) has green colours that read as an
+      aurora, and the moon keeps its phase.
+- [ ] A sheet with a storm on a place with air: the storm shows, rain or sand falls, and the weather is put back.
+- [ ] Switching `multiversaltale:weather-storm` off ends a running storm within a second.
+- [ ] A world with a fixed weather keeps it, and one without reports no forced weather to other mods.

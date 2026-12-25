@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -27,7 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 public final class JsonSkyFiles implements SkyFiles {
 
     private static final Set<String> EVENT_FIELDS =
-            Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "enabled");
+            Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "kind", "enabled");
 
     private final Path folder;
     private final Log log;
@@ -111,6 +112,9 @@ public final class JsonSkyFiles implements SkyFiles {
                         : Optional.of(PlaceSheetReader.text(entry, "weather", "weather")));
         Optional<Integer> rank = given(entry, "rank", value -> whole(value, "rank"));
         Optional<Boolean> warn = given(entry, "warn", value -> PlaceSheetReader.flag(entry, "warn", "warn", true));
+        Optional<String> kind = given(entry, "kind", value -> PlaceSheetReader.text(entry, "kind", "kind"));
+        kind.ifPresent(
+                wanted -> PlaceSheetReader.check(PlanetWeather.known(wanted), "there is no weather kind " + wanted));
         if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
             return before -> null;
         }
@@ -123,7 +127,8 @@ public final class JsonSkyFiles implements SkyFiles {
                 minutes.or(() -> before.map(SkyEvent::minutes)).orElse(0),
                 weather.orElseGet(() -> before.flatMap(SkyEvent::weather)),
                 rank.or(() -> before.map(SkyEvent::rank)).orElse(0),
-                warn.or(() -> before.map(SkyEvent::warn)).orElse(true));
+                warn.or(() -> before.map(SkyEvent::warn)).orElse(true),
+                kind.or(() -> before.flatMap(SkyEvent::kind)));
     }
 
     private static Function<Optional<SeasonSet>, SeasonSet> seasonSet(JsonObject entry) {

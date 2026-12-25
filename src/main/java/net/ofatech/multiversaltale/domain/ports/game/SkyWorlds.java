@@ -16,6 +16,9 @@ public interface SkyWorlds {
 
     Collection<PlayerId> players(String world);
 
+    /** Every world that is open. */
+    Collection<String> all();
+
     /** Runs the work on the world's own thread, if the world is open. */
     void weather(String world, Consumer<Weather> work);
 

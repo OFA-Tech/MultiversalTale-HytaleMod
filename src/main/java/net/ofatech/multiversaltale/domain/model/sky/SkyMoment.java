@@ -9,5 +9,7 @@ public enum SkyMoment {
     NEW_MOON,
     NIGHT,
     /** Only when somebody starts it. */
-    NEVER
+    NEVER,
+    /** Once a game day, at a time drawn from the world's seed. */
+    ANY_TIME
 }

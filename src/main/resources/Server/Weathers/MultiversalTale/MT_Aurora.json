@@ -1,0 +1,153 @@
+{
+  "Stars": "Sky/Stars.png",
+  "SkyTopColors": [
+    {
+      "Hour": 3,
+      "Color": "#0b3d2eff"
+    },
+    {
+      "Hour": 5,
+      "Color": "#2b69a8ff"
+    },
+    {
+      "Hour": 7,
+      "Color": "#077ad9ff"
+    },
+    {
+      "Hour": 17,
+      "Color": "#077ad9ff"
+    },
+    {
+      "Hour": 19,
+      "Color": "#2b69a8ff"
+    },
+    {
+      "Hour": 21,
+      "Color": "#0b3d2eff"
+    }
+  ],
+  "SkySunsetColors": [
+    {
+      "Hour": 3,
+      "Color": "#3ad18f00"
+    },
+    {
+      "Hour": 5,
+      "Color": "#ff5e43ff"
+    },
+    {
+      "Hour": 7,
+      "Color": "#b6cdfed2"
+    },
+    {
+      "Hour": 17,
+      "Color": "#ffb95100"
+    },
+    {
+      "Hour": 19,
+      "Color": "#ff5e43ff"
+    },
+    {
+      "Hour": 21,
+      "Color": "#3ad18f00"
+    }
+  ],
+  "FogColors": [
+    {
+      "Hour": 3,
+      "Color": "#0d2a22"
+    },
+    {
+      "Hour": 5,
+      "Color": "#85aff3"
+    },
+    {
+      "Hour": 7,
+      "Color": "#97b8fc"
+    },
+    {
+      "Hour": 17,
+      "Color": "#97b8fc"
+    },
+    {
+      "Hour": 19,
+      "Color": "#598de1"
+    },
+    {
+      "Hour": 21,
+      "Color": "#0d2a22"
+    }
+  ],
+  "SunColors": [
+    {
+      "Hour": 5,
+      "Color": "#fec9ae"
+    },
+    {
+      "Hour": 7,
+      "Color": "#ffffff"
+    },
+    {
+      "Hour": 17,
+      "Color": "#ffffff"
+    },
+    {
+      "Hour": 19,
+      "Color": "#fec9ae"
+    }
+  ],
+  "SunGlowColors": [
+    {
+      "Hour": 3,
+      "Color": "#ffffff00"
+    },
+    {
+      "Hour": 5,
+      "Color": "#f0c08dff"
+    },
+    {
+      "Hour": 7,
+      "Color": "#cad0ffff"
+    },
+    {
+      "Hour": 17,
+      "Color": "#cad0ffff"
+    },
+    {
+      "Hour": 19,
+      "Color": "#f0c08dff"
+    },
+    {
+      "Hour": 21,
+      "Color": "#ffffff00"
+    }
+  ],
+  "SunScales": [
+    {
+      "Hour": 0,
+      "Value": 0.8
+    }
+  ],
+  "MoonColors": [
+    {
+      "Hour": 0,
+      "Color": "#c8ffe4ff"
+    }
+  ],
+  "MoonGlowColors": [
+    {
+      "Hour": 0,
+      "Color": "#2fbf7fff"
+    }
+  ],
+  "MoonScales": [
+    {
+      "Hour": 0,
+      "Value": 1
+    }
+  ],
+  "FogDistance": [
+    -256,
+    1024
+  ]
+}

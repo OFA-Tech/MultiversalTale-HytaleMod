@@ -1,6 +1,7 @@
 # Planet weather (decision 23)
 
-Status: **approved by the lead with changes**, 2026-12-24. Nothing is built. **[source]** = read in Hytale or ControlCore code or assets,
+Status: **approved by the lead with changes**, 2026-12-24. Build step 1 is built,
+not seen in game. **[source]** = read in Hytale or ControlCore code or assets,
 not run. **[game]** = only the game can tell.
 
 ## What a player sees

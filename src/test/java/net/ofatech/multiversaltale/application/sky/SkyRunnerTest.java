@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -13,15 +14,18 @@ import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.event.WorldWeatherChanged;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
@@ -56,13 +60,14 @@ class SkyRunnerTest {
     private final List<String> said = new ArrayList<>();
     private final List<String> recorded = new ArrayList<>();
     private SkyRunner runner;
+    private Places places;
     private final List<PlaceSheet> sheets = new ArrayList<>(List.of(sheet("test:one"), sheet("test:two")));
     private Predicate<String> made = world -> true;
 
     @BeforeEach
     void setUp() {
         entries.start(new FakeSkyTables());
-        Places places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
+        places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
         events.subscribe(SkyEventStarted.class, e -> said.add("+" + e.event().id() + (e.byHand() ? " by hand" : "")));
         events.subscribe(SkyEventEnded.class, e -> said.add("-" + e.event().id() + " " + e.why()));
         runner = new SkyRunner(
@@ -533,6 +538,109 @@ class SkyRunnerTest {
         at(3.3);
 
         assertThat(said).containsExactly("+test:a", "-test:a OVER");
+    }
+
+    private void asks(PlaceSheet first) {
+        sheets.set(0, first);
+        places.reload();
+    }
+
+    private static PlaceSheet airy(String id, double pascal, PlanetWeather... asked) {
+        PlaceSheet bare = sheet(id);
+        return new PlaceSheet(
+                id,
+                bare.name(),
+                bare.terrain(),
+                bare.weather(),
+                bare.gravity(),
+                new Fact.Known<>(pascal, "", Optional.empty()),
+                bare.air(),
+                bare.temperatureMin(),
+                bare.temperatureMax(),
+                bare.sunlight(),
+                bare.dayLength(),
+                bare.radiation(),
+                false,
+                List.of(),
+                Map.of(),
+                bare.airDensity(),
+                List.of(asked));
+    }
+
+    /** Every day, all day long, so that any moment shows it. */
+    private static PlanetWeather daily(String kind) {
+        return new PlanetWeather(kind, 1, 2 * 1440, 1, Optional.of(WEATHER));
+    }
+
+    @Test
+    void aPlacesSheetBringsItsStorm() {
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        at(5.0);
+
+        assertThat(worlds.forced).containsOnly(Map.entry("test_one", WEATHER));
+        assertThat(runner.now("test_one").orElseThrow().event().kind()).contains(PlanetWeather.STORM);
+        assertThat(runner.events("test_one"))
+                .extracting(SkyEvent::id)
+                .containsExactly("multiversaltale:storm_test_one");
+    }
+
+    @Test
+    void aKindThatIsSwitchedOffShowsNothing() {
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        at(5.0);
+
+        settings.offKinds.add(PlanetWeather.STORM);
+        at(5.01);
+
+        assertThat(worlds.forced).isEmpty();
+        assertThat(runner.events("test_one")).isEmpty();
+    }
+
+    @Test
+    void noWeatherWhereTheAirDoesNotFit() {
+        asks(airy("test:one", 99, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        SkyEvent byFile = SkyEvent.builder("test:dust", "test:dust", SkyMoment.NEVER)
+                .minutes(60)
+                .places("test:one")
+                .kind(PlanetWeather.STORM)
+                .build();
+        entries.events().add("test", 0, byFile);
+
+        at(5.0);
+
+        assertThat(worlds.forced).isEmpty();
+        assertThat(runner.events("test_one")).isEmpty();
+    }
+
+    @Test
+    void theWeatherOfAWorldCanBeReadAndItsChangesAreTold() {
+        events.subscribe(
+                WorldWeatherChanged.class,
+                e -> said.add(e.world() + " " + e.after().weather().orElse("?") + " "
+                        + e.after().event().orElse("?")));
+        worlds.open.add(MAIN);
+        night("test:a", WEATHER);
+        assertThat(runner.weather(MAIN)).isEmpty();
+
+        at(2.5);
+        assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.empty(), Optional.empty()));
+        said.clear();
+
+        at(3.0);
+        assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.of(WEATHER), Optional.of("test:a")));
+        assertThat(said).contains(MAIN + " " + WEATHER + " test:a");
+
+        worlds.forced.put(MAIN, "Admins_Rain");
+        at(3.01);
+        assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.of("Admins_Rain"), Optional.empty()));
+
+        worlds.open.clear();
+        at(3.02);
+        assertThat(runner.weather(MAIN)).isEmpty();
     }
 
     private static PlaceSheet sheet(String id) {

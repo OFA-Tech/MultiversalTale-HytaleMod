@@ -14,6 +14,7 @@ import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 /** Our settings in ControlCore's registry, so they show in its panel and commands. */
@@ -31,6 +32,8 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<String> realism;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
+    private final Setting<Boolean> storms;
+    private final Setting<Boolean> auroras;
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
     private final Setting<Boolean> seasonCrops;
@@ -64,6 +67,8 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(text("settings.sky_events.desc", "Eclipses and other events show in the sky."))
                         .inCategory(category))
                 .value();
+        storms = weatherSwitch("storm", "Weather: storms", "Places whose sheet asks for storms have them.");
+        auroras = weatherSwitch("aurora", "Weather: auroras", "Auroras show in the night sky.");
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
                         .named(text("settings.my_sky_notices", "Sky and season notices"))
                         .describedAs(text("settings.my_sky_notices.desc", "Tell me of sky events and new seasons."))
@@ -163,6 +168,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .value();
     }
 
+    private Setting<Boolean> weatherSwitch(String kind, String name, String description) {
+        String id = "settings.weather_" + kind;
+        return registry.register(SettingDefinition.server(MOD, "weather-" + kind, SettingType.bool(), true)
+                        .named(text(id, name))
+                        .describedAs(text(id + ".desc", description))
+                        .inCategory(category))
+                .value();
+    }
+
     static PlaceSettings connect() {
         return new ControlCoreSettings(ControlCoreApi.get().settings());
     }
@@ -223,6 +237,15 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean skyEvents() {
         return skyEvents.get();
+    }
+
+    @Override
+    public boolean weatherKind(String kind) {
+        return switch (kind) {
+            case PlanetWeather.STORM -> storms.get();
+            case PlanetWeather.AURORA -> auroras.get();
+            default -> true;
+        };
     }
 
     @Override

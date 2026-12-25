@@ -21,6 +21,7 @@ public final class FakeSkyWorlds implements SkyWorlds {
     private final Set<String> known;
     private final String main;
     public int forces;
+    public final List<String> open = new ArrayList<>();
 
     /** World work waits here while {@code queued}, as it does on a server, until {@link #run}. */
     public boolean queued;
@@ -64,6 +65,11 @@ public final class FakeSkyWorlds implements SkyWorlds {
     @Override
     public Collection<PlayerId> players(String world) {
         return players.getOrDefault(world, List.of());
+    }
+
+    @Override
+    public Collection<String> all() {
+        return List.copyOf(open);
     }
 
     @Override

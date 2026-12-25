@@ -43,6 +43,11 @@ public final class HytaleSkyWorlds implements SkyWorlds {
     }
 
     @Override
+    public Collection<String> all() {
+        return List.copyOf(Universe.get().getWorlds().keySet());
+    }
+
+    @Override
     public void weather(String name, Consumer<SkyWorlds.Weather> work) {
         World world = Universe.get().getWorld(name);
         if (world == null || !world.isAlive()) {

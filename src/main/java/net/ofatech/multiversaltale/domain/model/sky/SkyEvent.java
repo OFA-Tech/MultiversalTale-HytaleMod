@@ -25,7 +25,21 @@ public record SkyEvent(
         int minutes,
         Optional<String> weather,
         int rank,
-        boolean warn) {
+        boolean warn,
+        Optional<String> kind) {
+
+    public SkyEvent(
+            String id,
+            String name,
+            SkyMoment when,
+            double chance,
+            Set<String> places,
+            int minutes,
+            Optional<String> weather,
+            int rank,
+            boolean warn) {
+        this(id, name, when, chance, places, minutes, weather, rank, warn, Optional.empty());
+    }
 
     /** Seven days of game time. */
     public static final int MAX_MINUTES = 7 * 24 * 60;
@@ -76,6 +90,7 @@ public record SkyEvent(
         private Optional<String> weather = Optional.empty();
         private int rank;
         private boolean warn = true;
+        private Optional<String> kind = Optional.empty();
 
         private Builder(String id, String name, SkyMoment when) {
             this.id = id;
@@ -113,8 +128,14 @@ public record SkyEvent(
             return this;
         }
 
+        /** What it does while shown, for example a storm. */
+        public Builder kind(String value) {
+            kind = Optional.of(value);
+            return this;
+        }
+
         public SkyEvent build() {
-            return new SkyEvent(id, name, when, chance, places, minutes, weather, rank, warn);
+            return new SkyEvent(id, name, when, chance, places, minutes, weather, rank, warn, kind);
         }
     }
 
@@ -124,8 +145,17 @@ public record SkyEvent(
      * @param seed of the world
      */
     public boolean comes(long seed, long night) {
-        long mixed = mix(mix(seed ^ mix(id.hashCode())) + night);
-        return (mixed >>> 11) * 0x1.0p-53 < chance;
+        return drawn(seed ^ mix(id.hashCode()), night) < chance;
+    }
+
+    /** Where in a day, from 0 to 1, an event of {@link SkyMoment#ANY_TIME} starts. */
+    public double timeOfDay(long seed, long day) {
+        // Not the draw of comes(): a rare event would then always be early in its day.
+        return drawn(seed ^ mix(~id.hashCode()), day);
+    }
+
+    private static double drawn(long key, long number) {
+        return (mix(mix(key) + number) >>> 11) * 0x1.0p-53;
     }
 
     /** SplitMix64. Written out because Java does not promise that its own random numbers stay the same. */

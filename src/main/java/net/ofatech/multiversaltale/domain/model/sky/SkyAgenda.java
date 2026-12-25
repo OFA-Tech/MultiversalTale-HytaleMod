@@ -109,6 +109,10 @@ public final class SkyAgenda {
             start = eclipse.get().start();
             end = eclipse.get().end();
             night = SkyModel.nearestMidnight(eclipse.get().middle());
+        } else if (event.when() == SkyMoment.ANY_TIME) {
+            night = moment;
+            start = moment + event.timeOfDay(seed, moment);
+            end = start + 2 * HALF_NIGHT;
         } else {
             night = event.when() == SkyMoment.NIGHT
                     ? moment
@@ -123,11 +127,15 @@ public final class SkyAgenda {
     }
 
     private long nearest(SkyMoment when, double day) {
-        return when == SkyMoment.NIGHT ? SkyModel.nearestMidnight(day) : model.nearestMeeting(kind(when), day);
+        return switch (when) {
+            case NIGHT -> SkyModel.nearestMidnight(day);
+            case ANY_TIME -> (long) Math.floor(day);
+            default -> model.nearestMeeting(kind(when), day);
+        };
     }
 
     private double about(SkyMoment when, long moment) {
-        return when == SkyMoment.NIGHT ? moment : model.time(kind(when), moment);
+        return when == SkyMoment.NIGHT || when == SkyMoment.ANY_TIME ? moment : model.time(kind(when), moment);
     }
 
     private static boolean ofEclipses(SkyMoment when) {
