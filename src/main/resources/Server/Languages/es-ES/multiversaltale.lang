@@ -140,6 +140,7 @@ places.set_by_server = fijado por este servidor
 travel.waiting = Preparando el otro lado. Puedes seguir jugando
 travel.returned = Has vuelto
 travel.closed = Este lugar se ha cerrado, así que has vuelto
+travel.respawned = Allí no hay aire, así que has vuelto al lugar desde el que saliste
 travel.arrived = Has llegado a {place}
 travel.unknown_place = No hay ningún lugar con ese nombre
 travel.asked = No tienes protección contra: {dangers}. Vuelve a elegir ir en 30 segundos para viajar de todos modos

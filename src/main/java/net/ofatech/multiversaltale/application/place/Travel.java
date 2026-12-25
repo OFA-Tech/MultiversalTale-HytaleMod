@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -14,6 +15,7 @@ import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
@@ -63,6 +65,8 @@ public final class Travel implements FeatureModule {
 
     /** When players in a closed place were last sent back. */
     private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
+    /** Came back to life where there is no air. Kept when they leave, so it still holds when they rejoin. */
+    private final Set<PlayerId> airless = ConcurrentHashMap.newKeySet();
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
@@ -102,6 +106,7 @@ public final class Travel implements FeatureModule {
     public void setup(ModuleContext context) {
         movers.whenPlaced(this::instead);
         bodies.everySecond(this::turn);
+        bodies.onRevived(this::revived);
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             Trip trip = trips.get(player);
@@ -147,11 +152,32 @@ public final class Travel implements FeatureModule {
         });
     }
 
-    /** Sends players out of worlds of ours that have no place any more, as after a reload. */
+    /** Hytale's respawn leaves a player in the world they died in, where they would only die again. */
+    private void revived(PlayerId player) {
+        if (movers.feet(player).filter(at -> withoutAir(at.world())).isPresent()) {
+            airless.add(player);
+        }
+    }
+
+    private boolean withoutAir(String world) {
+        return places.in(world)
+                .filter(place -> Air.of(place.pressure(), place.air()) != Air.BREATHABLE)
+                .isPresent();
+    }
+
+    /**
+     * Sends players out of worlds of ours that have no place any more, as after a reload, and out of places without air
+     * after a respawn.
+     */
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         String world = body.head().world();
-        if (body.dead() || places.in(world).isPresent() || !points.atPlace(world)) {
+        boolean respawned = airless.contains(player) && withoutAir(world);
+        if (!respawned) {
+            airless.remove(player);
+        }
+        boolean closed = places.in(world).isEmpty() && points.atPlace(world);
+        if (body.dead() || !closed && !respawned) {
             sentBack.remove(player);
             return;
         }
@@ -163,7 +189,9 @@ public final class Travel implements FeatureModule {
         begin(player, Why.CLOSED, from -> null, trip -> carry(trip, wayBack(player), false))
                 .thenAccept(end -> {
                     if (end == TripEnd.ARRIVED) {
-                        messenger.send(player, translations.text(player, "multiversaltale.travel.closed"));
+                        airless.remove(player);
+                        String why = closed ? "closed" : "respawned";
+                        messenger.send(player, translations.text(player, "multiversaltale.travel." + why));
                     }
                 });
     }
@@ -417,7 +445,7 @@ public final class Travel implements FeatureModule {
         ASKED,
         /** Being stranded does not stop this one. */
         SURVIVED,
-        /** The place went away, so nothing may keep the player there. */
+        /** The place went away or has no air, so nothing may keep the player there. */
         CLOSED
     }
 

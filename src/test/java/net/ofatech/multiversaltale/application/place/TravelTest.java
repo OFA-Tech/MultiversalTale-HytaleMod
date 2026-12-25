@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -52,6 +53,7 @@ class TravelTest {
 
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeClock clock = new FakeClock();
+    private Consumer<PlayerId> revived = who -> {};
     private final FakeScheduler scheduler = new FakeScheduler();
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody ana = new FakeBody(HOME);
@@ -102,7 +104,20 @@ class TravelTest {
                 givingUp,
                 hands,
                 (who, node) -> allowed,
-                turns::add,
+                new Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        turns.add(turn);
+                    }
+
+                    @Override
+                    public void forget(PlayerId who) {}
+
+                    @Override
+                    public void onRevived(Consumer<PlayerId> listener) {
+                        revived = listener;
+                    }
+                },
                 messenger,
                 (who, key) -> key,
                 clock,
@@ -600,6 +615,90 @@ class TravelTest {
     /** As Hytale does: it picks a world, asks, and only then puts the player in one. */
     private void join(String picked) {
         ana.head = hands.rule.instead(player, picked).join().orElse(new Spot(picked, 0, 70, 0));
+    }
+
+    /** Hytale's own respawn leaves the player in the world they died in. */
+    private void dieAndRespawn() {
+        ana.dead = true;
+        second();
+        ana.dead = false;
+        revived.accept(player);
+    }
+
+    @Test
+    void whoDiesWhereThereIsNoAirComesBackWhereTheyLeftFrom() {
+        go("test:moon").join();
+        fighting = true;
+
+        dieAndRespawn();
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aRespawnBetweenTwoTurnsSendsThemHomeToo() {
+        go("test:moon").join();
+
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aWayHomeThatFailsAfterARespawnIsTriedAgain() {
+        go("test:moon").join();
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("no"));
+        dieAndRespawn();
+        second();
+        assertThat(ana.head).isEqualTo(MOON);
+
+        hands.moving = CompletableFuture.completedFuture(null);
+        logOut();
+        clock.now = clock.now.plusSeconds(11);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void someoneDeadAgainIsNotMoved() {
+        go("test:moon").join();
+        ana.dead = true;
+
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(MOON);
+    }
+
+    @Test
+    void aRespawnWhereThereIsAirChangesNothing() {
+        PlaceSheet bare = place("test:moon", false);
+        sheets = List.of(new PlaceSheet(
+                bare.id(),
+                bare.name(),
+                bare.terrain(),
+                bare.weather(),
+                bare.gravity(),
+                new Fact.Known<>(101_325.0, "test", Optional.empty(), true),
+                new Fact.Known<>(Map.of("O2", 0.21), "test", Optional.empty(), true),
+                bare.temperatureMin(),
+                bare.temperatureMax(),
+                bare.dayLength(),
+                bare.sunlight(),
+                bare.radiation(),
+                false,
+                List.of()));
+        places.reload();
+        go("test:moon").join();
+
+        dieAndRespawn();
+        second();
+
+        assertThat(ana.head).isEqualTo(MOON);
+        revived.accept(PlayerId.of(java.util.UUID.randomUUID()));
     }
 
     @Test

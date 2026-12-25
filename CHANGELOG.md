@@ -11,6 +11,7 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- After a death in a place without air, respawn takes you back to where you left from. Not seen in game yet.
 - Other mods can make their own items suits (`suits().register`), with their own cover and gas.
 - Other mods can refuse a trip to a place (`PlaceEntering`), with their own words. The way back cannot be refused.
 - The Moon and open space have their own black sky with stars, not Hytale's `Void` sky. Not seen in game yet.

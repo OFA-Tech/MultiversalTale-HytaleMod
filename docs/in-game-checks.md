@@ -723,6 +723,8 @@ switch that danger on and run `/places reload`.
       In open space it follows that world's own day and night. Start once without TechnicalCore: nothing about it in the log.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.
+- [ ] Die on the Moon and in open space, then press respawn: you are back where you left from, with a message, and
+      lose no health to the lack of air. A bed on the Moon changes nothing.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
       "(immune)" and is still listed.

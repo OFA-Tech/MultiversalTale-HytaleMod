@@ -140,6 +140,7 @@ places.set_by_server = set by this server
 travel.waiting = Getting the other side ready. You can keep playing
 travel.returned = You are back
 travel.closed = This place was closed, so you were sent back
+travel.respawned = There is no air there, so you were sent back to where you left from
 travel.arrived = You arrived at {place}
 travel.unknown_place = There is no place with that name
 travel.asked = You are not protected from: {dangers}. Go again within 30 seconds to travel anyway
