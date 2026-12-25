@@ -25,6 +25,19 @@ class JsonOreBudgetTest {
     @TempDir
     Path folder;
 
+    @Test
+    void theCountCarriesItsVersionAndANewerOneIsLeftAlone() throws Exception {
+        assertThat(budget().take(NOON)).isTrue();
+        Path file = folder.resolve("ore.json");
+        assertThat(Files.readString(file)).contains("\"version\":1");
+
+        String newer = "{\"version\":2,\"last\":\"2000-01-01T00:00:00Z\",\"today\":0}";
+        Files.writeString(file, newer);
+
+        assertThat(budget().take(NOON)).isFalse();
+        assertThat(file).hasContent(newer);
+    }
+
     private JsonOreBudget budget() {
         return new JsonOreBudget(folder, log);
     }

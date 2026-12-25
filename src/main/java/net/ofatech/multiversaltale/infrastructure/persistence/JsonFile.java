@@ -58,7 +58,8 @@ final class JsonFile {
         }
     }
 
-    private <T> Optional<T> broken(Exception e) {
+    /** For content that is valid JSON and still not what belongs here. */
+    <T> Optional<T> broken(Exception e) {
         log.error("Could not read " + contents + " from " + file + "; " + moveAside(), e);
         return Optional.empty();
     }
@@ -75,11 +76,28 @@ final class JsonFile {
         }
     }
 
+    /** Keeps the file as it is beside itself, before an upgrade writes over it. */
+    void copy(String suffix) {
+        Path copy = file.resolveSibling(file.getFileName() + suffix);
+        try {
+            if (!Files.exists(copy)) {
+                Files.copy(file, copy);
+            }
+        } catch (IOException e) {
+            leaveAlone("its copy " + copy + " could not be made (" + e.getMessage() + ")");
+        }
+    }
+
+    void leaveAlone(String why) {
+        readOnly = true;
+        log.warn(file + " is left untouched and changes to " + contents + " are not saved: " + why);
+    }
+
     boolean write(Object value, Type type) {
         if (readOnly) {
             if (!toldReadOnly) {
                 toldReadOnly = true;
-                log.warn(file + " was not saved: it could not be read at start; fix the file and restart");
+                log.warn(file + " was not saved: it could not be used at start; fix the file and restart");
             }
             return false;
         }

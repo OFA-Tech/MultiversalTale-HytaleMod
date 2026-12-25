@@ -32,6 +32,60 @@ class JsonPlayerDataStoreTest {
     }
 
     @Test
+    void theFileCarriesItsVersion() throws Exception {
+        Path file = folder.resolve("players.json");
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, new RecordingLog());
+
+        store.put(player, "key", "value");
+        store.flush();
+
+        assertThat(Files.readString(file)).contains("\"version\": 1");
+        assertThat(new JsonPlayerDataStore(file, new RecordingLog()).get(player, "key"))
+                .contains("value");
+    }
+
+    @Test
+    void aFileFromBeforeVersionsIsReadAndACopyKept() throws Exception {
+        Path file = folder.resolve("players.json");
+        String old = "{\"" + player.value() + "\": {\"key\": \"value\"}}";
+        Files.writeString(file, old);
+
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, new RecordingLog());
+
+        assertThat(store.get(player, "key")).contains("value");
+        assertThat(folder.resolve("players.json.v0")).hasContent(old);
+    }
+
+    @Test
+    void aFileFromANewerVersionIsNeverWrittenOver() throws Exception {
+        Path file = folder.resolve("players.json");
+        String newer = "{\"version\": 2, \"players\": {}}";
+        Files.writeString(file, newer);
+        RecordingLog log = new RecordingLog();
+
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, log);
+        store.put(player, "key", "value");
+        store.flush();
+
+        assertThat(file).hasContent(newer);
+        assertThat(log.contains("newer version")).isTrue();
+    }
+
+    @Test
+    void validJsonOfAnotherShapeIsMovedAside() throws Exception {
+        for (String odd : new String[] {"[1]", "{\"version\": 1, \"players\": 5}", "{\"nobody\": {}}"}) {
+            Path file = folder.resolve("players.json");
+            Files.writeString(file, odd);
+            RecordingLog log = new RecordingLog();
+
+            new JsonPlayerDataStore(file, log);
+
+            assertThat(file).doesNotExist();
+            assertThat(log.contains("Could not read player data")).isTrue();
+        }
+    }
+
+    @Test
     void startsEmptyWhenTheFileIsCorrupt() throws Exception {
         Path file = folder.resolve("players.json");
         Files.writeString(file, "{ not json");

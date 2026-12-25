@@ -18,6 +18,7 @@ public final class JsonOreBudget implements OreBudget {
 
     private static final Duration APART = Duration.ofHours(1);
     private static final int A_DAY = 12;
+    private static final int VERSION = 1;
 
     private final Path file;
     private final Log log;
@@ -34,6 +35,9 @@ public final class JsonOreBudget implements OreBudget {
             if (Files.exists(file)) {
                 JsonObject saved =
                         JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+                if (saved.has("version") && saved.get("version").getAsInt() > VERSION) {
+                    throw new IllegalStateException("made by a newer version of the mod");
+                }
                 Instant last = Instant.parse(saved.get("last").getAsString());
                 // Also true for a clock that was set back.
                 if (now.isBefore(last.plus(APART))) {
@@ -52,6 +56,7 @@ public final class JsonOreBudget implements OreBudget {
                 return false;
             }
             JsonObject saved = new JsonObject();
+            saved.addProperty("version", VERSION);
             saved.addProperty("last", now.toString());
             saved.addProperty("today", today + 1);
             Path next = file.resolveSibling("ore.json.tmp");
