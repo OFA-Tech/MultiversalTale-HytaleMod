@@ -993,6 +993,21 @@ class SkyRunnerTest {
     }
 
     @Test
+    void aTornadoThatCanHurtIsAnnouncedAsDanger() {
+        worlds.players.put("test_one", List.of(guest));
+        settings.weatherHurts = true;
+        settings.skyNotices = false;
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.TORNADO, 1, 60, 1, Optional.of(WEATHER))));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+
+        assertThat(messenger.textsTo(guest)).isNotEmpty().allMatch(text -> text.contains("sky.soon_danger"));
+    }
+
+    @Test
     void meteorsComeBeforeAStormAtTheSameTime() {
         asks(airy("test:one", 600, daily(PlanetWeather.STORM), daily(PlanetWeather.METEORS)));
         clocks.times.put("test_one", SkyModel.time(2.5));
@@ -1000,6 +1015,16 @@ class SkyRunnerTest {
         at(5.0);
 
         assertThat(runner.now("test_one").orElseThrow().event().kind()).contains(PlanetWeather.METEORS);
+    }
+
+    @Test
+    void tornadosComeBeforeMeteorsAtTheSameTime() {
+        asks(airy("test:one", 600, daily(PlanetWeather.METEORS), daily(PlanetWeather.TORNADO)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        at(5.0);
+
+        assertThat(runner.now("test_one").orElseThrow().event().kind()).contains(PlanetWeather.TORNADO);
     }
 
     @Test

@@ -138,6 +138,9 @@ class ControlCoreSettingsTest {
         stored.put("multiversaltale:weather-meteors", false);
         assertThat(settings.weatherKind(PlanetWeather.METEORS)).isFalse();
         stored.put("multiversaltale:weather-aurora", false);
+        assertThat(settings.weatherKind(PlanetWeather.TORNADO)).isTrue();
+        stored.put("multiversaltale:weather-tornado", false);
+        assertThat(settings.weatherKind(PlanetWeather.TORNADO)).isFalse();
         assertThat(settings.weatherKind(PlanetWeather.AURORA)).isFalse();
     }
 

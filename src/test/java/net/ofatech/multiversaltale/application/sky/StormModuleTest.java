@@ -768,6 +768,45 @@ class StormModuleTest {
         assertThat(body.struck).isZero();
     }
 
+    @Test
+    void aColumnThatStopsShowingDoesNoHarm() {
+        tornado();
+        follow(70);
+        double before = body.struck;
+        body.canShow = false;
+
+        follow(15);
+
+        assertThat(body.struck).isEqualTo(before);
+    }
+
+    @Test
+    void aColumnNobodySawForAWhileIsOver() {
+        tornado();
+        Spot start = body.head;
+        seconds(10);
+        clock.now = clock.now.plusSeconds(10);
+        body.columns.clear();
+
+        seconds(1);
+
+        assertThat(flat(body.columns.getFirst(), start)).isCloseTo(40, within(0.01));
+    }
+
+    @Test
+    void theColumnMovesOnceASecondHoweverManyPlayersLookOn() {
+        tornado();
+        FakeBody other = new FakeBody(body.head);
+        for (int i = 0; i < 3; i++) {
+            clock.now = clock.now.plusSeconds(1);
+            turns.forEach(turn -> turn.accept(body));
+            turns.forEach(turn -> turn.accept(other));
+        }
+
+        assertThat(body.columns).hasSize(3);
+        assertThat(other.columns).isEmpty();
+    }
+
     private static double flat(Spot one, Spot other) {
         return Math.hypot(one.x() - other.x(), one.z() - other.z());
     }
