@@ -239,6 +239,50 @@ class AddonDangerTest {
         }
     }
 
+    @Test
+    void oursAlwaysWinsOverWhatIsPutStraightIntoTheTable() {
+        Danger soft = danger(Danger.RADIATION.id());
+        start();
+
+        shared.put(soft.id(), soft);
+
+        assertThat(registry.all())
+                .filteredOn(danger -> danger.id().equals(soft.id()))
+                .singleElement()
+                .isSameAs(Danger.RADIATION);
+        registry.all();
+        assertThat(log.lines).filteredOn(line -> line.contains(soft.id())).hasSize(1);
+    }
+
+    @Test
+    void anEntryThatRegisterWouldRefuseIsLeftOutWithOneLine() {
+        Danger tooLong = danger("mod:" + "x".repeat(200));
+        start();
+        shared.put(tooLong.id(), tooLong);
+        shared.put("a.b:c", danger("a.b:c"));
+        shared.put("a:b.c", danger("a:b.c"));
+
+        registry.all();
+
+        assertThat(registry.all()).extracting(Danger::id).contains("a.b:c").doesNotContain(tooLong.id(), "a:b.c");
+        assertThat(log.lines).filteredOn(line -> line.contains(tooLong.id())).hasSize(1);
+        assertThat(log.lines).filteredOn(line -> line.contains("a:b.c")).hasSize(1);
+    }
+
+    @Test
+    void aDangerWhoseSettingCannotBeReadCostsOnlyItself() {
+        start();
+        shared.put(TOXIN.id(), TOXIN);
+        settings.speed(Danger.RADIATION, 1);
+        settings.broken.add(TOXIN.id());
+        answers.add(1.0);
+
+        seconds(600);
+
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        assertThat(log.lines).filteredOn(line -> line.contains(TOXIN.id())).hasSize(1);
+    }
+
     static EntryTable<Danger> table(Map<String, Danger> shared) {
         return new EntryTable<>() {
             @Override

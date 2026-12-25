@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
-import java.util.HashMap;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -8,6 +9,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Opens each place's world when someone first needs it. One that cannot open never stops the others. */
@@ -16,39 +18,75 @@ public final class PlaceWorlds {
     private final Places places;
     private final WorldOpener opener;
     private final Log log;
-    private final Map<String, CompletableFuture<Boolean>> opening = new HashMap<>();
-    private final Map<String, String> unavailable = new ConcurrentHashMap<>();
+    private static final Duration REMEMBERED = Duration.ofSeconds(10);
 
-    public PlaceWorlds(Places places, WorldOpener opener, Log log) {
+    private final Clock clock;
+    private final Map<String, CompletableFuture<Boolean>> opening = new ConcurrentHashMap<>();
+    private final Map<String, String> unavailable = new ConcurrentHashMap<>();
+    private final Map<String, Failure> failed = new ConcurrentHashMap<>();
+    private final Map<String, Failure> noSafeSpot = new ConcurrentHashMap<>();
+
+    public PlaceWorlds(Places places, WorldOpener opener, Log log, Clock clock) {
         this.places = places;
         this.opener = opener;
         this.log = log;
+        this.clock = clock;
     }
 
-    /** True once the world is ready, false if it could not open. Never fails, and asking again tries again. */
+    /**
+     * True once the world is ready, false if it could not open. Never fails. A failure is answered from memory for ten
+     * seconds, or until the places are read again, because a portal block asks all the time.
+     */
     public synchronized CompletableFuture<Boolean> open(PlaceSheet place) {
         CompletableFuture<Boolean> running = opening.get(place.id());
         if (running != null && !running.isDone()) {
             return running;
         }
-        CompletableFuture<Boolean> opened = ask(place).handle((done, error) -> {
+        if (isRemembered(failed, place)) {
+            return CompletableFuture.completedFuture(false);
+        }
+        // There before the opener runs, so that isOpening can answer without this lock.
+        CompletableFuture<Boolean> opened = new CompletableFuture<>();
+        opening.put(place.id(), opened);
+        Failure attempt = now();
+        ask(place).whenComplete((done, error) -> {
             if (error == null) {
                 unavailable.remove(place.id());
-                return true;
+                opened.complete(true);
+                return;
             }
             Throwable cause =
                     error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
             unavailable.put(place.id(), cause.getMessage() == null ? cause.toString() : cause.getMessage());
+            failed.put(place.id(), attempt);
             log.error("The world of " + place.id() + " could not open", cause);
-            return false;
+            opened.complete(false);
         });
-        opening.put(place.id(), opened);
         return opened;
     }
 
-    public synchronized boolean isOpening(PlaceSheet place) {
+    public boolean isOpening(PlaceSheet place) {
         CompletableFuture<Boolean> running = opening.get(place.id());
         return running != null && !running.isDone();
+    }
+
+    /** Whether the arrival area of this place was just searched without finding a safe spot. */
+    boolean hadNoSafeSpot(PlaceSheet place) {
+        return isRemembered(noSafeSpot, place);
+    }
+
+    void foundNoSafeSpot(PlaceSheet place) {
+        noSafeSpot.put(place.id(), now());
+        log.warn("No safe spot to arrive at in " + place.id());
+    }
+
+    private Failure now() {
+        return new Failure(clock.now().plus(REMEMBERED), places.reloads());
+    }
+
+    private boolean isRemembered(Map<String, Failure> failures, PlaceSheet place) {
+        Failure failure = failures.get(place.id());
+        return failure != null && clock.now().isBefore(failure.until()) && failure.reloads() == places.reloads();
     }
 
     /** Why the last try to open this place failed. */
@@ -64,4 +102,6 @@ public final class PlaceWorlds {
             return CompletableFuture.failedFuture(e);
         }
     }
+
+    private record Failure(Instant until, int reloads) {}
 }

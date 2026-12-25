@@ -95,6 +95,33 @@ class ControlCoreDangerSourcesTest {
         assertThat(ask()).containsExactly(0.5);
     }
 
+    @Test
+    void aSourceThatWasSwitchedOffIsAskedAgainAfterAMinute() {
+        Source source = new Source(Duration.ofMillis(11));
+        offered.add(source);
+        for (int i = 0; i < 5; i++) {
+            ask();
+        }
+        nanos += Duration.ofSeconds(59).toNanos();
+        ask();
+        assertThat(source.asked).isEqualTo(5);
+
+        nanos += Duration.ofSeconds(1).toNanos();
+        ask();
+        ask();
+        assertThat(source.asked).as("slow again at once").isEqualTo(6);
+
+        nanos += Duration.ofMinutes(1).toNanos();
+        source.takes = Duration.ZERO;
+        assertThat(ask()).containsExactly(0.5);
+        source.takes = Duration.ofMillis(11);
+        for (int i = 0; i < 5; i++) {
+            ask();
+        }
+        assertThat(source.asked).as("five strikes again").isEqualTo(12);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(1);
+    }
+
     private List<Double> ask() {
         return sources.strengths("mymod:toxin", PLAYER, SPOT);
     }

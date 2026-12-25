@@ -135,7 +135,7 @@ class PlacesModuleTest {
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
-        PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log);
+        PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log, clock);
         Hands hands = new Hands();
         Travel travel = new Travel(
                 places,
@@ -224,6 +224,7 @@ class PlacesModuleTest {
         assertThat(page.view().note()).contains("Moon").contains("there is no terrain file");
 
         opening = new CompletableFuture<>();
+        clock.now = clock.now.plusSeconds(10);
         page.act("go");
         assertThat(status(page, "Moon")).isEqualTo("Still opening");
         assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.travel.waiting"));
@@ -475,6 +476,46 @@ class PlacesModuleTest {
         events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
 
         assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.travel.waiting"));
+    }
+
+    @Test
+    void aPlayerWhoLeavesDuringABlockTripIsNotMovedAndNoPointStays() {
+        opening = new CompletableFuture<>();
+        CompletableFuture<TripEnd> trip = module.travelFor(player, MOON);
+
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.LEFT);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void aPlayerWhoDiesDuringABlockTripIsNotMovedAndNoPointStays() {
+        opening = new CompletableFuture<>();
+        CompletableFuture<TripEnd> trip = module.travelFor(player, MOON);
+
+        ana.dead = true;
+        opening.complete(null);
+        seconds(1);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.FAILED);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void aPlayerWhoChangesWorldDuringABlockTripReturnsToWhereTheyLeftFrom() {
+        opening = new CompletableFuture<>();
+        CompletableFuture<TripEnd> trip = module.travelFor(player, MOON);
+        Spot elsewhere = new Spot("other", 5, 64, 5);
+
+        ana.head = elsewhere;
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(points).containsEntry(player, elsewhere);
     }
 
     @Test
@@ -1113,6 +1154,9 @@ class PlacesModuleTest {
 
         @Override
         public CompletableFuture<Void> move(PlayerId who, Spot to) {
+            if (ana.dead) {
+                return CompletableFuture.failedFuture(new IllegalStateException("dead"));
+            }
             if (moveFails) {
                 return CompletableFuture.failedFuture(new IllegalStateException("no"));
             }

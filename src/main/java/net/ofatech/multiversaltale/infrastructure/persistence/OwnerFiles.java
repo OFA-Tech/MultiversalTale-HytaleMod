@@ -2,9 +2,11 @@ package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -47,8 +49,11 @@ public final class OwnerFiles implements WorldOwners {
         if (Files.notExists(file)) {
             return Optional.empty();
         }
-        List<String> lines = Files.readString(file).lines().toList();
+        // Not readString: it throws on a file cut inside a letter, which would then count as locked for ever.
+        String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        List<String> lines = text.lines().toList();
         return lines.size() == 2
+                        && !text.contains("\uFFFD")
                         && !lines.get(0).isBlank()
                         && lines.get(1).replace(':', '_').equals(world)
                 ? Optional.of(new Owner(lines.get(0), lines.get(1)))
@@ -61,7 +66,8 @@ public final class OwnerFiles implements WorldOwners {
         try {
             Path folder = Files.createDirectories(folderOf.apply(world));
             Path file = folder.resolve(FILE);
-            if (Files.exists(file) && Files.readString(file).equals(wanted)) {
+            if (Files.exists(file)
+                    && Arrays.equals(Files.readAllBytes(file), wanted.getBytes(StandardCharsets.UTF_8))) {
                 return;
             }
             Path written = Files.writeString(folder.resolve(FILE + ".tmp"), wanted);

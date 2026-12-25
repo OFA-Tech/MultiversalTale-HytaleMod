@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.LongSupplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
@@ -22,11 +23,15 @@ final class ControlCoreDangerSources implements DangerSources {
 
     private static final long SLOW = Duration.ofMillis(10).toNanos();
     private static final int STRIKES = 5;
+    private static final long PAUSE = Duration.ofMinutes(1).toNanos();
 
     private final LinksApi links;
     private final Log log;
     private final LongSupplier nanos;
     private final Map<DangerSource, Integer> strikes = Collections.synchronizedMap(new WeakHashMap<>());
+    private final Map<DangerSource, Long> offUntil = Collections.synchronizedMap(new WeakHashMap<>());
+    private final Set<DangerSource> warned =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     ControlCoreDangerSources(LinksApi links, Log log, LongSupplier nanos) {
         this.links = links;
@@ -46,7 +51,8 @@ final class ControlCoreDangerSources implements DangerSources {
 
     /** Null, which is no answer, for a source that is switched off. */
     private Double ask(DangerSource source, String danger, PlayerId player, Spot spot) {
-        if (strikes.getOrDefault(source, 0) >= STRIKES) {
+        Long until = offUntil.get(source);
+        if (until != null && nanos.getAsLong() - until < 0) {
             return null;
         }
         long start = nanos.getAsLong();
@@ -58,9 +64,13 @@ final class ControlCoreDangerSources implements DangerSources {
         } finally {
             if (good) {
                 strikes.remove(source);
-            } else if (strikes.merge(source, 1, Integer::sum) == STRIKES) {
-                log.warn("The danger source " + source.getClass().getName() + " is not asked any more until a restart:"
-                        + " " + STRIKES + " times in a row it failed or took more than 10 ms");
+                offUntil.remove(source);
+            } else if (strikes.merge(source, 1, Integer::sum) >= STRIKES) {
+                offUntil.put(source, nanos.getAsLong() + PAUSE);
+                if (warned.add(source)) {
+                    log.warn("The danger source " + source.getClass().getName() + " is asked only once a minute: "
+                            + STRIKES + " times in a row it failed or took more than 10 ms");
+                }
             }
         }
     }

@@ -104,7 +104,7 @@ class ModRuntimeTest {
                         .travel(alice.id(), "test:nowhere")
                         .join())
                 .isEqualTo(TripEnd.UNKNOWN_PLACE);
-        assertThat(MultiversalTaleApi.get().places().goBack(alice.id()).join()).isNotNull();
+        assertThat(MultiversalTaleApi.get().places().goBack(alice.id()).join()).isEqualTo(TripEnd.NOT_AWAY);
         assertThat(MultiversalTaleApi.get().places().reload(alice.id()).isSuccess())
                 .isTrue();
     }

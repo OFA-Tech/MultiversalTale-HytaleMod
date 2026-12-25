@@ -17,7 +17,8 @@ class PlaceServiceTest {
     private final PlaceWorlds worlds = new PlaceWorlds(
             places,
             place -> CompletableFuture.failedFuture(new IllegalStateException("no such terrain")),
-            new RecordingLog());
+            new RecordingLog(),
+            new net.ofatech.multiversaltale.fakes.FakeClock());
     private final PlaceService service = new PlaceService(places, worlds, null, (player, node) -> false, null);
 
     @Test

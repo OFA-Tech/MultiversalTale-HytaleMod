@@ -77,7 +77,8 @@ class TravelTest {
                     openings++;
                     return opening;
                 },
-                new RecordingLog());
+                new RecordingLog(),
+                clock);
         travel = new Travel(
                 places,
                 worlds,
@@ -220,11 +221,13 @@ class TravelTest {
         stayedHome();
 
         opening = CompletableFuture.completedFuture(null);
+        clock.now = clock.now.plusSeconds(10);
         hands.entrances.remove("test_moon");
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NO_SAFE_SPOT);
         stayedHome();
 
         hands.entrances.put("test_moon", MOON);
+        clock.now = clock.now.plusSeconds(10);
         store.works = false;
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NOT_SAVED);
         assertThat(hands.moves).isZero();
@@ -521,6 +524,25 @@ class TravelTest {
         turns.forEach(turn -> turn.accept(ana));
     }
 
+    @Test
+    void aPlaceWithoutASafeSpotIsNotSearchedAgainForTenSeconds() {
+        hands.entrances.remove("test_moon");
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(go("test:moon")).isCompletedWithValue(TripEnd.NO_SAFE_SPOT);
+            clock.now = clock.now.plusSeconds(1);
+        }
+        assertThat(hands.searches).isEqualTo(1);
+
+        clock.now = clock.now.plusSeconds(5);
+        go("test:moon");
+        assertThat(hands.searches).isEqualTo(2);
+
+        places.reload();
+        go("test:moon");
+        assertThat(hands.searches).isEqualTo(3);
+    }
+
     private void nextMinute() {
         second();
         clock.now = clock.now.plusSeconds(60);
@@ -557,6 +579,7 @@ class TravelTest {
         private boolean mainWorks = true;
         private boolean broken;
         private int moves;
+        private int searches;
 
         @Override
         public Optional<Spot> feet(PlayerId who) {
@@ -571,6 +594,7 @@ class TravelTest {
         @Override
         public CompletableFuture<Optional<Spot>> entrance(String world, boolean ground) {
             assertThat(ground).isEqualTo(!world.equals("test_space"));
+            searches++;
             if (broken) {
                 throw new IllegalStateException("broken");
             }

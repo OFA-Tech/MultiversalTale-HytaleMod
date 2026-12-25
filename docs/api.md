@@ -67,13 +67,17 @@ context.offer(DangerSource.class, 0, (danger, player, spot) ->
 
 Answers of all mods are added up, to 1 at most, also for our own dangers. It is asked every second on the thread of
 the player's world, only for dangers that are switched on. A full room keeps out dangers with `stoppedByRooms`, and
-so does the time just after arriving, or before a room is searched, in a place whose air is not good.
+so does the time just after arriving, or before a room is searched, in a place whose air is not good: better no harm
+than wrong harm.
 An answer that is not a number from 0 up counts as 0. **Answer fast:** a source that throws or takes over 10 ms five
-times in a row is not asked again until a restart, or until you offer a new object. A lambda that captures nothing is
-the same object when offered again.
+times in a row is asked only once a minute, until one answer is good again. A lambda that captures nothing is the same
+object when offered again. A call that never returns cannot be stopped: it holds the thread of the world.
 Each danger can have one `opposite`; ours keep each other.
 
 ## Places
+
+When a world cannot open, or a place has no safe spot to arrive at, trips there get the same answer from memory for
+10 seconds, so a portal block that calls all the time costs nothing. `/places reload` forgets it.
 
 `places().register(modId, priority, sheet)` adds a place from the JSON text of a place sheet, the same text as a file
 in `places/`. A wrong sheet is refused and the message starts with the field. Ids starting with `multiversaltale` are

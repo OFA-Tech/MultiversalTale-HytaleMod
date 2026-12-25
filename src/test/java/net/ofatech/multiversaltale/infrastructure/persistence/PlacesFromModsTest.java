@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -389,6 +390,22 @@ class PlacesFromModsTest {
             assertThat(files.map(file -> file.getFileName().toString()))
                     .containsExactlyInAnyOrder("config.json", OwnerFiles.FILE);
         }
+    }
+
+    @Test
+    void aFileCutInTheMiddleOfALetterIsDamagedAndCanBeWrittenAgain() throws IOException {
+        Places places = places();
+        places.register("zed", 0, sheet("x:rock", "Zed"));
+        make(places, "x:rock");
+        Files.write(ownerFile("x_rock"), new byte[] {'z', 'e', 'd', '\n', (byte) 0xC3});
+
+        places.reload();
+
+        assertThat(places.problems())
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.reason()).contains("does not say whose"));
+        owners.claim("x_rock", new WorldOwners.Owner("zed", "x:rock"));
+        assertThat(owners.read("x_rock").owner()).contains(new WorldOwners.Owner("zed", "x:rock"));
     }
 
     @Test

@@ -180,12 +180,21 @@ public final class Travel implements FeatureModule {
         PlaceSheet place = found.get();
         Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
         return begin(player, Why.ASKED, there, trip -> {
+            if (worlds.hadNoSafeSpot(place)) {
+                finish(trip, TripEnd.NO_SAFE_SPOT);
+                return;
+            }
             CompletableFuture<Optional<Spot>> entrance = worlds.open(place).thenCompose(ready -> {
                 if (!ready) {
                     finish(trip, TripEnd.UNAVAILABLE);
                     return CompletableFuture.completedFuture(Optional.empty());
                 }
-                return movers.entrance(place.worldName(), !place.floating());
+                return movers.entrance(place.worldName(), !place.floating()).thenApply(spot -> {
+                    if (spot.isEmpty()) {
+                        worlds.foundNoSafeSpot(place);
+                    }
+                    return spot;
+                });
             });
             carry(trip, entrance, true);
         });

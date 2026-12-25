@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.domain.ports.place.WorldOwners.Saved;
 /** The places of this server, by the name of their world. */
 public final class Places {
 
+    private volatile int reloads;
     private static final String OURS = "multiversaltale";
 
     private final PlaceSource source;
@@ -78,8 +79,14 @@ public final class Places {
         reload();
     }
 
+    /** Goes up each time the sheets are read, so that what was remembered about a place can be forgotten. */
+    int reloads() {
+        return reloads;
+    }
+
     /** Reads all sheets again. Worlds that are already open keep their ground and sky. */
     public synchronized PlaceCatalog reload() {
+        reloads++;
         Map<String, List<Claim>> wanted = new TreeMap<>();
         claims.forEach(claim -> wanted.computeIfAbsent(worldName(claim.id), world -> new ArrayList<>())
                 .add(claim));

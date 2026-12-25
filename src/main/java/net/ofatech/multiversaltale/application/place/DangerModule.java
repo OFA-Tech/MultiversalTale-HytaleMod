@@ -111,13 +111,13 @@ public final class DangerModule implements FeatureModule {
     }
 
     private Map<Danger, Double> factors(List<Danger> dangers, LivingBody body, PlaceSettings now) {
-        boolean allOff = dangers.stream().allMatch(danger -> now.speed(danger) == 0);
+        boolean allOff = dangers.stream().allMatch(danger -> registry.speed(now, danger) == 0);
         if (allOff || !body.canBeHurt()) {
             return Map.of();
         }
         return exposure.of(body)
                 .plus(fromOtherMods(dangers, body, now))
-                .factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), now::speed);
+                .factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), danger -> registry.speed(now, danger));
     }
 
     private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, PlaceSettings now) {
@@ -125,7 +125,7 @@ public final class DangerModule implements FeatureModule {
         boolean keptOut = exposure.keptOut(body.player(), head);
         Map<Danger, Double> added = new HashMap<>();
         for (Danger danger : dangers) {
-            if (now.speed(danger) > 0 && !(keptOut && danger.stoppedByRooms())) {
+            if (registry.speed(now, danger) > 0 && !(keptOut && danger.stoppedByRooms())) {
                 double strength = registry.added(danger, body.player(), head);
                 if (strength > 0) {
                     added.put(danger, strength);

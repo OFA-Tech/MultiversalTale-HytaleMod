@@ -8,10 +8,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
+import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.fakes.TestPlaces;
 import org.junit.jupiter.api.Test;
@@ -23,13 +26,17 @@ class PlaceWorldsTest {
 
     private final List<String> asked = new ArrayList<>();
     private CompletableFuture<Void> answer = new CompletableFuture<>();
+    private final FakeClock clock = new FakeClock();
+    private final RecordingLog log = new RecordingLog();
+    private final Places places = TestPlaces.all();
     private final PlaceWorlds worlds = new PlaceWorlds(
-            TestPlaces.all(),
+            places,
             place -> {
                 asked.add(place.id());
                 return answer;
             },
-            new RecordingLog());
+            log,
+            clock);
 
     @Test
     void nothingIsOpenedBeforeSomeoneNeedsIt() {
@@ -67,7 +74,8 @@ class PlaceWorldsTest {
                 place -> {
                     throw new IllegalArgumentException("already exists");
                 },
-                new RecordingLog());
+                new RecordingLog(),
+                clock);
 
         assertThat(broken.open(MOON)).isCompletedWithValue(false);
         assertThat(broken.whyUnavailable(MOON)).contains("already exists");
@@ -79,6 +87,8 @@ class PlaceWorldsTest {
         worlds.open(MOON);
 
         answer = CompletableFuture.completedFuture(null);
+
+        clock.now = clock.now.plusSeconds(10);
 
         assertThat(worlds.open(MOON)).isCompletedWithValue(true);
         assertThat(worlds.whyUnavailable(MOON)).isEmpty();
@@ -105,12 +115,71 @@ class PlaceWorldsTest {
                     asked.add(place.id());
                     return answer;
                 },
-                new RecordingLog());
+                new RecordingLog(),
+                clock);
 
         assertThat(taken.open(MOON)).isCompletedWithValue(false);
         assertThat(asked).isEmpty();
         assertThat(taken.whyUnavailable(MOON))
                 .hasValueSatisfying(why -> assertThat(why).contains("test_moon"));
+    }
+
+    @Test
+    void aFailureIsAnsweredFromMemoryForTenSecondsAndLoggedOnce() {
+        answer = CompletableFuture.failedFuture(new IllegalStateException("disk full"));
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(worlds.open(MOON)).isCompletedWithValue(false);
+            clock.now = clock.now.plusMillis(250);
+        }
+        assertThat(asked).hasSize(1);
+        assertThat(log.lines).hasSize(1);
+        assertThat(worlds.whyUnavailable(MOON)).contains("disk full");
+
+        clock.now = clock.now.plusSeconds(5);
+        worlds.open(MOON);
+        assertThat(asked).hasSize(2);
+        assertThat(log.lines).hasSize(2);
+    }
+
+    @Test
+    void aReloadForgetsTheFailure() {
+        answer = CompletableFuture.failedFuture(new IllegalStateException("disk full"));
+        worlds.open(MOON);
+        answer = CompletableFuture.completedFuture(null);
+
+        places.reload();
+
+        assertThat(worlds.open(MOON)).isCompletedWithValue(true);
+    }
+
+    @Test
+    void askingWhetherItIsOpeningNeverWaitsForAnOpening() throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        PlaceWorlds slow = new PlaceWorlds(
+                TestPlaces.all(),
+                place -> {
+                    inside.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return answer;
+                },
+                log,
+                clock);
+        Thread opening = new Thread(() -> slow.open(MOON));
+        opening.start();
+        inside.await();
+        try {
+            assertThat(CompletableFuture.supplyAsync(() -> slow.isOpening(MOON)).get(5, TimeUnit.SECONDS))
+                    .isTrue();
+        } finally {
+            release.countDown();
+            opening.join();
+        }
     }
 
     private static PlaceSheet place(String id) {

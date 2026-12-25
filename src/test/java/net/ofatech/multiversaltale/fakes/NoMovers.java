@@ -11,7 +11,7 @@ public final class NoMovers implements Movers {
 
     @Override
     public Optional<Spot> feet(PlayerId player) {
-        return Optional.empty();
+        return Optional.of(new Spot("default", 0, 0, 0));
     }
 
     @Override
