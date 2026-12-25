@@ -222,6 +222,40 @@ times in a row is asked only once a minute, until one answer is good again. A la
 object when offered again. A call that never returns cannot be stopped: it holds the thread of the world.
 Each danger can have one `opposite`; ours keep each other.
 
+## Zones
+
+A zone makes one danger act in one part of a place. It never blocks entry, building or breaking. A danger's own switch
+still decides: off means no harm.
+
+```json
+{
+  "id": "mymod:swamp",
+  "place": "multiversaltale:earth",
+  "area": { "from": [100, 0, 100], "to": [300, 255, 300] },
+  "danger": "mymod:acid_rain",
+  "strength": 1,
+  "until": "mymod_hydra_dead",
+  "hint": "mymod.zones.swamp.hint"
+}
+```
+
+Admins draw zones as files ending in `.json` in the folder `zones` of our plugin data, then `/places reload`. A file
+with the id of a mod's zone changes it. Mods call `zones().register(modId, priority, json)` and close what they get back
+to take the zone out. Two mods with one id have one winner: the higher priority, then the mod that comes first in the
+alphabet.
+
+- `area` is a box of two corners, both inside, or `{ "biomes": ["Name"] }`. Hytale tells a player's biome only in worlds
+  of its old zone generator, never in the worlds of our places, so use a box there.
+- `strength` is above 0 and at most 1. **Zones of one danger that overlap add up**, together with `DangerSource`, to 1
+  at most.
+- `until` and `hint` are optional. A mod answers `until` with `ProgressSource`; one yes is enough. If nobody answers,
+  the zone does nothing. A source that throws or takes over 10 ms five times in a row is not asked again until its mod
+  is loaded again or the server restarts.
+- A zone taken out or reached stops filling within a second and the meter drains as after walking out.
+- After a respawn, zones do nothing for 60 seconds.
+- `multiversaltale:air` cannot be a zone's danger. A zone with an unknown place or danger is off; `/places reload` says
+  why to those who may use it.
+
 ## Places
 
 When a world cannot open, or a place has no safe spot to arrive at, trips there get the same answer from memory for

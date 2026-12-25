@@ -27,6 +27,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,7 @@ class DangerModuleTest {
             new PlaceExposure(places, SettledAir.of(places)),
             everySecond -> turn = everySecond,
             new Dangers(new RecordingLog()),
+            NoZones.make(),
             events,
             () -> nanos);
 
@@ -340,7 +342,7 @@ class DangerModuleTest {
         assertThat(said).containsExactly("+true");
     }
 
-    private static PlaceSheet space() {
+    static PlaceSheet space() {
         Fact<Double> unknown = new Fact.Unknown<>("?");
         return new PlaceSheet(
                 "test:space",

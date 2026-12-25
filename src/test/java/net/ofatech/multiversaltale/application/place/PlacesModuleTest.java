@@ -56,6 +56,7 @@ import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
+import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +87,7 @@ class PlacesModuleTest {
     private final List<PlacesScreen> opened = new ArrayList<>();
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
+    private final Zones zones = NoZones.make();
     private DomainEventBus events;
     private double eyes;
     private SpaceCommand spaceCommand;
@@ -99,6 +101,21 @@ class PlacesModuleTest {
     private Floating.Turn tick;
     private PlacesModule module;
     private PlacesCommand command;
+
+    @Test
+    void onlyAnAdminIsToldWhyAZoneIsOff() {
+        zones.start(AddonDangerTest.table(new HashMap<>(), net.ofatech.multiversaltale.domain.model.danger.Zone::id));
+        zones.register(
+                "mymod",
+                0,
+                "{\"id\":\"mymod:lost\",\"place\":\"test:nowhere\",\"area\":{\"biomes\":[\"Swamp\"]},"
+                        + "\"danger\":\"multiversaltale:radiation\",\"strength\":1}");
+
+        assertThat(module.reload(player)).contains("mymod:lost");
+        rights.remove(RELOAD);
+
+        assertThat(module.reload(player)).doesNotContain("mymod:lost").doesNotContain("nowhere");
+    }
 
     @Test
     void reloadNamesTheSkyFilesThatAreNotRead() {
@@ -138,6 +155,7 @@ class PlacesModuleTest {
                 exposure,
                 turns::add,
                 new Dangers(new RecordingLog()),
+                NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
@@ -196,7 +214,8 @@ class PlacesModuleTest {
                 },
                 messenger,
                 clock,
-                (who, screen) -> opened.add(screen));
+                (who, screen) -> opened.add(screen),
+                zones);
         command = new PlacesCommand(module);
         spaceCommand = new SpaceCommand(givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key));
 

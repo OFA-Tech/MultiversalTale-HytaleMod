@@ -4,11 +4,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.Failures;
+import net.ofatech.multiversaltale.application.component.StrikeCount;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -19,7 +19,6 @@ public final class WeatherKinds {
 
     private static final String OURS = "multiversaltale";
     private static final long SLOW = Duration.ofMillis(10).toNanos();
-    private static final int STRIKES_OUT = 5;
 
     private final Log log;
     private final LongSupplier nanos;
@@ -113,7 +112,7 @@ public final class WeatherKinds {
     }
 
     boolean off(String id) {
-        return winner(id).map(one -> one.off).orElse(false);
+        return winner(id).map(one -> one.strikes.off()).orElse(false);
     }
 
     /** Calls another mod's strike; false if it threw. Five calls in a row that throw or are slow end the kind. */
@@ -147,9 +146,7 @@ public final class WeatherKinds {
         private final int priority;
         private final WeatherKind kind;
         /** Failed or slow calls in a row. Kept here, so whoever takes over starts afresh. */
-        private final AtomicInteger bad = new AtomicInteger();
-
-        private volatile boolean off;
+        private final StrikeCount strikes = new StrikeCount();
 
         private Added(String modId, int priority, WeatherKind kind) {
             this.modId = modId;
@@ -158,11 +155,8 @@ public final class WeatherKinds {
         }
 
         private void count(boolean good, Log log) {
-            if (good) {
-                bad.set(0);
-            } else if (bad.incrementAndGet() >= STRIKES_OUT && !off) {
-                off = true;
-                String line = "The weather kind " + kind.id() + " failed or took over 10 ms " + STRIKES_OUT
+            if (strikes.count(good)) {
+                String line = "The weather kind " + kind.id() + " failed or took over 10 ms " + StrikeCount.OUT
                         + " times in a row. It does not strike again until its mod is loaded again or the server"
                         + " restarts; its sky stays";
                 log.warn(line);

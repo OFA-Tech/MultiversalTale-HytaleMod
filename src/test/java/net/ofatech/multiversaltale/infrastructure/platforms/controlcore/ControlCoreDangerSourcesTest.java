@@ -148,7 +148,7 @@ class ControlCoreDangerSourcesTest {
     }
 
     /** As ControlCore does it: a failing or silent one gives no answer. */
-    private record Offers(List<DangerSource> offered) implements LinksApi {
+    record Offers(List<?> offered) implements LinksApi {
 
         @Override
         public LinksApi actingFor(PlayerId player) {
@@ -173,7 +173,7 @@ class ControlCoreDangerSourcesTest {
         @Override
         public <S, R> Answers<R> askAll(Class<S> service, Function<? super S, ? extends R> question) {
             List<R> values = new ArrayList<>();
-            for (DangerSource offer : offered) {
+            for (Object offer : offered) {
                 try {
                     R answer = question.apply(service.cast(offer));
                     if (answer != null) {

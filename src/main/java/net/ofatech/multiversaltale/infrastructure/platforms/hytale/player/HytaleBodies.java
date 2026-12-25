@@ -163,6 +163,8 @@ public final class HytaleBodies implements Bodies {
 
     private final class HytaleBody implements LivingBody {
 
+        private final int index;
+
         private final ArchetypeChunk<EntityStore> chunk;
         private final Store<EntityStore> store;
         private final CommandBuffer<EntityStore> commands;
@@ -179,6 +181,7 @@ public final class HytaleBodies implements Bodies {
             this.chunk = chunk;
             this.store = store;
             this.commands = commands;
+            this.index = index;
             entity = chunk.getReferenceTo(index);
             player = chunk.getComponent(index, PlayerRef.getComponentType()).getUuid();
             stats = chunk.getComponent(index, EntityStatMap.getComponentType());
@@ -201,6 +204,13 @@ public final class HytaleBodies implements Bodies {
             long found = LivingEntity.getPackedMaterialAndFluidAtBreathingHeight(entity, store);
             return BlockMaterial.VALUES[MathUtil.unpackLeft(found)] == BlockMaterial.Empty
                     && MathUtil.unpackRight(found) == Fluid.EMPTY_ID;
+        }
+
+        @Override
+        public Optional<String> biome() {
+            return Optional.ofNullable(chunk.getComponent(index, PlayerRef.getComponentType())
+                    .getWorldMapTracker()
+                    .getCurrentBiomeName());
         }
 
         @Override

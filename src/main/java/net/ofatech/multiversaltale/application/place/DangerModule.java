@@ -8,12 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.DangerEnded;
 import net.ofatech.multiversaltale.domain.event.DangerStarted;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
@@ -29,7 +31,9 @@ import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Moves every player's danger meters once a second, and does what full meters do. */
@@ -46,6 +50,14 @@ public final class DangerModule implements FeatureModule {
     private final Dangers registry;
     private final PlaceExposure exposure;
     private final Bodies bodies;
+    private final Zones zones;
+
+    /** After a respawn zones do nothing for this long, or a bed inside one would kill again and again. */
+    private static final long QUIET = java.time.Duration.ofSeconds(60).toNanos();
+
+    private final Set<PlayerId> died = ConcurrentHashMap.newKeySet();
+    private final Map<PlayerId, Long> respawned = new ConcurrentHashMap<>();
+    private Subscription booted = () -> {};
 
     /**
      * Kept while a player is offline, so logging out neither heals nor harms.
@@ -69,16 +81,19 @@ public final class DangerModule implements FeatureModule {
             PlaceExposure exposure,
             Bodies bodies,
             Dangers registry,
+            Zones zones,
             net.ofatech.multiversaltale.domain.ports.event.EventPublisher events) {
-        this(exposure, bodies, registry, events, System::nanoTime);
+        this(exposure, bodies, registry, zones, events, System::nanoTime);
     }
 
     DangerModule(
             PlaceExposure exposure,
             Bodies bodies,
             Dangers registry,
+            Zones zones,
             net.ofatech.multiversaltale.domain.ports.event.EventPublisher events,
             LongSupplier nanos) {
+        this.zones = zones;
         this.nanos = nanos;
         this.events = events;
         this.exposure = exposure;
@@ -90,6 +105,7 @@ public final class DangerModule implements FeatureModule {
     public void setup(ModuleContext context) {
         Danger.OURS.forEach(danger -> registry.register(MOD, 0, danger));
         bodies.everySecond(this::turn);
+        booted = context.events().subscribe(ServerStarted.class, event -> zones.allModsStarted());
         log = context.log();
         leaving = context.events()
                 .subscribe(PlayerLeft.class, event -> leave(event.player().id()));
@@ -102,6 +118,8 @@ public final class DangerModule implements FeatureModule {
         context.capabilities().find(DangerWarnings.class).ifPresent(found -> warnings = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(DangerSources.class).ifPresent(registry::sources);
+        context.capabilities().find(ProgressSources.class).ifPresent(zones::sources);
+        context.capabilities().find(ZoneTables.class).ifPresent(tables -> zones.start(tables.zones()));
         context.capabilities()
                 .find(DangerTables.class)
                 .ifPresent(tables -> registry.start(tables.dangers(), danger -> {
@@ -113,6 +131,8 @@ public final class DangerModule implements FeatureModule {
 
     @Override
     public void shutdown() {
+        booted.close();
+        zones.stop();
         leaving.close();
         joining.close();
         settings = null;
@@ -150,6 +170,7 @@ public final class DangerModule implements FeatureModule {
     private void leave(PlayerId player) {
         forgetTheLongGone();
         registry.forget(player);
+        zones.forget(player);
         bodies.forget(player);
         Watched state = watched.computeIfAbsent(player, unused -> new Watched());
         latest.remove(player);
@@ -232,9 +253,14 @@ public final class DangerModule implements FeatureModule {
     /** A player who left meanwhile is told nothing new, is not hurt and gets no breath. */
     private void turn(LivingBody body, PlaceSettings now, Watched state) {
         if (body.dead()) {
+            died.add(body.player());
+            zones.left(body.player());
             latest.remove(body.player());
             update(registry.all(), body, Meters.EMPTY, false);
             return;
+        }
+        if (died.remove(body.player())) {
+            respawned.put(body.player(), nanos.getAsLong());
         }
         List<Danger> dangers = registry.all();
         Map<Danger, Double> factors = factors(dangers, body, now);
@@ -280,16 +306,37 @@ public final class DangerModule implements FeatureModule {
     private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         Spot head = body.head();
         boolean keptOut = exposure.keptOut(body.player(), head);
+        Predicate<Danger> counts = danger -> registry.speed(now, danger) > 0 && !(keptOut && danger.stoppedByRooms());
+        Map<String, Double> zoned = quiet(body.player())
+                ? Map.of()
+                : zones.at(
+                        body.player(),
+                        head,
+                        body::biome,
+                        id -> dangers.stream()
+                                .anyMatch(danger -> danger.id().equals(id)
+                                        && counts.test(danger)
+                                        && body.suit().orElse(Suit.NONE).cover(danger) < 1));
         Map<Danger, Double> added = new HashMap<>();
         for (Danger danger : dangers) {
-            if (registry.speed(now, danger) > 0 && !(keptOut && danger.stoppedByRooms())) {
-                double strength = registry.added(danger, body.player(), head);
+            if (counts.test(danger)) {
+                double strength =
+                        Math.min(1, registry.added(danger, body.player(), head) + zoned.getOrDefault(danger.id(), 0.0));
                 if (strength > 0) {
                     added.put(danger, strength);
                 }
             }
         }
         return added;
+    }
+
+    private boolean quiet(PlayerId player) {
+        Long since = respawned.get(player);
+        if (since != null && nanos.getAsLong() - since >= QUIET) {
+            respawned.remove(player);
+            return false;
+        }
+        return since != null;
     }
 
     private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir) {

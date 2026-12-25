@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Zones: a danger in one part of a place, from a file in the folder `zones` or from another mod (`zones().register`),
+  with an optional end that another mod answers (`ProgressSource`) and a hint on entering. See docs/api.md. Not seen in
+  game yet.
 - Other mods can add weather kinds (`sky().addWeatherKind`). A place's sheet asks for one by its id; each gets a switch,
   and the switches for harm and for block damage apply to what the mod says it does. We cannot check what it really does.
   A hurting kind marks its spot first and strikes 3 seconds later.

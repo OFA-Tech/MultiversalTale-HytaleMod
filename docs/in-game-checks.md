@@ -516,3 +516,16 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] With `controlcore:nature-changes-blocks` off no crater appears.
 - [ ] Unclaimed plain stone and soil that a player placed, also smooth stone from a furnace, breaks in a crater: the
   switch's text says so in all three languages.
+
+## Zones
+
+Put a file like the example of docs/api.md in the folder `zones`, with `multiversaltale:radiation` as the danger,
+switch that danger on and run `/places reload`.
+
+- [ ] Inside the box the meter rises and on leaving it drains; the hint shows once on entering, also in the main world.
+- [ ] Changing the box in the file and `/places reload` while standing in it applies within a second.
+- [ ] With `"until"` and no mod that answers, nothing happens and `/places reload` says why; a player without that
+      right is told nothing about zones.
+- [ ] Die in a zone: nothing for 60 seconds after the respawn.
+- [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.
+- [ ] Two overlapping boxes of one danger fill faster than one.

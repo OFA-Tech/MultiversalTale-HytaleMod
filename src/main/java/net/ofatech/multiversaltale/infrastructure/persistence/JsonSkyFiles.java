@@ -14,7 +14,9 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.danger.Zone;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
@@ -22,10 +24,11 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
+import net.ofatech.multiversaltale.domain.ports.place.ZoneFiles;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
-/** Reads the folders {@code sky_events} and {@code seasons}. */
-public final class JsonSkyFiles implements SkyFiles {
+/** Reads the folders {@code sky_events}, {@code seasons} and {@code zones}. */
+public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
 
     private static final Set<String> EVENT_FIELDS =
             Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "kind", "enabled");
@@ -56,6 +59,25 @@ public final class JsonSkyFiles implements SkyFiles {
         read("sky_events", JsonSkyFiles::event, keep);
         read("seasons", JsonSkyFiles::seasonSet, keep);
         return problems;
+    }
+
+    @Override
+    public List<EntryChange<Zone>> zones() {
+        return read("zones", JsonSkyFiles::zone, this::warn);
+    }
+
+    @Override
+    public List<PlaceCatalog.Problem> zoneProblems() {
+        List<PlaceCatalog.Problem> problems = new ArrayList<>();
+        read("zones", JsonSkyFiles::zone, (file, reason) -> problems.add(new PlaceCatalog.Problem(file, reason)));
+        return problems;
+    }
+
+    @Override
+    public Zone zone(String json) {
+        Zone zone = zone(PlaceFiles.parse(json)).apply(Optional.empty());
+        PlaceSheetReader.check(zone != null, "enabled must not be false here");
+        return zone;
     }
 
     private void warn(String file, String reason) {
@@ -153,6 +175,64 @@ public final class JsonSkyFiles implements SkyFiles {
         }
         SeasonSet set = new SeasonSet(PlaceSheetReader.idIn(entry, "id", "id"), seasons);
         return before -> set;
+    }
+
+    private static Function<Optional<Zone>, Zone> zone(JsonObject entry) {
+        PlaceSheetReader.onlyKeys(
+                entry, Set.of("id", "place", "area", "danger", "strength", "until", "hint", "enabled"), "");
+        String id = PlaceSheetReader.idIn(entry, "id", "id");
+        Optional<String> place = given(entry, "place", value -> PlaceSheetReader.text(entry, "place", "place"));
+        Optional<Area> area = given(entry, "area", JsonSkyFiles::area);
+        Optional<String> danger = given(entry, "danger", value -> PlaceSheetReader.text(entry, "danger", "danger"));
+        Optional<Double> strength = given(entry, "strength", value -> PlaceSheetReader.number(value, "strength"));
+        // null takes it away.
+        Optional<Optional<String>> until = given(
+                entry,
+                "until",
+                value -> value.isJsonNull()
+                        ? Optional.empty()
+                        : Optional.of(PlaceSheetReader.text(entry, "until", "until")));
+        Optional<String> hint = given(entry, "hint", value -> PlaceSheetReader.text(entry, "hint", "hint"));
+        if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
+            return before -> null;
+        }
+        return before -> new Zone(
+                id,
+                place.or(() -> before.map(Zone::place)).orElseThrow(() -> missing("place")),
+                area.map(Area::box).orElseGet(() -> before.flatMap(Zone::box)),
+                area.map(Area::biomes).orElseGet(() -> before.map(Zone::biomes).orElse(Set.of())),
+                danger.or(() -> before.map(Zone::danger)).orElseThrow(() -> missing("danger")),
+                strength.or(() -> before.map(Zone::strength)).orElseThrow(() -> missing("strength")),
+                until.orElseGet(() -> before.flatMap(Zone::until)),
+                hint.or(() -> before.flatMap(Zone::hint)));
+    }
+
+    private record Area(Optional<Zone.Box> box, Set<String> biomes) {}
+
+    private static Area area(JsonElement value) {
+        JsonObject area = PlaceSheetReader.object(value, "area");
+        PlaceSheetReader.onlyKeys(area, Set.of("biomes", "from", "to"), "area.");
+        Set<String> biomes = new HashSet<>();
+        if (area.has("biomes")) {
+            PlaceSheetReader.check(!area.has("from") && !area.has("to"), "area needs either biomes or from and to");
+            for (JsonElement biome : PlaceSheetReader.list(area.get("biomes"), "area.biomes")) {
+                PlaceSheetReader.check(
+                        biome.isJsonPrimitive() && biome.getAsJsonPrimitive().isString(), "area.biomes needs texts");
+                biomes.add(biome.getAsString());
+            }
+            return new Area(Optional.empty(), biomes);
+        }
+        return new Area(Optional.of(new Zone.Box(corner(area, "from"), corner(area, "to"))), biomes);
+    }
+
+    private static Vec corner(JsonObject area, String key) {
+        String field = "area." + key;
+        List<Integer> at = new ArrayList<>();
+        for (JsonElement number : PlaceSheetReader.list(area.get(key), field)) {
+            at.add(whole(number, field));
+        }
+        PlaceSheetReader.check(at.size() == 3, field + " needs three numbers: x, y, z");
+        return new Vec(at.get(0), at.get(1), at.get(2));
     }
 
     private static SkyMoment moment(JsonObject entry) {

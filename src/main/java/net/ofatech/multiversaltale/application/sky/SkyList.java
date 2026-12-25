@@ -41,7 +41,7 @@ public final class SkyList<T> {
     }
 
     /** A read is kept for 10 seconds; our own changes show at once. */
-    SkyList(Function<T, String> id, Log log, Clock clock) {
+    public SkyList(Function<T, String> id, Log log, Clock clock) {
         this(id, log, Optional.of(clock));
     }
 
@@ -86,13 +86,13 @@ public final class SkyList<T> {
     }
 
     /** From now on every mod has added its entries. */
-    synchronized void serverStarted() {
+    public synchronized void serverStarted() {
         serverStarted = true;
         judge();
     }
 
     /** Replaces the changes of all files. */
-    synchronized void change(List<EntryChange<T>> files) {
+    public synchronized void change(List<EntryChange<T>> files) {
         changes = List.copyOf(files);
         reported.clear();
         kept = null;
@@ -102,7 +102,7 @@ public final class SkyList<T> {
      * What is wrong with the changes, with the entries as they are now. Each problem is logged when it first shows. A change can
      * only be judged once all mods have added their entries, so there is nothing to say before {@link #serverStarted}.
      */
-    synchronized List<PlaceCatalog.Problem> judge() {
+    public synchronized List<PlaceCatalog.Problem> judge() {
         if (table == null || !serverStarted) {
             return List.of();
         }

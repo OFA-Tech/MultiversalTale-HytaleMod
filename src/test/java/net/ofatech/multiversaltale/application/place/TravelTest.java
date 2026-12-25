@@ -32,6 +32,7 @@ import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,7 @@ class TravelTest {
                 new PlaceExposure(places, SettledAir.of(places)),
                 turns::add,
                 new Dangers(new RecordingLog()),
+                NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);

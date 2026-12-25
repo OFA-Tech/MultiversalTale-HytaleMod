@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
+import net.ofatech.multiversaltale.domain.ports.place.ZoneFiles;
 import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -118,7 +119,9 @@ public final class HytalePlatform implements Platform {
         binder.bind(
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));
-        binder.bind(SkyFiles.class, new JsonSkyFiles(plugin.getDataDirectory(), log));
+        JsonSkyFiles files = new JsonSkyFiles(plugin.getDataDirectory(), log);
+        binder.bind(SkyFiles.class, files);
+        binder.bind(ZoneFiles.class, files);
         binder.bind(OreBudget.class, new JsonOreBudget(plugin.getDataDirectory(), log));
         binder.bind(BlockNames.class, new HytaleBlockNames());
     }

@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -57,6 +58,7 @@ class AddonDangerTest {
                             new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
             everySecond -> turn = everySecond,
             registry,
+            NoZones.make(),
             events);
 
     @Test
@@ -313,15 +315,19 @@ class AddonDangerTest {
     }
 
     static EntryTable<Danger> table(Map<String, Danger> shared) {
+        return table(shared, Danger::id);
+    }
+
+    static <T> EntryTable<T> table(Map<String, T> shared, java.util.function.Function<T, String> id) {
         return new EntryTable<>() {
             @Override
-            public Subscription put(String modId, int priority, Danger entry) {
-                shared.put(entry.id(), entry);
-                return () -> shared.remove(entry.id(), entry);
+            public Subscription put(String modId, int priority, T entry) {
+                shared.put(id.apply(entry), entry);
+                return () -> shared.remove(id.apply(entry), entry);
             }
 
             @Override
-            public Collection<Danger> all() {
+            public Collection<T> all() {
                 return List.copyOf(shared.values());
             }
         };

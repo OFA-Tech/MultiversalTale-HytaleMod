@@ -6,6 +6,7 @@ places.earth.name = Tierra
 places.moon.name = Luna
 places.open_space.name = Espacio abierto
 dangers.table = Peligros
+zones.table = Zonas
 sky.events = Eventos del cielo
 sky.seasons = Estaciones
 sky.solar_eclipse = Eclipse solar

@@ -55,7 +55,7 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     }
 
     /** Without gas there is nothing to breathe and nothing to hold the pressure. */
-    double cover(Danger danger) {
+    public double cover(Danger danger) {
         return danger.needsGas() && gas <= 0 ? 0 : covers.getOrDefault(danger, 0.0);
     }
 }

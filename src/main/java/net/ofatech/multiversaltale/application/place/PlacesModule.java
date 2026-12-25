@@ -89,6 +89,7 @@ public final class PlacesModule implements FeatureModule {
     private final Messenger messenger;
     private final Clock clock;
     private final PlacesDisplay display;
+    private final Zones zones;
 
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private final Map<PlayerId, Question> asked = new ConcurrentHashMap<>();
@@ -119,7 +120,8 @@ public final class PlacesModule implements FeatureModule {
             Translations translations,
             Messenger messenger,
             Clock clock,
-            PlacesDisplay display) {
+            PlacesDisplay display,
+            Zones zones) {
         this.places = places;
         this.worlds = worlds;
         this.exposure = exposure;
@@ -138,6 +140,7 @@ public final class PlacesModule implements FeatureModule {
         this.messenger = messenger;
         this.clock = clock;
         this.display = display;
+        this.zones = zones;
     }
 
     @Override
@@ -284,9 +287,11 @@ public final class PlacesModule implements FeatureModule {
         }
         PlaceCatalog now = places.reload();
         List<PlaceCatalog.Problem> inSkyFiles = sky.reload();
+        List<PlaceCatalog.Problem> inZones = zones.reload();
         String done = text(player, "places.reload.done")
                 .replace("{n}", String.valueOf(now.places().size()));
-        return Stream.concat(now.problems().stream(), inSkyFiles.stream())
+        return Stream.of(now.problems(), inSkyFiles, inZones)
+                .flatMap(List::stream)
                 .map(problem -> "\n" + problem.file() + ": " + problem.reason())
                 .collect(Collectors.joining("", done, ""));
     }

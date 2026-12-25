@@ -86,6 +86,10 @@ public final class FakePlatform implements Platform {
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SkyWorlds.class, new FakeSkyWorlds());
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
         binder.bind(SkyFiles.class, new FakeSkyFiles());
+        binder.bind(
+                net.ofatech.multiversaltale.domain.ports.place.ZoneFiles.class,
+                new net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles(
+                        java.nio.file.Path.of("build", "no-zones"), log));
         binder.bind(net.ofatech.multiversaltale.domain.ports.place.OreBudget.class, now -> false);
         binder.bind(
                 net.ofatech.multiversaltale.domain.ports.game.BlockNames.class, block -> java.util.Optional.empty());
