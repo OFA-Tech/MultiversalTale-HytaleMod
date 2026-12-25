@@ -67,7 +67,8 @@ class SuitModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        DriftModule drifting =
+                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
         SuitModule suits = new SuitModule(
                 exposure,
                 air,

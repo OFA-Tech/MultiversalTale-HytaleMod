@@ -57,7 +57,8 @@ class GiveUpModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        DriftModule drifting =
+                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
         giveUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(Combat.class, (Combat) player -> fighting);

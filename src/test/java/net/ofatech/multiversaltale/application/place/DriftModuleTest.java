@@ -1,17 +1,23 @@
 package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 class DriftModuleTest {
@@ -25,9 +31,8 @@ class DriftModuleTest {
     private DriftModule restarted;
 
     DriftModuleTest() {
-        places = Places.withoutOwners(
-                () -> new PlaceCatalog(List.of(place("test:space", true), place("test:moon", false)), List.of()));
-        module = new DriftModule(places, everyTick -> turn = everyTick);
+        places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space(), moon()), List.of()));
+        module = new DriftModule(places, everyTick -> turn = everyTick, open());
         module.setup(null);
     }
 
@@ -83,12 +88,52 @@ class DriftModuleTest {
         assertThat(body.moving).isEqualTo(Vec.ZERO);
     }
 
+    private boolean mayLand = true;
+
+    private OpenBodies open() {
+        PlaceWorlds worlds = new PlaceWorlds(
+                places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), new FakeClock());
+        return new OpenBodies(places, worlds, (who, node) -> mayLand);
+    }
+
+    @Test
+    void anOpenBodyPullsADriftingPlayer() {
+        body.position = new Vec(10_128, 0, 0);
+
+        ticks(31);
+
+        assertThat(body.moving.x()).isCloseTo(-1.62 / 4, within(0.02));
+    }
+
+    @Test
+    void aBodyTheyMayNotLandOnDoesNotPull() {
+        mayLand = false;
+        body.position = new Vec(10_128, 0, 0);
+
+        ticks(90);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void aFallFromRestIsNotTakenForSomethingInTheWay() {
+        body.position = new Vec(9_936, 0, 0);
+        double expected = 0;
+        for (int i = 0; i < 61; i++) {
+            ticks(1);
+            body.position = body.position.plus(body.moving.times(1.0 / 30));
+            expected = body.moving.x();
+        }
+
+        assertThat(expected).isGreaterThan(2.5);
+    }
+
     /** A new module on the same disk. */
     private void restart(FakePlayerKeep store) {
         if (restarted != null) {
             restarted.saveKept();
         }
-        DriftModule next = new DriftModule(places, everyTick -> turn = everyTick);
+        DriftModule next = new DriftModule(places, everyTick -> turn = everyTick, open());
         next.setup(null);
         next.keepIn(store);
         restarted = next;
@@ -193,6 +238,33 @@ class DriftModuleTest {
                 body.position = body.position.plus(body.moving.times(TICK));
             }
         }
+    }
+
+    private static PlaceSheet space() {
+        PlaceSheet bare = place("test:space", true);
+        return with(bare, bare.gravity(), List.of(new Body("test:moon", new Vec(10_000, 0, 0), 64)));
+    }
+
+    private static PlaceSheet moon() {
+        return with(place("test:moon", false), new Fact.Known<>(1.62, "test", Optional.empty(), true), List.of());
+    }
+
+    private static PlaceSheet with(PlaceSheet bare, Fact<Double> gravity, List<Body> bodies) {
+        return new PlaceSheet(
+                bare.id(),
+                bare.name(),
+                bare.terrain(),
+                bare.weather(),
+                gravity,
+                bare.pressure(),
+                bare.air(),
+                bare.temperatureMin(),
+                bare.temperatureMax(),
+                bare.dayLength(),
+                bare.sunlight(),
+                bare.radiation(),
+                bare.floating(),
+                bodies);
     }
 
     private static PlaceSheet place(String id, boolean floating) {

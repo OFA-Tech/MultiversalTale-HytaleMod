@@ -193,7 +193,8 @@ class PlacesModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        DriftModule drifting =
+                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);

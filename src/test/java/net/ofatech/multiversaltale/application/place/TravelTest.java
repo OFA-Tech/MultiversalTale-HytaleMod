@@ -88,7 +88,8 @@ class TravelTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
+        DriftModule drifting =
+                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         ReturnPoints points = new ReturnPoints(places, turns::add, world -> world.startsWith("test_"));
         PlaceWorlds worlds = new PlaceWorlds(

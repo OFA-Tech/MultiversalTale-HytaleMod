@@ -3,7 +3,6 @@ package net.ofatech.multiversaltale.application.place;
 import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -19,7 +18,6 @@ import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
-import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.model.space.SuitStatus;
 import net.ofatech.multiversaltale.domain.model.space.SuitStatus.Note;
 import net.ofatech.multiversaltale.domain.model.space.WayBack;
@@ -41,9 +39,6 @@ public final class SuitModule implements FeatureModule {
 
     /** Without a press for this long, the next one is a new press and not a held button. */
     private static final Duration LET_GO = Duration.ofSeconds(1);
-
-    /** The pull of planets is built together with travel. */
-    private static final List<Pull> NO_PULL = List.of();
 
     private static final double SAME_SPEED = 1e-6;
 
@@ -172,7 +167,7 @@ public final class SuitModule implements FeatureModule {
         if (next.speed().minus(drift.speed()).length() < SAME_SPEED) {
             return;
         }
-        if (!answers && WayBack.asksFirst(drift, next, drifting.home(player), NO_PULL, suit.gas())) {
+        if (!answers && WayBack.asksFirst(drift, next, drifting.home(player), drifting.pulls(player), suit.gas())) {
             asked.put(player, clock.now());
             show(player, suit);
             return;
@@ -218,9 +213,10 @@ public final class SuitModule implements FeatureModule {
         if (waitsForAnswer(player)) {
             return Note.ASKS_AGAIN;
         }
-        boolean cannotReturn = drift.filter(now -> WayBack.of(now, home, NO_PULL, suit.thrusters() ? suit.gas() : 0)
-                                .answer()
-                        == WayBack.Answer.NOT_ENOUGH)
+        boolean cannotReturn = drift.filter(
+                        now -> WayBack.of(now, home, drifting.pulls(player), suit.thrusters() ? suit.gas() : 0)
+                                        .answer()
+                                == WayBack.Answer.NOT_ENOUGH)
                 .isPresent();
         if (cannotReturn) {
             return Note.CANNOT_RETURN;

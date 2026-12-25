@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,6 +15,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
+import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
@@ -40,7 +42,10 @@ public final class DriftModule implements FeatureModule {
     /** Where players in a floating place last stood. */
     private final Map<PlayerId, Spot> footholds = new ConcurrentHashMap<>();
 
-    public DriftModule(Places places, Floating floating) {
+    private final OpenBodies open;
+
+    public DriftModule(Places places, Floating floating, OpenBodies open) {
+        this.open = open;
         this.places = places;
         this.floating = floating;
     }
@@ -98,7 +103,11 @@ public final class DriftModule implements FeatureModule {
                         position)
                 : before.course().after(position, seconds);
         now = now.withSpeed(body.withHits(now.speed()), position);
-        flights.put(body.player(), new Flight(now, feet));
+        // Asked once a second, as the design says.
+        boolean stale = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
+        List<Pull> pulls = stale ? open.in(body.player(), feet.world()) : before.pulls();
+        now = now.pulled(Pull.total(pulls, position).times(seconds));
+        flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
     }
@@ -118,15 +127,23 @@ public final class DriftModule implements FeatureModule {
                 .map(DriftModule::vec);
     }
 
+    List<Pull> pulls(PlayerId player) {
+        Flight flight = flights.get(player);
+        return flight == null ? List.of() : flight.pulls();
+    }
+
     /** Takes effect on the next tick. */
     void steer(PlayerId player, Vec speed) {
         flights.computeIfPresent(
-                player, (id, flight) -> new Flight(flight.course().withSpeed(speed, vec(flight.at())), flight.at()));
+                player,
+                (id, flight) -> new Flight(
+                        flight.course().withSpeed(speed, vec(flight.at())), flight.at(), flight.pulls(), flight.age()));
     }
 
     private static Vec vec(Spot spot) {
         return new Vec(spot.x(), spot.y(), spot.z());
     }
 
-    private record Flight(Course course, Spot at) {}
+    /** @param age seconds since the pulls were asked for */
+    private record Flight(Course course, Spot at, List<Pull> pulls, double age) {}
 }

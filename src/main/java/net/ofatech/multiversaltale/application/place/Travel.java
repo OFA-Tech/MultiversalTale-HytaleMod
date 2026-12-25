@@ -240,6 +240,10 @@ public final class Travel implements FeatureModule {
 
     /** Travel to every place, or only to this one. */
     boolean mayTravel(PlayerId player, String placeId) {
+        return mayTravel(permissions, player, placeId);
+    }
+
+    static boolean mayTravel(Permissions permissions, PlayerId player, String placeId) {
         return permissions.has(player, PERMISSION) || permissions.has(player, permissionFor(placeId));
     }
 
