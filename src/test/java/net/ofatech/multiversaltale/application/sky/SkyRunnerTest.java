@@ -986,10 +986,7 @@ class SkyRunnerTest {
     }
 
     @Test
-    void noWorldGrowsAndShowsAsAnUnknownOne() {
-        assertThat(runner.growth(null, 2))
-                .isEqualTo(runner.growth("nowhere", 2))
-                .isEqualTo(1);
+    void noWorldShowsAsAnUnknownOne() {
         assertThat(runner.shownKind(null)).isEmpty();
     }
 }

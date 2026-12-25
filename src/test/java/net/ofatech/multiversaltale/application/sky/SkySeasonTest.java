@@ -461,4 +461,13 @@ class SkySeasonTest {
             assertThat(answer.get()).isEqualTo(1);
         }
     }
+
+    @Test
+    void noWorldGrowsAsAnUnknownOne() {
+        at(3);
+
+        assertThat(runner.growth(null, 2))
+                .isEqualTo(runner.growth("some_other_world", 2))
+                .isEqualTo(1);
+    }
 }
