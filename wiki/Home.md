@@ -16,10 +16,12 @@
 | [Rooms with air](Rooms-With-Air) | Close a room, run an Air Maker, take the suit off |
 | [Sky and seasons](Sky-And-Seasons) | Eclipses, moon phases, seasons, crops |
 | [Planet weather](Planet-Weather) | Storms, auroras, meteors, tornados, dust storms |
+| [Space stations](Space-Stations) | A claimed platform of your own in open space |
+| [Ghosts](Ghosts) | Watch after dying; off until an admin turns it on |
 
 ## Planned, not built
 
-Space stations and a ghost layer are approved designs. Ships come later.
+Ships come later.
 
 ## Where to start
 

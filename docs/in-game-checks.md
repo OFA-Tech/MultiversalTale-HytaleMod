@@ -107,6 +107,16 @@ Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
 - [ ] Die on the Moon and in open space, then press respawn: you are back where you left from, with a message, and
       lose no health to the lack of air. A bed on the Moon changes nothing.
 
+### Ghosts: leaving and a killed server
+
+Where and who: a throwaway server with **Ghosts** on (Ctrl + F, Mod Hub, settings); access to the server's files.
+
+| # | Do | Expected |
+|---|---|---|
+| GH1 | Die, and as a ghost leave the server and join again | You are a ghost again, at the same place |
+| GH2 | As a ghost, stop the server, take our mod out, start and join | You are an ordinary player and can be hurt |
+| GH3 | As a ghost, kill the server process, take our mod out, start and join | You can be hurt. If not, report it before anything else |
+
 ## 2. One player, in one go
 
 ### The screens: nothing needs typing
@@ -120,6 +130,19 @@ Do these first: every later row uses these screens. [screens.md](screens.md) lis
 - [ ] As that player, open the Places page: **Go** is grey and the page says you may not travel yet. There is no
       **Reload places** and no sky **Start** button.
 - [ ] With nobody else online, **Give air**, **Pull** and **Stop pulling** each answer in words.
+
+### Ghosts
+
+Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
+
+| # | Do | Expected |
+|---|---|---|
+| GH4 | Die of a fall | No death screen; you fly and see the world. You can break, place, open, pick up and hit nothing |
+| GH5 | Fly 40 blocks away, and into walls | You are put back within 32 blocks; walls stop you |
+| GH6 | Press **Come back to life**; die again and type `/ghost return` | Both give an ordinary respawn with health |
+| GH7 | As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
+| GH8 | Let another player kill you, then die on their claimed land | The normal death screen both times |
+| GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers |
 
 ### The places' worlds
 

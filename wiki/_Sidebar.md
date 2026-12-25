@@ -18,6 +18,7 @@
 - [Rooms with air](Rooms-With-Air)
 - [Sky and seasons](Sky-And-Seasons)
 - [Planet weather](Planet-Weather)
+- [Ghosts](Ghosts)
 
 **Mod authors**
 - [For mod authors](For-Mod-Authors)
