@@ -5,14 +5,17 @@ import java.time.Duration;
 import net.ofatech.multiversaltale.application.component.ModTask;
 import net.ofatech.multiversaltale.application.component.TaskSchedule;
 
-/** Writes drift speeds and danger meters off the world threads, so a crash loses at most 30 seconds. */
+/** Writes what is kept per player off the world threads, so a crash loses at most 30 seconds. */
 @AutoService(ModTask.class)
 public final class KeptSaveTask implements ModTask {
 
     private final DriftModule drifting;
     private final DangerModule dangers;
 
-    public KeptSaveTask(DriftModule drifting, DangerModule dangers) {
+    private final Travel travel;
+
+    public KeptSaveTask(DriftModule drifting, DangerModule dangers, Travel travel) {
+        this.travel = travel;
         this.drifting = drifting;
         this.dangers = dangers;
     }
@@ -26,6 +29,7 @@ public final class KeptSaveTask implements ModTask {
     public void run() {
         drifting.saveKept();
         dangers.saveKept();
+        travel.saveKept();
     }
 
     @Override

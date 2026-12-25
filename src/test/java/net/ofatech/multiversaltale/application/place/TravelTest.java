@@ -136,6 +136,7 @@ class TravelTest {
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
+        offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
         offered.put(Combat.class, (Combat) who -> fighting);
         offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
             teleports = rule;
@@ -898,6 +899,52 @@ class TravelTest {
         assertThat(hands.searches).isEqualTo(3);
     }
 
+    private final net.ofatech.multiversaltale.fakes.FakePlayerKeep keep =
+            new net.ofatech.multiversaltale.fakes.FakePlayerKeep();
+
+    @Test
+    void aRespawnWhereNothingSaysThereIsNoAirChangesNothing() {
+        PlaceSheet bare = place("test:moon", false);
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        sheets = List.of(new PlaceSheet(
+                bare.id(),
+                bare.name(),
+                bare.terrain(),
+                bare.weather(),
+                unknown,
+                unknown,
+                bare.air(),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.of()));
+        places.reload();
+        go("test:moon").join();
+
+        dieAndRespawn();
+        second();
+
+        assertThat(ana.head).isEqualTo(MOON);
+    }
+
+    @Test
+    void aRestartBetweenTheRespawnAndTheWayHomeStillSendsThemHome() {
+        go("test:moon").join();
+        revived.accept(player);
+        travel.saveKept();
+
+        travel.shutdown();
+        turns.clear();
+        start();
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(keep.kept).isEmpty();
+    }
+
     private void nextMinute() {
         second();
         clock.now = clock.now.plusSeconds(60);
@@ -911,7 +958,7 @@ class TravelTest {
                 "none",
                 "weather",
                 unknown,
-                unknown,
+                new Fact.Known<>(0.0, "test", Optional.empty(), true),
                 new Fact.Unknown<>("?"),
                 unknown,
                 unknown,

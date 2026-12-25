@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -33,6 +32,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -74,8 +74,9 @@ public final class Travel implements FeatureModule {
 
     /** When players in a closed place were last sent back. */
     private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
-    /** Came back to life where there is no air. Kept when they leave, so it still holds when they rejoin. */
-    private final Set<PlayerId> airless = ConcurrentHashMap.newKeySet();
+    /** Came back to life where there is no air. Saved, so it still holds after they rejoin or a restart. */
+    private final Kept<Boolean> airless =
+            new Kept<>("respawned", false, due -> due ? Map.of("due", 1.0) : Map.of(), found -> !found.isEmpty());
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
@@ -127,6 +128,7 @@ public final class Travel implements FeatureModule {
             arrivals.remove(player);
             refusals.remove(player);
             sentBack.remove(player);
+            airless.leave(player);
             nowIn(player, null);
         });
     }
@@ -152,6 +154,7 @@ public final class Travel implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(Combat.class).ifPresent(found -> combat = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(PlayerKeep.class).ifPresent(airless::store);
         context.capabilities()
                 .find(TeleportRequests.class)
                 .ifPresent(found -> teleports = found.guard(this::mayTeleport));
@@ -184,13 +187,22 @@ public final class Travel implements FeatureModule {
     /** Hytale's respawn leaves a player in the world they died in, where they would only die again. */
     private void revived(PlayerId player) {
         if (movers.feet(player).filter(at -> withoutAir(at.world())).isPresent()) {
-            airless.add(player);
+            respawnedWithoutAir(player, true);
         }
+    }
+
+    private void respawnedWithoutAir(PlayerId player, boolean due) {
+        airless.put(player, due);
+        airless.write(player);
+    }
+
+    void saveKept() {
+        airless.save();
     }
 
     private boolean withoutAir(String world) {
         return places.in(world)
-                .filter(place -> Air.of(place.pressure(), place.air()) != Air.BREATHABLE)
+                .filter(place -> Air.of(place.pressure(), place.air()) == Air.NOT_BREATHABLE)
                 .isPresent();
     }
 
@@ -202,9 +214,9 @@ public final class Travel implements FeatureModule {
         PlayerId player = body.player();
         String world = body.head().world();
         nowIn(player, places.in(world).map(PlaceSheet::id).orElse(null));
-        boolean respawned = airless.contains(player) && withoutAir(world);
+        boolean respawned = airless.get(player) && withoutAir(world);
         if (!respawned) {
-            airless.remove(player);
+            respawnedWithoutAir(player, false);
         }
         boolean closed = places.in(world).isEmpty() && points.atPlace(world);
         if (body.dead() || !closed && !respawned) {
@@ -219,7 +231,7 @@ public final class Travel implements FeatureModule {
         begin(player, Why.CLOSED, from -> null, trip -> carry(trip, wayBack(player), false))
                 .thenAccept(end -> {
                     if (end == TripEnd.ARRIVED) {
-                        airless.remove(player);
+                        respawnedWithoutAir(player, false);
                         String why = closed ? "closed" : "respawned";
                         messenger.send(player, translations.text(player, "multiversaltale.travel." + why));
                     }

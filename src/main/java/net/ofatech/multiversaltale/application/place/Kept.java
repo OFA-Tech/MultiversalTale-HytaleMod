@@ -62,6 +62,14 @@ final class Kept<T> {
         }
     }
 
+    /** Hands a change to the store and forgets the player here; the next {@link #get} asks the store again. */
+    void leave(PlayerId player) {
+        write(player);
+        if (store != null) {
+            values.remove(player);
+        }
+    }
+
     /** Everybody's changes, and one write to disk. Not for a world's thread. */
     void save() {
         PlayerKeep now = store;
