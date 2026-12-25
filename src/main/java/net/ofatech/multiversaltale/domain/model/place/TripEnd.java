@@ -8,6 +8,7 @@ public enum TripEnd {
     /** The player was told which dangers they are not protected from. Trying again answers. */
     ASKED,
     ALREADY_THERE,
+    ALREADY_IN_SPACE,
     NOT_AWAY,
     IN_FIGHT,
     STRANDED,

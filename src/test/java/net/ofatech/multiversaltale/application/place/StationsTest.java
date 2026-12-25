@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
@@ -110,6 +111,58 @@ class StationsTest {
         assertThat(deck.placed).containsExactly(Stations.middle(SPACE.worldName(), 0));
         assertThat(wallet.iron).containsEntry(ana, 0);
         assertThat(wallet.copper).containsEntry(ana, 0);
+    }
+
+    @Test
+    void aClaimThatRefusesTrustStopsTheBuildingWithNothingLostOrLeft() {
+        claims.trusts = station -> false;
+
+        Result<Station> made = stations.create(ana, "Home").join();
+
+        assertThat(made.error().code()).isEqualTo("Station.ClaimRefused");
+        assertThat(wallet.iron).containsEntry(ana, 40);
+        assertThat(wallet.copper).containsEntry(ana, 20);
+        assertThat(store.all()).isEmpty();
+        assertThat(claims.made).isEmpty();
+    }
+
+    @Test
+    void anInviteTheClaimRefusesIsUndoneAndSaidSo() {
+        Station station = made();
+        claims.trusts = one -> one.members().isEmpty();
+
+        Result<Station> invited = stations.invite(ana, station.id(), bo);
+
+        assertThat(invited.isSuccess()).isFalse();
+        assertThat(invited.error().code()).isEqualTo("Station.ClaimRefused");
+        assertThat(store.all().getFirst().members()).isEmpty();
+        assertThat(claims.kept.get(station.claim()).members()).isEmpty();
+    }
+
+    @Test
+    void aHandOverTheClaimRefusesIsUndoneAndNobodyIsTold() {
+        Station station = made();
+        stations.invite(ana, station.id(), bo);
+        List<Object> heard = new ArrayList<>();
+        events.subscribe(StationTransferred.class, heard::add);
+        claims.trusts = one -> !one.owner().equals(bo);
+
+        Result<Station> handed = stations.handOver(ana, station.id(), bo);
+
+        assertThat(handed.isSuccess()).isFalse();
+        assertThat(handed.error().code()).isEqualTo("Station.ClaimRefused");
+        assertThat(store.all().getFirst().owner()).isEqualTo(ana);
+        assertThat(heard).isEmpty();
+    }
+
+    @Test
+    void aMemberCanStillBeRemovedWhileTheClaimRefusesSomething() {
+        Station station = made();
+        stations.invite(ana, station.id(), bo);
+        claims.trusts = one -> false;
+
+        assertThat(stations.remove(ana, station.id(), bo).isSuccess()).isTrue();
+        assertThat(store.all().getFirst().members()).isEmpty();
     }
 
     @Test
@@ -226,7 +279,7 @@ class StationsTest {
         opens = true;
         start();
         claims.refuses = true;
-        assertThat(refusal(create(ana, "Home"))).isEqualTo("Station.Failed");
+        assertThat(refusal(create(ana, "Home"))).isEqualTo("Station.ClaimRefused");
         nothingHappened();
         claims.refuses = false;
         deck.places = false;
@@ -405,6 +458,7 @@ class StationsTest {
         private final Map<String, Station> kept = new HashMap<>();
         private boolean working = true;
         private boolean refuses;
+        private Predicate<Station> trusts = station -> true;
 
         @Override
         public boolean working() {
@@ -431,6 +485,9 @@ class StationsTest {
 
         @Override
         public boolean keep(Station station) {
+            if (!trusts.test(station)) {
+                return false;
+            }
             kept.put(station.claim(), station);
             return true;
         }

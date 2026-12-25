@@ -319,7 +319,9 @@ public final class Travel implements FeatureModule {
             return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
         }
         PlaceSheet place = found.get();
-        Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
+        // A spot of its own is a station: the player is in its place already and can fly there.
+        TripEnd here = near == null ? TripEnd.ALREADY_THERE : TripEnd.ALREADY_IN_SPACE;
+        Refusal there = from -> from.world().equals(place.worldName()) ? here : null;
         return begin(player, why, there, trip -> {
             trip.to = placeId;
             trip.near = near;

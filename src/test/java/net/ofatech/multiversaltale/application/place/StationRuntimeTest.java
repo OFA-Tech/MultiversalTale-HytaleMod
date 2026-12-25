@@ -29,6 +29,7 @@ class StationRuntimeTest {
     private final StationsTest.Wallet wallet = new StationsTest.Wallet();
     private final List<Spot> moved = new ArrayList<>();
     private ModRuntime runtime;
+    private Spot standing;
 
     private PlayerId start() {
         platform.stationStore = store;
@@ -37,6 +38,10 @@ class StationRuntimeTest {
         platform.purse = wallet;
         platform.sheets = () -> new PlaceCatalog(List.of(StationsTest.space()), List.of());
         platform.movers = new NoMovers() {
+            @Override
+            public Optional<Spot> feet(PlayerId player) {
+                return standing == null ? super.feet(player) : Optional.of(standing);
+            }
 
             @Override
             public CompletableFuture<Optional<Spot>> near(Spot spot) {
@@ -108,6 +113,18 @@ class StationRuntimeTest {
         assertThat(store.all().getFirst().owner()).isEqualTo(ana);
         station(ana, "handover Bo confirm");
         assertThat(store.all().getFirst().owner()).isEqualTo(bo);
+    }
+
+    @Test
+    void aPlayerAlreadyInOpenSpaceIsToldToFlyThere() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+        standing = new Spot(StationsTest.space().worldName(), 0, 100, 0);
+
+        station(ana, "go");
+
+        assertThat(moved).isEmpty();
+        assertThat(platform.messenger.textsTo(ana)).contains("multiversaltale.travel.already_in_space");
     }
 
     @Test

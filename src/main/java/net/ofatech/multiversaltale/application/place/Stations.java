@@ -219,7 +219,7 @@ public final class Stations {
         Optional<String> claim = claims.create(name, world, (int) middle.x(), (int) middle.z());
         if (claim.isEmpty()) {
             store.remove(unfinished.id());
-            return done(no("Failed", "The land could not be claimed"));
+            return done(claimRefused());
         }
         Station claimed = unfinished.claimed(claim.get());
         Station open = claimed.withState(Station.State.OPEN);
@@ -232,7 +232,7 @@ public final class Stations {
                         return undo(claimed, middle, no("Failed", "The deck could not be placed"));
                     }
                     if (!claims.keep(open)) {
-                        return undo(claimed, middle, no("Failed", "The land could not be claimed"));
+                        return undo(claimed, middle, claimRefused());
                     }
                     return purse.take(player, iron, copper).thenCompose(paid -> {
                         if (!paid) {
@@ -308,7 +308,7 @@ public final class Stations {
     }
 
     synchronized Result<Station> invite(PlayerId actor, String id, PlayerId who) {
-        return change(actor, id, station -> {
+        return change(actor, id, true, station -> {
             if (station.has(who)) {
                 return no("Already", "They are a member already");
             }
@@ -329,7 +329,7 @@ public final class Stations {
     }
 
     synchronized Result<Station> handOver(PlayerId actor, String id, PlayerId who) {
-        Result<Station> handed = change(actor, id, station -> {
+        Result<Station> handed = change(actor, id, true, station -> {
             if (!station.members().contains(who)) {
                 return no("NotMember", "Invite them first");
             }
@@ -356,8 +356,15 @@ public final class Stations {
         Result<Station> of(Station station);
     }
 
-    /** A null actor was already checked. */
     private Result<Station> change(PlayerId actor, String id, Change change) {
+        return change(actor, id, false, change);
+    }
+
+    /**
+     * A null actor was already checked. A change that grants access is undone if the claim refuses it; any other
+     * stays, so that a member can still be removed, and the claim catches up later.
+     */
+    private Result<Station> change(PlayerId actor, String id, boolean grants, Change change) {
         if (!store.readable()) {
             return no("Unreadable", "The stations file cannot be read");
         }
@@ -382,8 +389,17 @@ public final class Stations {
         }
         if (!claims.keep(next.value())) {
             log.warn("The claim of station " + id + " could not be changed; it is tried again at the next start");
+            if (grants) {
+                store.save(found.get());
+                claims.keep(found.get());
+                return claimRefused();
+            }
         }
         return next;
+    }
+
+    private static <T> Result<T> claimRefused() {
+        return no("ClaimRefused", "Land claims refused it");
     }
 
     private static boolean validName(String name) {
