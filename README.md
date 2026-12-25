@@ -56,6 +56,9 @@ src/main/java/net/ofatech/multiversaltale/
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`; it becomes the release notes.
 3. Push the tag `vX.Y.Z`.
 
+When ControlCore gets a call that records a History entry, record sky events started or stopped by hand there; until then
+they are only in the server log.
+
 Before the next release, raise ControlCore to 0.23.0 in `gradle.properties`, `manifest.json`, this file and
 `CHANGELOG.md`: the code already needs it.
 
