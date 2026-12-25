@@ -47,7 +47,11 @@
   notices off for themselves.
 - Seasons: the year has four, the Places page says which and for how long, and a new one is announced. Admins switch
   them off with `multiversaltale:seasons`. A mod with its own calendar gives it to us as a `SeasonCalendar` and decides the
-  season of the main world. Crops do not follow yet. Not seen in game yet.
+  season of the main world.
+- Crops under the open sky grow 1.5 times as fast in spring and half as fast in winter; water, fertiliser and other mods
+  still count. A roof is anything that keeps the rain off a crop, so glass is not one. A field nobody was near grows by
+  the seasons that passed. Admins change the numbers in a season set or switch it off. Nothing of it is saved in a world.
+  Not seen in game yet.
 - Dangers as an open list: other mods add their own through `dangers()`, and say how strong any danger is at a spot
   with `DangerSource`. Each new one gets a switch and a speed, off like ours. Not seen in game yet.
 - Days of their own length: a Moon day lasts one month of the main world, 4 real hours, and it is noon on the Moon when

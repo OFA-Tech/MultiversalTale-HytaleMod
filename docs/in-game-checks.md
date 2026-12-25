@@ -414,3 +414,12 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Kill the server process during an event and start again: the weather is not the event's.
 - [ ] The notice comes one game hour before, once; a player who switched their notices off gets none.
 - [ ] A stop button on a page left open does not end an event that began afterwards.
+
+## Seasons and crops
+
+- [ ] In spring a crop under the open sky is ripe in about two thirds of the usual time; in winter it takes about twice as long.
+- [ ] A crop under a stone or wooden roof grows as always in winter. Under glass it follows the season.
+- [ ] Watered and fertilised crops are still faster than dry ones in every season.
+- [ ] Leave a field, let a season pass, come back: it has grown by what the seasons allow.
+- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
+- [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.

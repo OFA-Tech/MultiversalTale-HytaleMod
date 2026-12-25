@@ -316,6 +316,8 @@ running when the winner came, it ends with the reason "replaced".
 - The four average 1, so a whole year grows as much as today.
 - This counts only under the open sky. A crop with a roof over it grows as always, so a greenhouse is the way through winter.
   Winter lasts about 73 real hours, so the notice says this.
+- **A roof** is whatever keeps the rain off the crop, the same test Hytale uses to water crops: a block that is not see-through
+  somewhere above it. **Glass is not a roof.** A field nobody was near is judged by the roof it has when the area loads.
 - Each number may be from 0.1 to 5. Admins change it in their file for the set, because sets can have any seasons.
 - **How:** 75 crop files share the same three growth rules, water, fertiliser and light. Hytale multiplies them **[guess]**.
   We put our own rule around the one for light: it asks the original first and then applies the season. So no crop file is
@@ -323,8 +325,8 @@ running when the winner came, it ends with the reason "replaced".
   us, seasons stop changing crops, and the log says so.
 - **Fields nobody was near:** Hytale works out their growth in one go when the area loads again. The rule is not told how much time has
   passed, but it gets the crop's block, which has the time of its last growth saved **[guess]**. So we use the average over
-  the seasons in between, and a field left in summer and visited in winter grows correctly. If that time is missing or lies in
-  the future, the season of now is used.
+  the seasons in between, and a field left in summer and visited in winter grows correctly. If that time is missing, the season of
+  now is used. If it lies in the future, because an admin set the time back, Hytale's own growth stands.
 
 ## With HelixCore, and without it
 

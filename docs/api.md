@@ -22,7 +22,7 @@ We ask these through ControlCore's links. Without an answer everything works as 
 | Service | Question | If it fails |
 |---|---|---|
 | `AirTight` | Does this block hold air: yes, no, or by its shape? | Our list of leaking blocks and the shape decide |
-| `SeasonCalendar` | The seasons and days of a calendar somebody wrote for this server, for the main world. Offer it like `AirTight`; answer from memory, it is asked about once a second | Our own season sets and year |
+| `SeasonCalendar` | The seasons and days of a calendar somebody wrote for this server, for the main world. Offer it like `AirTight`; answer from memory, it is asked about once a second, and from a world's thread when a crop grows there before that | Our own season sets and year |
 | `AirMaker` | Does your machine run, and how many blocks can it fill? | It counts as switched off, so a full room keeps its air for 5 minutes |
 | `CanMove` | Can this player still move by themselves in space? | No answer |
 | `GroupSource` | Who is in a group with this player? | No answer |
