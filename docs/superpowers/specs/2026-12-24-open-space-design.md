@@ -169,8 +169,8 @@ entries with ids `modId:name` in ControlCore's `AddonTable`, before any other mo
 - **How strong an addon's danger is** comes from the service `DangerSource` or from a zone, see below. Without either it is 0.
 - Several answers for one danger are added up, to 1 at most. Ratings and suits are asked by id: no rating is Normal, and a suit that
   does not name a danger does not cover it.
-- **If a danger or a zone is taken out while the server runs,** only its own meters, warnings and effects end, at once. If another full
-  meter also slows the player or stops healing, that stays.
+- **If a danger is taken out while the server runs,** only its own meters, warnings and effects end, at once. If another full
+  meter also slows the player or stops healing, that stays. A zone that is taken out: see below (approved 2026-12-25).
 - **Numbers are checked.** An entry with a number outside its range, or one that is not a real number, is refused, and the reason names the field.
   The ranges are ours **[call]**: `secondsToFull` 1 to 86,400, `harmPerSecond` 0 to 1,000, `firstSign` 0 to 1, a zone's `strength` above 0 to 1.
 - **A `DangerSource` that throws, or answers NaN or below 0, counts as 0** and is logged once. The other sources still count.
@@ -198,7 +198,7 @@ one danger is in one area. Meters, warnings, suits, ratings and switches are the
 {
   "id": "twilight:swamp",
   "place": "twilight:forest",
-  "area": { "biomes": ["Twilight_Swamp"] },
+  "area": { "from": [100, 0, 100], "to": [300, 255, 300] },
   "danger": "twilight:acid_rain",
   "strength": 1,
   "until": "twilight_hydra_dead",
@@ -206,7 +206,16 @@ one danger is in one area. Meters, warnings, suits, ratings and switches are the
 }
 ```
 
-- `area` is a list of biomes, or a box with two corners. `place` may be `multiversaltale:earth`, the main world.
+- `area` is a box with two corners, or a list of biomes. `place` may be `multiversaltale:earth`, the main world.
+- **Biomes work only where Hytale tells a player's biome** (approved 2026-12-25). Hytale 0.8.3 does so only in worlds of its old zone
+  generator; in `HytaleGenerator` worlds, which our places use, it never does (read in source). There a biome zone is off and admins
+  see why. That is why the example is a box.
+- `strength` is above 0 and at most 1. Zones of one danger that overlap add up, together with other mods' sources, to 1 at most.
+- A zone taken out, or reached through `until`, stops filling within a second and the meter drains as after walking out. Harm,
+  slowing and warnings that only this zone caused stop as they do for a player who walks out. Another source of the same danger goes on.
+- A `ProgressSource` that throws or takes over 10 ms five calls in a row is not asked again until its mod is loaded again or the
+  server restarts. Other sources go on; zones that only it could answer do nothing, and admins see why.
+- The hint shows only when the zone would really act on that player.
 - Addons use `zones().register(modId, priority, zone)`. Admins put files in the folder `zones`. Both go through the same list as sky events.
 - `hint` is shown on entering, so players know what ends it. It has the same pause as the travel message, so walking along the border does
   not repeat it.
@@ -224,7 +233,7 @@ one danger is in one area. Meters, warnings, suits, ratings and switches are the
 
 | Guess about Hytale | If it is wrong |
 |---|---|
-| `WorldMapTracker.getCurrentBiomeName()` is right for each player, also in worlds with our kind of terrain and with the map switched off | Boxes only |
+| `WorldMapTracker.getCurrentBiomeName()` is right for each player, also with the map switched off | Boxes only |
 
 ## Drifting
 
