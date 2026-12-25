@@ -45,6 +45,8 @@ import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class SkyRunnerTest {
 
@@ -1207,5 +1209,27 @@ class SkyRunnerTest {
         assertThat(log.lines)
                 .filteredOn(line -> line.contains("No mod added the weather kind mymod:hail"))
                 .hasSize(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({",", "Admins_Rain,Admins_Rain"})
+    void aWeatherChangeThatNeverRanIsTriedAgainWithoutOverwritingAnybody(String meanwhile, String kept) {
+        night("test:a", WEATHER);
+        worlds.open.add(MAIN);
+        worlds.queued = true;
+        at(3.0);
+        worlds.drop();
+        if (meanwhile != null) {
+            worlds.forced.put(MAIN, meanwhile);
+        }
+        at(3.001);
+        worlds.run();
+        assertThat(worlds.forced.get(MAIN)).isEqualTo(kept == null ? WEATHER : kept);
+
+        at(3.3);
+        worlds.drop();
+        at(3.301);
+        worlds.run();
+        assertThat(worlds.forced.get(MAIN)).isEqualTo(kept);
     }
 }
