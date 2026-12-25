@@ -43,7 +43,7 @@ public final class WorldsService implements WorldsApi {
     @Override
     public WorldDetails at(String world) {
         Optional<LocalDateTime> time = clocks.time(world);
-        Optional<Vec> toSun = time.flatMap(open -> clocks.toSun(world));
+        Optional<Vec> toSun = clocks.toSun(world);
         // An open world of this name that we did not make is somebody else's.
         Optional<PlaceSheet> sheet = places.in(world).filter(place -> time.isEmpty() || ownWorlds.made(world));
         Optional<String> place = worlds.main().filter(world::equals).isPresent()

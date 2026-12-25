@@ -95,18 +95,20 @@ class WorldsTest {
 
     @Test
     void sunriseSunsetAndAChangedSheetAreToldOnce() {
-        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        RecordingLog log = new RecordingLog();
+        DomainEventBus events = new DomainEventBus(log);
         events.subscribe(DayStarted.class, e -> said.add("day " + e.world()));
         events.subscribe(NightStarted.class, e -> said.add("night " + e.world()));
         events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
         FakeScheduler scheduler = new FakeScheduler();
-        new WorldsModule(places, world -> ours, clocks, worlds, events)
-                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        new WorldsModule(places, world -> !world.equals("default"), clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, log));
         clocks.suns.put("default", new Vec(0, 1, 0));
         clocks.suns.put(MOON, new Vec(0, -1, 0));
 
         scheduler.runAll();
         assertThat(said).isEmpty();
+        assertThat(log.contains("could not be read")).isFalse();
 
         clocks.suns.put("default", new Vec(0, -1, 0));
         clocks.suns.put(MOON, new Vec(0, 1, 0));

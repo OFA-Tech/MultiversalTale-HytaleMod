@@ -255,6 +255,18 @@ class DangerModuleTest {
     }
 
     @Test
+    void aPlayerWhoCanNoLongerBeHurtHasNoDangersToRead() {
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        seconds(1);
+
+        body.canBeHurt = false;
+        seconds(1);
+
+        assertThat(module.now(body.player())).isEmpty();
+    }
+
+    @Test
     void aPlayerWhoLeftHasNoDangersToRead() {
         settings.speed(Danger.PRESSURE, 1);
         start(settings);
