@@ -41,6 +41,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.sky.SkyStage;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
@@ -91,8 +92,9 @@ public final class SkyRunner implements FeatureModule {
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
-    private final Map<String, SeasonYear> years = new ConcurrentHashMap<>();
+    private final Map<String, Optional<SeasonYear>> years = new ConcurrentHashMap<>();
     private Optional<WrittenCalendar> calendar = Optional.empty();
+    private Optional<Crops> crops = Optional.empty();
     private MoonPhase drawn;
     private volatile boolean stopped;
     // A search can walk thousands of days, so an answer is kept while it still holds.
@@ -133,6 +135,8 @@ public final class SkyRunner implements FeatureModule {
         log = context.log();
         stopped = false;
         calendar = context.capabilities().find(WrittenCalendar.class);
+        crops = context.capabilities().find(Crops.class);
+        crops.ifPresent(found -> found.follow(this::growth));
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
             context.scheduler().schedule(SECOND, SECOND, this::turn);
@@ -143,6 +147,7 @@ public final class SkyRunner implements FeatureModule {
     public void shutdown() {
         // Set first: weather already queued for a world looks at it there, before it is forced.
         stopped = true;
+        crops.ifPresent(Crops::release);
         Set<String> worlds = new LinkedHashSet<>(ours.keySet());
         synchronized (this) {
             worlds.addAll(skies.keySet());
@@ -283,13 +288,22 @@ public final class SkyRunner implements FeatureModule {
     }
 
     /**
-     * How much faster crops grew between two days of the sky's clock; 1 where no season counts. A {@code from} that is not
-     * before {@code to} asks for the season of {@code to}. Free of our lock and of other mods: growth asks this per block.
+     * How much faster a crop grew over its last {@code days} days; 1 where no season counts, and for a time that was set
+     * back, so that Hytale's own answer stands. Growth asks this on a world's thread, so it may not wait for our lock.
+     * Another mod's calendar is asked only the first time for a world.
      */
-    public double growth(String world, double from, double to) {
-        SeasonYear year = years.get(world);
+    public double growth(String world, double days) {
         PlaceSettings current = settings;
-        return year == null || current == null || !current.seasonCrops() ? 1 : year.crops(from, to);
+        Optional<Double> today = day();
+        if (current == null || !current.seasonCrops() || !(days >= 0) || today.isEmpty()) {
+            return 1;
+        }
+        Optional<SeasonYear> year = years.get(world);
+        if (year == null) {
+            year = year(world, written());
+            years.putIfAbsent(world, year);
+        }
+        return year.map(found -> found.crops(today.get() - days, today.get())).orElse(1.0);
     }
 
     private static SeasonNow now(SeasonYear year, double day) {
@@ -310,7 +324,8 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private Optional<SeasonYear> year(String world, List<CalendarSeason> written) {
-        if (settings == null || !settings.seasons() || settings.realism() == Realism.OFF) {
+        PlaceSettings current = settings;
+        if (current == null || !current.seasons() || current.realism() == Realism.OFF) {
             return Optional.empty();
         }
         return placeIn(world)
@@ -327,7 +342,7 @@ public final class SkyRunner implements FeatureModule {
                     if (body.seasons().isPresent() && set.isEmpty() && unknown.add(wanted)) {
                         log.warn("There are no seasons " + wanted + ", so " + place + " has none");
                     }
-                    int days = settings.yearDays();
+                    int days = current.yearDays();
                     return set.map(
                             found -> SeasonYear.of(found, days == 0 ? OptionalInt.empty() : OptionalInt.of(days)));
                 }));
@@ -335,12 +350,11 @@ public final class SkyRunner implements FeatureModule {
 
     private void seasonTurn(String world, List<CalendarSeason> written, double day, List<Runnable> then) {
         Optional<SeasonYear> year = year(world, written);
+        years.put(world, year);
         if (year.isEmpty()) {
-            years.remove(world);
             seasonSeen.remove(world);
             return;
         }
-        years.put(world, year.get());
         SeasonNow now = now(year.get(), day);
         SeasonNow before = seasonSeen.put(world, now);
         if (before == null || before.season().id().equals(now.season().id())) {

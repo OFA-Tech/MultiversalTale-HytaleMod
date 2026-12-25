@@ -52,6 +52,7 @@ class SkySeasonTest {
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> changes = new ArrayList<>();
     private List<CalendarSeason> written = List.of();
+    private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private Places places;
     private SkyRunner runner;
 
@@ -93,6 +94,9 @@ class SkySeasonTest {
                 if (capability == PlaceSettings.class) {
                     return Optional.of(capability.cast(settings));
                 }
+                if (capability == net.ofatech.multiversaltale.domain.ports.game.Crops.class) {
+                    return Optional.of(capability.cast(crops));
+                }
                 return capability == WrittenCalendar.class ? Optional.of(capability.cast(calendar)) : Optional.empty();
             }
         };
@@ -125,7 +129,7 @@ class SkySeasonTest {
                 .contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1));
         assertThat(runner.season(moon())).isEmpty();
         assertThat(runner.season("some_other_world")).isEmpty();
-        assertThat(runner.growth(moon(), 0, 2)).isEqualTo(1);
+        assertThat(runner.growth(moon(), 2)).isEqualTo(1);
     }
 
     @Test
@@ -143,23 +147,24 @@ class SkySeasonTest {
 
     @Test
     void cropsGrowByTheSeasonsThatPassed() {
-        at(2.5);
+        at(3);
+        assertThat(runner.growth(MAIN, 2)).isCloseTo(1.25, within(1e-9));
 
-        assertThat(runner.growth(MAIN, 1.0, 3.0)).isCloseTo(1.25, within(1e-9));
-        assertThat(runner.growth(MAIN, 6.5, 6.5)).isCloseTo(0.5, within(1e-9));
+        at(6.5);
+        assertThat(runner.growth(MAIN, 0)).isCloseTo(0.5, within(1e-9));
     }
 
     @Test
     void cropsFollowTheSeasonsOnlyWhileBothSwitchesAreOn() {
         settings.seasonCrops = false;
         at(6.5);
-        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.growth(MAIN, 1)).isEqualTo(1);
         assertThat(runner.season(MAIN)).isPresent();
 
         settings.seasonCrops = true;
         settings.seasons = false;
         at(6.5);
-        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.growth(MAIN, 1)).isEqualTo(1);
         assertThat(runner.season(MAIN)).isEmpty();
     }
 
@@ -169,7 +174,7 @@ class SkySeasonTest {
         at(6.5);
 
         assertThat(runner.season(MAIN)).isEmpty();
-        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.growth(MAIN, 1)).isEqualTo(1);
     }
 
     @Test
@@ -178,20 +183,48 @@ class SkySeasonTest {
         at(6.5);
 
         assertThat(runner.season(MAIN)).isEmpty();
-        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.growth(MAIN, 1)).isEqualTo(1);
     }
 
     @Test
     void aWrittenCalendarWinsInTheMainWorld() {
         written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(10);
+        assertThat(runner.growth(MAIN, 10)).isCloseTo(0.75, within(1e-9));
         at(6.5);
 
         assertThat(runner.season(MAIN).orElseThrow().season().name()).isEqualTo("Harvest");
-        assertThat(runner.growth(MAIN, 0, 10)).isCloseTo(0.75, within(1e-9));
 
         written = List.of();
         at(6.5);
         assertThat(runner.season(MAIN).orElseThrow().season().id()).isEqualTo("winter");
+    }
+
+    @Test
+    void aCropLoadedBeforeTheFirstLookAlreadyKnowsItsSeason() {
+        assertThat(runner.growth(MAIN, 0)).isEqualTo(1.5);
+    }
+
+    @Test
+    void aTimeSetBackOrAnUnknownOneLeavesHytalesGrowthAlone() {
+        at(0.5);
+
+        assertThat(runner.growth(MAIN, -1)).isEqualTo(1);
+        assertThat(runner.growth(MAIN, Double.NaN)).isEqualTo(1);
+
+        clocks.main = null;
+        assertThat(runner.growth(MAIN, 0)).isEqualTo(1);
+    }
+
+    @Test
+    void hytalesGrowthFollowsUsOnlyWhileWeRun() {
+        net.ofatech.multiversaltale.domain.ports.game.Crops.Growth growth = crops.followed.orElseThrow();
+        assertThat(growth.of(MAIN, 0)).isEqualTo(1.5);
+
+        runner.shutdown();
+
+        assertThat(crops.released).isTrue();
+        assertThat(growth.of(MAIN, 0)).isEqualTo(1);
     }
 
     @Test

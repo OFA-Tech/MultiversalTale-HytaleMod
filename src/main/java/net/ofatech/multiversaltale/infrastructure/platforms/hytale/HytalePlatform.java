@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
+import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
@@ -51,6 +52,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleThrusters;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.room.HytaleAirMakers;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleCrops;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleSkyWorlds;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldClocks;
@@ -108,6 +110,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(WorldIds.class, worlds);
         binder.bind(WorldClocks.class, new HytaleWorldClocks(log));
         binder.bind(SkyWorlds.class, new HytaleSkyWorlds(log));
+        binder.bind(Crops.class, new HytaleCrops(plugin.getEventRegistry(), log));
         binder.bind(
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));
