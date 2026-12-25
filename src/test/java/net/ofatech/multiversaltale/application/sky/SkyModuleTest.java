@@ -28,6 +28,8 @@ import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -52,7 +54,9 @@ class SkyModuleTest {
     private final Tables tables = new Tables();
     private final SkyEntries entries = new SkyEntries(files, new RecordingLog(), new FakeClock());
     private final SkyModule module = new SkyModule(entries);
-    private final SkyApi sky = new SkyService(entries);
+    private final SkyApi sky = new SkyService(
+            entries,
+            new SkyRunner(entries, null, null, new FakeWorldClocks(), new FakeSkyWorlds(), null, null, null, events));
 
     @Test
     void theReloadTellsWhatIsWrongWithTheSkyFiles() {

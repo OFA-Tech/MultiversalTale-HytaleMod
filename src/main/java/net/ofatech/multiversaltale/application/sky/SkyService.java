@@ -12,19 +12,19 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
-import net.ofatech.multiversaltale.domain.result.Error;
 import net.ofatech.multiversaltale.domain.result.Result;
 
 /** shortcut: only new entries work, the questions about a world get their answers with the clocks of the worlds. */
 @AutoService(SkyApi.class)
 public final class SkyService implements SkyApi {
 
-    private static final Error NOT_YET = Error.unavailable("Sky.NotYet", "Sky events do not run yet");
-
     private final SkyEntries entries;
 
-    public SkyService(SkyEntries entries) {
+    private final SkyRunner runner;
+
+    public SkyService(SkyEntries entries, SkyRunner runner) {
         this.entries = entries;
+        this.runner = runner;
     }
 
     @Override
@@ -34,32 +34,32 @@ public final class SkyService implements SkyApi {
 
     @Override
     public Optional<SkyEventNow> now(String world) {
-        return Optional.empty();
+        return runner.now(world);
     }
 
     @Override
     public Optional<LocalDateTime> next(String world, String event) {
-        return Optional.empty();
+        return runner.next(world, event);
     }
 
     @Override
     public Result<Void> start(PlayerId player, String world, String event) {
-        return Result.failure(NOT_YET);
+        return runner.start(player, world, event);
     }
 
     @Override
     public Result<Void> stop(PlayerId player, String world) {
-        return Result.failure(NOT_YET);
+        return runner.stop(player, world);
     }
 
     @Override
     public Optional<MoonNow> moon(String world) {
-        return Optional.empty();
+        return runner.moon(world);
     }
 
     @Override
     public Optional<LocalDateTime> nextPhase(String world, MoonPhase phase) {
-        return Optional.empty();
+        return runner.nextPhase(world, phase);
     }
 
     @Override

@@ -11,12 +11,14 @@ import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
@@ -316,6 +318,98 @@ class SkyRunnerTest {
         at(2.78);
 
         assertThat(messenger.textsTo(admin)).isEmpty();
+    }
+
+    @Test
+    void theApiSaysWhatRunsAndUntilWhen() {
+        night("test:a", WEATHER);
+        assertThat(runner.now(MAIN)).isEmpty();
+
+        at(3.0);
+
+        assertThat(runner.now(MAIN)).hasValueSatisfying(now -> {
+            assertThat(now.event().id()).isEqualTo("test:a");
+            assertThat(now.end()).isEqualTo(SkyModel.time(3.2));
+            assertThat(now.byHand()).isFalse();
+        });
+        assertThat(runner.now("no_such_world")).isEmpty();
+    }
+
+    @Test
+    void theApiSaysWhenAnEventComesNext() {
+        night("test:a", WEATHER);
+        clocks.main = SkyModel.time(3.0);
+
+        assertThat(runner.next(MAIN, "test:a")).contains(SkyModel.time(3.8));
+        assertThat(runner.next(MAIN, "test:none")).isEmpty();
+        assertThat(runner.next("no_such_world", "test:a")).isEmpty();
+
+        settings.skyEvents = false;
+        assertThat(runner.next(MAIN, "test:a")).isEmpty();
+    }
+
+    @Test
+    void theMoonOfTheMainWorldIsTheOneThatIsDrawn() {
+        // On 5 days the first full moon is at midnight of day 2.
+        clocks.main = SkyModel.time(1.0);
+
+        assertThat(runner.moon(MAIN)).hasValueSatisfying(moon -> {
+            assertThat(moon.phase()).isEqualTo(MoonPhase.FULL);
+            assertThat(moon.lit()).isEqualTo(1);
+            assertThat(moon.up()).isTrue();
+        });
+
+        clocks.main = SkyModel.time(1.4);
+        assertThat(runner.moon(MAIN))
+                .hasValueSatisfying(moon -> assertThat(moon.up()).isFalse());
+    }
+
+    /** Hytale's pictures are drawn whatever the sky events do. */
+    @Test
+    void theMoonStaysWhenSkyEventsAreOff() {
+        clocks.main = SkyModel.time(1.0);
+        settings.skyEvents = false;
+
+        assertThat(runner.moon(MAIN)).isPresent();
+    }
+
+    @Test
+    void otherWorldsHaveNoMoonAndRealismOffGivesNone() {
+        clocks.main = SkyModel.time(2.0);
+
+        assertThat(runner.moon("no_such_world")).isEmpty();
+        assertThat(runner.nextPhase("no_such_world", MoonPhase.FULL)).isEmpty();
+
+        settings.realism = Realism.OFF;
+        assertThat(runner.moon(MAIN)).isEmpty();
+        assertThat(runner.nextPhase(MAIN, MoonPhase.FULL)).isEmpty();
+    }
+
+    @Test
+    void theNextPhaseIsWhenItIsDrawnNext() {
+        clocks.main = SkyModel.time(1.0);
+
+        assertThat(runner.nextPhase(MAIN, MoonPhase.FULL))
+                .hasValueSatisfying(next -> assertThat(SkyModel.days(next)).isBetween(5.0, 6.0));
+    }
+
+    @Test
+    void eachChangeOfTheDrawnMoonIsToldOnce() {
+        List<MoonPhaseChanged> changes = new ArrayList<>();
+        events.subscribe(MoonPhaseChanged.class, changes::add);
+
+        for (double day = 1.0; day < 6.0; day += 0.25) {
+            at(day);
+        }
+
+        assertThat(changes)
+                .isNotEmpty()
+                .allSatisfy(change -> assertThat(change.after()).isNotEqualTo(change.before()));
+        for (int i = 1; i < changes.size(); i++) {
+            assertThat(changes.get(i).before()).isEqualTo(changes.get(i - 1).after());
+        }
+        assertThat(changes.getFirst().before()).isEqualTo(MoonPhase.FULL);
+        assertThat(changes.getLast().after()).isEqualTo(MoonPhase.FULL);
     }
 
     @Test

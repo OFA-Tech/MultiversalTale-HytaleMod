@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.sky;
 
 import com.google.auto.service.AutoService;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,18 +10,23 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
+import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
+import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.sky.SkyStage;
@@ -44,6 +50,10 @@ public final class SkyRunner implements FeatureModule {
 
     private static final Duration SECOND = Duration.ofSeconds(1);
     private static final double HOUR = 1.0 / 24;
+
+    /** Hytale's night, as a part of the day on each side of midnight. */
+    private static final double HALF_NIGHT = 0.2;
+
     private static final Error NOT_ALLOWED = Error.forbidden("Sky.NotAllowed", "This player may not run sky events");
     private static final Error NO_SKY = Error.unavailable("Sky.Unavailable", "This world has no sky events now");
     private static final Error NO_EVENT = Error.notFound("Sky.UnknownEvent", "This world has no such sky event");
@@ -66,6 +76,7 @@ public final class SkyRunner implements FeatureModule {
     private final Map<String, String> ours = new ConcurrentHashMap<>();
 
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
+    private MoonPhase drawn;
     private SkyModel model;
     private SkyRules rules;
     private Optional<EclipseLimits> limits = Optional.empty();
@@ -113,10 +124,11 @@ public final class SkyRunner implements FeatureModule {
 
     /** Starts an event in the world, on behalf of a player with the right to. */
     public Result<Void> start(PlayerId player, String world, String event) {
+        // Asked outside our lock: another mod may be the one that answers.
+        if (!permissions.has(player, RUN)) {
+            return Result.failure(NOT_ALLOWED);
+        }
         synchronized (this) {
-            if (!permissions.has(player, RUN)) {
-                return Result.failure(NOT_ALLOWED);
-            }
             Optional<String> place = placeIn(world);
             Optional<Double> day = day();
             Optional<SkyAgenda> agenda = agenda();
@@ -138,10 +150,10 @@ public final class SkyRunner implements FeatureModule {
 
     /** Ends what the world's sky shows. */
     public Result<Void> stop(PlayerId player, String world) {
+        if (!permissions.has(player, RUN)) {
+            return Result.failure(NOT_ALLOWED);
+        }
         synchronized (this) {
-            if (!permissions.has(player, RUN)) {
-                return Result.failure(NOT_ALLOWED);
-            }
             Sky sky = skies.get(world);
             if (sky == null || !sky.stage.stop()) {
                 return Result.failure(NOTHING);
@@ -149,6 +161,38 @@ public final class SkyRunner implements FeatureModule {
         }
         log.info(player + " stopped the sky event in " + world);
         return Result.success();
+    }
+
+    public synchronized Optional<SkyEventNow> now(String world) {
+        return Optional.ofNullable(skies.get(world))
+                .flatMap(sky -> sky.stage.shown())
+                .map(shown -> new SkyEventNow(
+                        shown.event(), SkyModel.time(shown.occurrence().end()), shown.byHand()));
+    }
+
+    /** When the event starts next in this world by itself. */
+    public synchronized Optional<LocalDateTime> next(String world, String event) {
+        return placeIn(world)
+                .flatMap(place -> day().flatMap(day -> agenda().flatMap(agenda -> agenda.next(place, event, day))
+                        .map(found -> SkyModel.time(found.start()))));
+    }
+
+    /** The moon as it is drawn, which only the main world has. */
+    public synchronized Optional<MoonNow> moon(String world) {
+        return mainModel(world)
+                .flatMap(sky -> day().map(day -> new MoonNow(
+                        sky.drawnPhase(day),
+                        sky.drawnLight(day),
+                        Math.abs(day - Math.rint(day)) < HALF_NIGHT,
+                        sky.moonAngle(day))));
+    }
+
+    public synchronized Optional<LocalDateTime> nextPhase(String world, MoonPhase phase) {
+        return mainModel(world)
+                .flatMap(sky -> day().flatMap(day -> {
+                    OptionalDouble next = sky.nextPhase(phase, day);
+                    return next.isPresent() ? Optional.of(SkyModel.time(next.getAsDouble())) : Optional.empty();
+                }));
     }
 
     private void turn() {
@@ -173,6 +217,7 @@ public final class SkyRunner implements FeatureModule {
         if (day.isEmpty()) {
             return;
         }
+        moonTurn(day.get(), then);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();
         entries.events().all().forEach(event -> ids.addAll(event.places()));
@@ -191,6 +236,15 @@ public final class SkyRunner implements FeatureModule {
             }
             return closed;
         });
+    }
+
+    private void moonTurn(double day, List<Runnable> then) {
+        MoonPhase before = drawn;
+        MoonPhase now = model().map(sky -> sky.drawnPhase(day)).orElse(null);
+        drawn = now;
+        if (before != null && now != null && before != now) {
+            then.add(() -> events.publish(new MoonPhaseChanged(before, now)));
+        }
     }
 
     private void turn(String world, Sky sky, SkyAgenda agenda, double day, List<Runnable> then) {
@@ -260,9 +314,9 @@ public final class SkyRunner implements FeatureModule {
         return clocks.mainTime().map(SkyModel::days);
     }
 
-    /** Empty when sky events are off. */
-    private Optional<SkyAgenda> agenda() {
-        if (settings == null || !settings.skyEvents()) {
+    /** Empty when the sky is left to Hytale, or the mod is not running. */
+    private Optional<SkyModel> model() {
+        if (settings == null) {
             return Optional.empty();
         }
         return SkySettings.rules(settings).map(now -> {
@@ -276,8 +330,20 @@ public final class SkyRunner implements FeatureModule {
                 limits = found;
                 model = new SkyModel(now, found);
             }
-            return new SkyAgenda(model, entries.events().all(), worlds.seed());
+            return model;
         });
+    }
+
+    private Optional<SkyModel> mainModel(String world) {
+        return worlds.main().filter(world::equals).flatMap(main -> model());
+    }
+
+    /** Empty when sky events are off. */
+    private Optional<SkyAgenda> agenda() {
+        if (settings == null || !settings.skyEvents()) {
+            return Optional.empty();
+        }
+        return model().map(sky -> new SkyAgenda(sky, entries.events().all(), worlds.seed()));
     }
 
     private Optional<String> worldOf(String place) {
