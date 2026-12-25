@@ -29,8 +29,9 @@ class ControlCoreHelixCoreTest {
 
     @Test
     void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() throws InterruptedException {
-        var subscription =
-                ControlCoreHelixCore.offers(api(), () -> {}, new RecordingLog()).start();
+        var subscription = ControlCoreHelixCore.offers(
+                        api(), () -> {}, name -> HelixCoreCalls.has(name), new RecordingLog())
+                .start();
 
         assertThat(links).singleElement().satisfies(link -> {
             assertThat(link.id()).isEqualTo("multiversaltale:helixcore");
@@ -64,12 +65,30 @@ class ControlCoreHelixCoreTest {
     }
 
     @Test
+    void aFlagReadBeforeTheStopIsNoAnswerAfterIt() throws InterruptedException {
+        ControlCoreHelixCore.offers(api(), () -> {}, name -> true, new RecordingLog())
+                .start();
+        links.getFirst().start().accept(context());
+        ProgressSource flags = (ProgressSource) offered.getFirst();
+        var player = new net.ofatech.multiversaltale.domain.model.PlayerId(UUID.randomUUID());
+        for (int i = 0; i < 100 && flags.reached(player, "boss").isEmpty(); i++) {
+            Thread.sleep(10);
+        }
+        assertThat(flags.reached(player, "boss")).contains(true);
+
+        stops.forEach(Runnable::run);
+
+        assertThat(flags.reached(player, "boss")).isEmpty();
+    }
+
+    @Test
     void aHelixCoreThatDoesNotFitStopsTheLinkBeforeItOffersAnything() {
         ControlCoreHelixCore.offers(
                         api(),
                         () -> {
                             throw new NoSuchMethodError("calendar");
                         },
+                        name -> false,
                         new RecordingLog())
                 .start();
 

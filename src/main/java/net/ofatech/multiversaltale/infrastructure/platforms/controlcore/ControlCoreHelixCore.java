@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinkContext;
@@ -20,10 +21,12 @@ final class ControlCoreHelixCore {
     private ControlCoreHelixCore() {}
 
     static HelixCoreOffers connect(Log log) {
-        return offers(ControlCoreApi.get().links(), () -> HelixCoreCalls.resolve(), log);
+        // Only these lambdas' bodies name HelixCore, through a class of its own.
+        return offers(
+                ControlCoreApi.get().links(), () -> HelixCoreCalls.resolve(), name -> HelixCoreCalls.has(name), log);
     }
 
-    static HelixCoreOffers offers(LinksApi links, Runnable fits, Log log) {
+    static HelixCoreOffers offers(LinksApi links, Runnable fits, Predicate<String> has, Log log) {
         return () -> {
             var link = links.register(new Link(
                     "multiversaltale:helixcore",
@@ -35,7 +38,7 @@ final class ControlCoreHelixCore {
                     context -> {
                         // Before anything is offered: a link that fails after offering counts as a broken calendar.
                         fits.run();
-                        start(context, log);
+                        start(context, has, log);
                     }));
             return link::close;
         };
@@ -56,14 +59,13 @@ final class ControlCoreHelixCore {
         };
     }
 
-    private static void start(LinkContext link, Log log) {
+    private static void start(LinkContext link, Predicate<String> has, Log log) {
         ExecutorService aside = Executors.newSingleThreadExecutor(work -> {
             Thread thread = new Thread(work, "MultiversalTale-HelixCore");
             thread.setDaemon(true);
             return thread;
         });
-        // Only this lambda's body names HelixCore, through a class of its own.
-        FlagCopy flags = new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log);
+        FlagCopy flags = new FlagCopy(has, aside, System::nanoTime, log);
         link.offer(ProgressSource.class, 0, flags);
         link.offer(SeasonCalendar.class, 0, untilItDoesNotFit(() -> HelixCoreCalls.seasons(), log));
         link.onStop(() -> {
