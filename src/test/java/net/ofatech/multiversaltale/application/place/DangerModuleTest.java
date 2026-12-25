@@ -287,7 +287,7 @@ class DangerModuleTest {
         start(settings);
         seconds(12);
 
-        assertThat(told.get(5, java.util.concurrent.TimeUnit.SECONDS)).isNotSameAs(Thread.currentThread());
+        assertThat(told).succeedsWithin(java.time.Duration.ofSeconds(5)).isNotSameAs(Thread.currentThread());
         events.clear();
     }
 

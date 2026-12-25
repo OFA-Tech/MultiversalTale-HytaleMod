@@ -79,6 +79,7 @@ class SpaceModuleTest {
         ana.suit = Optional.of(Suit.basic(Suit.BASIC_GAS / 2));
         second();
         space.open(ana.player());
+        assertThat(opened).hasSize(1);
         SpaceScreen screen = opened.getFirst();
         screen.onChange(pushed::add);
 
