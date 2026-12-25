@@ -248,6 +248,31 @@ class CratersTest {
     }
 
     @Test
+    void aCrashWhileCratersAreOffLeavesNothingLater() {
+        settings.weatherBreaksBlocks = false;
+        craters.hit(CRASH);
+        settings.weatherBreaksBlocks = true;
+        ticks(20);
+
+        assertThat(asked).isZero();
+    }
+
+    @Test
+    void aWorldThatIsGoneOrNewBeforeTheFirstTickIsNotDug() {
+        craters.hit(CRASH);
+        worlds.open.clear();
+        ticks(1);
+        worlds.open.add("default");
+        ticks(5);
+        assertThat(asked).isZero();
+
+        craters.hit(CRASH);
+        worlds.openings.put("default", 2L);
+        ticks(5);
+        assertThat(asked).isZero();
+    }
+
+    @Test
     void aStoppingServerDropsTheCrater() {
         worlds.queued = true;
         craters.hit(CRASH);
