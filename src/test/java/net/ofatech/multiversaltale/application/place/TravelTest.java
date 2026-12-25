@@ -946,6 +946,32 @@ class TravelTest {
         assertThat(keep.kept).isEmpty();
     }
 
+    @Test
+    void theyArriveInOpenSpaceTenRadiiFromTheMoon() {
+        PlaceSheet bare = place("test:space", true);
+        sheets = List.of(new PlaceSheet(
+                bare.id(),
+                bare.name(),
+                bare.terrain(),
+                bare.weather(),
+                bare.gravity(),
+                bare.pressure(),
+                bare.air(),
+                bare.temperatureMin(),
+                bare.temperatureMax(),
+                bare.dayLength(),
+                bare.sunlight(),
+                bare.radiation(),
+                true,
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Body(
+                        "test:moon", new net.ofatech.multiversaltale.domain.model.place.Vec(5, 6, 7), 64))));
+        places.reload();
+
+        go("test:space").join();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_space", 645, 6, 7));
+    }
+
     private void nextMinute() {
         second();
         clock.now = clock.now.plusSeconds(60);
