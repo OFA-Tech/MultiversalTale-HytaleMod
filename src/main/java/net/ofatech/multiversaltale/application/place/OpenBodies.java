@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.util.List;
+import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 
@@ -17,6 +19,16 @@ public final class OpenBodies {
         this.places = places;
         this.worlds = worlds;
         this.permissions = permissions;
+    }
+
+    /** The name of the place whose body is around this spot, as a translation key. */
+    Optional<String> name(String world, Vec centre) {
+        return places.in(world)
+                .flatMap(here -> here.bodies().stream()
+                        .filter(body -> body.position().equals(centre))
+                        .findFirst()
+                        .flatMap(body -> places.get(body.place()))
+                        .map(PlaceSheet::name));
     }
 
     List<Pull> in(PlayerId player, String world) {

@@ -206,12 +206,17 @@ public final class SuitModule implements FeatureModule {
                 ? OptionalInt.empty()
                 : OptionalInt.of((int)
                         Math.round(home.get().minus(drift.get().position()).length()));
-        return new SuitStatus(note(player, suit, percent, drift, home), percent, speed, distance);
+        Note note = note(player, suit, percent, drift, home);
+        Optional<String> inTheWay = note == Note.IN_THE_WAY ? drifting.inTheWay(player) : Optional.empty();
+        return new SuitStatus(note, percent, speed, distance, inTheWay);
     }
 
     private Note note(PlayerId player, Suit suit, int percent, Optional<Drift> drift, Optional<Vec> home) {
         if (waitsForAnswer(player)) {
             return Note.ASKS_AGAIN;
+        }
+        if (drifting.inTheWay(player).isPresent()) {
+            return Note.IN_THE_WAY;
         }
         boolean cannotReturn = drift.filter(
                         now -> WayBack.of(now, home, drifting.pulls(player), suit.thrusters() ? suit.gas() : 0)

@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
+import net.ofatech.multiversaltale.domain.model.space.WayBack;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
@@ -130,6 +131,16 @@ public final class DriftModule implements FeatureModule {
     List<Pull> pulls(PlayerId player) {
         Flight flight = flights.get(player);
         return flight == null ? List.of() : flight.pulls();
+    }
+
+    /** The name of the planet or moon between a floating player and their way back. */
+    Optional<String> inTheWay(PlayerId player) {
+        Flight flight = flights.get(player);
+        return flight == null
+                ? Optional.empty()
+                : home(player)
+                        .flatMap(home -> WayBack.inTheWay(vec(flight.at()), home, flight.pulls()))
+                        .flatMap(pull -> open.name(flight.at().world(), pull.centre()));
     }
 
     /** Takes effect on the next tick. */

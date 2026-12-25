@@ -12,6 +12,7 @@
 
 ### Added
 - Danger meters and drift speed are kept over a server restart. Not seen in game yet.
+- In open space the Moon pulls a drifting player, and the suit says when it is in the way back. Not seen in game yet.
 - `players.json` and `ore.json` carry a version number. A file from a newer version is left untouched.
 - Other mods are told when a player enters or leaves a place (`PlaceEntered`, `PlaceLeft`).
 - After a death in a place without air, respawn takes you back to where you left from. Not seen in game yet.

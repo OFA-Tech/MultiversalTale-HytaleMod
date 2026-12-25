@@ -64,6 +64,7 @@ suit.note.low = Suit gas low
 suit.note.very_low = Suit gas almost empty
 suit.note.asks_again = Only enough to get back. Press again to push anyway
 suit.note.cannot_return = You cannot get back with this gas
+suit.note.in_the_way = {n} is in the way. Go around it first
 suit.refused.no_suit = The thrusters need a space suit
 suit.refused.not_floating = The thrusters only work while you float in space
 suit.refused.no_gas = Not enough gas for a push

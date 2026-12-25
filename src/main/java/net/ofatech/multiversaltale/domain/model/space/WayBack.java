@@ -31,11 +31,17 @@ public record WayBack(Answer answer, double gasNeeded) {
             return new WayBack(Answer.NO_HOME, 0);
         }
         Vec way = home.get().minus(drift.position());
-        if (pulls.stream().anyMatch(pull -> blocks(pull, drift.position(), way))) {
+        if (inTheWay(drift.position(), home.get(), pulls).isPresent()) {
             return new WayBack(Answer.BLOCKED, 0);
         }
         double needed = cheapest(drift, way, pulls);
         return new WayBack(gas + ROUNDING >= needed ? Answer.ENOUGH : Answer.NOT_ENOUGH, needed);
+    }
+
+    public static Optional<Pull> inTheWay(Vec from, Vec home, List<Pull> pulls) {
+        return pulls.stream()
+                .filter(pull -> blocks(pull, from, home.minus(from)))
+                .findFirst();
     }
 
     /** Whether this push would spend the gas that is needed to get back. */

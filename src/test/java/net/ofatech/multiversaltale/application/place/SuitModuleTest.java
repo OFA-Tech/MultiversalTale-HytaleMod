@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -17,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -57,7 +59,8 @@ class SuitModuleTest {
 
     @BeforeEach
     void start() {
-        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+        Places places = Places.withoutOwners(() ->
+                new PlaceCatalog(List.of(space(), sheet("test:moon", false, List.of())), List.of()));
         PlaceAir air = SettledAir.of(places);
         PlaceExposure exposure = new PlaceExposure(places, air);
         DangerModule dangers = new DangerModule(
@@ -67,8 +70,14 @@ class SuitModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting =
-                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> tick = everyTick,
+                new OpenBodies(
+                        places,
+                        new PlaceWorlds(
+                                places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), clock),
+                        (who, node) -> true));
         SuitModule suits = new SuitModule(
                 exposure,
                 air,
@@ -415,9 +424,20 @@ class SuitModuleTest {
     }
 
     private static PlaceSheet space() {
+        return sheet("test:space", true, List.of(new Body("test:moon", new Vec(10_000, 0, 0), 64)));
+    }
+
+    private void standAndDriftBehindTheMoon() {
+        leaveABlock();
+        floater.position = new Vec(20_000, 0, 0);
+        ticks(31);
+        seconds(1);
+    }
+
+    private static PlaceSheet sheet(String id, boolean floating, List<Body> bodies) {
         Fact<Double> unknown = new Fact.Unknown<>("?");
         return new PlaceSheet(
-                "test:space",
+                id,
                 "name",
                 "none",
                 "weather",
@@ -429,8 +449,8 @@ class SuitModuleTest {
                 unknown,
                 unknown,
                 unknown,
-                true,
-                List.of());
+                floating,
+                bodies);
     }
 
     private static final class Display implements SuitDisplay {
@@ -457,5 +477,13 @@ class SuitModuleTest {
         public void hide(PlayerId player) {
             hidden++;
         }
+    }
+
+    @Test
+    void aBodyBetweenThemAndTheWayBackIsNamed() {
+        standAndDriftBehindTheMoon();
+
+        assertThat(display.last().note()).isEqualTo(Note.IN_THE_WAY);
+        assertThat(display.last().inTheWay()).contains("name");
     }
 }

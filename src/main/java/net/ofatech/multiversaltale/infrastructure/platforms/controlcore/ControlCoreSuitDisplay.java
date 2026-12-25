@@ -33,7 +33,10 @@ public final class ControlCoreSuitDisplay implements SuitDisplay {
     public void show(PlayerId player, SuitStatus status) {
         List<String> parts = new ArrayList<>();
         if (status.note() != Note.NONE) {
-            parts.add(text(player, "note." + status.note()));
+            String note = text(player, "note." + status.note());
+            parts.add(status.inTheWay()
+                    .map(body -> note.replace("{n}", translations.text(player, body)))
+                    .orElse(note));
         }
         parts.add(text(player, "gas").replace("{n}", String.valueOf(status.gasPercent())));
         status.speed().ifPresent(speed -> parts.add(text(player, "speed").replace("{n}", String.valueOf(speed))));
@@ -59,7 +62,7 @@ public final class ControlCoreSuitDisplay implements SuitDisplay {
     private static ToastLevel level(Note note) {
         return switch (note) {
             case NONE -> ToastLevel.INFO;
-            case LOW, ASKS_AGAIN -> ToastLevel.WARNING;
+            case LOW, ASKS_AGAIN, IN_THE_WAY -> ToastLevel.WARNING;
             case VERY_LOW, CANNOT_RETURN -> ToastLevel.ERROR;
         };
     }

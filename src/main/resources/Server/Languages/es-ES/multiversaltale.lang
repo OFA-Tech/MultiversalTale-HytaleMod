@@ -64,6 +64,7 @@ suit.note.low = Queda poco gas en el traje
 suit.note.very_low = El traje casi no tiene gas
 suit.note.asks_again = Solo queda gas para volver. Pulsa otra vez para impulsarte igualmente
 suit.note.cannot_return = No puedes volver con este gas
+suit.note.in_the_way = {n} está en medio. Rodéalo primero
 suit.refused.no_suit = Los propulsores necesitan un traje espacial
 suit.refused.not_floating = Los propulsores solo funcionan mientras flotas en el espacio
 suit.refused.no_gas = No hay gas suficiente para un impulso
