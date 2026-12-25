@@ -16,6 +16,7 @@ import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem;
 import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEvent;
 import com.hypixel.hytale.server.core.entity.LivingEntity;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
@@ -47,6 +48,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.application.component.Failures;
@@ -80,6 +82,7 @@ public final class HytaleBodies implements Bodies {
 
     private final Failures failures = new Failures();
     private final Log log;
+    private final AtomicBoolean noMark = new AtomicBoolean();
 
     public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, Log log) {
         this.log = log;
@@ -297,17 +300,24 @@ public final class HytaleBodies implements Bodies {
         }
 
         @Override
-        public void show(Sign sign, Spot at) {
+        public boolean show(Sign sign, Spot at) {
             var position = new Vector3d(at.x(), at.y(), at.z());
             if (sign == Sign.MARK) {
+                if (ParticleSystem.getAssetMap().getAsset("Dungeon_Goblin_Hazard_Quadrant_Warning") == null) {
+                    if (!noMark.getAndSet(true)) {
+                        log.warn("The warning mark of lightning is missing here, so no lightning strikes anyone");
+                    }
+                    return false;
+                }
                 ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
-                return;
+                return true;
             }
             ParticleUtil.spawnParticleEffect("Lightning", position, commands);
             int thunder = SoundEvent.getAssetMap().getIndex("SFX_Global_Weather_Thunder");
             if (thunder != Integer.MIN_VALUE) {
                 SoundUtil.playSoundEvent3d(thunder, SoundCategory.SFX, position.x, position.y, position.z, commands);
             }
+            return true;
         }
 
         @Override

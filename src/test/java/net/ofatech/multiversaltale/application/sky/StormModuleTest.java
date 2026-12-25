@@ -1,7 +1,11 @@
 package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +15,6 @@ import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
-import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -22,8 +25,12 @@ import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class StormModuleTest {
 
@@ -39,11 +46,15 @@ class StormModuleTest {
 
     private double chance = 0;
     private boolean fullRoom;
+    private Places places;
+
+    @TempDir
+    private Path folder;
 
     @BeforeEach
     void start() {
         settings.weatherHurts = true;
-        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
+        places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
         StormModule module = new StormModule(
                 world -> shown,
                 places,
@@ -73,11 +84,20 @@ class StormModuleTest {
     }
 
     private void seconds(int count) {
+        seconds(count, body);
+    }
+
+    private void seconds(int count, FakeBody who) {
         for (int i = 0; i < count; i++) {
             clock.now = clock.now.plusSeconds(1);
             draws = 0;
-            turns.forEach(turn -> turn.accept(body));
+            turns.forEach(turn -> turn.accept(who));
         }
+    }
+
+    private void move(double x, double y) {
+        Spot head = body.head;
+        body.head = new Spot(head.world(), head.x() + x, head.y() + y, head.z());
     }
 
     @Test
@@ -210,5 +230,120 @@ class StormModuleTest {
 
         assertThat(body.shown).isEmpty();
         assertThat(body.struck).isZero();
+    }
+
+    @Test
+    void aMarkThatCouldNotBeShownNeverHits() {
+        body.canShow = false;
+        seconds(61);
+        body.canShow = true;
+        chance = 1;
+        seconds(10);
+
+        assertThat(body.shown).isEmpty();
+        assertThat(body.struck).isZero();
+    }
+
+    @Test
+    void aMarkThatFailedToShowNeverHits() {
+        seconds(60);
+        body.showBroken = new IllegalStateException("no particles");
+        assertThatThrownBy(() -> seconds(1)).isSameAs(body.showBroken);
+        body.showBroken = null;
+        chance = 1;
+        seconds(10);
+
+        assertThat(body.shown).isEmpty();
+        assertThat(body.struck).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100, 0", "-26, 0", "0, 26"})
+    void whoJumpsFartherThanAnyoneMovesGetsTheWholeWarningAgain(double sideways, double up) {
+        seconds(61);
+        move(sideways, up);
+        seconds(59);
+
+        assertThat(body.struck).isZero();
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @Test
+    void fallingAndFastMountsAreNoJump() {
+        for (int i = 0; i < 20; i++) {
+            move(14, i < 10 ? -90 : 0);
+            seconds(1);
+        }
+        // A late turn: twice the way in twice the time.
+        clock.now = clock.now.plusSeconds(1);
+        move(48, 0);
+        seconds(1);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(1);
+    }
+
+    @Test
+    void aLaterPlayerIsNotHitByTheOldMarkOfAnother() {
+        seconds(61);
+        chance = 1;
+        clock.now = clock.now.plusSeconds(30);
+        FakeBody later = new FakeBody(new Spot("default", 0, 70, 0));
+        body.shown.clear();
+
+        seconds(70, later);
+
+        assertThat(later.shown).isEmpty();
+        assertThat(later.struck).isZero();
+    }
+
+    @Test
+    void hurtingSwitchedOffTakesTheWaitingMarkAway() {
+        seconds(61);
+        settings.weatherHurts = false;
+        seconds(5);
+        settings.weatherHurts = true;
+        seconds(10);
+
+        assertThat(body.struck).isZero();
+    }
+
+    @Test
+    void theStormEndingTakesTheWaitingMarkAway() {
+        seconds(61);
+        shown = Optional.empty();
+        seconds(30);
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
+        assertThat(body.struck).isZero();
+    }
+
+    @Test
+    void anotherWorldStartsTheMinuteAgain() {
+        seconds(61);
+        body.head = new Spot("elsewhere", 0, 70, 0);
+        seconds(59);
+
+        assertThat(body.struck).isZero();
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3, 0.14, true", "3, 0.16, false", "0.1, 0.004, true", "0.1, 0.006, false"})
+    void theSheetsStrengthSaysHowOftenASpotIsMarked(double strength, double draw, boolean marks) throws IOException {
+        Files.writeString(folder.resolve("moon.json"), """
+                { "planetWeather": [ { "kind": "multiversaltale:storm", "everyDays": 20, "strength": %s } ] }
+                """.formatted(strength));
+        places.reload();
+        String moon = places.all().stream()
+                .filter(place -> !place.planetWeather().isEmpty())
+                .findFirst()
+                .orElseThrow()
+                .worldName();
+        body.head = new Spot(moon, 0, 70, 0);
+        chance = draw;
+
+        seconds(61);
+
+        assertThat(body.shown.contains(LivingBody.Sign.MARK)).isEqualTo(marks);
     }
 }

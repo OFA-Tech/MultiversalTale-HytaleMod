@@ -57,7 +57,10 @@ true) and the id of our sky event if we forced it (`event()`). `weather()` is em
 player, so nobody can say what a world shows. The answer itself is empty for a world that is not open. It is looked at
 once a second.
 
-A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both only a look in the sky so far.
+A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky. A storm can also strike
+with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
+hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
+room protects. Nobody is hit in their first minute in a storm, nor in the minute after a long teleport.
 A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. A place sheet asks for weather with `planetWeather`:
 
@@ -66,7 +69,7 @@ there. A place sheet asks for weather with `planetWeather`:
 ```
 
 `everyDays` is the average gap in game days (1 to 1000), `minutes` (game minutes, 0 is the usual length), `weather` (a
-Hytale weather id) and `strength` (0.1 to 3, not used yet) may be left out. Admins switch each kind off with
+Hytale weather id) and `strength` (0.1 to 3, how often lightning marks a spot) may be left out. Admins switch each kind off with
 `multiversaltale:weather-storm` and `multiversaltale:weather-aurora`.
 
 ## Services your mod can offer

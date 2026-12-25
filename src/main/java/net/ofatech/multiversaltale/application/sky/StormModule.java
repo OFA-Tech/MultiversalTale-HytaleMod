@@ -46,6 +46,9 @@ public final class StormModule implements FeatureModule {
     private static final double CHANCE = 1.0 / 20;
 
     private static final double NEAR = 8;
+    /** Blocks sideways and up in a second that nobody moves; more is a teleport. The fastest mount sprints about 13. */
+    private static final double JUMP = 25;
+
     private static final double REACH = 3;
     private static final double HARM = 0.25;
 
@@ -141,12 +144,13 @@ public final class StormModule implements FeatureModule {
         }
         Instant now = clock.now();
         Stay stay = stays.get(player);
-        if (stay == null || !stay.world.equals(world) || now.isAfter(stay.seen.plus(AWAY))) {
+        if (stay == null || !stay.world.equals(world) || now.isAfter(stay.seen.plus(AWAY)) || jumped(stay, head, now)) {
             stay = new Stay(world, now);
             stays.put(player, stay);
             messenger.send(player, translations.text(player, "multiversaltale.sky.storm.danger"));
         }
         stay.seen = now;
+        stay.head = head;
         // Asked every second, so that the rooms here are already searched when it counts.
         boolean inRoom = keptOut.test(player, head);
         if (now.isBefore(stay.since.plus(WARNED))) {
@@ -177,10 +181,20 @@ public final class StormModule implements FeatureModule {
             if (ground.isPresent()) {
                 Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
                 stay.next = now.plus(AHEAD);
-                here.add(new Strike(at, stay.next));
-                body.show(LivingBody.Sign.MARK, at);
+                // Shown first: nothing hits without its mark.
+                if (body.show(LivingBody.Sign.MARK, at)) {
+                    here.add(new Strike(at, stay.next));
+                }
             }
         }
+    }
+
+    /** Falling never counts, however fast. */
+    private static boolean jumped(Stay stay, Spot head, Instant now) {
+        double seconds = Math.max(1, Duration.between(stay.seen, now).toMillis() / 1000.0);
+        double way =
+                Math.hypot(head.x() - stay.head.x(), head.z() - stay.head.z()) + Math.max(0, head.y() - stay.head.y());
+        return way > JUMP * seconds;
     }
 
     private double strength(String world) {
@@ -198,6 +212,7 @@ public final class StormModule implements FeatureModule {
         private final String world;
         private final Instant since;
         private Instant seen;
+        private Spot head;
         private Instant hit = Instant.EPOCH;
         private Instant next = Instant.EPOCH;
 

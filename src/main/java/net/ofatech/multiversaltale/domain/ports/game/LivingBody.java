@@ -30,14 +30,14 @@ public interface LivingBody extends SuitWearer {
     /** Whether the player could touch a block from here. Only looks at loaded blocks. */
     boolean blockInReach();
 
-    /** Whether rain would reach the player's head, so nothing solid or see-through is above. */
+    /** Whether rain would reach the player's head: nothing solid is above. Glass and other see-through blocks let it in. */
     boolean openSky();
 
     /** The height of the highest block of this column; empty where the column is not loaded. */
     OptionalDouble ground(double x, double z);
 
-    /** Shows and sounds it to whoever is near. */
-    void show(Sign sign, Spot at);
+    /** Shows and sounds it to whoever is near; false if this server cannot show it. */
+    boolean show(Sign sign, Spot at);
 
     /** Harm that no meter counts. @param death the text of a death by it */
     void strike(String death, double share);

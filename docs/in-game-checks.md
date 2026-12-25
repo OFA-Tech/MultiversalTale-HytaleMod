@@ -442,7 +442,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Unload the mod on a running server: Hytale's own crop rule is back, and crop rules of other packs still work.
 - [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
 
-## Planet weather (sky only)
+## Planet weather and lightning
 
 - [ ] An aurora night in the main world (`/places sky start multiversaltale:aurora`) has green colours that read as an
       aurora, and the moon keeps its phase.
@@ -459,3 +459,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Watch one sunrise and one sunset in the main world with `/places sky` open: "(the sun is not up now)" at the solar
       eclipse goes and comes when the light does (about 4:01 and 17:34), and on the Moon burning starts and stops with it.
       The log has no "sunlight cannot be read".
+- [ ] Stand under glass in a storm with hurting on: lightning still hits. Under a solid roof it does not.
+- [ ] Wear armour in a storm: a hit still takes a quarter of full health.
+- [ ] Sprint a fast mount and fall from high up in a storm: no second warning. Teleport far away: the warning comes again.
+- [ ] A season with slow crops really slows a crop on a fresh server, and the log has no crop error.

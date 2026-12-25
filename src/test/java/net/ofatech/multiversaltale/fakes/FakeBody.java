@@ -32,6 +32,8 @@ public final class FakeBody implements LivingBody {
     public double breath;
     public boolean openSky = true;
     public boolean loaded = true;
+    public boolean canShow = true;
+    public RuntimeException showBroken;
     public double struck;
     public final java.util.List<Sign> shown = new java.util.ArrayList<>();
     public Optional<Suit> suit = Optional.empty();
@@ -98,8 +100,15 @@ public final class FakeBody implements LivingBody {
     }
 
     @Override
-    public void show(Sign sign, Spot at) {
+    public boolean show(Sign sign, Spot at) {
+        if (showBroken != null) {
+            throw showBroken;
+        }
+        if (!canShow) {
+            return false;
+        }
         shown.add(sign);
+        return true;
     }
 
     @Override

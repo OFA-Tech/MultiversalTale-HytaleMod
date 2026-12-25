@@ -828,6 +828,19 @@ class SkyRunnerTest {
     }
 
     @Test
+    void aStormThatCannotHurtSaysNothingOfDanger() {
+        worlds.players.put("test_one", List.of(guest));
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.STORM, 1, 60, 1, Optional.of(WEATHER))));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+
+        assertThat(messenger.textsTo(guest)).isNotEmpty().noneMatch(text -> text.contains("danger"));
+    }
+
+    @Test
     void theKindShownIsOnlySaidWhileOurWeatherIsThere() {
         worlds.players.put("test_one", List.of(guest));
         asks(airy("test:one", 600, daily(PlanetWeather.STORM)));

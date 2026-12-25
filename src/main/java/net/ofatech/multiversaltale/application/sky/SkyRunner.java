@@ -732,6 +732,10 @@ public final class SkyRunner implements FeatureModule {
 
     /** Sent when "one hour before" was passed since the last look, so never on the first one. */
     private void notice(String world, Sky sky, SkyAgenda agenda, double looked, double day, List<Runnable> then) {
+        // Nobody could be told, so the sky is not searched for what comes.
+        if (!settings.skyNotices() && !settings.weatherHurts()) {
+            return;
+        }
         boolean taken = sky.stage
                 .shown()
                 .filter(shown -> shown.byHand() && shown.occurrence().end() > day + HOUR)
