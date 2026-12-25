@@ -30,7 +30,7 @@ class ControlCoreHelixCoreTest {
     @Test
     void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() {
         var subscription =
-                ControlCoreHelixCore.offers(api(), new RecordingLog()).start();
+                ControlCoreHelixCore.offers(api(), () -> {}, new RecordingLog()).start();
 
         assertThat(links).singleElement().satisfies(link -> {
             assertThat(link.id()).isEqualTo("multiversaltale:helixcore");
@@ -41,9 +41,6 @@ class ControlCoreHelixCoreTest {
         links.getFirst().start().accept(context());
 
         assertThat(offered).hasSize(2);
-        // HelixCore's classes are not here, as with a HelixCore too old to have a calendar.
-        assertThat(((net.ofatech.multiversaltale.api.SeasonCalendar) offered.get(1)).seasons())
-                .isEmpty();
         stops.forEach(Runnable::run);
         var after = ((ProgressSource) offered.getFirst())
                 .reached(new net.ofatech.multiversaltale.domain.model.PlayerId(UUID.randomUUID()), "boss");
@@ -51,6 +48,22 @@ class ControlCoreHelixCoreTest {
 
         subscription.close();
         assertThat(closed).isTrue();
+    }
+
+    @Test
+    void aHelixCoreThatDoesNotFitStopsTheLinkBeforeItOffersAnything() {
+        ControlCoreHelixCore.offers(
+                        api(),
+                        () -> {
+                            throw new NoSuchMethodError("calendar");
+                        },
+                        new RecordingLog())
+                .start();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> links.getFirst().start().accept(context()))
+                .isInstanceOf(NoSuchMethodError.class);
+        assertThat(offered).isEmpty();
     }
 
     private LinksApi api() {

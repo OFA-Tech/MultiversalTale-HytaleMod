@@ -10,7 +10,6 @@ import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.api.ProgressSource;
 import net.ofatech.multiversaltale.api.SeasonCalendar;
-import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -20,10 +19,10 @@ final class ControlCoreHelixCore {
     private ControlCoreHelixCore() {}
 
     static HelixCoreOffers connect(Log log) {
-        return offers(ControlCoreApi.get().links(), log);
+        return offers(ControlCoreApi.get().links(), () -> HelixCoreCalls.resolve(), log);
     }
 
-    static HelixCoreOffers offers(LinksApi links, Log log) {
+    static HelixCoreOffers offers(LinksApi links, Runnable fits, Log log) {
         return () -> {
             var link = links.register(new Link(
                     "multiversaltale:helixcore",
@@ -32,18 +31,13 @@ final class ControlCoreHelixCore {
                             "multiversaltale.links.helixcore.desc",
                             "A zone ends when HelixCore has set the flag its \"until\" names, and HelixCore's calendar decides the season in the main world."),
                     List.of(new Link.Needs("OFATech:HelixCore", "")),
-                    context -> start(context, log)));
+                    context -> {
+                        // Before anything is offered: a link that fails after offering counts as a broken calendar.
+                        fits.run();
+                        start(context, log);
+                    }));
             return link::close;
         };
-    }
-
-    private static List<CalendarSeason> seasons(Log log) {
-        try {
-            return HelixCoreCalls.seasons();
-        } catch (LinkageError e) {
-            // An older HelixCore with no calendar; the link starts once, so this is not asked often.
-            return List.of();
-        }
     }
 
     private static void start(LinkContext link, Log log) {
@@ -55,7 +49,7 @@ final class ControlCoreHelixCore {
         // Only this lambda's body names HelixCore, through a class of its own.
         link.offer(
                 ProgressSource.class, 0, new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log));
-        link.offer(SeasonCalendar.class, 0, () -> seasons(log));
+        link.offer(SeasonCalendar.class, 0, () -> HelixCoreCalls.seasons());
         link.onStop(aside::shutdownNow);
     }
 }

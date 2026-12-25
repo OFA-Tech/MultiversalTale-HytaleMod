@@ -308,7 +308,7 @@ After a crash the wait can be up to 5 minutes behind, because our player file is
 
 Go there with `/places go open space`, which needs the travel permission.
 Two players in open space, one of them floating. C3 also needs a mod that
-offers our service `GroupSource`; HelixCore does not offer it yet.
+offers our service `GroupSource`, as HelixCore does.
 
 | # | Do | Expected |
 |---|---|---|
@@ -530,10 +530,13 @@ switch that danger on and run `/places reload`.
       right is told nothing about zones.
 - [ ] With HelixCore: give a zone `"until":"check_flag"`, stand in it, set the flag with HelixCore: the meter stops within 2
       seconds. Switch the link with HelixCore off on the links screen: the zone does nothing and `/places reload` says why.
-      Start without HelixCore, and with an older HelixCore: the mod loads and nothing about it is in the log.
+      Start without HelixCore: the mod loads and nothing about it is in the log.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
       "(immune)" and is still listed.
+- [ ] Both load orders: HelixCore is not in our manifest, so start once with HelixCore loaded before MultiversalTale and
+      once after it (the server log names the order). Both times the link is on and a flag ends a zone.
+- [ ] With a HelixCore that lacks the calendar or the flags: the links screen shows the link as failed, with the reason.
 - [ ] Die in a zone: nothing for 60 seconds after the respawn.
 - [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.
 - [ ] Two overlapping boxes of one danger fill faster than one.

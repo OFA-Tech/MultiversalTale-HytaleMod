@@ -56,6 +56,21 @@ spotless {
 // The few HelixCore types we call. Compile only, so they are never in the jar.
 val stubs: SourceSet = sourceSets.create("stubs")
 
+val checkStubs by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Compares the HelixCore stubs with HelixCore's jar or checkout, when there is one"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "net.ofatech.multiversaltale.StubCheck"
+    args(
+        stubs.java.classesDirectory.get().asFile.path,
+        file("../HelixCore-HytaleMod").path,
+        layout.buildDirectory.dir("stub-check").get().asFile.path,
+    )
+    dependsOn(stubs.classesTaskName)
+}
+tasks.named("check") { dependsOn(checkStubs) }
+tasks.named("test") { dependsOn(stubs.classesTaskName) }
+
 dependencies {
     compileOnly(stubs.output)
 
