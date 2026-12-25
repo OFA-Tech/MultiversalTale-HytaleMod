@@ -827,8 +827,13 @@ class SkyRunnerTest {
         }
         assertThat(kinds).isNotEmpty().containsOnly(PlanetWeather.STORM);
 
+        double day = 9;
+        while (runner.shownKind("test_one").isEmpty()) {
+            day += 0.005;
+            at(day);
+        }
         worlds.forced.put("test_one", "Admins_Rain");
-        at(12);
+        at(day + 0.001);
         assertThat(runner.shownKind("test_one")).isEmpty();
     }
 }

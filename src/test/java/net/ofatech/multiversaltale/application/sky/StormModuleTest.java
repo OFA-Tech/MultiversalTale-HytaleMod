@@ -105,6 +105,7 @@ class StormModuleTest {
 
         seconds(2);
         assertThat(body.struck).isZero();
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
         seconds(1);
         assertThat(body.struck).isEqualTo(0.25);
 
@@ -191,6 +192,17 @@ class StormModuleTest {
         seconds(5);
 
         assertThat(body.struck).isZero();
+    }
+
+    @Test
+    void anOldMarkDoesNotStrikeThePlayerWhoComesBack() {
+        seconds(61);
+        chance = 1;
+        clock.now = clock.now.plusSeconds(100);
+
+        seconds(70);
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
     }
 
     @Test

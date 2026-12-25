@@ -120,14 +120,12 @@ public final class StormModule implements FeatureModule {
     private void turn(LivingBody body) {
         if (!settings.weatherHurts()) {
             stays.remove(body.player());
-            strikes.clear();
             return;
         }
         Spot head = body.head();
         String world = head.world();
         if (shown.apply(world).filter(PlanetWeather::hurts).isEmpty()) {
             stays.remove(body.player());
-            strikes.remove(world);
             return;
         }
         PlayerId player = body.player();
@@ -150,6 +148,8 @@ public final class StormModule implements FeatureModule {
             return;
         }
         Queue<Strike> here = strikes.computeIfAbsent(world, name -> new ConcurrentLinkedQueue<>());
+        // First: a mark nobody was there for is over, not waiting.
+        here.removeIf(strike -> now.isAfter(strike.due.plus(AWAY)));
         for (Strike strike : here) {
             if (now.isBefore(strike.due) || !strike.judged.add(player)) {
                 continue;
@@ -165,7 +165,6 @@ public final class StormModule implements FeatureModule {
                 body.strike("multiversaltale.death.lightning", HARM);
             }
         }
-        here.removeIf(strike -> now.isAfter(strike.due.plus(AWAY)));
         if (!now.isBefore(stay.next) && random.getAsDouble() < CHANCE * strength(world)) {
             double x = head.x() + (random.getAsDouble() * 2 - 1) * NEAR;
             double z = head.z() + (random.getAsDouble() * 2 - 1) * NEAR;
