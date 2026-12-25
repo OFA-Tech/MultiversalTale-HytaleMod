@@ -99,4 +99,25 @@ class ShippedFilesTest {
             return JsonParser.parseReader(in).getAsJsonObject();
         }
     }
+
+    @Test
+    void whoPassedOutCannotAttackUseOrMove() throws IOException {
+        JsonObject effects =
+                json("/Server/Entity/Effects/Status/MT_Passed_Out.json").getAsJsonObject("ApplicationEffects");
+
+        assertThat(effects.getAsJsonObject("MovementEffects").get("DisableAll").getAsBoolean())
+                .isTrue();
+        assertThat(effects.getAsJsonObject("AbilityEffects")
+                        .getAsJsonArray("Disabled")
+                        .toString())
+                .contains("Primary", "Secondary", "Use", "Pick", "Dodge");
+    }
+
+    @Test
+    void theOtherModsWeNeedAreNamedWithTheirLeastVersion() throws IOException {
+        JsonObject needed = json("/manifest.json").getAsJsonObject("Dependencies");
+
+        assertThat(needed.get("OFATech:ControlCore").getAsString()).isEqualTo(">=0.27.0");
+        assertThat(needed.get("OFATech:ScienceCore").getAsString()).isEqualTo(">=0.1.0");
+    }
 }

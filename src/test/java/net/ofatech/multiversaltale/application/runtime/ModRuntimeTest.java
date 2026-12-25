@@ -477,4 +477,25 @@ class ModRuntimeTest {
             TestModPlatforms.oddThrowsIn = "";
         }
     }
+
+    @Test
+    void modulesStopInTheReverseOfTheirStartOrder() {
+        TestComponents.order = new java.util.ArrayList<>();
+        try {
+            runtime.setup();
+            runtime.start();
+            var starts = java.util.List.copyOf(TestComponents.order);
+            TestComponents.order.clear();
+
+            runtime.shutdown();
+
+            assertThat(starts).hasSize(2);
+            assertThat(TestComponents.order)
+                    .containsExactlyElementsOf(starts.reversed().stream()
+                            .map(line -> line.replace("start", "stop"))
+                            .toList());
+        } finally {
+            TestComponents.order = null;
+        }
+    }
 }

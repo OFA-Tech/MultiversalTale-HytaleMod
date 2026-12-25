@@ -1522,4 +1522,31 @@ class SkyRunnerTest {
         assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
         assertThat(runner.shownSince(MAIN)).isNotZero().isNotEqualTo(first);
     }
+
+    @Test
+    void anEventStartedByHandIsGoneAfterARestart() {
+        entries.events().add("test", 0, handOnly("test:a"));
+        at(2.4);
+        assertThat(runner.start(admin, MAIN, "test:a").isSuccess()).isTrue();
+        at(2.41);
+
+        runner.shutdown();
+        said.clear();
+        runner.start(context);
+        at(2.42);
+
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    void anotherYearLengthWhileAnEventRunsDoesNotStartItAgain() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        settings.yearDays = 40;
+        at(3.01);
+        at(3.02);
+
+        assertThat(said).containsExactly("+test:a");
+    }
 }

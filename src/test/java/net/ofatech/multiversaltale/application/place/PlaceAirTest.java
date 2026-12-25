@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
@@ -406,7 +407,7 @@ class PlaceAirTest {
     }
 
     /** Solid ground with one free block in it, which can be opened to the sky. */
-    private static final class OneBlockRoom implements AirBlocks {
+    static final class OneBlockRoom implements AirBlocks {
 
         private boolean open;
         private int changes;
@@ -435,5 +436,17 @@ class PlaceAirTest {
         public boolean openToSky(Cell cell) {
             return open;
         }
+    }
+
+    @Test
+    void aFullRoomHasTheAirOfTheEarthAtTheGround() {
+        fullRoom();
+
+        var inside = air.around(body.player(), INSIDE);
+
+        assertThat(inside.pressure())
+                .isInstanceOfSatisfying(
+                        Fact.Known.class, known -> assertThat(known.value()).isEqualTo(101_325.0));
+        assertThat(inside.air()).isEqualTo(Air.BREATHABLE);
     }
 }

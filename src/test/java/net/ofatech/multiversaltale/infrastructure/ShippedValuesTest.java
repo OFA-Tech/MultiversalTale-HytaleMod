@@ -94,7 +94,8 @@ class ShippedValuesTest {
     @ParameterizedTest
     @CsvSource({
         "MT_Space_Suit, 10 Ingredient_Bar_Iron 8 Ingredient_Leather_Light 10 Ingredient_Fabric_Scrap_Linen",
-        "MT_Air_Maker, 12 Ingredient_Bar_Iron 8 Ingredient_Bar_Copper"
+        "MT_Air_Maker, 12 Ingredient_Bar_Iron 8 Ingredient_Bar_Copper",
+        "MT_Thruster_Control, 2 Ingredient_Bar_Iron 1 Ingredient_Leather_Light"
     })
     void anItemIsCraftedFromItsInputs(String item, String inputs) throws IOException {
         JsonArray input = json("/Server/Item/Items/MultiversalTale/" + item + ".json")

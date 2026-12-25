@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -27,6 +28,8 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.space.SuitStatus;
 import net.ofatech.multiversaltale.domain.model.space.SuitStatus.Note;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -60,6 +63,7 @@ class SuitModuleTest {
     private final Display display = new Display();
     private final List<Consumer<LivingBody>> turns = new ArrayList<>();
     private Floating.Turn tick;
+    private Rooms rooms;
     private Consumer<Thrusters.Press> press;
     private final List<String> tabled = new ArrayList<>();
 
@@ -67,7 +71,9 @@ class SuitModuleTest {
     void start() {
         Places places = Places.withoutOwners(() ->
                 new PlaceCatalog(List.of(space(), sheet("test:moon", false, List.of())), List.of()));
-        PlaceAir air = SettledAir.of(places);
+        rooms = new Rooms(places, clock);
+        rooms.start(settings, new RecordingLog());
+        PlaceAir air = new PlaceAir(places, rooms, new Arrivals(clock, java.time.Duration.ZERO));
         PlaceExposure exposure = new PlaceExposure(places, air);
         DangerModule dangers = new DangerModule(
                 exposure,
@@ -510,5 +516,22 @@ class SuitModuleTest {
 
         assertThat(display.last().note()).isEqualTo(Note.IN_THE_WAY);
         assertThat(display.last().inTheWay()).contains("name");
+    }
+
+    @Test
+    void inAFullRoomInSpaceTheSuitFillsAndNoGasIsUsed() {
+        var room = new PlaceAirTest.OneBlockRoom();
+        rooms.load("test_space", new Cell(0, 100, 0), SavedRoom.NEW, false);
+        for (int tick = 0; tick < 240; tick++) {
+            clock.now = clock.now.plusMillis(50);
+            rooms.tick("test_space", room);
+        }
+        body.head = new Spot("test_space", 0.5, 100.5, 0.5);
+        gas(300);
+
+        seconds(20);
+
+        assertThat(gas()).isGreaterThan(300);
+        assertThat(body.harm).isEmpty();
     }
 }

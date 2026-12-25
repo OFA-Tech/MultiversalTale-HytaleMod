@@ -632,4 +632,16 @@ class DangerModuleTest {
         }
         assertThat(said.size()).isEven();
     }
+
+    @Test
+    void noPressureKillsInThirtySeconds() {
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+
+        seconds(29);
+        assertThat(body.harm.get(Danger.PRESSURE)).isLessThan(1);
+        seconds(1);
+
+        assertThat(body.harm.get(Danger.PRESSURE)).isCloseTo(1, within(1e-6));
+    }
 }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,6 +27,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.AirMakerView;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
@@ -570,6 +572,17 @@ class AirMakerModuleTest {
             rules.tick(MOON, land);
             if (tick % 20 == 0) {
                 everySecond.accept(body);
+            }
+        }
+    }
+
+    @Test
+    void everyStateOfARoomHasItsTextInEveryLanguage() {
+        for (String code : List.of("en-US", "es-ES", "pt-BR")) {
+            for (RoomState state : RoomState.values()) {
+                assertThat(Lang.read(code))
+                        .containsKey(
+                                "multiversaltale.room.state." + state.name().toLowerCase(Locale.ROOT));
             }
         }
     }

@@ -46,6 +46,68 @@ public final class TestComponents {
         }
     }
 
+    public static java.util.List<String> order;
+
+    /** Tells when it starts and stops. Off unless a test turns the two on. */
+    @AutoService(FeatureModule.class)
+    public static final class FirstModule implements FeatureModule {
+
+        public FirstModule() {}
+
+        @Override
+        public String name() {
+            return "First";
+        }
+
+        @Override
+        public boolean isEnabled(ModuleContext context) {
+            return order != null;
+        }
+
+        @Override
+        public void setup(ModuleContext context) {}
+
+        @Override
+        public void start(ModuleContext context) {
+            order.add("start " + name());
+        }
+
+        @Override
+        public void shutdown() {
+            order.add("stop " + name());
+        }
+    }
+
+    /** Tells when it starts and stops. Off unless a test turns the two on. */
+    @AutoService(FeatureModule.class)
+    public static final class SecondModule implements FeatureModule {
+
+        public SecondModule() {}
+
+        @Override
+        public String name() {
+            return "Second";
+        }
+
+        @Override
+        public boolean isEnabled(ModuleContext context) {
+            return order != null;
+        }
+
+        @Override
+        public void setup(ModuleContext context) {}
+
+        @Override
+        public void start(ModuleContext context) {
+            order.add("start " + name());
+        }
+
+        @Override
+        public void shutdown() {
+            order.add("stop " + name());
+        }
+    }
+
     /** A module of another kind of mistake: its name can throw. Off unless a test turns it on. */
     @AutoService(FeatureModule.class)
     public static final class OddModule implements FeatureModule {

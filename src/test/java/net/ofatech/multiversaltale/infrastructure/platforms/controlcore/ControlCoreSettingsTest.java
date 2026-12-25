@@ -15,6 +15,7 @@ import net.ofatech.controlcore.api.SettingsApi;
 import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.controlcore.domain.model.settings.SettingDefinition;
 import net.ofatech.controlcore.domain.model.settings.SettingScope;
+import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -315,5 +316,39 @@ class ControlCoreSettingsTest {
 
     private interface Answer {
         Object to(String method, Object[] arguments);
+    }
+
+    @Test
+    void anAdminStaysWithinTheseLimits() {
+        assertThat(type("pressure-danger-speed")).isEqualTo(SettingType.decimal(0.1, 10));
+        assertThat(type("room-reach")).isEqualTo(SettingType.integer(8, 127));
+        assertThat(type("room-size")).isEqualTo(SettingType.integer(64, 32_768));
+        assertThat(type("year-days")).isEqualTo(SettingType.integer(0, 364));
+    }
+
+    @Test
+    void aYearShorterThanEightDaysCountsAsEight() {
+        assertThat(settings.yearDays()).isZero();
+
+        stored.put("multiversaltale:year-days", 3);
+
+        assertThat(settings.yearDays()).isEqualTo(8);
+    }
+
+    @Test
+    void moonPicturesThatFailedStayOffWithTheirMonth() {
+        stored.put("multiversaltale:own-moon-pictures", true);
+
+        settings.moonPicturesFailed();
+
+        assertThat(settings.ownMoonPictures()).isFalse();
+    }
+
+    private Object type(String key) {
+        return registered.stream()
+                .filter(setting -> setting.id().toString().equals("multiversaltale:" + key))
+                .findFirst()
+                .orElseThrow()
+                .type();
     }
 }
