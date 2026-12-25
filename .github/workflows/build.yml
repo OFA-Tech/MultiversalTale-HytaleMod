@@ -19,12 +19,18 @@ jobs:
               with:
                   path: MultiversalTale-HytaleMod
 
-            # settings.gradle.kts builds ControlCore from this sibling checkout: the released version we need.
+            # settings.gradle.kts builds ControlCore and ScienceCore from these sibling checkouts: the released versions we need.
             - uses: actions/checkout@v6
               with:
                   repository: OFA-Tech/ControlCore-HytaleMod
                   ref: v0.27.0
                   path: ControlCore-HytaleMod
+
+            - uses: actions/checkout@v6
+              with:
+                  repository: OFA-Tech/ScienceCore-HytaleMod
+                  ref: v0.1.0
+                  path: ScienceCore-HytaleMod
 
             - uses: actions/setup-java@v5
               with:

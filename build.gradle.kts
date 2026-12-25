@@ -88,9 +88,12 @@ dependencies {
 
     // ControlCore is its own mod on the server, so it is not bundled.
     compileOnly("net.ofatech:controlcore:${prop("controlcore_version")}")
+    compileOnly("net.ofatech:sciencecore:${prop("sciencecore_version")}")
     testImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
+    testImplementation("net.ofatech:sciencecore:${prop("sciencecore_version")}")
     // Loads ControlCore in the dev server (runServer) on the shared class path; vineMod would hide its classes.
     vineImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
+    vineImplementation("net.ofatech:sciencecore:${prop("sciencecore_version")}")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

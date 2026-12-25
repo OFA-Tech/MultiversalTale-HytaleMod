@@ -15,7 +15,8 @@
     "IncludesAssetPack": true,
     "Dependencies": {
         "Hytale:AssetModule": "*",
-        "OFATech:ControlCore": ">=0.27.0"
+        "OFATech:ControlCore": ">=0.27.0",
+        "OFATech:ScienceCore": ">=0.1.0"
     },
     "OptionalDependencies": {
         

@@ -168,4 +168,4 @@
 - The MultiversalTale project: identity, build, layered structure and the public API entry point
   (`MultiversalTaleApi`, `MultiversalTaleEvents`). There is no gameplay yet.
 - Starting or stopping a sky event by command, page or API shows in ControlCore's History with who did it.
-- Requires ControlCore 0.27.0 or newer.
+- Requires ControlCore 0.27.0 or newer and ScienceCore 0.1.0 or newer.

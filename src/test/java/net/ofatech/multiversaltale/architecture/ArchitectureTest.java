@@ -29,6 +29,9 @@ import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
 class ArchitectureTest {
 
     private static final String ROOT = "net.ofatech.multiversaltale";
+    /** ScienceCore's calculations: arithmetic only, with no server behind it. */
+    private static final String SCIENCE = "net.ofatech.sciencecore.domain..";
+
     private static final String DOMAIN = ROOT + ".domain..";
     private static final String API = ROOT + ".api..";
     private static final String APPLICATION = ROOT + ".application..";
@@ -99,7 +102,7 @@ class ArchitectureTest {
             .resideInAPackage(DOMAIN)
             .should()
             .onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", DOMAIN);
+            .resideInAnyPackage("java..", DOMAIN, SCIENCE);
 
     @ArchTest
     static final ArchRule apiDependsOnlyOnDomain = classes()
