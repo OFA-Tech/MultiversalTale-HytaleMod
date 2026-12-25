@@ -278,6 +278,10 @@ class StormModuleTest {
         clock.now = clock.now.plusSeconds(1);
         move(48, 0);
         seconds(1);
+        // Two turns close together still allow a whole second's way.
+        clock.now = clock.now.plusMillis(100);
+        move(14, 0);
+        turns.forEach(turn -> turn.accept(body));
 
         assertThat(messenger.textsTo(body.player())).hasSize(1);
     }
