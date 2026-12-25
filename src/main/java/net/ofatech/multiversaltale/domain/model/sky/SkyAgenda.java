@@ -59,7 +59,11 @@ public final class SkyAgenda {
     }
 
     boolean has(String id) {
-        return events.stream().anyMatch(event -> event.id().equals(id));
+        return event(id).isPresent();
+    }
+
+    Optional<SkyEvent> event(String id) {
+        return events.stream().filter(event -> event.id().equals(id)).findFirst();
     }
 
     /** How long one started by hand lasts: as long as a natural one. */

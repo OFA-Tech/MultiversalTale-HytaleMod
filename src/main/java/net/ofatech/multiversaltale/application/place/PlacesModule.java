@@ -546,7 +546,8 @@ public final class PlacesModule implements FeatureModule {
                     note = text(player, on ? "space.call.auto_on" : "space.call.auto_off");
                 }
                 case "reload" -> note = reload(player);
-                case "sky:stop" -> note = skyPanel.stop(player);
+                case String stop
+                when stop.startsWith("sky:stop:") -> note = skyPanel.stop(player, stop.substring("sky:stop:".length()));
                 default -> {
                     if (action.startsWith("sky:start:")) {
                         note = skyPanel.start(player, action.substring("sky:start:".length()));

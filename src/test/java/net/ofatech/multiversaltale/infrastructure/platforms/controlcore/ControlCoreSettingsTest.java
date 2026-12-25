@@ -48,6 +48,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:realism",
                         "multiversaltale:sky-events",
                         "multiversaltale:sky-notices",
+                        "multiversaltale:my-sky-notices",
                         "multiversaltale:seasons",
                         "multiversaltale:season-crops",
                         "multiversaltale:year-days",

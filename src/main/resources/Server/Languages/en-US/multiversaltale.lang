@@ -231,3 +231,5 @@ sky.season.begins = {season} begins and lasts {days} days.
 sky.season.faster = Crops under the open sky grow faster.
 sky.season.slower = Crops under the open sky grow slower. Crops under a roof keep growing as always.
 sky.season.same = Crops grow as always.
+settings.my_sky_notices = Sky and season notices
+settings.my_sky_notices.desc = Tell me of sky events and new seasons.

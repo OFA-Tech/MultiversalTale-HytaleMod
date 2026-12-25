@@ -411,3 +411,6 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] The Places page fits the sky lines and buttons; the right side scrolls and the start buttons work.
 - [ ] With a weather set by `/weather set`, a sky event leaves it alone and admins are told.
 - [ ] Stop the server during an event and start again: the weather is as before the event.
+- [ ] Kill the server process during an event and start again: the weather is not the event's.
+- [ ] The notice comes one game hour before, once; a player who switched their notices off gets none.
+- [ ] A stop button on a page left open does not end an event that began afterwards.

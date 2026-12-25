@@ -7,6 +7,8 @@ A Hytale framework for worlds, planets and space. Built on
 unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 
+`/places sky` says what the sky does where you stand; admins add `start EVENT` or `stop`.
+
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.22.2** or newer on the server
 

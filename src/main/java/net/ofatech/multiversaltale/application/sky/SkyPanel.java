@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -89,7 +90,9 @@ public final class SkyPanel {
                         true));
             }
             buttons.add(new PlacesView.Button(
-                    "sky:stop", text(player, "sky.stop"), sight.now().isPresent()));
+                    "sky:stop:" + sight.shown().orElse(""),
+                    text(player, "sky.stop"),
+                    sight.now().isPresent()));
         }
         return new Part(List.copyOf(lines), List.copyOf(buttons));
     }
@@ -103,27 +106,32 @@ public final class SkyPanel {
     public String start(PlayerId player, String name) {
         String world = world(player).orElse("");
         String wanted = plain(name);
-        Optional<SkyRunner.Coming> found = runner.sight(world).stream()
-                .flatMap(sight -> sight.coming().stream())
-                .filter(coming -> {
-                    String id = coming.event().id();
+        Optional<SkyEvent> found = runner.events(world).stream()
+                .filter(event -> {
+                    String id = event.id();
                     return wanted.equals(plain(id))
                             || wanted.equals(plain(id.substring(id.indexOf(':') + 1)))
-                            || wanted.equals(plain(name(player, coming.event().name())));
+                            || wanted.equals(plain(name(player, event.name())));
                 })
                 .findFirst();
-        String id = found.map(coming -> coming.event().id()).orElse(name);
+        String id = found.map(SkyEvent::id).orElse(name);
         Result<Void> started = runner.start(player, world, id);
         return started.isSuccess()
                 ? text(player, "sky.started")
-                        .replace(
-                                "{event}",
-                                name(player, found.orElseThrow().event().name()))
+                        .replace("{event}", name(player, found.orElseThrow().name()))
                 : why(player, started);
     }
 
     public String stop(PlayerId player) {
-        Result<Void> stopped = runner.stop(player, world(player).orElse(""));
+        return said(player, runner.stop(player, world(player).orElse("")));
+    }
+
+    /** What the button of a page does: it stops only what the page showed. */
+    public String stop(PlayerId player, String seen) {
+        return said(player, runner.stop(player, world(player).orElse(""), seen));
+    }
+
+    private String said(PlayerId player, Result<Void> stopped) {
         return stopped.isSuccess() ? text(player, "sky.stopped") : why(player, stopped);
     }
 

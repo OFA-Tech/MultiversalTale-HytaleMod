@@ -15,6 +15,7 @@ public final class FakeWorldClocks implements WorldClocks {
     public double mainDaySeconds = 2880;
     public OptionalDouble mainSpeed = OptionalDouble.empty();
     public String broken = "";
+    public String unreadable = "";
     public final Map<String, Boolean> stopped = new HashMap<>();
     public final Map<String, LocalDateTime> times = new HashMap<>();
     public final Map<String, OptionalDouble> days = new HashMap<>();
@@ -42,6 +43,9 @@ public final class FakeWorldClocks implements WorldClocks {
 
     @Override
     public Optional<LocalDateTime> time(String world) {
+        if (world.equals(unreadable)) {
+            throw new IllegalStateException("unreadable");
+        }
         return Optional.ofNullable(times.get(world));
     }
 

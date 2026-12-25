@@ -32,6 +32,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
     private final Setting<Boolean> seasons;
+    private final Setting<Boolean> ownNotices;
     private final Setting<Boolean> seasonCrops;
     private final Setting<Integer> yearDays;
     private final Setting<String> moonAndEclipses;
@@ -61,6 +62,11 @@ public final class ControlCoreSettings implements PlaceSettings {
         skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
                         .named(text("settings.sky_events", "Sky events"))
                         .describedAs(text("settings.sky_events.desc", "Eclipses and other events show in the sky."))
+                        .inCategory(category))
+                .value();
+        ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
+                        .named(text("settings.my_sky_notices", "Sky and season notices"))
+                        .describedAs(text("settings.my_sky_notices.desc", "Tell me of sky events and new seasons."))
                         .inCategory(category))
                 .value();
         seasons = settings.register(SettingDefinition.server(MOD, "seasons", SettingType.bool(), true)
@@ -222,6 +228,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean skyNotices() {
         return skyNotices.get();
+    }
+
+    @Override
+    public boolean skyNoticesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return ownNotices.get(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()));
     }
 
     @Override

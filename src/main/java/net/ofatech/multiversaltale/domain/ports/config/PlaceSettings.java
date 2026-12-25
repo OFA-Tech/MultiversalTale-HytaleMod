@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.ports.config;
 
 import java.util.List;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 
@@ -23,6 +24,9 @@ public interface PlaceSettings {
     boolean skyEvents();
 
     boolean skyNotices();
+
+    /** The player's own choice. */
+    boolean skyNoticesFor(PlayerId player);
 
     boolean seasons();
 

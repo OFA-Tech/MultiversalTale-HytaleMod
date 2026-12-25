@@ -43,7 +43,8 @@
 - Sky events and seasons as open lists: our three eclipses and four seasons, more from other mods through `sky()`, and
   admins' files in the folders `sky_events` and `seasons`, read again by `/places reload`, which also names what is wrong
   in them. `"enabled": false` switches an entry off. Our sky events change the weather of the worlds they are in, `/places sky` and the Places page say what runs and
-  what comes, and admins start and stop events there (`ofatech.multiversaltale.sky.run`).
+  what comes, and admins start and stop events there (`ofatech.multiversaltale.sky.run`). Each player can switch the sky and season
+  notices off for themselves.
 - Seasons: the year has four, the Places page says which and for how long, and a new one is announced. Admins switch
   them off with `multiversaltale:seasons`. A mod with its own calendar gives it to us as a `SeasonCalendar` and decides the
   season of the main world. Crops do not follow yet. Not seen in game yet.

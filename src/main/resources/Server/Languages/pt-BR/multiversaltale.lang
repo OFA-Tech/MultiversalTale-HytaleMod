@@ -231,3 +231,5 @@ sky.season.begins = {season} começa e dura {days} dias.
 sky.season.faster = Plantações a céu aberto crescem mais rápido.
 sky.season.slower = Plantações a céu aberto crescem mais devagar. Sob um telhado crescem como sempre.
 sky.season.same = As plantações crescem como sempre.
+settings.my_sky_notices = Avisos do céu e das estações
+settings.my_sky_notices.desc = Avise-me de eventos do céu e de novas estações.

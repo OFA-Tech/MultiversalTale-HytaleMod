@@ -2,16 +2,18 @@ package net.ofatech.multiversaltale.domain.model.sky;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda.Occurrence;
 
 /** What one world shows. One event at a time: one started by hand, the latest first, then by rank and id. */
 public final class SkyStage {
 
     private final Deque<Occurrence> byHand = new ArrayDeque<>();
-    private final Set<String> stopped = new HashSet<>();
+    /** What was stopped, and when it would have been over. */
+    private final Map<String, Double> stopped = new HashMap<>();
+
     private Shown shown;
 
     public enum Reason {
@@ -33,11 +35,14 @@ public final class SkyStage {
 
     /** What ended and what started since the last turn. */
     public Optional<Change> turn(SkyAgenda agenda, String place, double day) {
+        stopped.values().removeIf(end -> day >= end);
         byHand.removeIf(one -> !covers(one, day) || !agenda.has(one.event().id()));
         Optional<Shown> winner = Optional.ofNullable(byHand.peekFirst())
-                .map(one -> new Shown(one, true))
+                // As the list has it now: an admin may have changed it since the start.
+                .map(one -> new Shown(
+                        new Occurrence(agenda.event(one.event().id()).orElseThrow(), one.start(), one.end()), true))
                 .or(() -> agenda.running(place, day).stream()
-                        .filter(one -> !stopped.contains(key(one)))
+                        .filter(one -> !stopped(one))
                         .findFirst()
                         .map(one -> new Shown(one, false)));
         Shown before = shown;
@@ -62,10 +67,28 @@ public final class SkyStage {
         if (wanted == null) {
             return false;
         }
+        return stop(wanted);
+    }
+
+    /** Stops what is shown, if it is still the one {@code seen} names. */
+    public boolean stop(String seen) {
+        return showing().filter(seen::equals).isPresent() && stop(shown.occurrence());
+    }
+
+    private boolean stop(Occurrence wanted) {
         String key = key(wanted);
-        stopped.add(key);
+        stopped.put(key, wanted.end());
         byHand.removeIf(one -> key(one).equals(key));
         return true;
+    }
+
+    public boolean stopped(Occurrence one) {
+        return stopped.containsKey(key(one));
+    }
+
+    /** A name for what is shown, different for each time an event runs. */
+    public Optional<String> showing() {
+        return shown().map(now -> key(now.occurrence()));
     }
 
     public Optional<Shown> shown() {
@@ -73,14 +96,15 @@ public final class SkyStage {
     }
 
     private Reason why(SkyAgenda agenda, Shown old, double day) {
-        if (!agenda.has(old.event().id()) || stopped.contains(key(old.occurrence()))) {
+        if (!agenda.has(old.event().id()) || stopped(old.occurrence())) {
             return Reason.STOPPED;
         }
         return covers(old.occurrence(), day) ? Reason.REPLACED : Reason.OVER;
     }
 
     private static boolean same(Shown one, Shown other) {
-        return key(one.occurrence()).equals(key(other.occurrence()));
+        return key(one.occurrence()).equals(key(other.occurrence()))
+                && one.event().weather().equals(other.event().weather());
     }
 
     private static boolean covers(Occurrence one, double day) {

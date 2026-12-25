@@ -128,7 +128,8 @@ class SkyPanelTest {
         assertThat(panel.part(guest).buttons()).isEmpty();
         assertThat(panel.part(admin).buttons())
                 .extracting(button -> button.action() + " " + button.enabled())
-                .contains("sky:start:test:hand true", "sky:start:multiversaltale:solar_eclipse true", "sky:stop false");
+                .contains(
+                        "sky:start:test:hand true", "sky:start:multiversaltale:solar_eclipse true", "sky:stop: false");
 
         panel.start(admin, "test:hand");
         at(2.51);
@@ -136,7 +137,7 @@ class SkyPanelTest {
         assertThat(panel.part(admin).lines()).contains("Sky now: Falling stars");
         assertThat(panel.part(admin).buttons())
                 .extracting(button -> button.action() + " " + button.enabled())
-                .contains("sky:stop true");
+                .anyMatch(button -> button.startsWith("sky:stop:test:hand@") && button.endsWith(" true"));
     }
 
     @Test

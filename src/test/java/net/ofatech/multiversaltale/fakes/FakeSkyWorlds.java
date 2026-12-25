@@ -1,7 +1,9 @@
 package net.ofatech.multiversaltale.fakes;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +20,18 @@ public final class FakeSkyWorlds implements SkyWorlds {
     private final Set<String> known;
     private final String main;
     public int forces;
+
+    /** World work waits here while {@code queued}, as it does on a server, until {@link #run}. */
+    public boolean queued;
+
+    private final List<Runnable> queue = new ArrayList<>();
+    public final Set<String> broken = new HashSet<>();
+
+    public void run() {
+        List<Runnable> waiting = List.copyOf(queue);
+        queue.clear();
+        waiting.forEach(Runnable::run);
+    }
 
     public FakeSkyWorlds() {
         this("default");
@@ -45,7 +59,10 @@ public final class FakeSkyWorlds implements SkyWorlds {
 
     @Override
     public void weather(String world, Consumer<Weather> work) {
-        work.accept(new Weather() {
+        if (broken.contains(world)) {
+            throw new IllegalStateException("closing " + world);
+        }
+        Weather weather = new Weather() {
             @Override
             public Optional<String> forced() {
                 return Optional.ofNullable(forced.get(world));
@@ -66,6 +83,11 @@ public final class FakeSkyWorlds implements SkyWorlds {
                 forces++;
                 id.ifPresentOrElse(value -> forced.put(world, value), () -> forced.remove(world));
             }
-        });
+        };
+        if (queued) {
+            queue.add(() -> work.accept(weather));
+        } else {
+            work.accept(weather);
+        }
     }
 }

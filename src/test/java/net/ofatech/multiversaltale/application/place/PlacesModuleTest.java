@@ -675,7 +675,7 @@ class PlacesModuleTest {
     void thePageAnswersTheSkyButtons() {
         PlacesScreen page = page();
 
-        page.act("sky:stop");
+        page.act("sky:stop:");
         assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.not_allowed"));
 
         page.act("sky:start:test:hand");

@@ -23,6 +23,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public boolean moreEclipses;
     public boolean seasons = true;
     public boolean seasonCrops = true;
+    public final java.util.Set<net.ofatech.multiversaltale.domain.model.PlayerId> muted = new java.util.HashSet<>();
     public int callReach = 512;
     public int callWait = 60;
     public boolean travelInFights;
@@ -83,6 +84,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public int yearDays() {
         return yearDays;
+    }
+
+    @Override
+    public boolean skyNoticesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return !muted.contains(player);
     }
 
     @Override

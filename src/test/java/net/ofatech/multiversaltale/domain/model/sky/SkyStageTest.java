@@ -167,4 +167,15 @@ class SkyStageTest {
         assertThat(turn(1.5)).containsExactly("-test:loud OVER");
         assertThat(turn(2.3)).isEmpty();
     }
+
+    @Test
+    void aStopIsForgottenOnceTheEventsTimeIsOver() {
+        agenda = agenda(NIGHT);
+        turn(3.0);
+        stage.stop();
+        turn(3.01);
+        turn(4.5);
+
+        assertThat(turn(3.05)).hasSize(1);
+    }
 }

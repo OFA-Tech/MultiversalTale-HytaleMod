@@ -34,6 +34,7 @@ public final class HytaleSkyWorlds implements SkyWorlds {
     @Override
     public Collection<PlayerId> players(String name) {
         World world = Universe.get().getWorld(name);
+        // Read from any thread: Hytale 0.8.3 keeps a world's players in a ConcurrentHashMap.
         return world == null
                 ? List.of()
                 : world.getPlayerRefs().stream()
@@ -47,13 +48,18 @@ public final class HytaleSkyWorlds implements SkyWorlds {
         if (world == null || !world.isAlive()) {
             return;
         }
-        world.execute(() -> {
-            try {
-                work.accept(new Forced(world));
-            } catch (RuntimeException e) {
-                log.error("The weather of " + name + " could not be set", e);
-            }
-        });
+        // A closing world refuses new work, and a fault of the work shows on its thread.
+        try {
+            world.execute(() -> {
+                try {
+                    work.accept(new Forced(world));
+                } catch (RuntimeException e) {
+                    log.error("The weather of " + name + " could not be set", e);
+                }
+            });
+        } catch (RuntimeException e) {
+            log.error("The weather of " + name + " could not be set", e);
+        }
     }
 
     private record Forced(World world) implements SkyWorlds.Weather {
