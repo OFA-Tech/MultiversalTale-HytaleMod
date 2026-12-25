@@ -177,7 +177,7 @@ public final class FakeBody implements LivingBody {
     @Override
     public void keepGas(double seconds) {
         gasWrites++;
-        suit = suit.map(worn -> new Suit(worn.covers(), seconds));
+        suit = suit.map(worn -> new Suit(worn.covers(), seconds, worn.capacity()));
     }
 
     @Override

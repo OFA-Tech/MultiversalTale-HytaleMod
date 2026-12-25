@@ -5,12 +5,13 @@ import java.util.Map;
 /**
  * What a player wears against the dangers.
  *
- * @param covers share of each danger it stops, from 0 to 1
+ * @param covers share of each danger it stops, from 0 to 1, by the danger's id
  * @param gas seconds of breathing left
+ * @param capacity seconds of breathing when full
  */
-public record Suit(Map<Danger, Double> covers, double gas) {
+public record Suit(Map<String, Double> covers, double gas, double capacity) {
 
-    public static final Suit NONE = new Suit(Map.of(), 0);
+    public static final Suit NONE = new Suit(Map.of(), 0, 0);
 
     /** Seconds of breathing in a full basic suit. */
     public static final double BASIC_GAS = 600;
@@ -21,20 +22,21 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     /** Seconds of breathing that a suit takes in each second where there is air. A game rule. */
     private static final double REFILL = 10;
 
+    /** What the basic suit covers. */
+    static final Map<String, Double> BASIC_COVERS = Map.of(
+            Danger.PRESSURE.id(), 1.0,
+            Danger.AIR.id(), 1.0,
+            Danger.COLD.id(), 1.0,
+            Danger.HEAT.id(), 1.0,
+            Danger.RADIATION.id(), 0.5);
+
     public static Suit basic(double gas) {
-        return new Suit(
-                Map.of(
-                        Danger.PRESSURE,
-                        1.0,
-                        Danger.AIR,
-                        1.0,
-                        Danger.COLD,
-                        1.0,
-                        Danger.HEAT,
-                        1.0,
-                        Danger.RADIATION,
-                        0.5),
-                gas);
+        return new Suit(BASIC_COVERS, gas, BASIC_GAS);
+    }
+
+    /** Gas left, from 0 to 100. */
+    public int percent() {
+        return capacity > 0 ? (int) (100 * gas / capacity) : 0;
     }
 
     public boolean canPush() {
@@ -47,15 +49,15 @@ public record Suit(Map<Danger, Double> covers, double gas) {
     }
 
     public Suit refilled(double seconds) {
-        return new Suit(covers, Math.min(BASIC_GAS, gas + seconds * REFILL));
+        return new Suit(covers, Math.min(capacity, gas + seconds * REFILL), capacity);
     }
 
     public Suit afterBreathing(double seconds) {
-        return new Suit(covers, Math.max(0, gas - seconds));
+        return new Suit(covers, Math.max(0, gas - seconds), capacity);
     }
 
     /** Without gas there is nothing to breathe and nothing to hold the pressure. */
     public double cover(Danger danger) {
-        return danger.needsGas() && gas <= 0 ? 0 : covers.getOrDefault(danger, 0.0);
+        return danger.needsGas() && gas <= 0 ? 0 : covers.getOrDefault(danger.id(), 0.0);
     }
 }

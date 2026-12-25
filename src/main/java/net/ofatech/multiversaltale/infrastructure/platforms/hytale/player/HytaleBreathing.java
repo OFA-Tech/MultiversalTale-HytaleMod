@@ -23,20 +23,23 @@ import java.util.function.Predicate;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 
 public final class HytaleBreathing implements Breathing {
 
     private final ComponentRegistryProxy<EntityStore> registry;
+    private final SuitKinds suits;
 
-    public HytaleBreathing(ComponentRegistryProxy<EntityStore> registry) {
+    public HytaleBreathing(ComponentRegistryProxy<EntityStore> registry, SuitKinds suits) {
         this.registry = registry;
+        this.suits = suits;
     }
 
     @Override
     public void stopWhere(Predicate<Breather> noAir) {
-        registry.registerSystem(new Check(noAir));
+        registry.registerSystem(new Check(noAir, suits));
         registry.registerSystem(new Arrival());
     }
 
@@ -67,9 +70,12 @@ public final class HytaleBreathing implements Breathing {
 
         private final Predicate<Breather> noAir;
 
-        Check(Predicate<Breather> noAir) {
+        private final SuitKinds suits;
+
+        Check(Predicate<Breather> noAir, SuitKinds suits) {
             super(BreathingCheckEvent.class);
             this.noAir = noAir;
+            this.suits = suits;
         }
 
         @Override
@@ -91,7 +97,7 @@ public final class HytaleBreathing implements Breathing {
             Spot spot = new Spot(world, position.x(), position.y(), position.z());
             PlayerId player = PlayerId.of(
                     chunk.getComponent(index, PlayerRef.getComponentType()).getUuid());
-            Suit suit = WornSuit.of(chunk.getReferenceTo(index), store)
+            Suit suit = WornSuit.of(chunk.getReferenceTo(index), store, suits)
                     .map(WornSuit::suit)
                     .orElse(Suit.NONE);
             if (noAir.test(new Breather(player, spot, suit))) {

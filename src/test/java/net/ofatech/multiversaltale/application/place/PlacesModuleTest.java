@@ -108,7 +108,7 @@ class PlacesModuleTest {
     private PlacesCommand command;
 
     @Test
-    void theReasonOfAnotherModIsWhatThePlayerReads() {
+    void theReasonOfAnotherModIsWhatThePlayerReads() throws InterruptedException {
         rights.add("ofatech.multiversaltale.travel");
         events.subscribe(net.ofatech.multiversaltale.domain.event.PlaceEntering.class, event -> event.cancel("Sealed"));
 
@@ -117,6 +117,10 @@ class PlacesModuleTest {
         stepAwayAndBack();
         module.travelFor(player, "multiversaltale:moon").join();
 
+        // The end is told by a callback of the question's thread.
+        for (int i = 0; i < 500 && !messenger.sent.toString().contains("Sealed"); i++) {
+            Thread.sleep(10);
+        }
         assertThat(messenger.sent.toString()).contains("Sealed");
     }
 

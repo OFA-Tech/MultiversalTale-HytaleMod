@@ -172,7 +172,7 @@ class ExposureTest {
 
     @Test
     void aSuitOnlyMattersWhereTheRaceLacksSomething() {
-        Suit thin = new Suit(Map.of(Danger.COLD, 0.2), 0);
+        Suit thin = new Suit(Map.of(Danger.COLD.id(), 0.2), 0, 0);
 
         assertThat(IN_SHADE.factors(danger -> Rating.IMMUNE, thin, danger -> 1).get(Danger.COLD))
                 .isZero();

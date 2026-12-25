@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 
@@ -28,15 +29,17 @@ public final class HytaleThrusters implements Thrusters {
     private static final String INTERACTION = "MT_Thruster";
 
     private final JavaPlugin plugin;
+    private final SuitKinds suits;
 
-    public HytaleThrusters(JavaPlugin plugin) {
+    public HytaleThrusters(JavaPlugin plugin, SuitKinds suits) {
         this.plugin = plugin;
+        this.suits = suits;
     }
 
     @Override
     public void onPress(Consumer<Press> action) {
         BuilderCodec<Push> codec = BuilderCodec.builder(
-                        Push.class, () -> new Push(action), SimpleInstantInteraction.CODEC)
+                        Push.class, () -> new Push(action, suits), SimpleInstantInteraction.CODEC)
                 .append(
                         new KeyedCodec<>("Brake", Codec.BOOLEAN),
                         (push, brake) -> push.brake = brake,
@@ -49,10 +52,12 @@ public final class HytaleThrusters implements Thrusters {
     private static final class Push extends SimpleInstantInteraction {
 
         private final Consumer<Press> action;
+        private final SuitKinds suits;
         private boolean brake;
 
-        Push(Consumer<Press> action) {
+        Push(Consumer<Press> action, SuitKinds suits) {
             this.action = action;
+            this.suits = suits;
         }
 
         @Override
@@ -64,7 +69,7 @@ public final class HytaleThrusters implements Thrusters {
             var entity = context.getEntity();
             PlayerRef player = commands == null ? null : commands.getComponent(entity, PlayerRef.getComponentType());
             if (player != null) {
-                action.accept(new HytalePress(PlayerId.of(player.getUuid()), entity, commands, brake));
+                action.accept(new HytalePress(PlayerId.of(player.getUuid()), entity, commands, brake, suits));
             }
         }
 
@@ -77,17 +82,21 @@ public final class HytaleThrusters implements Thrusters {
     }
 
     private record HytalePress(
-            PlayerId player, Ref<EntityStore> entity, CommandBuffer<EntityStore> commands, boolean brake)
+            PlayerId player,
+            Ref<EntityStore> entity,
+            CommandBuffer<EntityStore> commands,
+            boolean brake,
+            SuitKinds suits)
             implements Press {
 
         @Override
         public Optional<Suit> suit() {
-            return WornSuit.of(entity, commands).map(WornSuit::suit);
+            return WornSuit.of(entity, commands, suits).map(WornSuit::suit);
         }
 
         @Override
         public void keepGas(double seconds) {
-            WornSuit.of(entity, commands).ifPresent(worn -> worn.keepGas(seconds));
+            WornSuit.of(entity, commands, suits).ifPresent(worn -> worn.keepGas(seconds));
         }
 
         @Override

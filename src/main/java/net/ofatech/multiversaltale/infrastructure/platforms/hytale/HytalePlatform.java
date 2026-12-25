@@ -5,6 +5,7 @@ import com.hypixel.hytale.server.core.event.events.PrepareUniverseEvent;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.Universe;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
@@ -102,12 +103,14 @@ public final class HytalePlatform implements Platform {
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
         binder.bind(ModLookup.class, new HytaleModLookup());
-        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry(), log));
-        binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
+        SuitKinds suits = new SuitKinds(log);
+        binder.bind(SuitKinds.class, suits);
+        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry(), suits, log));
+        binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry(), suits));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
         binder.bind(Movers.class, new HytaleMovers(plugin.getEventRegistry()));
         binder.bind(PlacesDisplay.class, new HytalePlacesDisplay(log));
-        binder.bind(Thrusters.class, new HytaleThrusters(plugin));
+        binder.bind(Thrusters.class, new HytaleThrusters(plugin, suits));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
         binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
         OwnerFiles owners = new OwnerFiles(

@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
@@ -119,7 +120,7 @@ public final class SuitModule implements FeatureModule {
             return next;
         });
 
-        boolean hasGas = suit.filter(worn -> worn.gas() > 0).isPresent();
+        boolean hasGas = suit.filter(worn -> worn.cover(Danger.AIR) > 0).isPresent();
         Boolean before = hadGas.put(player, hasGas);
         if (before == null || before != hasGas) {
             body.askBreathAgain();
@@ -193,7 +194,7 @@ public final class SuitModule implements FeatureModule {
     private SuitStatus status(PlayerId player, Suit suit) {
         Optional<Drift> drift = drifting.drift(player);
         Optional<Vec> home = drifting.home(player);
-        int percent = (int) (100 * suit.gas() / Suit.BASIC_GAS);
+        int percent = suit.percent();
         OptionalDouble speed = drift.isEmpty()
                 ? OptionalDouble.empty()
                 : OptionalDouble.of(Math.round(drift.get().speed().length() * 10) / 10.0);

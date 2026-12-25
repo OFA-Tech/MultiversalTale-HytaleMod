@@ -40,6 +40,8 @@ public interface MultiversalTaleApi {
 
     DangersApi dangers();
 
+    SuitsApi suits();
+
     ZonesApi zones();
 
     PlacesApi places();

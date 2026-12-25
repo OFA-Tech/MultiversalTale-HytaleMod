@@ -723,6 +723,9 @@ switch that danger on and run `/places reload`.
       "(immune)" and is still listed.
 - [ ] Both load orders: HelixCore is not in our manifest, so start once with HelixCore loaded before MultiversalTale and
       once after it (the server log names the order). Both times the link is on and a flag ends a zone.
+- [ ] With a test mod that registers an armour item as a suit (cold only, 120 gas): on the Moon it keeps the cold out and
+      gives no air; with air cover too, it gives breath until its bar is empty; without the test mod it protects nothing
+      and the bar is as it was.
 - [ ] With a test mod that cancels `PlaceEntering` with a reason: the page button, `/places go` and a portal block show the
       reason, the place's world is not opened, and `/places back` from another place still works.
 - [ ] With a HelixCore that lacks the calendar or the flags, as its `main` does today: the links screen shows the link as

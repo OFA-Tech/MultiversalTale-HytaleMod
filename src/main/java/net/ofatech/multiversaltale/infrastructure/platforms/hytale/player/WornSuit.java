@@ -9,29 +9,50 @@ import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKind;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 
-/** Our suit in a player's chest slot. Its durability is the gas, so Hytale saves it and draws the item's bar. */
-record WornSuit(ItemContainer armour, ItemStack stack) {
+/** The suit in a player's armour. Its durability is the gas, so Hytale saves it and draws the item's bar. */
+record WornSuit(ItemContainer armour, short slot, ItemStack stack, SuitKind kind) {
 
-    private static final String ITEM = "MT_Space_Suit";
-    private static final short CHEST = (short) ItemArmorSlot.Chest.getValue();
-
-    static Optional<WornSuit> of(Ref<EntityStore> entity, ComponentAccessor<EntityStore> components) {
+    static Optional<WornSuit> of(Ref<EntityStore> entity, ComponentAccessor<EntityStore> components, SuitKinds kinds) {
         var armour = components.getComponent(entity, InventoryComponent.Armor.getComponentType());
-        if (armour == null || armour.getInventory().getCapacity() <= CHEST) {
+        if (armour == null) {
             return Optional.empty();
         }
-        ItemStack stack = armour.getInventory().getItemStack(CHEST);
-        return ItemStack.isEmpty(stack) || !ITEM.equals(stack.getItemId())
-                ? Optional.empty()
-                : Optional.of(new WornSuit(armour.getInventory(), stack));
+        ItemContainer worn = armour.getInventory();
+        for (SuitKind.Slot wanted : SuitKind.Slot.values()) {
+            short slot = (short) hytale(wanted).getValue();
+            if (worn.getCapacity() <= slot) {
+                continue;
+            }
+            ItemStack stack = worn.getItemStack(slot);
+            if (ItemStack.isEmpty(stack)) {
+                continue;
+            }
+            var kind = kinds.of(stack.getItemId()).filter(found -> found.slot() == wanted);
+            if (kind.isPresent()) {
+                return Optional.of(new WornSuit(worn, slot, stack, kind.get()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static ItemArmorSlot hytale(SuitKind.Slot slot) {
+        return switch (slot) {
+            case CHEST -> ItemArmorSlot.Chest;
+            case HEAD -> ItemArmorSlot.Head;
+            case HANDS -> ItemArmorSlot.Hands;
+            case LEGS -> ItemArmorSlot.Legs;
+        };
     }
 
     Suit suit() {
-        return Suit.basic(stack.getDurability());
+        double capacity = Math.min(kind.gas(), stack.getMaxDurability());
+        return new Suit(kind.covers(), Math.min(stack.getDurability(), capacity), capacity);
     }
 
     void keepGas(double seconds) {
-        armour.replaceItemStackInSlot(CHEST, stack, stack.withDurability(seconds));
+        armour.replaceItemStackInSlot(slot, stack, stack.withDurability(seconds));
     }
 }

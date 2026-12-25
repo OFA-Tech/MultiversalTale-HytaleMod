@@ -59,6 +59,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
@@ -86,9 +87,11 @@ public final class HytaleBodies implements Bodies {
     private final List<Consumer<PlayerId>> revived = new CopyOnWriteArrayList<>();
     private final Failures failures = new Failures();
     private final Log log;
+    private final SuitKinds suits;
     private final Shipped shipped;
 
-    public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, Log log) {
+    public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, SuitKinds suits, Log log) {
+        this.suits = suits;
         this.log = log;
         this.registry = registry;
         shipped = new Shipped(name -> ParticleSystem.getAssetMap().getAsset(name) != null, log);
@@ -465,12 +468,12 @@ public final class HytaleBodies implements Bodies {
 
         @Override
         public Optional<Suit> suit() {
-            return WornSuit.of(entity, store).map(WornSuit::suit);
+            return WornSuit.of(entity, store, suits).map(WornSuit::suit);
         }
 
         @Override
         public void keepGas(double seconds) {
-            WornSuit.of(entity, store).ifPresent(worn -> worn.keepGas(seconds));
+            WornSuit.of(entity, store, suits).ifPresent(worn -> worn.keepGas(seconds));
         }
 
         @Override

@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
@@ -279,6 +279,28 @@ player is in such a zone and its danger can do something to them: not in creativ
 60 seconds after a respawn, not with the danger off or fully covered. That world waits for the answer, so answer from
 memory; a call that never returns holds the world. A source that throws or takes over 10 ms five calls in a row for one
 `until` name is not asked again until its mod is loaded again or the server restarts.
+
+## Suits
+
+`suits().register(modId, priority, suit)` makes an item of yours a suit. Close what it gives back when your mod stops;
+the item then protects nothing and keeps its durability.
+
+```java
+api.suits().register("mymod", 0, new SuitKind(
+        "MyMod_Hard_Suit", SuitKind.Slot.CHEST,
+        Map.of("multiversaltale:air", 1.0, "multiversaltale:pressure", 1.0, "multiversaltale:radiation", 0.9),
+        1200));
+```
+
+- The cover of a danger is 0 to 1, by the danger's id, your own dangers too. A danger you do not name is not covered.
+- Air is 0 or 1, because Hytale's breath is on or off. A suit without air cover gives no breath, whatever its gas.
+- Gas is 0 to 86,400 seconds. It is the item's durability: give the item a `MaxDurability` of at least that, or it holds
+  no more than that. A suit covers air and pressure only while it has gas.
+- Every suit is pushed with our hand control, and fills up again where the basic suit does.
+- Your item needs `"Armor": {"ArmorSlot": ...}` for the same slot, and `DurabilityLossOnHit` 0 and
+  `DurabilityLossOnDeath` false, or hits and deaths take gas.
+- Of several worn suits the chest one counts, then head, hands, legs. Their covers are not added up.
+- A refused suit (our basic suit's item, a value out of range) says why in one line of the log.
 
 ## Ratings
 

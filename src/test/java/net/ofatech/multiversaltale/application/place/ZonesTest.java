@@ -224,7 +224,7 @@ class ZonesTest {
     void aSuitThatStopsTheDangerKeepsTheHintAway() {
         start();
         zones.register("mymod", 0, zone("mymod:swamp", ",\"hint\":\"kill.it\""));
-        body.suit = Optional.of(new Suit(Map.of(Danger.RADIATION, 1.0), 600));
+        body.suit = Optional.of(new Suit(Map.of(Danger.RADIATION.id(), 1.0), 600, 600));
         seconds(3);
 
         assertThat(messenger.textsTo(body.player())).isEmpty();
@@ -511,7 +511,7 @@ class ZonesTest {
         seconds(1);
         double bare = level() - one;
 
-        body.suit = Optional.of(new Suit(Map.of(Danger.RADIATION, 0.5), 600));
+        body.suit = Optional.of(new Suit(Map.of(Danger.RADIATION.id(), 0.5), 600, 600));
         double before = level();
         seconds(1);
 

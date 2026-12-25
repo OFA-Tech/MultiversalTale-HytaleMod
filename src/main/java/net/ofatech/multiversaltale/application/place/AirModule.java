@@ -46,7 +46,7 @@ public final class AirModule implements FeatureModule {
         PlaceSettings now = settings;
         return now != null
                 && now.speed(Danger.AIR) > 0
-                && breather.suit().gas() <= 0
+                && breather.suit().cover(Danger.AIR) <= 0
                 && air.around(breather.player(), breather.spot()).air() == Air.NOT_BREATHABLE;
     }
 }

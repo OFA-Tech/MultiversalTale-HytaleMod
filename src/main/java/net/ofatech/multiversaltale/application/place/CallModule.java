@@ -15,7 +15,6 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
-import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
@@ -152,9 +151,8 @@ public final class CallModule implements FeatureModule {
 
     private void turn(LivingBody body) {
         PlayerId player = body.player();
-        OptionalInt gas = body.suit()
-                .map(suit -> OptionalInt.of((int) (100 * suit.gas() / Suit.BASIC_GAS)))
-                .orElse(OptionalInt.empty());
+        OptionalInt gas =
+                body.suit().map(suit -> OptionalInt.of(suit.percent())).orElse(OptionalInt.empty());
         seen.put(player, new Seen(body.head(), gas));
         boolean lost = !body.dead() && drifting.drift(player).isPresent();
         open.computeIfPresent(
