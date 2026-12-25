@@ -61,6 +61,33 @@ class ControlCorePlayerKeepTest {
         assertThat(log.contains("WARN The saved drift")).isTrue();
     }
 
+    @Test
+    void notANumberAndInfinityAreNeverKeptAndReadAsNone() {
+        keep.write(player, "drift", Map.of("x", Double.NaN, "y", Double.POSITIVE_INFINITY, "z", 1.0));
+        assertThat(data).containsEntry("drift", "{\"z\":1.0}");
+
+        data.put("drift", "{\"x\":NaN,\"y\":-Infinity,\"z\":2.0}");
+        assertThat(keep.read(player, "drift")).containsExactly(Map.entry("z", 2.0));
+
+        keep.write(player, "drift", Map.of("x", Double.NaN));
+        assertThat(data).isEmpty();
+    }
+
+    @Test
+    void oneFlushCoversEverythingWritten() {
+        keep.flush();
+        assertThat(flushed).isZero();
+
+        keep.write(player, "meters", Map.of("a:b", 0.5));
+        keep.write(player, "drift", Map.of("x", 1.0));
+        keep.flush();
+        keep.flush();
+
+        assertThat(flushed).isEqualTo(1);
+    }
+
+    private int flushed;
+
     private Save value(String key) {
         return fake(Save.class, (method, arguments) -> switch (method) {
             case "read" -> Optional.ofNullable(data.get(key));
@@ -68,7 +95,10 @@ class ControlCorePlayerKeepTest {
                 data.put(key, (String) arguments[0]);
                 yield Result.success();
             }
-            default -> Result.success();
+            default -> {
+                flushed++;
+                yield Result.success();
+            }
         });
     }
 

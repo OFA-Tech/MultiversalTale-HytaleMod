@@ -30,8 +30,7 @@ public final class DriftModule implements FeatureModule {
             "drift",
             Vec.ZERO,
             speed -> speed.equals(Vec.ZERO) ? Map.of() : Map.of("x", speed.x(), "y", speed.y(), "z", speed.z()),
-            found -> new Vec(found.getOrDefault("x", 0.0), found.getOrDefault("y", 0.0), found.getOrDefault("z", 0.0)),
-            System::nanoTime);
+            found -> new Vec(found.getOrDefault("x", 0.0), found.getOrDefault("y", 0.0), found.getOrDefault("z", 0.0)));
 
     private Subscription leaving = () -> {};
 
@@ -60,13 +59,16 @@ public final class DriftModule implements FeatureModule {
         context.capabilities().find(PlayerKeep.class).ifPresent(this::keepIn);
         leaving = context.events()
                 .subscribe(
-                        PlayerLeft.class,
-                        event -> speeds.flushNow(event.player().id()));
+                        PlayerLeft.class, event -> speeds.write(event.player().id()));
     }
 
     @Override
     public void shutdown() {
         leaving.close();
+    }
+
+    void saveKept() {
+        speeds.save();
     }
 
     private void turn(FloatingBody body, double seconds) {
@@ -99,7 +101,6 @@ public final class DriftModule implements FeatureModule {
         flights.put(body.player(), new Flight(now, feet));
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
-        speeds.flush(body.player());
     }
 
     /** Empty while the player is not floating. */

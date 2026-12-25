@@ -72,6 +72,9 @@ class DangerModuleTest {
         keep = store;
         start(settings);
         seconds(20);
+        assertThat(store.writes).as("a turn never writes").isZero();
+        assertThat(store.flushes).as("a turn never flushes").isZero();
+        module.saveKept();
 
         DangerModule again = new DangerModule(
                 new PlaceExposure(places, SettledAir.of(places)),
@@ -95,10 +98,33 @@ class DangerModuleTest {
         keep = store;
         start(settings);
         seconds(5);
+        module.saveKept();
         assertThat(store.kept).isNotEmpty();
 
         body.dead = true;
         seconds(1);
+        module.saveKept();
+
+        assertThat(store.kept).isEmpty();
+    }
+
+    @Test
+    void theLevelOfADangerNoModBringsNowIsNotErased() {
+        settings.speed(Danger.PRESSURE, 1);
+        FakePlayerKeep store = new FakePlayerKeep();
+        store.kept.put(body.player().value() + "meters", Map.of("other:mod", 0.4));
+        keep = store;
+        start(settings);
+        seconds(5);
+        module.saveKept();
+
+        assertThat(store.kept.get(body.player().value() + "meters"))
+                .containsEntry("other:mod", 0.4)
+                .containsKey(Danger.PRESSURE.id());
+
+        body.dead = true;
+        seconds(1);
+        module.saveKept();
 
         assertThat(store.kept).isEmpty();
     }

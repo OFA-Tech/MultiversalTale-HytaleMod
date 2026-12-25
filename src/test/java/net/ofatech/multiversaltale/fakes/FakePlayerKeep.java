@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 public final class FakePlayerKeep implements PlayerKeep {
 
     public final Map<String, Map<String, Double>> kept = new HashMap<>();
+    public int writes;
     public int flushes;
 
     @Override
@@ -17,6 +18,7 @@ public final class FakePlayerKeep implements PlayerKeep {
 
     @Override
     public void write(PlayerId player, String key, Map<String, Double> numbers) {
+        writes++;
         if (numbers.isEmpty()) {
             kept.remove(player.value() + key);
         } else {
@@ -25,7 +27,7 @@ public final class FakePlayerKeep implements PlayerKeep {
     }
 
     @Override
-    public void flush(PlayerId player, String key) {
+    public void flush() {
         flushes++;
     }
 }

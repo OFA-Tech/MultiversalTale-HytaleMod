@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +27,8 @@ public final class ControlCorePlayerKeep implements PlayerKeep {
     private final PlayerDataApi data;
     private final Log log;
     private final Gson gson = new Gson();
+    /** One save written since the last flush: flushing it writes ControlCore's whole player file. */
+    private volatile Save unflushed;
 
     public ControlCorePlayerKeep(SavesApi saves, PlayerDataApi data, Log log) {
         this.saves = saves;
@@ -47,7 +50,7 @@ public final class ControlCorePlayerKeep implements PlayerKeep {
         try {
             Map<String, Double> found = gson.fromJson(json.get(), NUMBERS);
             if (found != null && found.values().stream().allMatch(Objects::nonNull)) {
-                return found;
+                return finite(found);
             }
         } catch (JsonParseException | NumberFormatException e) {
             // Moved aside below.
@@ -59,17 +62,31 @@ public final class ControlCorePlayerKeep implements PlayerKeep {
     @Override
     public void write(PlayerId player, String key, Map<String, Double> numbers) {
         Save save = open(player, key);
-        if (!numbers.isEmpty()) {
+        Map<String, Double> finite = finite(numbers);
+        if (!finite.isEmpty()) {
             // A refused write is logged by ControlCore, and shown on its Health page.
-            save.write(gson.toJson(numbers));
+            if (save.write(gson.toJson(finite)).isSuccess()) {
+                unflushed = save;
+            }
         } else if (save.read().isPresent()) {
             data.remove(id(player), MOD, key);
+            unflushed = save;
         }
     }
 
     @Override
-    public void flush(PlayerId player, String key) {
-        open(player, key).flush();
+    public void flush() {
+        Save save = unflushed;
+        if (save != null) {
+            unflushed = null;
+            save.flush();
+        }
+    }
+
+    private static Map<String, Double> finite(Map<String, Double> numbers) {
+        Map<String, Double> found = new HashMap<>(numbers);
+        found.values().removeIf(number -> !Double.isFinite(number));
+        return found;
     }
 
     private void setAside(PlayerId player, String key, String content) {

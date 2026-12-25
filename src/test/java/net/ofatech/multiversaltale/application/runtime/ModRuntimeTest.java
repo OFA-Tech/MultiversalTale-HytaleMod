@@ -202,8 +202,8 @@ class ModRuntimeTest {
         runtime.setup();
         runtime.start();
 
-        // The save of player data, and the look at sunrises and changed places.
-        assertThat(platform.scheduler.entries).hasSize(2);
+        // The save of player data, of drift and meters, and the look at sunrises and changed places.
+        assertThat(platform.scheduler.entries).hasSize(3);
         platform.scheduler.runAll();
         assertThat(platform.playerData.flushes).isEqualTo(1);
 
@@ -286,8 +286,10 @@ class ModRuntimeTest {
         platform.mods.loaded.add(TestModPlatforms.WORKING);
         runtime.setup();
         runtime.start();
-        // The runtime's own tasks are scheduled after the modules'.
-        var task = platform.scheduler.entries.getLast();
+        var task = platform.scheduler.entries.stream()
+                .filter(entry -> java.time.Duration.ofMinutes(5).equals(entry.period))
+                .findFirst()
+                .orElseThrow();
         TestModPlatforms.releasing = () -> {
             TestModPlatforms.releasing = () -> {};
             platform.playerData.flushThrows = new OutOfMemoryError("elsewhere");

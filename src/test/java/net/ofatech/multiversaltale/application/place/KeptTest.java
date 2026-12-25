@@ -2,7 +2,6 @@ package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -12,49 +11,49 @@ import org.junit.jupiter.api.Test;
 class KeptTest {
 
     private final PlayerId player = PlayerId.of(UUID.randomUUID());
+    private final PlayerId other = PlayerId.of(UUID.randomUUID());
     private final FakePlayerKeep store = new FakePlayerKeep();
-    private long nanos;
     private final Kept<String> kept = new Kept<>(
             "test",
             "",
             value -> value.isEmpty() ? Map.of() : Map.of(value, 1.0),
-            found -> found.isEmpty() ? "" : found.keySet().iterator().next(),
-            () -> nanos);
+            found -> found.isEmpty() ? "" : found.keySet().iterator().next());
 
     @Test
-    void aChangeReachesTheDiskWithinHalfAMinute() {
+    void aChangeStaysInMemoryUntilItIsSaved() {
         kept.store(store);
 
         kept.put(player, "a");
-        kept.flush(player);
+        kept.put(player, "b");
+        assertThat(store.writes).isZero();
         assertThat(store.flushes).isZero();
 
-        nanos += Duration.ofSeconds(30).toNanos();
-        kept.flush(player);
-        kept.flush(player);
+        kept.put(other, "c");
+        kept.save();
 
+        assertThat(store.writes).isEqualTo(2);
         assertThat(store.flushes).isEqualTo(1);
     }
 
     @Test
-    void nothingChangedMeansNothingIsWrittenToDisk() {
+    void nothingChangedMeansNothingIsWritten() {
         kept.store(store);
         kept.put(player, "");
-        nanos += Duration.ofHours(1).toNanos();
 
-        kept.flush(player);
-        kept.flushNow(player);
+        kept.write(player);
+        kept.save();
 
-        assertThat(store.flushes).isZero();
+        assertThat(store.writes).isZero();
     }
 
     @Test
-    void leavingWritesAtOnce() {
+    void leavingHandsTheValueOverWithoutTheDisk() {
         kept.store(store);
         kept.put(player, "a");
 
-        kept.flushNow(player);
+        kept.write(player);
 
-        assertThat(store.flushes).isEqualTo(1);
+        assertThat(store.writes).isEqualTo(1);
+        assertThat(store.flushes).isZero();
     }
 }

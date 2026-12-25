@@ -22,6 +22,7 @@ class DriftModuleTest {
     private final DriftModule module;
     private final Places places;
     private Floating.Turn turn;
+    private DriftModule restarted;
 
     DriftModuleTest() {
         places = Places.withoutOwners(
@@ -54,6 +55,18 @@ class DriftModuleTest {
     }
 
     @Test
+    void aTickNeverWritesTheSpeed() {
+        FakePlayerKeep store = new FakePlayerKeep();
+        restart(store);
+        body.ownSpeed = new Vec(3, 1, 0);
+
+        ticks(90);
+
+        assertThat(store.writes).isZero();
+        assertThat(store.flushes).isZero();
+    }
+
+    @Test
     void aSpeedThatEndedDoesNotComeBackAfterARestart() {
         FakePlayerKeep store = new FakePlayerKeep();
         restart(store);
@@ -72,9 +85,13 @@ class DriftModuleTest {
 
     /** A new module on the same disk. */
     private void restart(FakePlayerKeep store) {
+        if (restarted != null) {
+            restarted.saveKept();
+        }
         DriftModule next = new DriftModule(places, everyTick -> turn = everyTick);
         next.setup(null);
         next.keepIn(store);
+        restarted = next;
     }
 
     @Test
