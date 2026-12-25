@@ -38,7 +38,7 @@ net/ofatech/multiversaltale/
 ├── domain/
 │   ├── result/                        Result, Error, ErrorType
 │   ├── model/                         PlayerId, PlayerInfo
-│   ├── event/                         DomainEvent, CancellableEvent, Subscription,
+│   ├── event/                         DomainEvent, Subscription,
 │   │                                  PlayerJoined, PlayerLeft
 │   ├── guard/                         Guard, DomainException
 │   └── ports/

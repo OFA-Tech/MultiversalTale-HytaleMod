@@ -11,11 +11,4 @@ package net.ofatech.multiversaltale.domain.model.room;
  * @param gone the machine is not there any more, so the page closes
  */
 public record AirMakerView(
-        String state,
-        String size,
-        boolean on,
-        String switchLabel,
-        boolean maySwitch,
-        boolean hasWay,
-        String note,
-        boolean gone) {}
+        String state, String size, boolean on, boolean maySwitch, boolean hasWay, String note, boolean gone) {}

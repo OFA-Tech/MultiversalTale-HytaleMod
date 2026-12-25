@@ -130,7 +130,7 @@ class AirMakerModuleTest {
         assertThat(full.hasWay()).isFalse();
         assertThat(full.on()).isTrue();
         assertThat(full.maySwitch()).isTrue();
-        assertThat(full.switchLabel()).isEqualTo("Switch off");
+        assertThat(full.on()).isTrue();
         assertThat(full.gone()).isFalse();
     }
 
@@ -173,7 +173,7 @@ class AirMakerModuleTest {
 
         assertThat(page.view().state()).isEqualTo("Switched off. Air left: 5 min.");
         assertThat(page.view().on()).isFalse();
-        assertThat(page.view().switchLabel()).isEqualTo("Switch on");
+        assertThat(page.view().on()).isFalse();
         seconds(200);
         assertThat(page.view().state()).matches("Switched off\\. Air left: \\d+ s\\.");
         seconds(110);
@@ -190,7 +190,7 @@ class AirMakerModuleTest {
 
         assertThat(page.view().state()).startsWith("The room is open!");
         assertThat(page.view().on()).isFalse();
-        assertThat(page.view().switchLabel()).isEqualTo("Switch on");
+        assertThat(page.view().on()).isFalse();
     }
 
     @Test

@@ -296,7 +296,7 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
             AirMakerView now = rooms.status(world, machine)
                     .filter(status -> !elsewhere)
                     .map(this::draw)
-                    .orElseGet(() -> new AirMakerView("", "", false, "", false, false, "", true));
+                    .orElseGet(() -> new AirMakerView("", "", false, false, false, "", true));
             shown = now;
             return now;
         }
@@ -349,7 +349,6 @@ public final class AirMakerModule implements FeatureModule, AirMakerRules {
                                     .replace("{n}", String.valueOf(status.size()))
                                     .replace("{limit}", String.valueOf(status.limit())),
                     status.on(),
-                    text(player, status.on() ? "room.switch_off" : "room.switch_on"),
                     makers.mayUse(player, world, machine),
                     hasWay(status),
                     note,
