@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.domain.model.place;
 
 import java.util.Map;
+import net.ofatech.sciencecore.domain.science.Calculations;
+import net.ofatech.sciencecore.domain.science.GasShare;
 
 /** Whether a human can breathe somewhere. Unknown is an answer of its own: it is neither safe nor deadly. */
 public enum Air {
@@ -21,17 +23,15 @@ public enum Air {
         double leastShare = 0;
         double mostShare = 1;
         if (mix instanceof Fact.Known<Map<String, Double>> known) {
-            Map<String, Double> shares = known.value();
-            double listed =
-                    shares.values().stream().mapToDouble(Double::doubleValue).sum();
-            leastShare = shares.getOrDefault("O2", 0.0);
-            mostShare = shares.getOrDefault("O2", Math.max(0, 1 - listed));
+            GasShare oxygen = Calculations.get().gas().share(known.value(), "O2");
+            leastShare = oxygen.least();
+            mostShare = oxygen.most();
         }
         double least = 0;
         double most = mostShare == 0 ? 0 : Double.POSITIVE_INFINITY;
         if (pressure instanceof Fact.Known<Double> known) {
-            least = known.value() * leastShare;
-            most = known.value() * mostShare;
+            least = Calculations.get().gas().partialPressure(known.value(), leastShare);
+            most = Calculations.get().gas().partialPressure(known.value(), mostShare);
         }
         if (most < LEAST_OXYGEN || least > MOST_OXYGEN) {
             return NOT_BREATHABLE;
