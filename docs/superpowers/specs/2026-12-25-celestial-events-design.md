@@ -32,8 +32,10 @@ The new fields also work in admin files.
 Whether an event comes stays a calculation from the world's seed, the event's id and the night. Nothing is saved, so
 `next`, the forecast and what really happens cannot disagree, also after a restart.
 
-`atLeast` must keep that. Nights are cut into blocks of 64 × `atLeast`. Inside a block the draws are walked from its
-start, and a night counts if its draw passes and the last counted night is at least `atLeast` back. The last
+`atLeast` must keep that. It is allowed only with "any night" and "any time"; eclipses and full or new moons are far
+apart already. Nights are cut into blocks of 64 × `atLeast`. Inside a block the draws are walked from its
+start, and a night counts if its draw passes, its moon phase and season fit, and the last counted night is at least
+`atLeast` back. The last
 `atLeast - 1` nights of a block never count, so the gap also holds between blocks. A lookup walks at most 6,400 draws,
 and a walked block is kept.
 
