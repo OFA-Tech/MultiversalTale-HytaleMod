@@ -52,11 +52,9 @@ class DeparturesTest {
     }
 
     @Test
-    void aSecondRemovalOfAPlayerWhoIsGoneIsNotPublished() {
-        Object first = new Object();
+    void aPlayerWhomTheServerNoLongerHoldsHasLeft() {
+        departures.left(uuid, new Object(), player);
 
-        departures.left(uuid, first, player);
-
-        assertThat(published).isEmpty();
+        assertThat(published).containsExactly(new PlayerLeft(player));
     }
 }

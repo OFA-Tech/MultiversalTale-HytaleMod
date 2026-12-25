@@ -7,8 +7,8 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 
 /**
- * Tells of a leaving player once their connection really ends. Hytale may remove the same connection
- * twice, and the second time can come after the player is back.
+ * Tells of a leaving player. Hytale may remove the same connection twice, so a leave can be told twice;
+ * it is not told when the player is already back on another connection.
  */
 final class Departures<C> {
 
@@ -21,7 +21,8 @@ final class Departures<C> {
     }
 
     void left(UUID uuid, C connection, PlayerInfo player) {
-        if (held.apply(uuid) == connection) {
+        C current = held.apply(uuid);
+        if (current == null || current == connection) {
             publisher.publish(new PlayerLeft(player));
         }
     }
