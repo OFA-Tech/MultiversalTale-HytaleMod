@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -29,6 +30,8 @@ public final class WeatherKinds {
     private final Map<String, Integer> bad = new ConcurrentHashMap<>();
     /** Kinds that are not called any more until a restart. */
     private final Set<String> off = ConcurrentHashMap.newKeySet();
+
+    private final Failures failures = new Failures();
 
     private BiConsumer<String, WeatherKind> settings = (modId, kind) -> {};
 
@@ -112,17 +115,14 @@ public final class WeatherKinds {
             strike.run();
         } catch (Throwable e) {
             thrown = e;
+            failures.report(log, "weather kind " + kind.id(), "The weather kind " + kind.id() + " failed", e);
         }
         if (thrown == null && nanos.getAsLong() - before <= SLOW) {
             bad.remove(kind.id());
         } else if (bad.merge(kind.id(), 1, Integer::sum) >= STRIKES_OUT && off.add(kind.id())) {
             String line = "The weather kind " + kind.id() + " failed or took over 10 ms " + STRIKES_OUT
                     + " times in a row. It does not strike again until a restart; its sky stays";
-            if (thrown == null) {
-                log.warn(line);
-            } else {
-                log.error(line, thrown);
-            }
+            log.warn(line);
         }
         return thrown == null;
     }

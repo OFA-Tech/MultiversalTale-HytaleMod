@@ -65,7 +65,8 @@ class StormModuleTest {
     private double chance = 0;
     private boolean fullRoom;
     private Places places;
-    private final WeatherKinds kinds = new WeatherKinds(new RecordingLog(), () -> this.nanos);
+    private final RecordingLog kindLog = new RecordingLog();
+    private final WeatherKinds kinds = new WeatherKinds(kindLog, () -> this.nanos);
     private long nanos;
     private FakeSkyWorlds worlds;
     private boolean modRuns = true;
@@ -1341,5 +1342,56 @@ class StormModuleTest {
         seconds(1);
 
         assertThat(inside).containsExactly(false);
+    }
+
+    @Test
+    void aKindThatFailsNowAndThenIsLoggedWithoutFloodingAndStays() {
+        int[] calls = {0};
+        onStrike = () -> {
+            if (calls[0]++ % 2 == 0) {
+                throw new AssertionError("broken");
+            }
+        };
+        showing(hail());
+
+        seconds(20);
+
+        assertThat(struckByMod).hasSize(20);
+        assertThat(kinds.off("mymod:hail")).isFalse();
+        assertThat(kindLog.lines)
+                .filteredOn(line -> line.contains("mymod:hail"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aKindOfAModUnloadedInTheMiddleOfItsStormDoesNothingMore() {
+        showing(hail().hurtsPlayers());
+        seconds(70);
+        worlds.queued = true;
+        seconds(1);
+        int before = struckByMod.size();
+        assertThat(before).isPositive();
+        messenger.sent.clear();
+
+        modRuns = false;
+        scheduler.runAll();
+        worlds.run();
+        worlds.queued = false;
+        seconds(70);
+
+        assertThat(struckByMod).hasSize(before);
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @Test
+    void aStrikeStillWaitingWhenOtherWeatherComesIsDropped() {
+        showing(hail());
+        worlds.queued = true;
+        seconds(1);
+
+        shown = Optional.of(PlanetWeather.STORM);
+        worlds.run();
+
+        assertThat(struckByMod).isEmpty();
     }
 }

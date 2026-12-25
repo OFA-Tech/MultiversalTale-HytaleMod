@@ -24,6 +24,7 @@ listener that throws is logged and the others still hear the event.
 | `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our timer |
 | `DayStarted`, `NightStarted` | the sun's light comes or goes in the main world or one of our places (Hytale's own light, about 4:01 to 17:34 on the world's clock) | our timer |
 | `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our timer |
+| `WeatherStruck` | our lightning or a meteor struck, a tornado hit somebody, or another mod's kind was struck without throwing | our timer |
 | `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
@@ -96,6 +97,47 @@ A place sheet asks for weather with `planetWeather`:
 `everyDays` is the average gap in game days (1 to 1000), `minutes` (game minutes, 0 is the usual length), `weather` (a
 Hytale weather id) and `strength` (0.1 to 3, how often lightning marks a spot) may be left out. Admins switch each kind off with
 `multiversaltale:weather-storm` and `multiversaltale:weather-aurora`.
+
+## Weather kinds of your mod
+
+`sky().addWeatherKind(modId, priority, kind)` adds weather of your own. We decide when and where it comes; your code does
+what it does. **We cannot check what your code really does.** Say truthfully whether it hurts and whether it breaks
+blocks, because the admin's switches follow what you say.
+
+```java
+Subscription dust = MultiversalTaleApi.get().sky().addWeatherKind("mymod", 0,
+        WeatherKind.builder("mymod:dust", "mymod.weather.dust", (world, spot) -> dustDevil(world, spot))
+                .needsAir()
+                .hurtsPlayers()
+                .weather("Zone2_Sand_Storm")
+                .build());
+```
+
+A place has it when its sheet asks for it, like ours:
+
+```json
+"planetWeather": [ { "kind": "mymod:dust", "everyDays": 20, "minutes": 60 } ]
+```
+
+- The id starts with your mod's id and a colon, so no mod can replace a kind of ours or of another mod. The title is a
+  translation key or plain text.
+- `weather(id)` is the Hytale weather shown while it lasts. Without one the sheet's is used, or the place keeps its own.
+  `needsAir()` keeps it to places with air of 100 Pa or more.
+- While its sky shows, `strike(world, spot)` is called about once in 20 seconds for each player at strength 1, with a spot
+  on the ground within 8 blocks of them. It runs on the world's thread after the game's tick, never inside it, so it may
+  change blocks through ControlCore's `blockChanges()`, and only through it. We hold no lock of ours while it runs.
+- The admin has a switch for each kind, in ControlCore's panel, named with your mod's id. A kind that says
+  `hurtsPlayers()` is also only called while "Weather hurts players" is on, one that says `breaksBlocks()` only while
+  "Weather breaks blocks" is on. Both are off by default and read before each call. Neither is ever called in the main
+  world.
+- Before a hurting kind strikes near a player, that player is warned and has 60 seconds, again after joining, a teleport,
+  death or a world change. No spot is aimed near somebody still in that minute. Creative and protected players are not
+  aimed at, but you must still leave them alone: a spot can be near them.
+- A call that throws is logged, at most once a minute. Five calls in a row that throw or take over 10 ms switch your kind
+  off until a restart, and only your kind: its sky and all other weather go on.
+- Closing the `Subscription`, or unloading your mod, takes the kind away within a second and ends its events. A sheet that
+  still asks for it keeps working, and the log says once that no mod added it.
+- `sky().weatherKinds(modId)` lists what your mod added.
 
 ## Services your mod can offer
 

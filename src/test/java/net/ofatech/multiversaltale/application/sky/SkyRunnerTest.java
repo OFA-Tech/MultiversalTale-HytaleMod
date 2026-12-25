@@ -1114,4 +1114,25 @@ class SkyRunnerTest {
         settings.offKinds.add("mymod:hail");
         assertThat(entries.kinds().dangerous("mymod:hail", settings)).isFalse();
     }
+
+    @Test
+    void aKindThatNeedsAirDoesNotComeToAPlaceWithoutIt() {
+        entries.kinds().add("mymod", 0, hail().needsAir().build());
+        asks(airy("test:one", 0));
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:dust", "test:dust", SkyMoment.NEVER)
+                                .minutes(600)
+                                .places("test:one")
+                                .kind("mymod:hail")
+                                .weather(WEATHER)
+                                .build());
+        runner.stop(admin, MAIN);
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        at(2.5);
+
+        assertThat(runner.start(admin, "test_one", "test:dust").isSuccess()).isFalse();
+    }
 }

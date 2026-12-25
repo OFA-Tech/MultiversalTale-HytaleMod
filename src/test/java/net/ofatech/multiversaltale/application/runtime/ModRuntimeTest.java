@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceConfigurationError;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.application.sky.StormModule;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
@@ -326,5 +328,46 @@ class ModRuntimeTest {
 
         assertThatThrownBy(runtime::shutdown).isSameAs(first);
         assertThat(first.getSuppressed()).containsExactly(second);
+    }
+
+    @Test
+    void aSecondStartWhileTheFirstIsStillAtItDoesNothing() throws InterruptedException {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        TestComponents.OddModule.enabled = true;
+        TestComponents.OddModule.starting = () -> {
+            inside.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        try {
+            runtime.setup();
+            Thread first = new Thread(runtime::start);
+            first.start();
+            assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+            TestComponents.OddModule.starting = () -> {
+                throw new AssertionError("started twice");
+            };
+
+            Thread second = new Thread(runtime::start);
+            second.start();
+            second.join(10_000);
+            boolean returned = !second.isAlive();
+            release.countDown();
+            first.join(10_000);
+
+            assertThat(returned).isTrue();
+            assertThat(platform.log.lines)
+                    .filteredOn(line -> line.contains("Already started"))
+                    .hasSize(1);
+            assertThat(platform.log.lines).noneMatch(line -> line.contains("Failed to start"));
+        } finally {
+            release.countDown();
+            TestComponents.OddModule.enabled = false;
+            TestComponents.OddModule.starting = () -> {};
+        }
     }
 }

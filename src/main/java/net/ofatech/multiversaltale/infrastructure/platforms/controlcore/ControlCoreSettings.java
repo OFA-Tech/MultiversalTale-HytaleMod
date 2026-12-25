@@ -90,7 +90,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 .describedAs(
                                         text(
                                                 "settings.weather_breaks.desc",
-                                                "Meteors leave small craters with a little ore. Unless the land is claimed, plain stone and soil in a build can break too, also stone from a furnace. Tornadoes strip leaves and wild plants, and cannot tell a hedge a player built from a wild one."))
+                                                "Meteors leave small craters with a little ore. Unless the land is claimed, plain stone and soil in a build can break too, also stone from a furnace. Tornadoes strip leaves and wild plants, and cannot tell a hedge a player built from a wild one. Weather of other mods that says it breaks blocks can too, in ways we cannot check."))
                                 .inCategory(category))
                 .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)

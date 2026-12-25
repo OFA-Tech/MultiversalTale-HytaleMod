@@ -53,6 +53,7 @@ public final class TestComponents {
         public static boolean enabled;
         public static java.lang.Error nameThrows;
         public static boolean started;
+        public static Runnable starting = () -> {};
 
         public OddModule() {}
 
@@ -74,6 +75,7 @@ public final class TestComponents {
 
         @Override
         public void start(ModuleContext context) {
+            starting.run();
             started = true;
         }
 
