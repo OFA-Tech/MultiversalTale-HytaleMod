@@ -278,6 +278,20 @@ class DangerModuleTest {
     }
 
     @Test
+    void passingOutReachesOtherModsOnTheNewsThread() throws Exception {
+        java.util.concurrent.CompletableFuture<Thread> told = new java.util.concurrent.CompletableFuture<>();
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.PassedOut.class, e -> told.complete(Thread.currentThread()));
+        events.handOffWhen(() -> false);
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        seconds(12);
+
+        assertThat(told.get(5, java.util.concurrent.TimeUnit.SECONDS)).isNotSameAs(Thread.currentThread());
+        events.clear();
+    }
+
+    @Test
     void shuttingDownStopsTheDangers() {
         allOn();
         start(settings);

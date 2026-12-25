@@ -436,7 +436,7 @@ public final class DangerModule implements FeatureModule {
         if (!next.passedOut()) {
             out.remove(player);
         } else if (out.add(player)) {
-            events.publish(new PassedOut(player));
+            events.announce(new PassedOut(player));
         }
         body.suffer(afflictions(dangers, next));
 

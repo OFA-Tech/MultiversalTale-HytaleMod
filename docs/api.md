@@ -15,7 +15,7 @@ API survives Hytale updates.
 ## Events
 
 Subscribe with `events().subscribe(type, listener)`. Listeners are called one after the other, and one that throws is
-logged while the others still hear the event. What our timers have to tell is told by one thread of its own, in order, a
+logged while the others still hear the event. News (what our timers have to tell, and what the table marks so) is told by one thread of its own, in order, a
 moment after it happened: a listener that hangs there delays only the other listeners' news, never our timers. At most
 1000 such events wait; after that new ones are lost, and the log says so once. When the server stops we wait 2 seconds
 for what is left. Everything else is told on the thread where it happens, and some of those hold up a world: **be
@@ -34,9 +34,9 @@ listeners must be safe for that.
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlaceEntering` (can be cancelled) | a player is about to travel to a place. See [Places](#places) | a thread of its own for each listener |
 | `PlaceEntered`, `PlaceLeft` | a player is in a place now, however they got there, or is not any more, also on leaving the server. Told within seconds | our timer thread |
-| `Drifting`, `EmergencyCalled` | a player starts to float; a call for help was heard by somebody | the player's world; the caller's command or `space().call` |
-| `Rescued` | another player gave this one air, or took hold of them | the thread that asked |
-| `PassedOut`, `GaveUp` | a player passes out from a danger (again after joining or a restart, if still out); a lost player dies by their own choice | the player's world |
+| `Drifting`, `EmergencyCalled` | a player starts to float; a call for help was heard by somebody | our news thread |
+| `Rescued` | another player gave air to, or took hold of, one who was calling or passed out. Once per helper for each trouble: it starts with a call or passing out and is over when the player is neither. They can end their call and call again after the admin's call wait, which is new trouble; so is any passing out. After a server restart it is told once more | our news thread |
+| `PassedOut`, `GaveUp` | a player passes out from a danger (again after joining or a restart, if still out); a lost player dies by their own choice | our news thread |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 
 `PlaceChanged` never comes if this mod is loaded after the server has started.

@@ -138,7 +138,7 @@ public final class GiveUpModule implements FeatureModule {
         }
         if (dying.remove(player) && allowed(player) == Answer.OK) {
             body.die();
-            events.publish(new GaveUp(player));
+            events.announce(new GaveUp(player));
         }
     }
 

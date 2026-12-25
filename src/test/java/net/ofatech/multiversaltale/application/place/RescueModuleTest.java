@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.api.SpaceApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -50,6 +54,7 @@ class RescueModuleTest {
     private final Someone ana = new Someone(0);
     private final Someone ben = new Someone(3);
     private Floating.Turn tick;
+    private final FakeClock clock = new FakeClock();
     private CallModule calls;
     private DriftModule drifting;
     private RescueModule rescue;
@@ -84,7 +89,7 @@ class RescueModuleTest {
                 new PlaceExposure(places, SettledAir.of(places)), turns::add, registry, NoZones.make(), events);
         drifting = new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null), events);
         calls = new CallModule(
-                turns::add, places, drifting, dangers, new FakePlayerData(), new FakeClock(), source -> {}, events);
+                turns::add, places, drifting, dangers, new FakePlayerData(), clock, source -> {}, events);
         rescue = new RescueModule(turns::add, drifting, calls, dangers, events);
         Capabilities none = new Capabilities() {
             @Override
@@ -304,11 +309,57 @@ class RescueModuleTest {
         rescue.pull(ana.id(), ben.id());
         rescue.shareAir(ana.id(), ben.id());
         second();
-        assertThat(heard)
-                .containsExactly(
-                        new EmergencyCalled(ben.id()),
-                        new Rescued(ben.id(), ana.id()),
-                        new Rescued(ben.id(), ana.id()));
+        assertThat(heard).containsExactly(new EmergencyCalled(ben.id()), new Rescued(ben.id(), ana.id()));
+    }
+
+    @Test
+    void aHelperIsToldOfOnceForEachTroubleHoweverOftenTheyHelp() {
+        List<Rescued> heard = new ArrayList<>();
+        events.subscribe(Rescued.class, heard::add);
+        call(ben);
+        for (int i = 0; i < 3; i++) {
+            rescue.pull(ana.id(), ben.id());
+            rescue.letGo(ana.id());
+            rescue.shareAir(ana.id(), ben.id());
+            second();
+        }
+        assertThat(heard).containsExactly(new Rescued(ben.id(), ana.id()));
+
+        // Their own word ends this trouble; a new call is a new one, and only then.
+        rescue.pull(ana.id(), ben.id());
+        rescue.letGo(ben.id());
+        ben.body.suit = Optional.of(Suit.basic(50));
+        second();
+        rescue.shareAir(ana.id(), ben.id());
+        second();
+        assertThat(heard).hasSize(1);
+
+        clock.now = clock.now.plusSeconds(3600);
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+        assertThat(heard).hasSize(2);
+    }
+
+    @Test
+    void whatTurnsTellOfSpaceReachesOtherModsOnTheNewsThread() throws Exception {
+        Map<Class<?>, Thread> told = new ConcurrentHashMap<>();
+        CountDownLatch all = new CountDownLatch(3);
+        events.subscribe(DomainEvent.class, event -> {
+            if (told.put(event.getClass(), Thread.currentThread()) == null) {
+                all.countDown();
+            }
+        });
+        events.handOffWhen(() -> false);
+        tick.take(new Someone(1).floating, 1 / 30.0);
+        ticks(1);
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+
+        assertThat(all.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(told)
+                .containsOnlyKeys(Drifting.class, EmergencyCalled.class, Rescued.class)
+                .doesNotContainValue(Thread.currentThread());
+        events.clear();
     }
 
     @Test

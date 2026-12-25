@@ -204,7 +204,7 @@ public final class DriftModule implements FeatureModule {
         now = tow(body.player(), feet, now);
         flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
         if (before == null) {
-            events.publish(new Drifting(body.player()));
+            events.announce(new Drifting(body.player()));
         }
         body.move(now.speed());
         speeds.put(body.player(), now.speed());

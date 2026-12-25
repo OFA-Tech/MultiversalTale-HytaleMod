@@ -105,6 +105,22 @@ class GiveUpModuleTest {
     }
 
     @Test
+    void givingUpReachesOtherModsOnTheNewsThread() throws Exception {
+        java.util.concurrent.CompletableFuture<Thread> told = new java.util.concurrent.CompletableFuture<>();
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.GaveUp.class, e -> told.complete(Thread.currentThread()));
+        events.handOffWhen(() -> false);
+        seconds(10);
+        giveUp.ask(body.player());
+        seconds(1);
+        giveUp.confirm(body.player());
+        seconds(1);
+
+        assertThat(told.get(5, java.util.concurrent.TimeUnit.SECONDS)).isNotSameAs(Thread.currentThread());
+        events.clear();
+    }
+
+    @Test
     void onlyAfterTenSecondsWithoutAWayToMove() {
         seconds(9);
         assertThat(giveUp.ask(body.player())).isEqualTo(Answer.NOT_STRANDED);

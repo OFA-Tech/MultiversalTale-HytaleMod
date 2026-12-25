@@ -43,6 +43,7 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     private final Set<Consumer<Object>> complained = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean full = new AtomicBoolean();
     private volatile BooleanSupplier holdsUp = () -> false;
+    private volatile boolean newsThread;
     private ThreadPoolExecutor news;
     private boolean closed;
 
@@ -61,6 +62,7 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     /** Says on which threads nobody else's code may run. */
     public void handOffWhen(BooleanSupplier threadMustNotWait) {
         holdsUp = threadMustNotWait;
+        newsThread = true;
     }
 
     @Override
@@ -71,6 +73,15 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
             tell(event);
         }
         return event;
+    }
+
+    @Override
+    public void announce(DomainEvent event) {
+        if (newsThread) {
+            later(event);
+        } else {
+            tell(event);
+        }
     }
 
     @Override

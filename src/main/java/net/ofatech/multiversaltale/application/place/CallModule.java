@@ -54,6 +54,9 @@ public final class CallModule implements FeatureModule {
     /** Kept while a player is offline, so rejoining does not skip the wait. */
     private final Map<PlayerId, Instant> lastCalls = new ConcurrentHashMap<>();
 
+    /** Who has helped each player since their trouble began, so no mod pays twice for one. */
+    private final Map<PlayerId, Set<PlayerId>> helpers = new ConcurrentHashMap<>();
+
     /** Players whose passing out was already handled. */
     private final Set<PlayerId> passedOut = ConcurrentHashMap.newKeySet();
 
@@ -151,6 +154,20 @@ public final class CallModule implements FeatureModule {
         open.remove(player);
     }
 
+    /** Whether this player is calling or passed out, and this is the first this helper does for them since. */
+    boolean firstHelp(PlayerId player, PlayerId helper) {
+        return (calling(player) || dangers.passedOut(player))
+                && helpers.computeIfAbsent(player, id -> ConcurrentHashMap.newKeySet())
+                        .add(helper);
+    }
+
+    /** Neither calling nor passed out: whatever comes next is new trouble. */
+    private void forgetHelpOnceOver(PlayerId player) {
+        if (!calling(player) && !dangers.passedOut(player)) {
+            helpers.remove(player);
+        }
+    }
+
     /** Whether passing out calls the player's group. It does until the player switches it off. */
     void automatic(PlayerId player, boolean on) {
         if (on) {
@@ -177,6 +194,7 @@ public final class CallModule implements FeatureModule {
         boolean lost = !body.dead() && drifting.drift(player).isPresent();
         open.computeIfPresent(
                 player, (id, call) -> lost && call.since().plus(LASTS).isAfter(clock.now()) ? call : null);
+        forgetHelpOnceOver(player);
         if (!lost || !dangers.passedOut(player)) {
             passedOut.remove(player);
         } else if (passedOut.add(player) && isAutomatic(player)) {
@@ -193,9 +211,10 @@ public final class CallModule implements FeatureModule {
         if (shown == null || to.isEmpty() || call.isEmpty()) {
             return false;
         }
+        forgetHelpOnceOver(caller);
         open.put(caller, new Open(clock.now(), to));
         to.forEach(player -> shown.received(player, call.get()));
-        events.publish(new EmergencyCalled(caller));
+        events.announce(new EmergencyCalled(caller));
         return true;
     }
 

@@ -106,10 +106,16 @@ public final class RescueModule implements FeatureModule {
             case BY_ANOTHER -> Answer.BEING_PULLED;
             case CIRCLE -> Answer.CIRCLE;
             case STARTED -> {
-                events.publish(new Rescued(to, from));
+                rescued(to, from);
                 yield Answer.PULLING;
             }
         };
+    }
+
+    private void rescued(PlayerId player, PlayerId by) {
+        if (calls.firstHelp(player, by)) {
+            events.announce(new Rescued(player, by));
+        }
     }
 
     /** Ends what this player is doing to another, or what is being done to them. */
@@ -159,7 +165,7 @@ public final class RescueModule implements FeatureModule {
             suit = suit.afterBreathing(amount);
             body.keepGas(suit.gas());
             coming.merge(to, amount, Double::sum);
-            events.publish(new Rescued(to, player));
+            rescued(to, player);
         }
         suits.put(player, suit);
     }
