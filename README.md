@@ -65,6 +65,13 @@ src/main/java/net/ofatech/multiversaltale/
 | [docs/platforms.md](docs/platforms.md) | Translating new Hytale features; integrating another mod |
 | [docs/api.md](docs/api.md) | Using this mod's API from another mod; publishing |
 
+## If a world does not load
+
+The log says that `GameplayConfig` names an unknown `MT_Jumps_...`. Open `universe/worlds/<world>/config.json`, change
+the line `"GameplayConfig": "MT_Jumps_..."` to `"GameplayConfig": "Default"` and start again. This should not happen: our
+jump rules are left out of every save. It can if the mod was loaded while the server was already running, or another mod
+took over how worlds are saved, and the server was then killed.
+
 ## Releasing
 
 Before the first push: ControlCore 0.27.0 must be released. The workflows check out its tag `v0.27.0`.

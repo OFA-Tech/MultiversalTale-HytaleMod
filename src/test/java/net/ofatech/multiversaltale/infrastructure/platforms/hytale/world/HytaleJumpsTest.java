@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonObject;
@@ -135,6 +136,31 @@ class HytaleJumpsTest {
         game.used.clear();
         jumps.set(MOON, 3);
         assertThat(game.used).isEmpty();
+    }
+
+    /** A server that is killed never runs our stop, so the file must say Hytale's rules all along. */
+    @Test
+    void aSaveNamesHytalesRulesAndTheWorldKeepsOurs() {
+        String[] rules = {"MT_Jumps_test_mars"};
+
+        String saved = HytaleJumps.savedWithHytales(() -> rules[0], name -> rules[0] = name, () -> rules[0]);
+
+        assertThat(saved).isEqualTo("Default");
+        assertThat(rules[0]).isEqualTo("MT_Jumps_test_mars");
+        assertThatThrownBy(() -> HytaleJumps.savedWithHytales(() -> rules[0], name -> rules[0] = name, () -> {
+                    throw new IllegalStateException("the disk is full");
+                }))
+                .hasMessage("the disk is full");
+        assertThat(rules[0]).isEqualTo("MT_Jumps_test_mars");
+    }
+
+    @Test
+    void rulesSomebodyElseGaveAreSavedAsTheyAre() {
+        String[] rules = {"Creative_Hub"};
+
+        String saved = HytaleJumps.savedWithHytales(() -> rules[0], name -> rules[0] = name, () -> rules[0]);
+
+        assertThat(saved).isEqualTo("Creative_Hub");
     }
 
     private static JsonObject json(String text) {

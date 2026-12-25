@@ -79,9 +79,9 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] On the very first visit to a new world the jump is already high on arrival
 - [ ] Stop the server after a visit to the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`. Start again:
       the Moon loads and jumps high
-- [ ] End the server process while somebody is on the Moon and start again: the Moon loads, and a player who joins at
-      once is not stuck. If the mod is removed instead, a world whose file still names `MT_Jumps_...` does not load until
-      that line says `Default`
+- [ ] End the server process while somebody is on the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`.
+      Start again: the Moon loads, and jumps high once a player is there
+- [ ] The same without the mod at the next start: every world loads
 - [ ] Load the mod while the server runs, then unload it with somebody on the Moon: the jump goes high, then back to
       normal
 - [ ] With ControlCore's jump setting at half for that world: half of the Moon's jump, not of the main world's

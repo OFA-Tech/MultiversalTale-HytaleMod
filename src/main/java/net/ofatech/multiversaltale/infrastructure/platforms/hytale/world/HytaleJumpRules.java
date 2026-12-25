@@ -18,8 +18,6 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 /** Not seen in game. */
 final class HytaleJumpRules implements HytaleJumps.Game {
 
-    private static final String HYTALES = "Default";
-
     private final Log log;
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
@@ -32,8 +30,10 @@ final class HytaleJumpRules implements HytaleJumps.Game {
 
     @Override
     public HytaleJumps.Numbers normal() {
-        int index =
-                GameplayConfig.getAssetMap().getAsset(HYTALES).getPlayerConfig().getMovementConfigIndex();
+        int index = GameplayConfig.getAssetMap()
+                .getAsset(HytaleJumps.HYTALES)
+                .getPlayerConfig()
+                .getMovementConfigIndex();
         MovementConfig movement = MovementConfig.getAssetMap().getAsset(index);
         return new HytaleJumps.Numbers(
                 movement.getId(),
@@ -54,7 +54,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                         .isEmpty()
                 && GameplayConfig.getAssetStore()
                         .loadBuffersWithKeys(
-                                pack, List.of(raw(id, HYTALES, rulesJson)), AssetUpdateQuery.DEFAULT, false)
+                                pack, List.of(raw(id, HytaleJumps.HYTALES, rulesJson)), AssetUpdateQuery.DEFAULT, false)
                         .getFailedToLoadKeys()
                         .isEmpty();
     }
@@ -72,21 +72,23 @@ final class HytaleJumpRules implements HytaleJumps.Game {
         world.execute(() -> {
             try {
                 synchronized (this) {
-                    String now = world.getWorldConfig().getGameplayConfig();
-                    if (left || now.equals(id) && !changed) {
-                        return;
-                    }
-                    if (!now.equals(id)) {
-                        // Rules somebody else gave this world stay.
-                        if (!now.equals(HYTALES)) {
-                            if (warned.add(name)) {
-                                log.warn("The world " + name + " has the rules " + now
-                                        + ", so its jump is left as it is");
-                            }
+                    synchronized (world.getWorldConfig()) {
+                        String now = world.getWorldConfig().getGameplayConfig();
+                        if (left || now.equals(id) && !changed) {
                             return;
                         }
-                        world.getWorldConfig().setGameplayConfig(id);
-                        world.getWorldConfig().markChanged();
+                        if (!now.equals(id)) {
+                            // Rules somebody else gave this world stay.
+                            if (!now.equals(HytaleJumps.HYTALES)) {
+                                if (warned.add(name)) {
+                                    log.warn("The world " + name + " has the rules " + now
+                                            + ", so its jump is left as it is");
+                                }
+                                return;
+                            }
+                            world.getWorldConfig().setGameplayConfig(id);
+                            world.getWorldConfig().markChanged();
+                        }
                     }
                 }
                 world.getPlayerRefs().forEach(this::tell);
@@ -102,11 +104,16 @@ final class HytaleJumpRules implements HytaleJumps.Game {
         World world = Universe.get().getWorld(name);
         synchronized (this) {
             left = true;
-            if (world == null || !world.getWorldConfig().getGameplayConfig().equals(id)) {
+            if (world == null) {
                 return;
             }
-            world.getWorldConfig().setGameplayConfig(HYTALES);
-            world.getWorldConfig().markChanged();
+            synchronized (world.getWorldConfig()) {
+                if (!world.getWorldConfig().getGameplayConfig().equals(id)) {
+                    return;
+                }
+                world.getWorldConfig().setGameplayConfig(HytaleJumps.HYTALES);
+                world.getWorldConfig().markChanged();
+            }
         }
         try {
             // For those who stay, when only the mod stops.

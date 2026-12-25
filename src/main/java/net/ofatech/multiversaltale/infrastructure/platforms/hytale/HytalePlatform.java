@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 
 import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
+import com.hypixel.hytale.server.core.event.events.PrepareUniverseEvent;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -63,6 +64,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.room.HytaleAi
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleBlockNames;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleCrops;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleJumps;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleSavedRules;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleSkyWorlds;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldClocks;
@@ -124,6 +126,7 @@ public final class HytalePlatform implements Platform {
         // After the asset packs, and before Hytale reads the saved worlds, which name these rules.
         plugin.getEventRegistry()
                 .register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, event -> rules.run());
+        saveWorldsWithoutOurRules();
         // Before the worlds are saved for the last time: the next start may be without this mod.
         plugin.getEventRegistry()
                 .register(ShutdownEvent.DISCONNECT_PLAYERS, ShutdownEvent.class, event -> jumps.release());
@@ -141,6 +144,15 @@ public final class HytalePlatform implements Platform {
         binder.bind(ZoneFiles.class, files);
         binder.bind(OreBudget.class, new JsonOreBudget(plugin.getDataDirectory(), log));
         binder.bind(BlockNames.class, new HytaleBlockNames());
+    }
+
+    /** Every save of a world goes through this. Hytale asks who saves once, at start, with an event it calls deprecated. */
+    @SuppressWarnings("deprecation")
+    private void saveWorldsWithoutOurRules() {
+        plugin.getEventRegistry()
+                .register(
+                        PrepareUniverseEvent.class,
+                        event -> event.setWorldConfigProvider(new HytaleSavedRules(event.getWorldConfigProvider())));
     }
 
     @Override

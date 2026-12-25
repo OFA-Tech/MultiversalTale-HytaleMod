@@ -14,6 +14,8 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
@@ -25,6 +27,7 @@ import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
 public final class HytaleJumps implements WorldJumps {
 
     private static final String PREFIX = "MT_Jumps_";
+    static final String HYTALES = "Default";
 
     /** A movement file of Hytale's: its name, its jump speed and the three landing speeds. */
     record Numbers(String id, double jump, double landing, double rolledOff, double rolledLess) {}
@@ -52,7 +55,9 @@ public final class HytaleJumps implements WorldJumps {
     private final Set<String> refused = new HashSet<>();
     private final Set<String> broken = new HashSet<>();
     private final Map<String, Numbers> loaded = new ConcurrentHashMap<>();
+    /** Never back: Hytale builds a new plugin, and with it a new one of these, each time it loads the mod. */
     private volatile boolean released;
+
     private final Map<String, Numbers> told = new ConcurrentHashMap<>();
 
     public HytaleJumps(Log log) {
@@ -75,6 +80,23 @@ public final class HytaleJumps implements WorldJumps {
                 });
         thread.allowCoreThreadTimeOut(true);
         return thread;
+    }
+
+    /**
+     * Runs {@code save} while a world that has our rules names Hytale's, so that no saved file names ours, not even the
+     * one of a server that is killed.
+     */
+    static <T> T savedWithHytales(Supplier<String> rules, Consumer<String> setRules, Supplier<T> save) {
+        String now = rules.get();
+        if (!now.startsWith(PREFIX)) {
+            return save.get();
+        }
+        setRules.accept(HYTALES);
+        try {
+            return save.get();
+        } finally {
+            setRules.accept(now);
+        }
     }
 
     /** The worlds in this folder that carry our file. */
