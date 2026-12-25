@@ -55,7 +55,8 @@ The station record is the truth. At start and after every change the claim's tru
 edits that claim by hand is overwritten at the next change, and the page says so.
 
 When ControlCore refuses the claim or a trust (its trusted players per claim may be below 9), building, inviting and
-handing over fail, say the claim was refused, and leave nothing changed or taken (lead, 2026-12-25). Travel to a
+handing over fail, say the claim was refused, and leave nothing changed or taken (lead, 2026-12-25). Removing, leaving,
+renaming and closing stay, say that the land has not followed, and the claim is tried again every 30 seconds. Travel to a
 station from inside open space stays refused: the player is told to fly there.
 
 ### Closing a station

@@ -142,7 +142,7 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String rename(PlayerId player, String station, String name) {
-        return said(player, stations.rename(player, station, name), "renamed");
+        return changed(player, station, stations.rename(player, station, name), "renamed");
     }
 
     @Override
@@ -159,7 +159,11 @@ public final class StationModule implements FeatureModule, StationMenu {
     public String remove(PlayerId player, String station, PlayerId member) {
         return member == null
                 ? text(player, "nobody")
-                : said(player, stations.remove(player, station, member), "removed");
+                : changed(
+                        player,
+                        station,
+                        stations.remove(player, station, member),
+                        player.equals(member) ? "left" : "removed");
     }
 
     @Override
@@ -171,7 +175,23 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String close(PlayerId player, String station) {
-        return said(player, stations.close(player, station), "closed");
+        return changed(player, station, stations.close(player, station), "closed");
+    }
+
+    /** A change the claim did not follow is kept, and both who made it and the owner hear that the land lags. */
+    private String changed(PlayerId actor, String id, Result<Station> result, String done) {
+        if (result.isFailure() || !stations.behind(id)) {
+            return said(actor, result, "left".equals(done) ? "removed" : done);
+        }
+        PlayerId owner = result.value().owner();
+        if (!owner.equals(actor) && players.find(owner).isPresent()) {
+            messenger.send(
+                    owner,
+                    "left".equals(done)
+                            ? text(owner, "left_owner_behind").replace("{player}", nameOf(actor))
+                            : text(owner, done + "_behind"));
+        }
+        return text(actor, done + "_behind");
     }
 
     String text(PlayerId player, String key) {

@@ -69,8 +69,12 @@ class StationRuntimeTest {
         runtime.shutdown();
     }
 
-    private void station(PlayerId player, String action) {
-        platform.commands.run("station", platform.players.find(player).orElseThrow(), Map.of("action", action));
+    private String station(PlayerId player, String action) {
+        return platform.commands
+                .run("station", platform.players.find(player).orElseThrow(), Map.of("action", action))
+                .value()
+                .text()
+                .orElse("");
     }
 
     @Test
@@ -125,6 +129,40 @@ class StationRuntimeTest {
 
         assertThat(moved).isEmpty();
         assertThat(platform.messenger.textsTo(ana)).contains("multiversaltale.travel.already_in_space");
+    }
+
+    @Test
+    void whatTheClaimRefusesToFollowIsSaidPlainlyAndTriedAgainByTheTask() {
+        PlayerId ana = start();
+        PlayerId bo = platform.players.join("Bo").id();
+        station(ana, "create Home");
+        station(ana, "invite Bo");
+
+        claims.trusts = StationsTest.refusingOnce();
+        assertThat(station(ana, "remove Bo")).isEqualTo("multiversaltale.station.removed_behind");
+        assertThat(claims.kept.values())
+                .allSatisfy(claim -> assertThat(claim.members()).containsExactly(bo));
+        platform.scheduler.runAll();
+        assertThat(claims.kept.values())
+                .allSatisfy(claim -> assertThat(claim.members()).isEmpty());
+
+        claims.trusts = StationsTest.refusingOnce();
+        assertThat(station(ana, "rename Far")).isEqualTo("multiversaltale.station.renamed_behind");
+
+        claims.trusts = StationsTest.refusingOnce();
+        assertThat(station(ana, "close confirm")).isEqualTo("multiversaltale.station.closed_behind");
+    }
+
+    @Test
+    void aMemberWhoLeavesAndTheOwnerAreBothToldTheLandStillLetsThemBuild() {
+        PlayerId ana = start();
+        PlayerId bo = platform.players.join("Bo").id();
+        station(ana, "create Home");
+        station(ana, "invite Bo");
+        claims.trusts = StationsTest.refusingOnce();
+
+        assertThat(station(bo, "leave Home")).isEqualTo("multiversaltale.station.left_behind");
+        assertThat(platform.messenger.textsTo(ana)).contains("multiversaltale.station.left_owner_behind");
     }
 
     @Test

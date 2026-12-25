@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
@@ -163,6 +164,39 @@ class StationsTest {
 
         assertThat(stations.remove(ana, station.id(), bo).isSuccess()).isTrue();
         assertThat(store.all().getFirst().members()).isEmpty();
+    }
+
+    @Test
+    void aRemovalTheClaimRefusesIsKeptAndTriedAgainUntilItAgrees() {
+        Station station = made();
+        stations.invite(ana, station.id(), bo);
+        claims.trusts = refusingOnce();
+
+        assertThat(stations.remove(ana, station.id(), bo).isSuccess()).isTrue();
+        assertThat(stations.behind(station.id())).isTrue();
+        assertThat(claims.kept.get(station.claim()).members()).containsExactly(bo);
+
+        stations.catchUp();
+
+        assertThat(stations.behind(station.id())).isFalse();
+        assertThat(claims.kept.get(station.claim()).members()).isEmpty();
+    }
+
+    @Test
+    void aClaimThatCouldNotFollowAtStartIsTriedAgain() {
+        Station station = made();
+        claims.trusts = refusingOnce();
+
+        stations.recover();
+        assertThat(stations.behind(station.id())).isTrue();
+        stations.catchUp();
+
+        assertThat(stations.behind(station.id())).isFalse();
+    }
+
+    static Predicate<Station> refusingOnce() {
+        AtomicInteger refusals = new AtomicInteger(1);
+        return station -> refusals.getAndDecrement() <= 0;
     }
 
     @Test
@@ -455,10 +489,10 @@ class StationsTest {
 
     static final class Claims implements StationClaims {
         private final Map<String, String> made = new HashMap<>();
-        private final Map<String, Station> kept = new HashMap<>();
+        final Map<String, Station> kept = new HashMap<>();
         private boolean working = true;
         private boolean refuses;
-        private Predicate<Station> trusts = station -> true;
+        Predicate<Station> trusts = station -> true;
 
         @Override
         public boolean working() {

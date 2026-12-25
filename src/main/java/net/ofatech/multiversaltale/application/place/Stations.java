@@ -47,6 +47,8 @@ public final class Stations {
     private final Log log;
     private final EventPublisher events;
     private final Set<PlayerId> making = ConcurrentHashMap.newKeySet();
+    /** The stations whose claim does not match their record yet. */
+    private final Set<String> behind = ConcurrentHashMap.newKeySet();
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
@@ -144,6 +146,29 @@ public final class Stations {
         return store.all().stream()
                 .filter(station -> station.owner().equals(player) && station.state() != Station.State.CLOSED)
                 .toList();
+    }
+
+    boolean behind(String id) {
+        return behind.contains(id);
+    }
+
+    /** Tries again every claim that could not follow its station. */
+    synchronized void catchUp() {
+        if (!behind.isEmpty() && claims.working()) {
+            store.all().stream()
+                    .filter(station -> behind.contains(station.id()))
+                    .forEach(this::follow);
+        }
+    }
+
+    private boolean follow(Station station) {
+        boolean kept = claims.keep(station);
+        if (kept) {
+            behind.remove(station.id());
+        } else {
+            behind.add(station.id());
+        }
+        return kept;
     }
 
     /** From the thread of the player's world. */
@@ -282,7 +307,7 @@ public final class Stations {
         }
         for (Station station : store.all()) {
             if (station.state() != Station.State.MAKING) {
-                claims.keep(station);
+                follow(station);
             } else if (world.isPresent()) {
                 Spot middle = middle(world.get(), station.spot());
                 Station known = station.claim().isEmpty()
@@ -387,11 +412,11 @@ public final class Stations {
         if (!store.save(next.value())) {
             return no("NotSaved", "The station could not be saved");
         }
-        if (!claims.keep(next.value())) {
-            log.warn("The claim of station " + id + " could not be changed; it is tried again at the next start");
+        if (!follow(next.value())) {
+            log.warn("The claim of station " + id + " could not be changed; it is tried again");
             if (grants) {
                 store.save(found.get());
-                claims.keep(found.get());
+                follow(found.get());
                 return claimRefused();
             }
         }
