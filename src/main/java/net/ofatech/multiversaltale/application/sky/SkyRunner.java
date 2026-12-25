@@ -324,6 +324,15 @@ public final class SkyRunner implements FeatureModule {
         }
     }
 
+    /** The kind of our weather a world shows right now; empty while anything else covers it. Any thread may ask. */
+    Optional<String> shownKind(String world) {
+        Mine mine = ours.get(world);
+        WeatherNow now = seen.get(world);
+        return mine != null && now != null && now.weather().equals(Optional.of(mine.weather()))
+                ? mine.kind()
+                : Optional.empty();
+    }
+
     /** When the event starts next in this world by itself. */
     public synchronized Optional<LocalDateTime> next(String world, String event) {
         return placeIn(world)
@@ -713,9 +722,7 @@ public final class SkyRunner implements FeatureModule {
         });
         double looked = sky.looked;
         sky.looked = day;
-        if (settings.skyNotices()) {
-            notice(world, sky, agenda, looked, day, then);
-        }
+        notice(world, sky, agenda, looked, day, then);
     }
 
     /** Sent when "one hour before" was passed since the last look, so never on the first one. */
@@ -731,7 +738,8 @@ public final class SkyRunner implements FeatureModule {
                 .filter(soon -> !taken
                         && soon.start() > day
                         && soon.start() - HOUR > looked
-                        && soon.event().warn())
+                        && soon.event().warn()
+                        && (settings.skyNotices() || hurts(soon.event())))
                 .ifPresent(soon -> then.add(() -> announce(world, soon.event())));
     }
 
@@ -745,7 +753,13 @@ public final class SkyRunner implements FeatureModule {
                                     || ours.containsKey(world)
                                             && forced.get()
                                                     .equals(ours.get(world).weather()));
-            if (seen && !stopped) {
+            if (!seen || stopped) {
+                return;
+            }
+            if (hurts(event)) {
+                // Whoever can be hurt is told, whatever their switch for notices says.
+                tell(worlds.players(world), "sky.soon_danger", event);
+            } else {
                 tell(world, "sky.soon", event);
             }
         });
@@ -759,7 +773,18 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private void tell(String world, String key, SkyEvent event) {
-        for (PlayerId player : listeners(world)) {
+        tell(listeners(world), key, event);
+    }
+
+    private boolean hurts(SkyEvent event) {
+        PlaceSettings current = settings;
+        return current != null
+                && current.weatherHurts()
+                && event.kind().filter(PlanetWeather::hurts).isPresent();
+    }
+
+    private void tell(Collection<PlayerId> players, String key, SkyEvent event) {
+        for (PlayerId player : players) {
             messenger.send(
                     player,
                     translations
@@ -785,7 +810,12 @@ public final class SkyRunner implements FeatureModule {
                     hidden.run();
                 } else {
                     weather.force(wanted);
-                    ours.put(world, new Mine(id, event.orElseThrow().id()));
+                    ours.put(
+                            world,
+                            new Mine(
+                                    id,
+                                    event.orElseThrow().id(),
+                                    event.orElseThrow().kind()));
                 }
             });
         });
@@ -848,7 +878,7 @@ public final class SkyRunner implements FeatureModule {
         return places.in(world).filter(place -> ownWorlds.made(world)).map(PlaceSheet::id);
     }
 
-    private record Mine(String weather, String event) {}
+    private record Mine(String weather, String event, Optional<String> kind) {}
 
     private static final class Sky {
 

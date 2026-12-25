@@ -11,10 +11,12 @@ import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.math.util.MathUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.Opacity;
+import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEvent;
 import com.hypixel.hytale.server.core.entity.LivingEntity;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.BreathingComponent;
@@ -31,11 +33,16 @@ import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
 import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
 import com.hypixel.hytale.server.core.modules.time.WorldTimeResource;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.ParticleUtil;
+import com.hypixel.hytale.server.core.universe.world.SoundUtil;
 import com.hypixel.hytale.server.core.universe.world.accessor.SectionReader;
+import com.hypixel.hytale.server.core.universe.world.chunk.heightmap.HeightmapColumn;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,6 +59,7 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import org.joml.Vector3d;
 
 public final class HytaleBodies implements Bodies {
 
@@ -247,14 +255,64 @@ public final class HytaleBodies implements Bodies {
 
         @Override
         public void hurt(Danger danger, double share) {
+            harm(danger.texts().death().orElse(danger.title()), share);
+        }
+
+        private void harm(String death, double share) {
             // The kind of damage that armour does not stop, as with choking.
             DamageCause cause = DamageCause.getAssetMap().getAsset("Environment");
             var health = stats.get(DefaultEntityStatTypes.getHealth());
             if (cause == null || health == null) {
                 return;
             }
-            var source = new Damage.EnvironmentSource(danger.texts().death().orElse(danger.title()));
+            var source = new Damage.EnvironmentSource(death);
             DamageSystems.executeDamage(entity, commands, new Damage(source, cause, (float) (health.getMax() * share)));
+        }
+
+        @Override
+        public boolean openSky() {
+            Spot head = head();
+            return ground(head.x(), head.z()).stream().anyMatch(top -> top <= MathUtil.floor(head.y()));
+        }
+
+        @Override
+        public OptionalDouble ground(double x, double z) {
+            var chunks = store.getExternalData().getWorld().getChunkStore();
+            int blockX = MathUtil.floor(x);
+            int blockZ = MathUtil.floor(z);
+            // Only what is loaded: the section at the head's height tells the column.
+            var section = new SectionReader(chunks).sectionAt(blockX, MathUtil.floor(head().y()), blockZ);
+            if (section == null || !section.isValid()) {
+                return OptionalDouble.empty();
+            }
+            ChunkSection chunk = chunks.getStore().getComponent(section, ChunkSection.getComponentType());
+            if (chunk == null
+                    || chunk.getChunkColumnReference() == null
+                    || !chunk.getChunkColumnReference().isValid()) {
+                return OptionalDouble.empty();
+            }
+            HeightmapColumn heights =
+                    chunks.getStore().getComponent(chunk.getChunkColumnReference(), HeightmapColumn.getComponentType());
+            return heights == null ? OptionalDouble.empty() : OptionalDouble.of(heights.getHeight(blockX, blockZ));
+        }
+
+        @Override
+        public void show(Sign sign, Spot at) {
+            var position = new Vector3d(at.x(), at.y(), at.z());
+            if (sign == Sign.MARK) {
+                ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
+                return;
+            }
+            ParticleUtil.spawnParticleEffect("Lightning", position, commands);
+            int thunder = SoundEvent.getAssetMap().getIndex("SFX_Global_Weather_Thunder");
+            if (thunder != Integer.MIN_VALUE) {
+                SoundUtil.playSoundEvent3d(thunder, SoundCategory.SFX, position.x, position.y, position.z, commands);
+            }
+        }
+
+        @Override
+        public void strike(String death, double share) {
+            harm(death, share);
         }
 
         @Override

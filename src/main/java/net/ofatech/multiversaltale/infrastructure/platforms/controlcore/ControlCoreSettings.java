@@ -34,6 +34,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> skyNotices;
     private final Setting<Boolean> storms;
     private final Setting<Boolean> auroras;
+    private final Setting<Boolean> weatherHurts;
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
     private final Setting<Boolean> seasonCrops;
@@ -69,6 +70,12 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .value();
         storms = weatherSwitch("storm", "Weather: storms", "Places whose sheet asks for storms have them.");
         auroras = weatherSwitch("aurora", "Weather: auroras", "Auroras show in the night sky.");
+        weatherHurts = settings.register(SettingDefinition.server(
+                                MOD, "weather-hurts-players", SettingType.bool(), false)
+                        .named(text("settings.weather_hurts", "Weather hurts players"))
+                        .describedAs(text("settings.weather_hurts.desc", "Lightning of a storm can hit players."))
+                        .inCategory(category))
+                .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
                         .named(text("settings.my_sky_notices", "Sky and season notices"))
                         .describedAs(text("settings.my_sky_notices.desc", "Tell me of sky events and new seasons."))
@@ -246,6 +253,11 @@ public final class ControlCoreSettings implements PlaceSettings {
             case PlanetWeather.AURORA -> auroras.get();
             default -> true;
         };
+    }
+
+    @Override
+    public boolean weatherHurts() {
+        return weatherHurts.get();
     }
 
     @Override

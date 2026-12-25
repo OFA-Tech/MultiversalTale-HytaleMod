@@ -26,6 +26,9 @@ public interface PlaceSettings {
     /** If this kind of weather is switched on. True for a kind we have no switch for. */
     boolean weatherKind(String kind);
 
+    /** Off unless an admin says so; off means no damage and no warning of danger. */
+    boolean weatherHurts();
+
     boolean skyNotices();
 
     /** The player's own choice. */

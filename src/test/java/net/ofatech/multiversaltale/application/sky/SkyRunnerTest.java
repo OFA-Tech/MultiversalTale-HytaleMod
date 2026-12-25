@@ -797,4 +797,38 @@ class SkyRunnerTest {
                 .filteredOn(line -> line.contains("could not be shown"))
                 .hasSize(1);
     }
+
+    @Test
+    void aStormThatCanHurtIsAnnouncedToEveryoneAndSaysDanger() {
+        worlds.players.put("test_one", List.of(guest));
+        settings.weatherHurts = true;
+        settings.skyNotices = false;
+        settings.muted.add(guest);
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.STORM, 1, 60, 1, Optional.of(WEATHER))));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+
+        assertThat(messenger.textsTo(guest)).isNotEmpty().allMatch(text -> text.contains("sky.soon_danger"));
+    }
+
+    @Test
+    void theKindShownIsOnlySaidWhileOurWeatherIsThere() {
+        worlds.players.put("test_one", List.of(guest));
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        worlds.open.add("test_one");
+        List<String> kinds = new ArrayList<>();
+        for (int step = 0; step < 200; step++) {
+            at(5 + step * 0.02);
+            runner.shownKind("test_one").ifPresent(kinds::add);
+        }
+        assertThat(kinds).isNotEmpty().containsOnly(PlanetWeather.STORM);
+
+        worlds.forced.put("test_one", "Admins_Rain");
+        at(12);
+        assertThat(runner.shownKind("test_one")).isEmpty();
+    }
 }

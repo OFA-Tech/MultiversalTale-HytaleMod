@@ -452,3 +452,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A player travels to a place while it is still loading: nothing is logged about its weather.
 - [ ] With a mod whose danger source throws an `Error`, the other players and our own dangers still work, and it is
   logged once.
+- [ ] With `multiversaltale:weather-hurts-players` on and a storm: the warning comes at once, no hit for a minute, then
+      marked spots can be seen and lightning with thunder strikes them; standing there takes a quarter of full health.
+- [ ] Under a solid roof or in a full room nothing hits; under glass it does.
+- [ ] A player in Creative mode is never hit.

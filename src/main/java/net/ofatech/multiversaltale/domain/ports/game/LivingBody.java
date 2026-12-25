@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -28,6 +29,24 @@ public interface LivingBody extends SuitWearer {
 
     /** Whether the player could touch a block from here. Only looks at loaded blocks. */
     boolean blockInReach();
+
+    /** Whether rain would reach the player's head, so nothing solid or see-through is above. */
+    boolean openSky();
+
+    /** The height of the highest block of this column; empty where the column is not loaded. */
+    OptionalDouble ground(double x, double z);
+
+    /** Shows and sounds it to whoever is near. */
+    void show(Sign sign, Spot at);
+
+    /** Harm that no meter counts. @param death the text of a death by it */
+    void strike(String death, double share);
+
+    /** Lightning: the spot it will hit, and the hit. */
+    enum Sign {
+        MARK,
+        STRIKE
+    }
 
     /** @param share of full health */
     void hurt(Danger danger, double share);

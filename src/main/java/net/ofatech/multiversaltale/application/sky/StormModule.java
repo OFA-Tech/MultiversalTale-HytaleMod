@@ -1,0 +1,213 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import com.google.auto.service.AutoService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiPredicate;
+import java.util.function.DoubleSupplier;
+import java.util.function.Function;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.place.PlaceExposure;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
+
+/** Lightning of a storm: a marked spot near a player, then the hit, with roofs, full rooms and time to get away. */
+@AutoService(FeatureModule.class)
+public final class StormModule implements FeatureModule {
+
+    /** How long a player is warned before anything can hit them, also after arriving or a death. */
+    private static final Duration WARNED = Duration.ofSeconds(60);
+
+    private static final Duration AHEAD = Duration.ofSeconds(3);
+    private static final Duration BETWEEN_HITS = Duration.ofSeconds(5);
+    /** A player not seen for this long was away. */
+    private static final Duration AWAY = Duration.ofMillis(2500);
+
+    /** The chance of a new spot per second and player, at a sheet's strength 1. */
+    private static final double CHANCE = 1.0 / 20;
+
+    private static final double NEAR = 8;
+    private static final double REACH = 3;
+    private static final double HARM = 0.25;
+
+    private final Function<String, Optional<String>> shown;
+    private final Places places;
+    private final BiPredicate<PlayerId, Spot> keptOut;
+    private final Messenger messenger;
+    private final Translations translations;
+    private final Clock clock;
+    private final DoubleSupplier random;
+
+    private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
+    /** By world name. */
+    private final Map<String, Queue<Strike>> strikes = new ConcurrentHashMap<>();
+
+    private PlaceSettings settings;
+    private Subscription left = () -> {};
+
+    public StormModule(
+            SkyRunner sky,
+            Places places,
+            PlaceExposure exposure,
+            Messenger messenger,
+            Translations translations,
+            Clock clock) {
+        this(
+                sky::shownKind,
+                places,
+                exposure::keptOut,
+                messenger,
+                translations,
+                clock,
+                () -> ThreadLocalRandom.current().nextDouble());
+    }
+
+    StormModule(
+            Function<String, Optional<String>> shown,
+            Places places,
+            BiPredicate<PlayerId, Spot> keptOut,
+            Messenger messenger,
+            Translations translations,
+            Clock clock,
+            DoubleSupplier random) {
+        this.shown = shown;
+        this.places = places;
+        this.keptOut = keptOut;
+        this.messenger = messenger;
+        this.translations = translations;
+        this.clock = clock;
+        this.random = random;
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
+            settings = found;
+            context.capabilities().find(Bodies.class).ifPresent(bodies -> bodies.everySecond(this::turn));
+            left = context.events()
+                    .subscribe(
+                            PlayerLeft.class,
+                            event -> stays.remove(event.player().id()));
+        });
+    }
+
+    @Override
+    public void shutdown() {
+        left.close();
+        stays.clear();
+        strikes.clear();
+    }
+
+    private void turn(LivingBody body) {
+        if (!settings.weatherHurts()) {
+            stays.remove(body.player());
+            strikes.clear();
+            return;
+        }
+        Spot head = body.head();
+        String world = head.world();
+        if (shown.apply(world).filter(PlanetWeather::hurts).isEmpty()) {
+            stays.remove(body.player());
+            strikes.remove(world);
+            return;
+        }
+        PlayerId player = body.player();
+        // The dead and the protected are left alone, and get their warning again afterwards.
+        if (body.dead() || !body.canBeHurt()) {
+            stays.remove(player);
+            return;
+        }
+        Instant now = clock.now();
+        Stay stay = stays.get(player);
+        if (stay == null || !stay.world.equals(world) || now.isAfter(stay.seen.plus(AWAY))) {
+            stay = new Stay(world, now);
+            stays.put(player, stay);
+            messenger.send(player, translations.text(player, "multiversaltale.sky.storm.danger"));
+        }
+        stay.seen = now;
+        // Asked every second, so that the rooms here are already searched when it counts.
+        boolean inRoom = keptOut.test(player, head);
+        if (now.isBefore(stay.since.plus(WARNED))) {
+            return;
+        }
+        Queue<Strike> here = strikes.computeIfAbsent(world, name -> new ConcurrentLinkedQueue<>());
+        for (Strike strike : here) {
+            if (now.isBefore(strike.due) || !strike.judged.add(player)) {
+                continue;
+            }
+            if (strike.judged.size() == 1) {
+                body.show(LivingBody.Sign.STRIKE, strike.at);
+            }
+            boolean near = Math.hypot(head.x() - strike.at.x(), head.z() - strike.at.z()) <= REACH
+                    && Math.abs(head.y() - strike.at.y()) <= REACH + 1;
+            // Looked at now, not when the spot was marked.
+            if (near && !inRoom && body.openSky() && !now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
+                stay.hit = now;
+                body.strike("multiversaltale.death.lightning", HARM);
+            }
+        }
+        here.removeIf(strike -> now.isAfter(strike.due.plus(AWAY)));
+        if (!now.isBefore(stay.next) && random.getAsDouble() < CHANCE * strength(world)) {
+            double x = head.x() + (random.getAsDouble() * 2 - 1) * NEAR;
+            double z = head.z() + (random.getAsDouble() * 2 - 1) * NEAR;
+            OptionalDouble ground = body.ground(x, z);
+            if (ground.isPresent()) {
+                Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
+                stay.next = now.plus(AHEAD);
+                here.add(new Strike(at, stay.next));
+                body.show(LivingBody.Sign.MARK, at);
+            }
+        }
+    }
+
+    private double strength(String world) {
+        return places.in(world).stream()
+                .flatMap(place -> place.planetWeather().stream())
+                .filter(weather -> PlanetWeather.hurts(weather.kind()))
+                .mapToDouble(PlanetWeather::strength)
+                .findFirst()
+                .orElse(1);
+    }
+
+    /** One player's time under a harmful weather without a break. */
+    private static final class Stay {
+
+        private final String world;
+        private final Instant since;
+        private Instant seen;
+        private Instant hit = Instant.EPOCH;
+        private Instant next = Instant.EPOCH;
+
+        private Stay(String world, Instant since) {
+            this.world = world;
+            this.since = since;
+            seen = since;
+        }
+    }
+
+    private record Strike(Spot at, Instant due, Set<PlayerId> judged) {
+
+        private Strike(Spot at, Instant due) {
+            this(at, due, ConcurrentHashMap.newKeySet());
+        }
+    }
+}

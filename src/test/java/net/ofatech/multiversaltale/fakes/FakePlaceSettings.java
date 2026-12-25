@@ -19,6 +19,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public Realism realism = Realism.BALANCED;
     public boolean skyEvents = true;
     public boolean skyNotices = true;
+    public boolean weatherHurts;
     public final Set<String> offKinds = new HashSet<>();
     public int yearDays;
     public boolean moreEclipses;
@@ -80,6 +81,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public boolean weatherKind(String kind) {
         return !offKinds.contains(kind);
+    }
+
+    @Override
+    public boolean weatherHurts() {
+        return weatherHurts;
     }
 
     @Override

@@ -50,6 +50,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:sky-events",
                         "multiversaltale:weather-storm",
                         "multiversaltale:weather-aurora",
+                        "multiversaltale:weather-hurts-players",
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
                         "multiversaltale:seasons",
@@ -110,6 +111,13 @@ class ControlCoreSettingsTest {
         assertThat(settings.realism()).isEqualTo(Realism.REAL);
         stored.put("multiversaltale:realism", "off");
         assertThat(settings.realism()).isEqualTo(Realism.OFF);
+    }
+
+    @Test
+    void weatherHurtsNobodyUntilAnAdminSaysSo() {
+        assertThat(settings.weatherHurts()).isFalse();
+        stored.put("multiversaltale:weather-hurts-players", true);
+        assertThat(settings.weatherHurts()).isTrue();
     }
 
     @Test

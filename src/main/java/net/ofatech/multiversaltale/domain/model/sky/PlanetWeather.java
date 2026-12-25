@@ -36,6 +36,11 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
                 : Optional.of(kind + " needs air of " + (int) THINNEST_AIR + " Pa or more, and a known pressure");
     }
 
+    /** Whether this kind can hurt, once an admin lets weather do that. */
+    public static boolean hurts(String kind) {
+        return STORM.equals(kind);
+    }
+
     public static boolean known(String kind) {
         return WEATHERS.containsKey(kind);
     }

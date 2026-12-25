@@ -138,7 +138,8 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
 
 1. **Smallest first step: the sheet field, `ANY_TIME`, the air rule, per-kind switches, aurora and storm as sky only, and
    reading the weather.** No harm, no blocks. It proves frequency and clashes in game.
-2. Lightning: warnings, grace time, roof, damage.
+2. Lightning: warnings, grace time, roof, damage. **Built, not seen in game.** One spot per player every 20 s on
+   average at strength 1, within 8 blocks of them. The warning comes at once, whether the event was due or not.
 3. Meteors without blocks, then craters and ore.
 4. Tornado.
 5. `addWeatherKind`.

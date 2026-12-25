@@ -30,6 +30,10 @@ public final class FakeBody implements LivingBody {
     public boolean night;
     public int looksAtTheSun;
     public double breath;
+    public boolean openSky = true;
+    public boolean loaded = true;
+    public double struck;
+    public final java.util.List<Sign> shown = new java.util.ArrayList<>();
     public Optional<Suit> suit = Optional.empty();
     public int gasWrites;
     public int askedAgain;
@@ -81,6 +85,26 @@ public final class FakeBody implements LivingBody {
     @Override
     public boolean blockInReach() {
         return blockInReach;
+    }
+
+    @Override
+    public boolean openSky() {
+        return openSky;
+    }
+
+    @Override
+    public java.util.OptionalDouble ground(double x, double z) {
+        return loaded ? java.util.OptionalDouble.of(head.y() - 2.6) : java.util.OptionalDouble.empty();
+    }
+
+    @Override
+    public void show(Sign sign, Spot at) {
+        shown.add(sign);
+    }
+
+    @Override
+    public void strike(String death, double share) {
+        struck += share;
     }
 
     @Override

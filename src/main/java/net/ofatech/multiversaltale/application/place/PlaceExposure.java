@@ -40,7 +40,7 @@ public final class PlaceExposure {
     }
 
     /** Whether a full room is around this spot. */
-    boolean keptOut(PlayerId player, Spot head) {
+    public boolean keptOut(PlayerId player, Spot head) {
         return air.keptOut(player, head);
     }
 
