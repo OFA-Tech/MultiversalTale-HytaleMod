@@ -26,6 +26,14 @@ public final class FakeScheduler implements Scheduler {
     /** Thrown once by the next cancel. */
     public Error cancelThrows;
 
+    /** As if the test's thread were running one of our timers. */
+    public boolean inTurn;
+
+    @Override
+    public boolean inTurn() {
+        return inTurn;
+    }
+
     @Override
     public ScheduledTask schedule(Duration initialDelay, Duration period, Runnable work) {
         return add(new Entry(initialDelay, period, work));

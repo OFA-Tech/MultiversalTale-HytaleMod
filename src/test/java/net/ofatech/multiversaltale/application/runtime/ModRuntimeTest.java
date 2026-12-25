@@ -57,6 +57,23 @@ class ModRuntimeTest {
     }
 
     @Test
+    void anEventFromATimerIsToldOnAnotherThread() throws Exception {
+        runtime.setup();
+        CountDownLatch told = new CountDownLatch(1);
+        List<Thread> on = new ArrayList<>();
+        MultiversalTaleApi.find().orElseThrow().events().subscribe(PlayerJoined.class, event -> {
+            on.add(Thread.currentThread());
+            told.countDown();
+        });
+        platform.scheduler.inTurn = true;
+
+        platform.connectedPublisher.publish(new PlayerJoined(platform.players.join("Alice")));
+
+        assertThat(told.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(on).doesNotContain(Thread.currentThread());
+    }
+
+    @Test
     void commandsRunThroughTheirSpec() {
         runtime.setup();
         PlayerInfo alice = platform.players.join("Alice");

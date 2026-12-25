@@ -6,7 +6,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 
 /**
  * Events of this mod, for example {@code PlayerJoined} and {@code PlayerLeft}.
- * Listeners run synchronously on the thread that published the event.
+ * Listeners run on the thread where the event happens; what our timers tell is told in order by a thread of its own.
  */
 public interface MultiversalTaleEvents {
 

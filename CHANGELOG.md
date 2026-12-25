@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- What our timers tell (sky, day and night, weather, places) now reaches listeners on a thread of its own, so a listener
+  of another mod that hangs no longer stops our timers.
+
 ### Added
 - Zones: a danger in one part of a place, from a file in the folder `zones` or from another mod (`zones().register`),
   with an optional end that another mod answers (`ProgressSource`) and a hint on entering. See docs/api.md. Not seen in

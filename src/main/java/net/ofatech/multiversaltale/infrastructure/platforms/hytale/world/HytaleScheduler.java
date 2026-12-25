@@ -3,7 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 import com.hypixel.hytale.server.core.task.TaskRegistry;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
+import net.ofatech.multiversaltale.application.component.Turn;
 import net.ofatech.multiversaltale.application.event.Safely;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -14,7 +14,7 @@ public final class HytaleScheduler implements Scheduler {
     private final TaskRegistry tasks;
     private final Log log;
     // Hytale runs timed tasks in parallel since 0.8; the services behind them expect one at a time.
-    private final ReentrantLock turn = new ReentrantLock(true);
+    private final Turn turn = new Turn();
 
     public HytaleScheduler(TaskRegistry tasks, Log log) {
         this.tasks = tasks;
@@ -35,15 +35,11 @@ public final class HytaleScheduler implements Scheduler {
     }
 
     private Runnable safe(Runnable work) {
-        return Safely.run(
-                () -> {
-                    turn.lock();
-                    try {
-                        work.run();
-                    } finally {
-                        turn.unlock();
-                    }
-                },
-                log);
+        return Safely.run(() -> turn.run(work), log);
+    }
+
+    @Override
+    public boolean inTurn() {
+        return turn.held();
     }
 }

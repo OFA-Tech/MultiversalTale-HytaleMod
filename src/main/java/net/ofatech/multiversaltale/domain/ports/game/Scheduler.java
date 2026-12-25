@@ -9,6 +9,11 @@ public interface Scheduler {
 
     ScheduledTask runLater(Duration delay, Runnable work);
 
+    /** Whether this thread runs one of these pieces right now, so that whatever blocks it blocks the rest. */
+    default boolean inTurn() {
+        return false;
+    }
+
     @FunctionalInterface
     interface ScheduledTask {
         void cancel();

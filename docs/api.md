@@ -14,18 +14,22 @@ API survives Hytale updates.
 
 ## Events
 
-Subscribe with `events().subscribe(type, listener)`. A listener runs on the thread that publishes, one after the other,
-and some of those threads hold up a world or all our timers: **be quick**, and move slow work to your own thread. A
-listener that throws is logged and the others still hear the event.
+Subscribe with `events().subscribe(type, listener)`. Listeners are called one after the other, and one that throws is
+logged while the others still hear the event. What our timers have to tell is told by one thread of its own, in order, a
+moment after it happened: a listener that hangs there delays only the other listeners' news, never our timers. At most
+1000 such events wait; after that new ones are lost, and the log says so once. When the server stops we wait 2 seconds
+for what is left. Everything else is told on the thread where it happens, and some of those hold up a world: **be
+quick**, and move slow work to your own thread. An event can be told on one thread while another tells a second one, so
+listeners must be safe for that.
 
 | Event | When | Thread |
 |---|---|---|
-| `SkyEventStarted`, `SkyEventEnded` (says why) | a world's sky event starts or ends, also because the world closed. Not at server shutdown | our timer, not a world's thread |
-| `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our timer |
-| `DayStarted`, `NightStarted` | the sun's light comes or goes in the main world or one of our places (Hytale's own light, about 4:01 to 17:34 on the world's clock) | our timer |
-| `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our timer |
-| `WeatherStruck` | our lightning or a meteor struck, a tornado hit somebody, or another mod's kind was struck without throwing | our timer |
-| `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
+| `SkyEventStarted`, `SkyEventEnded` (says why) | a world's sky event starts or ends, also because the world closed. Not at server shutdown | our news thread |
+| `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our news thread |
+| `DayStarted`, `NightStarted` | the sun's light comes or goes in the main world or one of our places (Hytale's own light, about 4:01 to 17:34 on the world's clock) | our news thread |
+| `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our news thread |
+| `WeatherStruck` | our lightning or a meteor struck, a tornado hit somebody, or another mod's kind was struck without throwing | our news thread |
+| `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our news thread |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |

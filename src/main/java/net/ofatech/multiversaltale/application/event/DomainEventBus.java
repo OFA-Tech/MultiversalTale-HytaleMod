@@ -1,9 +1,16 @@
 package net.ofatech.multiversaltale.application.event;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
@@ -11,11 +18,23 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
-/** Synchronous in-process event bus shared by our features and other mods. */
+/**
+ * In-process event bus shared by our features and other mods. A listener runs on the publishing thread, except where
+ * that thread must not be held up: then the events are told in order by one thread of their own.
+ */
 public final class DomainEventBus implements MultiversalTaleEvents, EventPublisher {
 
     private final Log log;
     private final Map<Class<?>, List<Consumer<Object>>> listeners = new ConcurrentHashMap<>();
+
+    /** Events that wait for a slow listener; the ones after that are lost. */
+    private static final int WAITING = 1000;
+
+    private static final Duration STOP = Duration.ofSeconds(2);
+
+    private final AtomicBoolean full = new AtomicBoolean();
+    private volatile BooleanSupplier holdsUp = () -> false;
+    private ThreadPoolExecutor news;
 
     public DomainEventBus(Log log) {
         this.log = log;
@@ -29,8 +48,43 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
         return () -> forType.remove(delivery);
     }
 
+    /** Says on which threads nobody else's code may run. */
+    public void handOffWhen(BooleanSupplier threadMustNotWait) {
+        holdsUp = threadMustNotWait;
+    }
+
     @Override
     public <E extends DomainEvent> E publish(E event) {
+        if (holdsUp.getAsBoolean()) {
+            later(event);
+        } else {
+            tell(event);
+        }
+        return event;
+    }
+
+    private synchronized void later(DomainEvent event) {
+        if (news == null) {
+            news = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(WAITING), work -> {
+                Thread thread = new Thread(work, "MultiversalTale news");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        try {
+            news.execute(() -> tell(event));
+            if (news.getQueue().size() < WAITING / 2) {
+                full.set(false);
+            }
+        } catch (RejectedExecutionException e) {
+            if (!full.getAndSet(true)) {
+                log.warn("A listener is so slow that " + WAITING + " events wait for it; new ones are lost until it"
+                        + " catches up");
+            }
+        }
+    }
+
+    private void tell(DomainEvent event) {
         listeners.forEach((type, forType) -> {
             if (type.isInstance(event)) {
                 for (Consumer<Object> listener : forType) {
@@ -38,10 +92,23 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
                 }
             }
         });
-        return event;
     }
 
-    public void clear() {
+    /** Waits a moment for what is still to be told, never for a listener that hangs. */
+    public synchronized void clear() {
+        if (news != null) {
+            news.shutdown();
+            try {
+                if (!news.awaitTermination(STOP.toMillis(), TimeUnit.MILLISECONDS)) {
+                    news.shutdownNow();
+                    log.warn("A listener has not come back, so the events still waiting are lost");
+                }
+            } catch (InterruptedException e) {
+                news.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+            news = null;
+        }
         listeners.clear();
     }
 

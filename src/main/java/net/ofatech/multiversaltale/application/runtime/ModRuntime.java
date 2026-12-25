@@ -73,6 +73,7 @@ public final class ModRuntime {
         context = new ModuleContext(
                 capabilities, injector.get(CommandRegistrar.class), bus, injector.get(Scheduler.class), log);
         injector.bind(ModuleContext.class, context);
+        bus.handOffWhen(context.scheduler()::inTurn);
 
         List<String> failures = new ArrayList<>();
         CommandRegistrar commands = context.commands();
