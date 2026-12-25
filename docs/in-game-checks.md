@@ -359,8 +359,8 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
 | F8 | Leave the server while floating and join again | The player goes on drifting. The speed is also kept over a server restart |
-| F11 | Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
-| F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way. There is nothing to land on yet: you pass through where it is |
+| F11 | **Not ready to test until landing is built.** Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
+| F12 | **Not ready to test until landing is built.** Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way. There is nothing to land on yet: you pass through where it is |
 
 Guesses behind Drifting:
 
