@@ -452,6 +452,14 @@ class SkyRunnerTest {
     }
 
     @Test
+    void meteorsComeAtMostOnceInAMainWorldDay() {
+        // With days this long the real-time pace alone would give almost two showers a day.
+        var meteors = new PlanetWeather(PlanetWeather.METEORS, 5.43, 60, 1, Optional.empty());
+
+        assertThat(meteors.inRealTime(10 * 2880).everyDays()).isEqualTo(1);
+    }
+
+    @Test
     void aCrashKnowsThatItsMeteorsWereStartedByHand() {
         asks(airy("test:one", 0, new PlanetWeather(PlanetWeather.METEORS, 1, 2 * 1440, 1, Optional.empty())));
         worlds.open.add("test_one");
