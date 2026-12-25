@@ -79,12 +79,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(text("settings.weather_hurts.desc", "Lightning and meteors can hit players."))
                         .inCategory(category))
                 .value();
-        weatherBreaks = settings.register(SettingDefinition.server(
-                                MOD, "weather-breaks-blocks", SettingType.bool(), false)
-                        .named(text("settings.weather_breaks", "Weather breaks blocks"))
-                        .describedAs(
-                                text("settings.weather_breaks.desc", "Meteors leave small craters with a little ore."))
-                        .inCategory(category))
+        weatherBreaks = settings.register(
+                        SettingDefinition.server(MOD, "weather-breaks-blocks", SettingType.bool(), false)
+                                .named(text("settings.weather_breaks", "Weather breaks blocks"))
+                                .describedAs(
+                                        text(
+                                                "settings.weather_breaks.desc",
+                                                "Meteors leave small craters with a little ore. Natural stone in a wall can break too, unless the land is claimed."))
+                                .inCategory(category))
                 .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
                         .named(text("settings.my_sky_notices", "Sky and season notices"))

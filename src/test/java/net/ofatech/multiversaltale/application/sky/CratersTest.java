@@ -199,6 +199,25 @@ class CratersTest {
     }
 
     @Test
+    void fiveRefusalsAtTheStartGiveTheCraterUp() {
+        answer = NatureBlocks.Changed.REFUSED;
+        craters.hit(CRASH);
+        ticks(400);
+
+        assertThat(asked).isEqualTo(5);
+    }
+
+    @Test
+    void refusalsAfterSomethingBrokeDoNotGiveTheCraterUp() {
+        craters.hit(CRASH);
+        ticks(1);
+        answer = NatureBlocks.Changed.REFUSED;
+        ticks(400);
+
+        assertThat(asked).isEqualTo(27);
+    }
+
+    @Test
     void aBusyTickIsTriedAgain() {
         answer = NatureBlocks.Changed.BUSY;
         craters.hit(CRASH);

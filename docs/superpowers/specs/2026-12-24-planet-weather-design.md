@@ -87,7 +87,7 @@ real day, whatever the player count or time commands; a crash started by hand le
 restart does not reset it. It uses the real clock: a clock set back gives no new ore. An unreadable count file means no
   ore, never a fresh count. The count is saved before the ore is placed. Craters do not fill and ore does not regrow.
 - A crater not finished when the area unloads, the place closes or the server stops is dropped, never continued. A crater
-  whose floor was refused gets no ore.
+  whose floor was refused gets no ore. Five refusals before anything broke give the crater up: it lies in a claim.
 
 ## Warnings and fairness
 

@@ -268,4 +268,4 @@ death.meteor = ¡Te ha alcanzado un meteorito!
 settings.weather_hurts = El clima daña a los jugadores
 settings.weather_hurts.desc = Los rayos y los meteoros pueden golpear a los jugadores.
 settings.weather_breaks = El clima rompe bloques
-settings.weather_breaks.desc = Los meteoros dejan pequeños cráteres con algo de mineral.
+settings.weather_breaks.desc = Los meteoros dejan pequeños cráteres con algo de mineral. La piedra natural de una pared también puede romperse, salvo que el terreno esté reclamado.

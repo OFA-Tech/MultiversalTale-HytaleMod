@@ -35,6 +35,8 @@ public final class Craters {
     private static final int A_TICK = 8;
     /** Waiting craters of one world; further crashes leave nothing. */
     private static final int WAITING = 4;
+    /** A crater refused this often before anything broke lies in a claim. */
+    private static final int GIVE_UP = 5;
 
     private static final Duration BETWEEN = Duration.ofMillis(100);
     /** ControlCore asks for this after a refusal. */
@@ -182,13 +184,16 @@ public final class Craters {
                 }
             }
             switch (changed) {
-                case DONE -> done++;
+                case DONE -> {
+                    done++;
+                    job.broke = true;
+                }
                 case BUSY -> {
                     return true;
                 }
                 case REFUSED -> {
                     job.notBefore = clock.now().plus(AFTER_REFUSAL);
-                    return true;
+                    return job.broke || ++job.refusals < GIVE_UP;
                 }
                 case NOT_LOADED, OFF -> {
                     return false;
@@ -226,6 +231,8 @@ public final class Craters {
         private final AtomicBoolean handedOver = new AtomicBoolean();
         private volatile Instant notBefore = Instant.EPOCH;
         private boolean noOre;
+        private boolean broke;
+        private int refusals;
         private Deque<Ore> toPlace;
 
         private Job(Spot at, long opening, boolean byHand) {
