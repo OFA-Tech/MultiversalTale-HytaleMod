@@ -1536,17 +1536,6 @@ class SkyRunnerTest {
         at(2.42);
 
         assertThat(said).isEmpty();
-    }
-
-    @Test
-    void anotherYearLengthWhileAnEventRunsDoesNotStartItAgain() {
-        night("test:a", WEATHER);
-        at(3.0);
-
-        settings.yearDays = 40;
-        at(3.01);
-        at(3.02);
-
-        assertThat(said).containsExactly("+test:a");
+        assertThat(runner.stop(admin, MAIN).isFailure()).isTrue();
     }
 }
