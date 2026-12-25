@@ -161,8 +161,9 @@ public final class HytaleJumps implements WorldJumps {
         }
         try {
             if (!game.savesClean()) {
-                say("The jumps are left as they are: MultiversalTale cannot keep its rules out of the saved worlds, "
-                        + "which happens when it is loaded into a running server. Restart the server.");
+                say("The jumps are left as they are: MultiversalTale cannot keep its rules out of the saved worlds. "
+                        + "Either it was loaded into a running server, and a restart helps, or another mod changed how "
+                        + "worlds are saved.");
                 return;
             }
             Numbers normal = game.normal();
