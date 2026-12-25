@@ -25,7 +25,7 @@ listener that throws is logged and the others still hear the event.
 | `DayStarted`, `NightStarted` | the sun rises or sets in the main world or one of our places | our timer |
 | `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our timer |
 | `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
-| `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft` |
+| `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 

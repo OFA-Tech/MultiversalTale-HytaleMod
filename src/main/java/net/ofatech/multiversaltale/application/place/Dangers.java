@@ -140,12 +140,25 @@ public final class Dangers implements DangersApi {
         sources = (danger, player, spot) -> List.of();
     }
 
+    void forget(PlayerId player) {
+        failures.forget(player);
+    }
+
     /** What other mods add to a danger at this spot, from 0 to 1. */
     double added(Danger danger, PlayerId player, Spot spot) {
         double sum = 0;
         String what = "strength " + danger.id() + " " + player.value();
         String bad = null;
-        for (double strength : sources.strengths(danger.id(), player, spot)) {
+        List<Double> strengths;
+        try {
+            strengths = sources.strengths(danger.id(), player, spot);
+        } catch (Throwable e) {
+            if (failures.news(what, e)) {
+                log.error("The other mods could not be asked about " + danger.id() + ". It counts as 0", e);
+            }
+            return 0;
+        }
+        for (double strength : strengths) {
             if (strength >= 0 && Double.isFinite(strength)) {
                 sum += strength;
             } else {

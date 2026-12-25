@@ -353,4 +353,16 @@ class ClockModuleTest {
     private static Fact<Double> known(double value) {
         return new Fact.Known<>(value, "", Optional.empty());
     }
+
+    @Test
+    void aClockThatStaysBrokenIsLoggedOnce() {
+        clocks.broken = MOON;
+        open(MOON);
+        start();
+
+        scheduler.runAll();
+        scheduler.runAll();
+
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+    }
 }

@@ -186,4 +186,16 @@ class ControlCoreDangerSourcesTest {
             return new Answers<>(values, List.of());
         }
     }
+
+    @Test
+    void anErrorOfOneSourceCostsOnlyItsAnswer() {
+        offered.add((danger, player, spot) -> {
+            throw new AssertionError("broken mod");
+        });
+        offered.add(new Source(Duration.ZERO));
+
+        assertThat(ask()).containsExactly(0.5);
+        assertThat(ask()).containsExactly(0.5);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+    }
 }

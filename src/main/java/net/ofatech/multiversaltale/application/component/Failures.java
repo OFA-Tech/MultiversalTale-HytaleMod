@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.component;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 
 /** Which failures are news for the log: a first one, a different one, and running out of memory and the like. */
 public final class Failures {
@@ -9,11 +10,19 @@ public final class Failures {
     private final Map<String, String> last = new ConcurrentHashMap<>();
 
     public boolean news(String what, Throwable e) {
-        return news(what, e.getClass().getName() + ": " + e.getMessage()) || e instanceof VirtualMachineError;
+        boolean broken = e instanceof OutOfMemoryError || e instanceof InternalError;
+        return news(what, e.getClass().getName() + ": " + e.getMessage()) || broken;
     }
 
     public boolean news(String what, String kind) {
-        return !kind.equals(last.put(what, kind));
+        // A message with a tick or a place in it is the same failure every time.
+        String same = kind.replaceAll("\\d+", "");
+        return !same.equals(last.put(what, same));
+    }
+
+    /** Drops what is kept about one player. */
+    public void forget(PlayerId player) {
+        last.keySet().removeIf(what -> what.endsWith(" " + player.value()));
     }
 
     public void worked(String what) {

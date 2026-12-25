@@ -87,6 +87,11 @@ public final class HytaleBodies implements Bodies {
         turns.add(turn);
     }
 
+    @Override
+    public void forget(PlayerId player) {
+        failures.forget(player);
+    }
+
     private final class Turns extends DelayedEntitySystem<EntityStore> {
 
         Turns() {

@@ -10,6 +10,7 @@ import java.util.function.LongSupplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.multiversaltale.api.DangerSource;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
@@ -27,6 +28,7 @@ final class ControlCoreDangerSources implements DangerSources {
 
     private final LinksApi links;
     private final Log log;
+    private final Failures failures = new Failures();
     private final LongSupplier nanos;
     private final Map<DangerSource, Integer> strikes = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<DangerSource, Long> offUntil = Collections.synchronizedMap(new WeakHashMap<>());
@@ -60,7 +62,14 @@ final class ControlCoreDangerSources implements DangerSources {
         try {
             double strength = source.strength(danger, player, spot);
             good = nanos.getAsLong() - start <= SLOW;
+            failures.worked(source.getClass().getName());
             return strength;
+        } catch (Error e) {
+            // ControlCore logs exceptions, but an Error would end the player's whole turn.
+            if (failures.news(source.getClass().getName(), e)) {
+                log.error("The danger source " + source.getClass().getName() + " is broken. It counts as 0", e);
+            }
+            return null;
         } finally {
             if (good) {
                 strikes.remove(source);

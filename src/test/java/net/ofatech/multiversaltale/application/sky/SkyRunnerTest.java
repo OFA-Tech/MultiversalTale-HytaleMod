@@ -782,4 +782,19 @@ class SkyRunnerTest {
             assertThat(runner.searches - before).isLessThanOrEqualTo(1);
         }
     }
+
+    @Test
+    void queuedWorkThatStaysBrokenIsLoggedOnce() {
+        night("test:a", WEATHER);
+        messenger.broken = true;
+
+        for (int i = 0; i < 2; i++) {
+            at(2.7);
+            at(2.77);
+        }
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("could not be shown"))
+                .hasSize(1);
+    }
 }

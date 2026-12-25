@@ -41,7 +41,6 @@ public final class WorldsModule implements FeatureModule {
     private final Map<String, Boolean> days = new HashMap<>();
     private final Map<String, PlaceSheet> sheets = new HashMap<>();
     private final Failures failures = new Failures();
-    private volatile boolean booted;
     private Subscription booting = () -> {};
     private Scheduler.ScheduledTask task = () -> {};
     private Log log;
@@ -59,7 +58,7 @@ public final class WorldsModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         log = context.log();
-        booting = context.events().subscribe(ServerStarted.class, event -> booted = true);
+        booting = context.events().subscribe(ServerStarted.class, event -> firstLook());
         task = context.scheduler().schedule(SECOND, SECOND, this::turn);
     }
 
@@ -69,8 +68,15 @@ public final class WorldsModule implements FeatureModule {
         booting.close();
     }
 
-    private void turn() {
+    /** What is there when all mods have started is not news: other mods add their places while they start. */
+    private synchronized void firstLook() {
         changes();
+        looked = true;
+    }
+
+    private void turn() {
+        // Published outside our lock: listeners are other mods' code.
+        changes().forEach(events::publish);
         List<String> names = new ArrayList<>();
         worlds.main().ifPresent(names::add);
         places.all().forEach(place -> names.add(place.worldName()));
@@ -100,24 +106,24 @@ public final class WorldsModule implements FeatureModule {
         }
     }
 
-    /** What is there when all mods have started is not news: other mods add their places while they start. */
-    private void changes() {
+    private synchronized List<PlaceChanged> changes() {
+        List<PlaceChanged> changed = new ArrayList<>();
         Set<String> present = new HashSet<>();
         List<PlaceSheet> told = new ArrayList<>(places.all());
         places.main().ifPresent(told::add);
         for (PlaceSheet place : told) {
             present.add(place.id());
             if (!place.equals(sheets.put(place.id(), place)) && looked) {
-                events.publish(new PlaceChanged(place.id()));
+                changed.add(new PlaceChanged(place.id()));
             }
         }
         sheets.keySet().removeIf(id -> {
             boolean removed = !present.contains(id);
             if (removed && looked) {
-                events.publish(new PlaceChanged(id));
+                changed.add(new PlaceChanged(id));
             }
             return removed;
         });
-        looked = booted;
+        return changed;
     }
 }

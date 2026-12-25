@@ -328,4 +328,20 @@ class WorldsTest {
         assertThat(service.at(MOON).place()).isEmpty();
         assertThat(service.at(null).place()).isEmpty();
     }
+
+    @Test
+    void aPlaceAddedRightAfterTheServerStartedIsTold() {
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> true, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        events.publish(new ServerStarted());
+
+        catalog.set(withMain(9.81));
+        places.reload();
+        scheduler.runAll();
+
+        assertThat(said).containsExactly("changed multiversaltale:earth");
+    }
 }

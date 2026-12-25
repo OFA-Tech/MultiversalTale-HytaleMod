@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -40,6 +41,7 @@ public final class ClockModule implements FeatureModule {
     /** Worlds whose clock was right once, so a wrong one means that somebody or something moved the time. */
     private final Set<String> inStep = new HashSet<>();
 
+    private final Failures failures = new Failures();
     private final Set<String> logged = new HashSet<>();
     private final Set<String> stopped = new HashSet<>();
     private Subscription changes = () -> {};
@@ -70,8 +72,11 @@ public final class ClockModule implements FeatureModule {
         for (PlaceSheet place : places.all()) {
             try {
                 turn(place, realism, sky, log);
-            } catch (RuntimeException e) {
-                log.error("The clock of " + place.worldName() + " could not be set", e);
+                failures.worked(place.worldName());
+            } catch (Throwable e) {
+                if (failures.news(place.worldName(), e)) {
+                    log.error("The clock of " + place.worldName() + " could not be set", e);
+                }
             }
         }
     }

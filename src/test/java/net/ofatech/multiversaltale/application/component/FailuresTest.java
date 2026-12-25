@@ -15,4 +15,20 @@ class FailuresTest {
         assertThat(failures.news("a", error)).isTrue();
         assertThat(failures.news("a", error)).isTrue();
     }
+
+    @Test
+    void aMessageThatOnlyChangesItsNumbersIsNoNews() {
+        assertThat(failures.news("a", new IllegalStateException("tick 41 of 7")))
+                .isTrue();
+        assertThat(failures.news("a", new IllegalStateException("tick 42 of 7")))
+                .isFalse();
+    }
+
+    @Test
+    void aStackOverflowIsNoNewsTheSecondTimeButABrokenMachineIs() {
+        assertThat(failures.news("a", new StackOverflowError())).isTrue();
+        assertThat(failures.news("a", new StackOverflowError())).isFalse();
+        assertThat(failures.news("b", new InternalError("x"))).isTrue();
+        assertThat(failures.news("b", new InternalError("x"))).isTrue();
+    }
 }

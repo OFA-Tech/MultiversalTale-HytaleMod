@@ -12,8 +12,13 @@ public final class FakeMessenger implements Messenger {
     public final List<Sent> sent = new CopyOnWriteArrayList<>();
     public final List<String> broadcasts = new CopyOnWriteArrayList<>();
 
+    public boolean broken;
+
     @Override
     public void send(PlayerId player, String text) {
+        if (broken) {
+            throw new IllegalStateException("no chat");
+        }
         sent.add(new Sent(player, text));
     }
 

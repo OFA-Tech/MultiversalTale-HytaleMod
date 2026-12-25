@@ -479,4 +479,38 @@ class DangerModuleTest {
 
         assertThat(module.watched()).isOne();
     }
+
+    @Test
+    void everyStartHasItsEndWhenTurnsAndLeavesRunAtOnce() throws Exception {
+        settings.speed(Danger.AIR, 2);
+        start(settings);
+        List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> said.add("+"));
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerEnded.class, e -> said.add("-"));
+        PlayerInfo ana = new PlayerInfo(body.player(), "Ana");
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread turns = new Thread(() -> {
+            while (!done.get()) {
+                turn.accept(body);
+            }
+        });
+
+        turns.start();
+        for (int round = 0; round < 20_000; round++) {
+            events.publish(new PlayerLeft(ana));
+            events.publish(new PlayerJoined(ana));
+            if (round % 7 == 0) {
+                Thread.yield();
+            }
+        }
+        done.set(true);
+        turns.join();
+        events.publish(new PlayerLeft(ana));
+
+        assertThat(said).isNotEmpty();
+        for (int i = 0; i < said.size(); i++) {
+            assertThat(said.get(i)).as("event " + i).isEqualTo(i % 2 == 0 ? "+" : "-");
+        }
+        assertThat(said.size()).isEven();
+    }
 }

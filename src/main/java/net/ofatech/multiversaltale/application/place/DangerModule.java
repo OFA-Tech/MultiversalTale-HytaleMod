@@ -149,6 +149,8 @@ public final class DangerModule implements FeatureModule {
 
     private void leave(PlayerId player) {
         forgetTheLongGone();
+        registry.forget(player);
+        bodies.forget(player);
         Watched state = watched.computeIfAbsent(player, unused -> new Watched());
         latest.remove(player);
         synchronized (state) {

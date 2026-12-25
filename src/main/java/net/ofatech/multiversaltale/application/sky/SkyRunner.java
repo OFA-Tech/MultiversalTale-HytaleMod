@@ -107,6 +107,7 @@ public final class SkyRunner implements FeatureModule {
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
+    private volatile Optional<SeasonYear> mainYear = Optional.empty();
     private final Map<String, Optional<SeasonYear>> years = new ConcurrentHashMap<>();
     private Optional<WrittenCalendar> calendar = Optional.empty();
     private volatile List<CalendarSeason> written = List.of();
@@ -158,11 +159,15 @@ public final class SkyRunner implements FeatureModule {
         crops = context.capabilities().find(Crops.class);
         // Before growth can ask: it only ever reads the last answer.
         askWritten();
-        crops.ifPresent(found -> found.follow(this::growth));
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
+            synchronized (this) {
+                guard("the seasons", () -> years(written));
+            }
             context.scheduler().schedule(SECOND, SECOND, this::turn);
         });
+        // Last: growth asks at once, and it only reads what is worked out above.
+        crops.ifPresent(found -> found.follow(this::growth));
     }
 
     @Override
@@ -391,9 +396,8 @@ public final class SkyRunner implements FeatureModule {
 
     /**
      * How much faster a crop grew over its last {@code days} days; 1 where no season counts, and for a time that was set
-     * back, so that Hytale's own answer stands. Growth asks this on a world's thread under Hytale's asset lock, so it does
-     * not wait for our lock and reaches no other mod: a calendar counts with its last answer. Only the short lock of the
-     * list of season sets is taken.
+     * back, so that Hytale's own answer stands. Growth asks this on a world's thread under Hytale's asset lock, so it takes
+     * no lock and reaches no other mod: it only reads what the start and the turns worked out.
      */
     public double growth(String world, double days) {
         PlaceSettings current = settings;
@@ -402,9 +406,12 @@ public final class SkyRunner implements FeatureModule {
             return 1;
         }
         Optional<SeasonYear> year = years.get(world);
+        // The main world may get its name only after our start; a world without a year grows as usual until a turn.
+        if (year == null && worlds.main().filter(world::equals).isPresent()) {
+            year = mainYear;
+        }
         if (year == null) {
-            year = year(world, written);
-            years.putIfAbsent(world, year);
+            return 1;
         }
         return year.map(found -> found.crops(today.get() - days, today.get())).orElse(1.0);
     }
@@ -430,12 +437,26 @@ public final class SkyRunner implements FeatureModule {
         return written;
     }
 
+    /** The year of every place, open or not, so that growth finds it the moment a world opens. */
+    private void years(List<CalendarSeason> written) {
+        mainYear = yearOf(SkyEvent.MAIN_WORLD, written);
+        worlds.main().ifPresent(main -> years.put(main, mainYear));
+        places.all()
+                .forEach(place -> guard(
+                        "year " + place.worldName(),
+                        () -> years.put(place.worldName(), year(place.worldName(), written))));
+    }
+
     private Optional<SeasonYear> year(String world, List<CalendarSeason> written) {
+        return placeIn(world).flatMap(place -> yearOf(place, written));
+    }
+
+    private Optional<SeasonYear> yearOf(String id, List<CalendarSeason> written) {
         PlaceSettings current = settings;
         if (current == null || !current.seasons() || current.realism() == Realism.OFF) {
             return Optional.empty();
         }
-        return placeIn(world)
+        return Optional.of(id)
                 .flatMap(place -> places.body(place).flatMap(body -> {
                     boolean main = place.equals(SkyEvent.MAIN_WORLD);
                     boolean tilted = body.axisTilt() instanceof Fact.Known<Double> tilt && tilt.value() >= SEASON_TILT;
@@ -570,10 +591,14 @@ public final class SkyRunner implements FeatureModule {
         then.add(() -> guard("the weather", this::look));
         // Weather, messages and other mods are all reached outside our lock.
         then.forEach(work -> {
+            String what = "show " + work.getClass().getName();
             try {
                 work.run();
+                failures.worked(what);
             } catch (Throwable e) {
-                log.error("The sky could not be shown", e);
+                if (failures.news(what, e)) {
+                    log.error("The sky could not be shown", e);
+                }
             }
         });
     }
@@ -595,7 +620,7 @@ public final class SkyRunner implements FeatureModule {
                 }));
         open.removeIf(world -> !open(world, false));
         open.forEach(world -> guard("season " + world, () -> seasonTurn(world, written, day.get(), then)));
-        years.keySet().retainAll(open);
+        guard("the seasons", () -> years(written));
         seasonSeen.keySet().retainAll(open);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();

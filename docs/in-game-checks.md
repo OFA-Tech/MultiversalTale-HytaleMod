@@ -449,3 +449,6 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A sheet with a storm on a place with air: the storm shows, rain or sand falls, and the weather is put back.
 - [ ] Switching `multiversaltale:weather-storm` off ends a running storm within a second.
 - [ ] A world with a fixed weather keeps it, and one without reports no forced weather to other mods.
+- [ ] A player travels to a place while it is still loading: nothing is logged about its weather.
+- [ ] With a mod whose danger source throws an `Error`, the other players and our own dangers still work, and it is
+  logged once.

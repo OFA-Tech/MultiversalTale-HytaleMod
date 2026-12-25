@@ -7,10 +7,12 @@ public final class FakeCrops implements Crops {
 
     public Optional<Growth> followed = Optional.empty();
     public boolean released;
+    public java.util.function.Consumer<Growth> onFollow = growth -> {};
 
     @Override
     public void follow(Growth growth) {
         followed = Optional.of(growth);
+        onFollow.accept(growth);
     }
 
     @Override

@@ -364,7 +364,7 @@ class AddonDangerTest {
                 return Optional.ofNullable(offered.get(capability)).map(capability::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, new DomainEventBus(log), null, log);
+        ModuleContext context = new ModuleContext(capabilities, null, events, null, log);
         module.setup(context);
         module.start(context);
     }
@@ -409,6 +409,34 @@ class AddonDangerTest {
         answers.set(0, 0.5);
         seconds(1);
         answers.set(0, Double.NaN);
+        seconds(2);
+
+        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(2);
+    }
+
+    @Test
+    void anErrorFromAskingTheSourcesCountsAsNothing() {
+        registry.sources((danger, player, spot) -> {
+            throw new StackOverflowError();
+        });
+
+        assertThat(registry.added(TOXIN, body.player(), HOME)).isZero();
+        assertThat(registry.added(TOXIN, body.player(), HOME)).isZero();
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+    }
+
+    @Test
+    void whatWasLoggedForAPlayerIsForgottenWhenTheyLeave() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.add(Double.NaN);
+        start();
+        seconds(2);
+
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerLeft(
+                new net.ofatech.multiversaltale.domain.model.PlayerInfo(body.player(), "Ana")));
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerJoined(
+                new net.ofatech.multiversaltale.domain.model.PlayerInfo(body.player(), "Ana")));
         seconds(2);
 
         assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(2);

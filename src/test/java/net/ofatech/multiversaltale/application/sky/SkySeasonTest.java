@@ -59,6 +59,8 @@ class SkySeasonTest {
     private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private Places places;
     private SkyRunner runner;
+    private ModuleContext context;
+    private double atFollow;
 
     @TempDir
     Path folder;
@@ -115,11 +117,13 @@ class SkySeasonTest {
                 return capability == WrittenCalendar.class ? Optional.of(capability.cast(calendar)) : Optional.empty();
             }
         };
-        runner.start(new ModuleContext(capabilities, null, events, scheduler, log));
+        context = new ModuleContext(capabilities, null, events, scheduler, log);
         clocks.times.put(MAIN, SkyModel.time(0.5));
         clocks.main = SkyModel.time(0.5);
         worlds.players.put(MAIN, List.of(player));
         settings.yearDays = 8;
+        crops.onFollow = growth -> atFollow = growth.of(MAIN, 0);
+        runner.start(context);
     }
 
     private static Season season(String id, double crops) {
@@ -397,5 +401,39 @@ class SkySeasonTest {
         assertThat(first).isPositive();
         assertThat(log.lines.stream().filter(line -> line.startsWith("ERROR")).count())
                 .isEqualTo(2 * first);
+    }
+
+    @Test
+    void cropsThatCatchUpAsSoonAsWeFollowThemHaveTheirSeason() {
+        assertThat(atFollow).isEqualTo(1.5);
+    }
+
+    @Test
+    void theMainWorldHasItsSeasonEvenIfItIsNotThereYetAtStart() {
+        runner.shutdown();
+        worlds.mainUnloaded = true;
+        runner.start(context);
+        worlds.mainUnloaded = false;
+
+        assertThat(runner.growth(MAIN, 0)).isEqualTo(1.5);
+    }
+
+    @Test
+    void growthDoesNotWaitForTheListOfSeasonSets() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<Double> answer =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread world = new Thread(() -> answer.set(runner.growth(MAIN, 0)));
+        synchronized (entries.seasons()) {
+            world.start();
+            world.join(2000);
+            assertThat(answer.get()).isEqualTo(1.5);
+        }
+        world.join();
+        synchronized (entries.seasons()) {
+            Thread unknown = new Thread(() -> answer.set(runner.growth("lobby", 0)));
+            unknown.start();
+            unknown.join(2000);
+            assertThat(answer.get()).isEqualTo(1);
+        }
     }
 }
