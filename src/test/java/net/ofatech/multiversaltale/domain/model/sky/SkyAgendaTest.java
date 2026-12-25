@@ -8,11 +8,41 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.LongStream;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SkyAgendaTest {
+
+    @Test
+    void aSheetsWeatherComesAsOftenAsItSays() {
+        PlanetWeather storm = new PlanetWeather(PlanetWeather.STORM, 4, 0, 1, Optional.empty());
+
+        SkyEvent event = storm.event(new PlaceSheet(
+                        "test:rock",
+                        "name",
+                        "terrain",
+                        "weather",
+                        unknown(),
+                        new Fact.Known<>(600.0, "Pa", Optional.empty()),
+                        new Fact.Unknown<>("?"),
+                        unknown(),
+                        unknown(),
+                        unknown(),
+                        unknown(),
+                        unknown(),
+                        false,
+                        List.of()))
+                .orElseThrow();
+
+        assertThat(event.chance()).isEqualTo(0.25);
+    }
+
+    private static Fact<Double> unknown() {
+        return new Fact.Unknown<>("?");
+    }
 
     private static final String EARTH = SkyEvent.MAIN_WORLD;
     private static final SkyModel MODEL = new SkyModel(
@@ -65,6 +95,18 @@ class SkyAgendaTest {
         }
         assertThat(times.stream().distinct().count()).isGreaterThan(5);
         assertThat(gust.timeOfDay(7, 3)).isNotEqualTo(gust.timeOfDay(8, 3));
+    }
+
+    @Test
+    void theTimeOfARareOneIsNotTiedToTheDraw() {
+        SkyEvent rare = event("test:a", SkyMoment.ANY_TIME).chance(0.1).build();
+
+        List<Double> times = LongStream.range(0, 2000)
+                .filter(day -> rare.comes(7, day))
+                .mapToObj(day -> rare.timeOfDay(7, day))
+                .toList();
+
+        assertThat(times).anyMatch(time -> time > 0.5);
     }
 
     @Test

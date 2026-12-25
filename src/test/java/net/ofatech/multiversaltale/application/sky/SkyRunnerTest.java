@@ -630,6 +630,9 @@ class SkyRunnerTest {
         assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.empty(), Optional.empty()));
         said.clear();
 
+        at(2.51);
+        assertThat(said).as("nothing changed").isEmpty();
+
         at(3.0);
         assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.of(WEATHER), Optional.of("test:a")));
         assertThat(said).contains(MAIN + " " + WEATHER + " test:a");
