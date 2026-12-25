@@ -35,6 +35,9 @@ import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
@@ -94,6 +97,10 @@ class PlacesModuleTest {
     private final List<PlacesScreen> opened = new ArrayList<>();
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
+    private final FakeWorldClocks skyClocks = new FakeWorldClocks();
+    private SkyRunner skyRunner;
+    private SkyEntries skies;
+    private ModuleContext context;
     private final Zones zones = NoZones.make();
     private DomainEventBus events;
     private double eyes;
@@ -251,11 +258,11 @@ class PlacesModuleTest {
                 drifting,
                 skies,
                 new SkyPanel(
-                        new SkyRunner(
+                        skyRunner = new SkyRunner(
                                 skies,
                                 places,
                                 name -> true,
-                                new FakeWorldClocks(),
+                                skyClocks,
                                 new FakeSkyWorlds("default"),
                                 messenger,
                                 (who, key) -> ENGLISH.getOrDefault(key, key),
@@ -282,6 +289,9 @@ class PlacesModuleTest {
 
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.place.SkyTables.class,
+                new net.ofatech.multiversaltale.fakes.FakeSkyTables());
         offered.put(DangerRatings.class, (DangerRatings) (who, danger) -> ratings.getOrDefault(danger, Rating.NORMAL));
         offered.put(ReturnStore.class, new Store());
         offered.put(Combat.class, (Combat) who -> fighting);
@@ -301,7 +311,8 @@ class PlacesModuleTest {
                 return Optional.ofNullable(offered.get(capability)).map(capability::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, log);
+        context = new ModuleContext(capabilities, null, events, scheduler, log);
+        this.skies = skies;
         List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module)
                 .forEach(each -> {
                     each.setup(context);
@@ -812,6 +823,38 @@ class PlacesModuleTest {
 
         page.act("sky:start:test:hand");
         assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.not_allowed"));
+    }
+
+    @Test
+    void thePageStartsAndStopsAnEventForWhoMay() {
+        rights.add(SkyRunner.RUN);
+        new net.ofatech.multiversaltale.application.sky.SkyService(skies, skyRunner)
+                .addEvent(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:hand", "Falling stars", SkyMoment.NEVER)
+                                .minutes(600)
+                                .build());
+        skyRunner.start(context);
+        skyClocks.times.put("default", SkyModel.time(2.5));
+        skyClocks.main = SkyModel.time(2.5);
+        PlacesScreen page = page();
+
+        page.act("sky:start:test:hand");
+        assertThat(page.view().note()).isEqualTo("Falling stars started.");
+        skyClocks.main = SkyModel.time(2.51);
+        ((FakeScheduler) context.scheduler()).runAll();
+        assertThat(skyRunner.now("default")).map(now -> now.event().id()).contains("test:hand");
+
+        page.act("sky:stop:" + "test:other@0");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.nothing"));
+
+        page.act(page.view().buttons().stream()
+                .map(button -> button.action())
+                .filter(action -> action.startsWith("sky:stop:"))
+                .findFirst()
+                .orElse("no stop button"));
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.stopped"));
     }
 
     @Test

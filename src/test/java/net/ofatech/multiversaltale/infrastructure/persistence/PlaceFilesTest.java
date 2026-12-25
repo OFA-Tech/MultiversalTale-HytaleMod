@@ -507,6 +507,9 @@ class PlaceFilesTest {
         assertThat(moon.radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(known(moon.gravity()).value()).isEqualTo(1.62);
         assertThat(known(moon.dayLength()).value()).isEqualTo(29.53);
+        assertThat(known(moon.temperatureMin()).value()).isEqualTo(95);
+        assertThat(known(moon.temperatureMax()).value()).isEqualTo(390);
+        assertThat(known(moon.pressure()).value()).isEqualTo(3e-10);
     }
 
     @Test
