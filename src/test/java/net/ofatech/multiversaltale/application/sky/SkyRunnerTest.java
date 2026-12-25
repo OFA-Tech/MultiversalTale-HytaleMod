@@ -59,6 +59,7 @@ class SkyRunnerTest {
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> said = new ArrayList<>();
     private final List<String> recorded = new ArrayList<>();
+    private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private SkyRunner runner;
     private Places places;
     private final List<PlaceSheet> sheets = new ArrayList<>(List.of(sheet("test:one"), sheet("test:two")));
@@ -80,7 +81,7 @@ class SkyRunnerTest {
                 (player, key) -> key.endsWith("sky.soon") || key.endsWith("sky.hidden") ? key + " {event}" : key,
                 (player, permission) -> player.equals(admin) && permission.equals(SkyRunner.RUN),
                 events,
-                new net.ofatech.multiversaltale.fakes.FakeCrops());
+                crops);
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -212,6 +213,17 @@ class SkyRunnerTest {
     void stoppingTheModPutsTheWeatherBack() {
         night("test:a", WEATHER);
         at(3.0);
+
+        runner.shutdown();
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+    }
+
+    @Test
+    void theWeatherIsPutBackEvenIfCropGrowthCannotBeGivenBack() {
+        night("test:a", WEATHER);
+        at(3.0);
+        crops.broken = new NoClassDefFoundError("com/hypixel/Gone");
 
         runner.shutdown();
 

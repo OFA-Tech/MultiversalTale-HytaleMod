@@ -7,6 +7,7 @@ public final class FakeCrops implements Crops {
 
     public Optional<Growth> followed = Optional.empty();
     public boolean released;
+    public Error broken;
     public java.util.function.Consumer<Growth> onFollow = growth -> {};
 
     @Override
@@ -17,6 +18,9 @@ public final class FakeCrops implements Crops {
 
     @Override
     public void release() {
+        if (broken != null) {
+            throw broken;
+        }
         released = true;
     }
 }

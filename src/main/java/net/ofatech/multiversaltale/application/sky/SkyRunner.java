@@ -168,14 +168,14 @@ public final class SkyRunner implements FeatureModule {
             context.scheduler().schedule(SECOND, SECOND, this::turn);
         });
         // Last: growth asks at once, and it only reads what is worked out above.
-        crops.follow(this::growth);
+        guard("crop growth", () -> crops.follow(this::growth));
     }
 
     @Override
     public void shutdown() {
         // Set first: weather already queued for a world looks at it there, before it is forced.
         stopped = true;
-        crops.release();
+        guard("giving crop growth back", crops::release);
         Set<String> worlds = new LinkedHashSet<>(ours.keySet());
         synchronized (this) {
             worlds.addAll(skies.keySet());
