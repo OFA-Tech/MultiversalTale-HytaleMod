@@ -401,6 +401,23 @@ class SkyRunnerTest {
     }
 
     @Test
+    void changingTheMonthOrTheYearLeavesARunningEventRunningOnce() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        settings.yearDays = 40;
+        at(3.01);
+        settings.moreEclipses = true;
+        at(3.02);
+        settings.ownMoonPictures = true;
+        at(3.03);
+        settings.realism = Realism.REAL;
+        at(3.04);
+
+        assertThat(said).containsExactly("+test:a");
+    }
+
+    @Test
     void withRealismOffNothingHappens() {
         night("test:a", WEATHER);
         settings.realism = Realism.OFF;
@@ -554,7 +571,11 @@ class SkyRunnerTest {
 
         at(2.7);
         assertThat(messenger.textsTo(admin)).isEmpty();
-        at(2.77);
+        // One game hour before 2.8 is 2.7583.
+        at(2.755);
+        assertThat(messenger.textsTo(admin)).isEmpty();
+        at(2.762);
+        assertThat(messenger.textsTo(admin)).hasSize(1);
         at(2.78);
         at(3.0);
 

@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.model.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
@@ -71,6 +72,28 @@ class SkyAddedEventTest {
             // Also across the blocks of 640 nights.
             assertThat(starts.get(i) - starts.get(i - 1)).isBetween(9.99, 19.01);
         }
+    }
+
+    @Test
+    void aHundredNightsApartIsTheMostAndLessThanNoneIsRefused() {
+        assertThatCode(() -> night("test:a").atLeast(100).build()).doesNotThrowAnyException();
+        assertThatThrownBy(() -> night("test:a").atLeast(-1).build()).hasMessageContaining("atLeast");
+    }
+
+    @Test
+    void nightsAreCountedInBlocksOf6400() {
+        SkyAgenda late = new SkyAgenda(
+                MODEL,
+                List.of(night("test:a").atLeast(100).seasons("spring").build()),
+                7,
+                (place, night) -> Optional.of(night < 50 ? "autumn" : "spring"));
+
+        List<Long> nights = starts(late, "test:a", 6600).stream()
+                .map(start -> Math.round(start + 0.2))
+                .toList();
+
+        // A block's last hundred never count, so the next one starts on its own first night.
+        assertThat(nights).startsWith(50L, 150L).containsSubsequence(6150L, 6250L, 6400L, 6500L);
     }
 
     @Test

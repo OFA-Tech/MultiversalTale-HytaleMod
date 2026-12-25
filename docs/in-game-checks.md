@@ -276,6 +276,7 @@ an admin.
 | H4 | Break a wall block | Within about 2 s the warning "The room is open!" counts down from 10 s, then breathing stops |
 | H5 | Break it again after filling, and close it within 8 s | The warning goes away and the air stays |
 | H6 | Leave a hole and press "Show where the air goes" | Marks lead from the machine through the hole for about 10 s, and the page names a position. Only you see them |
+| H6a | Make a way longer than 100 blocks to the hole and press the button; then press it and change world | At most 100 marks, the one at the hole among them; none shows in the other world |
 | H7 | Close the hole with a glass block, then make the whole roof of glass | Both times the room fills |
 | H8 | Put a closed door in the wall, fill the room, open the door, then close it within 8 s | Full with the door closed, a leak while it is open, and nothing lost |
 | H9 | Put a fence, iron bars, leaves, then a lower slab in the hole | Each leaks. A stone wall block and a full block do not |
@@ -435,6 +436,9 @@ a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times c
 | D6 | Heat on, step under a full block, then under glass | The block gives shade. Glass does not |
 | D7 | Cold and heat on, get frostbite, then stand in sunlight | The frost goes first, and only then the heat starts |
 | D8 | Heat on, at night | No heat. With cold on, it is cold everywhere |
+| D8a | Cold on, stand in open sun, then 60 and 70 blocks from a tall wall that is between you and the sun | The wall gives shade at 60 blocks and not at 70 |
+| D8b | Weather on, leave an animal outside in a storm or meteor shower next to you | Only you are warned and hurt; the animal is left alone |
+| D8c | Wear a suit whose item holds less durability than the suit's gas | The bar and the warnings count the item's durability, not more |
 | D9 | Air on, air speed 2, then 0.5 | The breath bar empties twice as fast, then half as fast |
 | D10 | Die from a danger, then respawn | No warning, dark screen or slowness is left over |
 | D11 | Leave the server with frostbite and join again | Frostbite is still there, and goes away in a safe place |

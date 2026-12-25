@@ -258,6 +258,19 @@ class WorldsTest {
     }
 
     @Test
+    void theSkyBodiesComeSortedById() {
+        catalog.set(new PlaceCatalog(
+                List.of(),
+                List.of(body("test:z", "test:a"), body("test:a", "test:z"), body("test:m", "test:a")),
+                List.of()));
+        places.reload();
+
+        assertThat(new WorldsService(places, world -> true, clocks, worlds, null, new RecordingLog()).bodies())
+                .extracting(found -> found.id())
+                .containsExactly("test:a", "test:m", "test:z");
+    }
+
+    @Test
     void placesOtherModsAddWhileTheServerStartsAreNotNews() {
         DomainEventBus events = new DomainEventBus(new RecordingLog());
         events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));

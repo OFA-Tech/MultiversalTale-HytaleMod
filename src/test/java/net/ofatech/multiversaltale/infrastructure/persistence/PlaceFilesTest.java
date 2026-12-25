@@ -513,6 +513,17 @@ class PlaceFilesTest {
     }
 
     @Test
+    void marsAndOpenSpaceShipWithoutSeasons() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.sky())
+                .filteredOn(body ->
+                        body.id().equals("multiversaltale:mars") || body.id().equals("multiversaltale:open_space"))
+                .hasSize(2)
+                .allSatisfy(body -> assertThat(body.seasons()).isEmpty());
+    }
+
+    @Test
     void theShippedOpenSpaceIsNearTheMoonAndNamesWhereEveryNumberComesFrom() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 

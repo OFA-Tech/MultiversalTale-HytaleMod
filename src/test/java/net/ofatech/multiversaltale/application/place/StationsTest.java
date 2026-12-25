@@ -219,6 +219,7 @@ class StationsTest {
     @Test
     void atMostEightMembers() {
         String id = made().id();
+        assertThat(Station.MOST_MEMBERS).isEqualTo(8);
         for (int n = 0; n < Station.MOST_MEMBERS; n++) {
             assertThat(stations.invite(ana, id, PlayerId.of(UUID.randomUUID())).isSuccess())
                     .isTrue();

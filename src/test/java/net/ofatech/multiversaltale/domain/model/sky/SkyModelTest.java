@@ -115,6 +115,23 @@ class SkyModelTest {
     }
 
     @Test
+    void theNextEclipseIsFoundMoreThan4000DaysAway() {
+        SkyModel model = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(10), EclipseRate.RARE), LIMITS);
+        double day = 0;
+        double longest = 0;
+        while (day < 40_000) {
+            Optional<Eclipse> next = model.nextEclipse(EclipseKind.SOLAR, day);
+            if (next.isEmpty()) {
+                break;
+            }
+            longest = Math.max(longest, next.get().start() - day);
+            day = next.get().start();
+        }
+
+        assertThat(longest).isGreaterThan(4000);
+    }
+
+    @Test
     void theYearFollowsTheDateWithItsLeapDay() {
         assertThat(five.yearPart(0)).isZero();
         assertThat(five.yearPart(365)).isZero();
