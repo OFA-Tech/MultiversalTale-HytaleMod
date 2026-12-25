@@ -38,12 +38,14 @@ public final class Failures {
         this.nanos = nanos;
     }
 
-    /** Writes it if it is news: in full the first time, afterwards as one line unless the machine is broken. */
+    /** Writes it if it is news: in full the first time, afterwards as one line. */
     public void report(Log log, String what, String message, Throwable e) {
         if (!news(what, e)) {
             return;
         }
-        if (serious(e) || inFull.add(task(what) + ' ' + same(kind(e)))) {
+        // Every player and world hits the same broken machine, so that is written in full once for all of them.
+        String task = serious(e) ? "" : task(what);
+        if (inFull.add(task + ' ' + same(kind(e)))) {
             log.error(message, e);
         } else {
             log.warn(message + ": " + e);

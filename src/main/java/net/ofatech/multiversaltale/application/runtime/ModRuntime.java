@@ -101,12 +101,14 @@ public final class ModRuntime {
 
     public void start() {
         if (!started.compareAndSet(false, true)) {
-            log.warn("Already started; this call does nothing");
+            // A start that failed is not tried again either: half of it may be running.
+            log.warn("Already started, so this call does nothing; a start that failed is not tried again, because"
+                    + " part of it may be running");
             return;
         }
         ModLookup mods = injector.get(ModLookup.class);
         for (Class<? extends ModPlatform> type : index.providers(ModPlatform.class)) {
-            bindModPlatform(type, mods);
+            guarded("bind " + type.getSimpleName(), () -> bindModPlatform(type, mods));
         }
         for (FeatureModule module : modules) {
             guarded("start " + label(module), () -> module.start(context));
@@ -190,7 +192,10 @@ public final class ModRuntime {
             descriptor.bind(binding);
             binding.commit();
             log.info("Integrated with " + descriptor.modId());
-        } catch (LinkageError | RuntimeException e) {
+        } catch (OutOfMemoryError | InternalError e) {
+            binding.rollback();
+            throw e;
+        } catch (RuntimeException | Error e) {
             binding.rollback();
             log.error("Integration with " + descriptor.modId() + " failed; it stays inactive", e);
         }

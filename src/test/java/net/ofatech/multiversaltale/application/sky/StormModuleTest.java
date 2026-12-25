@@ -80,7 +80,7 @@ class StormModuleTest {
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
-            if (worlds.inTick) {
+            if (wrongThread || !worlds.canChange()) {
                 return Changed.WRONG_THREAD;
             }
             broken.add(block);
@@ -93,6 +93,8 @@ class StormModuleTest {
             return Changed.DONE;
         }
     };
+
+    private boolean wrongThread;
 
     @TempDir
     private Path folder;
@@ -1393,5 +1395,63 @@ class StormModuleTest {
         worlds.run();
 
         assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void aHandOverThatNeverRunsIsGivenUpAfterFiveSecondsAndTheOldOneDoesNothing() {
+        stripping();
+        worlds.queued = true;
+        seconds(1);
+        seconds(4);
+        assertThat(worlds.waiting()).isOne();
+
+        seconds(1);
+        assertThat(worlds.waiting()).isEqualTo(2);
+        worlds.run();
+
+        assertThat(broken).hasSize(4);
+    }
+
+    @Test
+    void aHandOverTheWorldDoesNotTakeOnIsTriedAgainAtTheNextStep() {
+        stripping();
+        worlds.refuses = true;
+        seconds(1);
+        worlds.refuses = false;
+
+        seconds(1);
+
+        assertThat(broken).hasSize(4);
+    }
+
+    @Test
+    void aLateTaskAndAPromptOneDoNotTakeEightAtOnce() {
+        stripping();
+        worlds.queued = true;
+        // The column goes on while its task waits.
+        seconds(4);
+        worlds.run();
+        worlds.queued = false;
+        assertThat(broken).hasSize(4);
+
+        clock.now = clock.now.plusMillis(950);
+        turns.forEach(turn -> turn.accept(body));
+
+        assertThat(broken).hasSize(4);
+        seconds(1);
+        assertThat(broken).hasSize(8);
+    }
+
+    @Test
+    void afterAChangeInTheWrongPlaceATornadoHandsNothingOverAgain() {
+        stripping();
+        settings.weatherBreaksBlocks = true;
+        wrongThread = true;
+        seconds(1);
+        worlds.queued = true;
+
+        seconds(10);
+
+        assertThat(worlds.waiting()).isZero();
     }
 }

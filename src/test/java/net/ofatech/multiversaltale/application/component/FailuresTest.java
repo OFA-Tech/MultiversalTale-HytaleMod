@@ -126,4 +126,18 @@ class FailuresTest {
                 .mapToObj(digit -> "" + (char) (digit - '0' + 'a'))
                 .reduce("", String::concat);
     }
+
+    @Test
+    void aBrokenMachineIsWrittenInFullOnceAndThenAsOneLineAMinute() {
+        RecordingLog log = new RecordingLog();
+        OutOfMemoryError error = new OutOfMemoryError("heap");
+
+        failures.report(log, "a", "Failed", error);
+        seconds = 60;
+        failures.report(log, "b", "Failed", error);
+
+        assertThat(log.lines).hasSize(2);
+        assertThat(log.lines.get(0)).startsWith("ERROR ");
+        assertThat(log.lines.get(1)).startsWith("WARN ").contains("java.lang.OutOfMemoryError: heap");
+    }
 }

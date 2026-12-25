@@ -543,12 +543,15 @@ public final class StormModule implements FeatureModule {
         // A world that closed dropped what waited, so only this opening's counts.
         if (now.isBefore(born.plus(YOUNG))
                 || now.isBefore(column.stripped.plus(BETWEEN_STRIPS))
-                || column.handedIn == opening) {
+                || now.isBefore(column.handed.plus(BETWEEN_STRIPS))
+                || column.handedIn == opening && now.isBefore(column.handed.plus(Craters.LOST))) {
             return;
         }
         int ours = run;
+        Object mark = new Object();
+        column.mark = mark;
         column.handedIn = opening;
-        column.stripped = now;
+        column.handed = now;
         boolean handed = craters.strip(
                 column.at,
                 HAZARDS.get(PlanetWeather.TORNADO).reach,
@@ -557,11 +560,15 @@ public final class StormModule implements FeatureModule {
                 () -> ours == run
                         && columns.get(world) == column
                         && column.born == born
+                        && column.mark == mark
                         && shown.apply(world).equals(Optional.of(PlanetWeather.TORNADO)),
                 taken -> {
-                    if (column.born == born) {
-                        column.taken += taken;
+                    if (column.born == born && column.mark == mark) {
                         column.handedIn = NOT_HANDED;
+                        if (taken > 0) {
+                            column.taken += taken;
+                            column.stripped = clock.now();
+                        }
                     }
                 });
         if (!handed) {
@@ -596,6 +603,9 @@ public final class StormModule implements FeatureModule {
         private Instant born;
         private Instant stepped = Instant.EPOCH;
         private Instant stripped = Instant.EPOCH;
+        private Instant handed = Instant.EPOCH;
+        /** Which hand-over may still take; an older one that runs late does nothing. */
+        private Object mark;
         /** The opening of the world that leaves wait to be taken in. */
         private long handedIn = NOT_HANDED;
 

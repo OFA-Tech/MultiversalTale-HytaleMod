@@ -55,10 +55,10 @@ public final class HytaleSkyWorlds implements SkyWorlds {
     }
 
     @Override
-    public void weather(String name, Consumer<SkyWorlds.Weather> work) {
+    public boolean weather(String name, Consumer<SkyWorlds.Weather> work) {
         World world = Universe.get().getWorld(name);
         if (world == null || !world.isAlive()) {
-            return;
+            return false;
         }
         // Kept apart by the work's class: a look that works does not make a failing change news again.
         String what = name + " " + work.getClass().getName();
@@ -76,8 +76,10 @@ public final class HytaleSkyWorlds implements SkyWorlds {
                     failed(what, name, e);
                 }
             });
+            return true;
         } catch (Throwable e) {
             failed(what, name, e);
+            return false;
         }
     }
 

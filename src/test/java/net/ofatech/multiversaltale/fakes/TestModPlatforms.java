@@ -58,6 +58,30 @@ public final class TestModPlatforms {
         }
     }
 
+    public static final String ODD = "Test:Odd";
+
+    /** Where the odd platform throws an error that is neither a linkage nor a runtime one: "id", "bind" or nowhere. */
+    public static String oddThrowsIn = "";
+
+    @AutoService(ModPlatform.class)
+    public static final class Odd implements ModPlatform {
+
+        @Override
+        public String modId() {
+            if (oddThrowsIn.equals("id")) {
+                throw new AssertionError("id");
+            }
+            return ODD;
+        }
+
+        @Override
+        public void bind(CapabilityBinder binder) {
+            if (oddThrowsIn.equals("bind")) {
+                throw new AssertionError("bind");
+            }
+        }
+    }
+
     @AutoService(ModPlatform.class)
     public static final class Broken implements ModPlatform {
 

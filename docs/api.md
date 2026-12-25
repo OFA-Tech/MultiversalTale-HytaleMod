@@ -67,7 +67,8 @@ a player within 6 blocks of it is slowed to 85% (not while they have frostbite) 
 at most every 5 seconds. Nothing pushes. With `multiversaltale:weather-breaks-blocks` on, a column older than 10 seconds
 takes leaves and wild plants from the top of the ground within 6 blocks of it: at most 4 a second and 200 for one column,
 through the same guarded change as craters, with no drops and never in the main world. A hedge a player built cannot be
-told from a wild one, so it can go too unless the land is claimed. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
+told from a wild one, so it can go too unless the land is claimed. That the leaves are taken after the game's tick, and
+that nothing drops, was read in the code and not seen in the game. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
 blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
 it changes no block unless craters are on (below). A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
@@ -86,7 +87,8 @@ for meteors started by hand. The day is counted on the server's real clock, so a
 day of ore. A crater that cannot go on is dropped.
 
 The strike of a weather kind added by another mod runs on the world's thread after the game's tick, never inside it, so
-it may change blocks there through `blockChanges()`.
+it may change blocks there through `blockChanges()`. That it runs after the tick was read in the code and not seen in
+the game.
 
 A place sheet asks for weather with `planetWeather`:
 
@@ -125,7 +127,8 @@ A place has it when its sheet asks for it, like ours:
   `needsAir()` keeps it to places with air of 100 Pa or more.
 - While its sky shows, `strike(world, spot)` is called about once in 20 seconds for each player at strength 1, with a spot
   on the ground within 8 blocks of them. It runs on the world's thread after the game's tick, never inside it, so it may
-  change blocks through ControlCore's `blockChanges()`, and only through it. We hold no lock of ours while it runs.
+  change blocks through ControlCore's `blockChanges()`, and only through it (that it runs after the tick was read in the
+  code, not seen in the game). We hold no lock of ours while it runs.
 - The admin has a switch for each kind, in ControlCore's panel, named with your mod's id. A kind that says
   `hurtsPlayers()` is also only called while "Weather hurts players" is on, one that says `breaksBlocks()` only while
   "Weather breaks blocks" is on. Both are off by default and read before each call. Neither is ever called in the main

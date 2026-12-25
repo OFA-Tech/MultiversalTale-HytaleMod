@@ -5,6 +5,8 @@ code are a separate list: [spikes/moon-tests/PLAN.md](../spikes/moon-tests/PLAN.
 
 ## Tornado
 
+- [ ] With weather-breaks-blocks on, outside the main world, leaves really go under the column: at most 4 a second and
+      200 for one column, nothing drops, and no line "fault of MultiversalTale" appears in the log.
 Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts-players on and start it there.
 
 - [ ] A column is seen about 40 blocks off and crosses slowly, with marks on the ground ahead of it; no gaps in it.

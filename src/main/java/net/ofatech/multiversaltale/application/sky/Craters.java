@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
@@ -68,8 +69,15 @@ public final class Craters {
     /** What was handed to a world in an earlier run may still be waiting there. */
     private volatile int run;
 
+    /** Work handed to a world and not started by then is taken for lost: it can drop it without a word. */
+    static final Duration LOST = Duration.ofSeconds(5);
+
+    private static final Handed WORKING = new Handed(Instant.MAX);
+
     private final Failures failures = new Failures();
-    private final AtomicBoolean toldWrongThread = new AtomicBoolean();
+    /** A block change was asked for where none can be made. Nothing gets better, so no more are asked for. */
+    private final AtomicBoolean misplaced = new AtomicBoolean();
+
     private Log log;
 
     public Craters(SkyRunner sky, SkyWorlds worlds, BlockNames names, OreBudget ore, Clock clock) {
@@ -107,6 +115,7 @@ public final class Craters {
                             blocks = nature;
                             log = context.log();
                             run++;
+                            misplaced.set(false);
                             jobs.clear();
                             running = true;
                             digging.cancel();
@@ -144,6 +153,7 @@ public final class Craters {
         String world = column.world();
         try {
             if (!running
+                    || misplaced.get()
                     || most <= 0
                     || !settings.weatherBreaksBlocks()
                     || worlds.main().map(world::equals).orElse(true)) {
@@ -164,7 +174,7 @@ public final class Craters {
             }
             int ours = run;
             long opening = worlds.opening(world);
-            worlds.weather(world, weather -> {
+            return worlds.weather(world, weather -> {
                 int taken = 0;
                 try {
                     if (ours == run && worlds.opening(world) == opening && stillThere.getAsBoolean()) {
@@ -174,7 +184,6 @@ public final class Craters {
                     took.accept(taken);
                 }
             });
-            return true;
         } catch (Throwable e) {
             failed(world, e);
             return false;
@@ -222,9 +231,9 @@ public final class Craters {
 
     /** Never a normal refusal: we asked for a change where none can be made. */
     private void wrongThread() {
-        if (toldWrongThread.compareAndSet(false, true)) {
+        if (misplaced.compareAndSet(false, true)) {
             log.warn("A block change of the weather was asked for during a tick or from another thread, so no block"
-                    + " changes. This is a fault of MultiversalTale, please report it");
+                    + " changes until a restart. This is a fault of MultiversalTale, please report it");
         }
     }
 
@@ -244,7 +253,13 @@ public final class Craters {
         });
     }
 
+    private record Handed(Instant at) {}
+
     private void dig() {
+        if (misplaced.get()) {
+            jobs.clear();
+            return;
+        }
         jobs.forEach((world, here) -> {
             try {
                 dig(world, here);
@@ -267,7 +282,13 @@ public final class Craters {
             return;
         }
         // Read first: the world's thread is done with the job once this is false.
-        if (job.handedOver.get() || clock.now().isBefore(job.notBefore)) {
+        Handed waiting = job.handed.get();
+        Instant now = clock.now();
+        if (waiting == WORKING
+                || waiting != null && now.isBefore(waiting.at().plus(LOST))
+                || now.isBefore(job.notBefore)
+                // It may have started just now.
+                || !job.handed.compareAndSet(waiting, null)) {
             return;
         }
         // Here and not on the world's thread, because the count is a file.
@@ -282,11 +303,18 @@ public final class Craters {
             }
         }
         Job next = job;
-        job.handedOver.set(true);
-        worlds.weather(world, weather -> work(world, here, next));
+        Handed mine = new Handed(now);
+        job.handed.set(mine);
+        if (!worlds.weather(world, weather -> work(world, here, next, mine))) {
+            job.handed.compareAndSet(mine, null);
+        }
     }
 
-    private void work(String world, Queue<Job> here, Job job) {
+    private void work(String world, Queue<Job> here, Job job, Handed mine) {
+        // Given up on and handed over again: the newer one does it.
+        if (!job.handed.compareAndSet(mine, WORKING)) {
+            return;
+        }
         boolean goOn = false;
         try {
             // It may have waited for this thread across a restart or a reopening.
@@ -295,7 +323,7 @@ public final class Craters {
             if (!goOn) {
                 here.remove(job);
             }
-            job.handedOver.set(false);
+            job.handed.set(null);
         }
     }
 
@@ -397,7 +425,7 @@ public final class Craters {
         private final boolean byHand;
         private final Deque<Spot> toBreak;
         private final List<Spot> floor = new ArrayList<>();
-        private final AtomicBoolean handedOver = new AtomicBoolean();
+        final AtomicReference<Handed> handed = new AtomicReference<>();
         private volatile Instant notBefore = Instant.EPOCH;
         private Instant busySince;
         private boolean noOre;

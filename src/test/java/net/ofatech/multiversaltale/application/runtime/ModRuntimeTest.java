@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.fakes.TestModPlatforms;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Builds every discovered component against fake ports: the "does it all resolve" test. */
@@ -368,6 +369,45 @@ class ModRuntimeTest {
             release.countDown();
             TestComponents.OddModule.enabled = false;
             TestComponents.OddModule.starting = () -> {};
+        }
+    }
+
+    @Test
+    void aStartThatFailedIsNotTriedAgainAndTheLogSaysSo() {
+        TestComponents.OddModule.enabled = true;
+        TestComponents.OddModule.starting = () -> {
+            throw new OutOfMemoryError("test");
+        };
+        try {
+            runtime.setup();
+            assertThatThrownBy(runtime::start).isInstanceOf(OutOfMemoryError.class);
+            TestComponents.OddModule.starting = () -> {};
+
+            runtime.start();
+
+            assertThat(TestComponents.OddModule.started).isFalse();
+            assertThat(platform.log.lines).anyMatch(line -> line.contains("is not tried again"));
+        } finally {
+            TestComponents.OddModule.enabled = false;
+            TestComponents.OddModule.starting = () -> {};
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"id", "bind"})
+    void aModPlatformThatCannotBeBoundDoesNotKeepTheModulesFromStarting(String where) {
+        TestComponents.OddModule.enabled = true;
+        TestModPlatforms.oddThrowsIn = where;
+        platform.mods.loaded.add(TestModPlatforms.ODD);
+        try {
+            runtime.setup();
+
+            runtime.start();
+
+            assertThat(TestComponents.OddModule.started).isTrue();
+        } finally {
+            TestComponents.OddModule.enabled = false;
+            TestModPlatforms.oddThrowsIn = "";
         }
     }
 }

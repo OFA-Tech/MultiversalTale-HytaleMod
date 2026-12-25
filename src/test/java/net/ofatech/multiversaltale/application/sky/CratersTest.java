@@ -59,7 +59,7 @@ class CratersTest {
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
-            if (worlds.inTick) {
+            if (!worlds.canChange()) {
                 return Changed.WRONG_THREAD;
             }
             asked++;
@@ -245,7 +245,7 @@ class CratersTest {
         assertThat(log.lines)
                 .filteredOn(line -> line.contains("fault of MultiversalTale"))
                 .hasSize(1);
-        assertThat(asked).isEqualTo(3);
+        assertThat(asked).isOne();
     }
 
     private void ticks(int count) {
@@ -607,5 +607,52 @@ class CratersTest {
         ticks(2);
 
         assertThat(craters.waitingWorlds()).isZero();
+    }
+
+    @Test
+    void aCraterHandedOverThatNeverRunsIsHandedAgainAfterFiveSecondsAndTheOldOneDoesNothing() {
+        worlds.tick(() -> craters.hit(CRASH));
+        worlds.queued = true;
+        ticks(1);
+        ticks(49);
+        assertThat(worlds.waiting()).isOne();
+
+        ticks(1);
+        assertThat(worlds.waiting()).isEqualTo(2);
+        worlds.runOne();
+        assertThat(removed).isEmpty();
+        worlds.runOne();
+
+        assertThat(removed).hasSize(8);
+    }
+
+    @Test
+    void aCraterTheWorldDoesNotTakeOnIsHandedAgainAtTheNextTick() {
+        worlds.tick(() -> craters.hit(CRASH));
+        worlds.refuses = true;
+        ticks(1);
+        worlds.refuses = false;
+
+        ticks(1);
+
+        assertThat(removed).hasSize(8);
+    }
+
+    @Test
+    void afterAChangeInTheWrongPlaceNothingIsHandedOverAgainUntilARestart() {
+        answer = NatureBlocks.Changed.WRONG_THREAD;
+        worlds.tick(() -> craters.hit(CRASH));
+        ticks(1);
+        answer = NatureBlocks.Changed.DONE;
+
+        worlds.tick(() -> craters.hit(CRASH));
+        ticks(50);
+        assertThat(strip(4)).isZero();
+        assertThat(removed).isEmpty();
+
+        craters.start(context);
+        worlds.tick(() -> craters.hit(CRASH));
+        ticks(1);
+        assertThat(removed).hasSize(8);
     }
 }

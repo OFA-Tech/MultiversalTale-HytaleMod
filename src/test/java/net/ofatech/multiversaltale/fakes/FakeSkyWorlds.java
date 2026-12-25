@@ -52,6 +52,26 @@ public final class FakeSkyWorlds implements SkyWorlds {
         }
     }
 
+    /** True while handed-over work runs: the only place where a block can change. */
+    private boolean onThread;
+
+    public boolean canChange() {
+        return onThread && !inTick;
+    }
+
+    /** As a world that takes no more work: missing, stopping or refusing. */
+    public boolean refuses;
+
+    private void onThread(Runnable work) {
+        boolean before = onThread;
+        onThread = true;
+        try {
+            work.run();
+        } finally {
+            onThread = before;
+        }
+    }
+
     public int waiting() {
         return queue.size();
     }
@@ -64,11 +84,11 @@ public final class FakeSkyWorlds implements SkyWorlds {
     public void run() {
         List<Runnable> waiting = List.copyOf(queue);
         queue.clear();
-        waiting.forEach(Runnable::run);
+        waiting.forEach(this::onThread);
     }
 
     public void runOne() {
-        queue.removeFirst().run();
+        onThread(queue.removeFirst());
     }
 
     public FakeSkyWorlds() {
@@ -113,14 +133,17 @@ public final class FakeSkyWorlds implements SkyWorlds {
         if (queued || inTick) {
             queue.add(work);
         } else {
-            work.run();
+            onThread(work);
         }
     }
 
     @Override
-    public void weather(String world, Consumer<Weather> work) {
+    public boolean weather(String world, Consumer<Weather> work) {
         if (broken.contains(world)) {
             throw new IllegalStateException("closing " + world);
+        }
+        if (refuses) {
+            return false;
         }
         Runnable first = onHandOver;
         onHandOver = () -> {};
@@ -153,7 +176,8 @@ public final class FakeSkyWorlds implements SkyWorlds {
         if (queued || inTick) {
             queue.add(() -> work.accept(weather));
         } else {
-            work.accept(weather);
+            onThread(() -> work.accept(weather));
         }
+        return true;
     }
 }
