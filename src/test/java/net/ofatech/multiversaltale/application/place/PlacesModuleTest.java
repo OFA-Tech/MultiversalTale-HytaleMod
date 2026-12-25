@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.application.sky.SkyPanel;
 import net.ofatech.multiversaltale.application.sky.SkyRunner;
@@ -234,7 +235,8 @@ class PlacesModuleTest {
                 scheduler,
                 log,
                 events,
-                events::publish);
+                events::publish,
+                new GhostModule(null));
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         module = new PlacesModule(

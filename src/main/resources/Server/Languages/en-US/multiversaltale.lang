@@ -197,6 +197,7 @@ travel.not_away = You are not at a place you can go back from
 travel.in_fight = You cannot travel during a fight
 travel.refused = You cannot travel there now
 travel.stranded = You cannot travel while you are stranded. Call for help, survive until /space return, or give up
+travel.ghost = A ghost cannot travel. Come back to life with /ghost return
 travel.already_travelling = You are already on your way
 travel.too_soon = You just arrived. Wait a few seconds
 travel.unavailable = {place} is unavailable: {reason}

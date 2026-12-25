@@ -10,9 +10,11 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
@@ -28,8 +30,10 @@ import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
@@ -69,6 +73,8 @@ class TravelTest {
     private boolean fighting;
     private Floating.Turn tick;
     private Travel travel;
+    private GhostModule ghosts;
+    private Predicate<GhostBodies.Death> dies;
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
 
@@ -110,6 +116,26 @@ class TravelTest {
                 },
                 new RecordingLog(),
                 clock);
+        ghosts = new GhostModule(new GhostBodies() {
+            @Override
+            public void onDeath(Predicate<Death> becomesGhost) {
+                dies = becomesGhost;
+            }
+
+            @Override
+            public void everySecond(Consumer<Ghost> turn) {}
+
+            @Override
+            public void atJoin(Predicate<PlayerId> wasGhost) {}
+
+            @Override
+            public CompletableFuture<Boolean> revive(PlayerId who) {
+                return CompletableFuture.completedFuture(true);
+            }
+
+            @Override
+            public void release() {}
+        });
         travel = new Travel(
                 places,
                 worlds,
@@ -143,11 +169,13 @@ class TravelTest {
                         return answer != null ? answer : events.ask(type, event, reason);
                     }
                 },
-                events::publish);
+                events::publish,
+                ghosts);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
+        offered.put(Claims.class, (Claims) (who, spot) -> true);
         offered.put(Combat.class, (Combat) who -> fighting);
         offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
             teleports = rule;
@@ -161,7 +189,7 @@ class TravelTest {
             }
         };
         ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, null);
-        List.of(dangers, drifting, givingUp, points, travel).forEach(module -> {
+        List.of(dangers, drifting, givingUp, points, ghosts, travel).forEach(module -> {
             module.setup(context);
             module.start(context);
         });
@@ -176,6 +204,19 @@ class TravelTest {
         assertThat(ana.head).isEqualTo(MOON);
         second();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void aGhostGoesNowhereAndNoOtherModMovesThem() {
+        settings.ghosts = true;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false))).isTrue();
+
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.GHOST);
+        assertThat(teleports.mayTravel(player, HOME.world(), HOME.world())).isFalse();
+        assertThat(ana.head).isEqualTo(HOME);
+
+        ghosts.comeBack(player);
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test

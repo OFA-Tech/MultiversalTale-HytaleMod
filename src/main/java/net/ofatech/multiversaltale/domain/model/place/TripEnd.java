@@ -11,6 +11,8 @@ public enum TripEnd {
     NOT_AWAY,
     IN_FIGHT,
     STRANDED,
+    /** A ghost goes nowhere. */
+    GHOST,
     /** Only players in space can go back as survivors. */
     NOT_IN_SPACE,
     /** The survivor has to wait longer. */

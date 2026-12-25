@@ -17,6 +17,7 @@ import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.EntityModule;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
 import com.hypixel.hytale.server.core.modules.splitvelocity.VelocityConfig;
@@ -156,7 +157,9 @@ public final class HytaleFloating implements Floating {
                     || states.passenger
                     || states.sitting
                     || states.sleeping;
-            return !held && !chunk.getArchetype().contains(DeathComponent.getComponentType());
+            return !held
+                    && !chunk.getArchetype().contains(DeathComponent.getComponentType())
+                    && !HytaleGhosts.MODE.equals(GameModeTypes.getCurrentTypeId(chunk.getReferenceTo(index), store));
         }
 
         @Override

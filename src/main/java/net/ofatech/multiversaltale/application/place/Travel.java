@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
@@ -54,6 +55,7 @@ public final class Travel implements FeatureModule {
     private static final Duration NEXT_TRY = Duration.ofSeconds(10);
 
     private final Places places;
+    private final GhostModule ghosts;
     private final PlaceWorlds worlds;
     private final ReturnPoints points;
     private final GiveUpModule givingUp;
@@ -107,7 +109,9 @@ public final class Travel implements FeatureModule {
             Scheduler scheduler,
             Log log,
             EventAsker entering,
-            EventPublisher events) {
+            EventPublisher events,
+            GhostModule ghosts) {
+        this.ghosts = ghosts;
         this.events = events;
         this.places = places;
         this.worlds = worlds;
@@ -261,6 +265,9 @@ public final class Travel implements FeatureModule {
     // ControlCore itself refuses a request between worlds, so a stranded player cannot leave by one, and it takes a
     // guard that throws as a no.
     private boolean mayTeleport(PlayerId player, String from, String to) {
+        if (ghosts.isGhost(player)) {
+            return false;
+        }
         if (!points.atPlace(to)) {
             return true;
         }
@@ -523,6 +530,9 @@ public final class Travel implements FeatureModule {
     private TripEnd refused(PlayerId player, Why why) {
         if (why == Why.CLOSED) {
             return null;
+        }
+        if (ghosts.isGhost(player)) {
+            return TripEnd.GHOST;
         }
         PlaceSettings now = settings;
         if (combat.fighting(player) && (now == null || !now.travelInFights())) {

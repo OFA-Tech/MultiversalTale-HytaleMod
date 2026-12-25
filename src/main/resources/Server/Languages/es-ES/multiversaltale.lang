@@ -197,6 +197,7 @@ travel.not_away = No estás en un lugar del que puedas volver
 travel.in_fight = No puedes viajar durante un combate
 travel.refused = No puedes viajar allí ahora
 travel.stranded = No puedes viajar mientras estás a la deriva sin salida. Pide ayuda, sobrevive hasta poder usar /space return o ríndete
+travel.ghost = Un fantasma no puede viajar. Vuelve a la vida con /ghost return
 travel.already_travelling = Ya estás de camino
 travel.too_soon = Acabas de llegar. Espera unos segundos
 travel.unavailable = {place} no está disponible: {reason}

@@ -38,9 +38,13 @@ public final class GhostModule implements FeatureModule {
         bodies.atJoin(ghosts::isGhost);
     }
 
+    public boolean isGhost(PlayerId player) {
+        return ghosts != null && ghosts.isGhost(player);
+    }
+
     /** Ends the player's ghost at their own wish. False if they are none. */
     public boolean comeBack(PlayerId player) {
-        if (ghosts == null || !ghosts.isGhost(player)) {
+        if (!isGhost(player)) {
             return false;
         }
         ghosts.end(player);

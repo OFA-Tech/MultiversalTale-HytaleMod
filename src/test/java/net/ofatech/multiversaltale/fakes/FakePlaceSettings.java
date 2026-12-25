@@ -92,9 +92,11 @@ public final class FakePlaceSettings implements PlaceSettings {
         return skyEvents;
     }
 
+    public boolean ghosts;
+
     @Override
     public boolean ghosts() {
-        return false;
+        return ghosts;
     }
 
     @Override
