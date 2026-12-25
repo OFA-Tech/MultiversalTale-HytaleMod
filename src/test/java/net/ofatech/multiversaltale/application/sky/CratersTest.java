@@ -3,7 +3,9 @@ package net.ofatech.multiversaltale.application.sky;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -20,6 +22,8 @@ import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CratersTest {
 
@@ -40,11 +44,21 @@ class CratersTest {
     private Spot refused;
     private int asked;
     private Craters craters;
+    private ModuleContext context;
+    private final Deque<Double> rolls = new ArrayDeque<>();
+    private final List<Spot> placedAt = new ArrayList<>();
+    private Runnable onRemove = () -> {};
+    private Runnable onCount = () -> {};
+    private String throwsIn = "";
 
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
             asked++;
+            if (block.world().equals(throwsIn)) {
+                throw new AssertionError("block");
+            }
+            onRemove.run();
             if (block.equals(refused)) {
                 return Changed.REFUSED;
             }
@@ -58,6 +72,7 @@ class CratersTest {
         public Changed place(Spot block, String id) {
             assertThat(counted).as("counted before placing").isNotEmpty();
             placed.add(id);
+            placedAt.add(block);
             return answer;
         }
     };
@@ -73,11 +88,12 @@ class CratersTest {
                 now -> {
                     if (oreLeft) {
                         counted.add(now);
+                        onCount.run();
                     }
                     return oreLeft;
                 },
                 clock,
-                () -> 0);
+                () -> rolls.isEmpty() ? 0 : rolls.poll());
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> type) {
@@ -85,8 +101,9 @@ class CratersTest {
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
-        craters.start(new ModuleContext(
-                capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, new RecordingLog()));
+        context = new ModuleContext(
+                capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, new RecordingLog());
+        craters.start(context);
     }
 
     private void ticks(int count) {
@@ -260,6 +277,7 @@ class CratersTest {
         ticks(1);
         worlds.openings.put("default", 2L);
         ticks(1);
+        worlds.run();
         worlds.queued = false;
         ticks(20);
 
@@ -302,5 +320,138 @@ class CratersTest {
         ticks(5);
 
         assertThat(removed).isEmpty();
+    }
+
+    @Test
+    void theOreIsCountedBeforeAnythingIsHandedToTheWorld() {
+        craters.hit(CRASH);
+        ticks(4);
+        assertThat(removed).hasSize(27);
+        worlds.queued = true;
+
+        ticks(1);
+
+        assertThat(counted).hasSize(1);
+        assertThat(placed).isEmpty();
+    }
+
+    @Test
+    void theSwitchGoingOffInsideAStepStopsItAtThatBlock() {
+        onRemove = () -> settings.weatherBreaksBlocks = false;
+        craters.hit(CRASH);
+        ticks(5);
+
+        assertThat(removed).hasSize(1);
+    }
+
+    @Test
+    void theSwitchGoingOffBetweenTheCountAndTheOrePlacesNone() {
+        onCount = () -> settings.weatherBreaksBlocks = false;
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(counted).hasSize(1);
+        assertThat(placed).isEmpty();
+    }
+
+    @Test
+    void theSwitchOffWhenTheDiggingEndsCountsNothing() {
+        craters.hit(CRASH);
+        ticks(4);
+        settings.weatherBreaksBlocks = false;
+        ticks(5);
+
+        assertThat(counted).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 1, Ore_Iron_Stone", "0.5, 2, Ore_Silver_Stone", "0.99, 3, Ore_Gold_Stone"})
+    void oneToThreeOreOfEachKindLiesWhereWeDug(double roll, int count, String kind) {
+        rolls.add(roll);
+        double kindRoll = kind.contains("Iron") ? 0.79 : kind.contains("Silver") ? 0.94 : 0.96;
+        for (int i = 0; i < count; i++) {
+            rolls.add(kindRoll);
+        }
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(placed).hasSize(count).containsOnly(kind);
+        assertThat(placedAt).doesNotHaveDuplicates().allMatch(at -> removed.contains(at) && Crater.floor(CRASH, at));
+    }
+
+    @Test
+    void atMostFourCratersWaitInAWorld() {
+        for (int i = 0; i < 6; i++) {
+            craters.hit(CRASH);
+        }
+        ticks(60);
+
+        assertThat(removed).hasSize(4 * 27);
+    }
+
+    @Test
+    void aCraterThatThrowsKeepsNoOtherWorldWaiting() {
+        worlds.open.add("aaa");
+        throwsIn = "aaa";
+        craters.hit(new Spot("aaa", 10.4, 65, 10.4));
+        craters.hit(CRASH);
+        ticks(20);
+        assertThat(removed).hasSize(27);
+
+        throwsIn = "";
+        craters.hit(new Spot("aaa", 10.4, 65, 10.4));
+        ticks(20);
+        assertThat(removed).hasSize(54);
+    }
+
+    @Test
+    void tenSecondsOfNothingButBusyGivesTheCraterUp() {
+        answer = NatureBlocks.Changed.BUSY;
+        craters.hit(CRASH);
+        craters.hit(CRASH);
+        ticks(99);
+        assertThat(asked).isEqualTo(99);
+        ticks(2);
+        answer = NatureBlocks.Changed.DONE;
+        ticks(30);
+
+        assertThat(removed).hasSize(27);
+    }
+
+    @Test
+    void aChangeThatWorksStartsTheBusyCountAgain() {
+        answer = NatureBlocks.Changed.BUSY;
+        craters.hit(CRASH);
+        ticks(80);
+        answer = NatureBlocks.Changed.DONE;
+        ticks(1);
+        answer = NatureBlocks.Changed.BUSY;
+        ticks(80);
+        answer = NatureBlocks.Changed.DONE;
+        ticks(20);
+
+        assertThat(removed).hasSize(27);
+    }
+
+    @Test
+    void aSecondStartForgetsTheCratersOfTheFirst() {
+        worlds.queued = true;
+        craters.hit(CRASH);
+        ticks(1);
+        craters.start(context);
+        worlds.run();
+        worlds.queued = false;
+        ticks(20);
+
+        assertThat(removed).isEmpty();
+    }
+
+    @Test
+    void nothingIsKeptForAWorldThatIsGone() {
+        craters.hit(CRASH);
+        worlds.open.clear();
+        ticks(2);
+
+        assertThat(craters.waitingWorlds()).isZero();
     }
 }

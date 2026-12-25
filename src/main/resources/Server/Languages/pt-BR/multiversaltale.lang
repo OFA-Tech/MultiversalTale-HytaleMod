@@ -273,4 +273,4 @@ death.tornado = Você foi pego por um tornado!
 settings.weather_hurts = O clima fere os jogadores
 settings.weather_hurts.desc = Raios, meteoros e tornados podem atingir jogadores.
 settings.weather_breaks = O clima quebra blocos
-settings.weather_breaks.desc = Meteoros deixam pequenas crateras com um pouco de minério. Pedra natural numa parede também pode quebrar, a menos que o terreno esteja protegido.
+settings.weather_breaks.desc = Meteoros deixam pequenas crateras com um pouco de minério. A menos que o terreno esteja protegido, pedra lisa e terra de uma construção também podem quebrar, inclusive pedra feita numa fornalha.

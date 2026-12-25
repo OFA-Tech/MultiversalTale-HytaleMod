@@ -74,8 +74,9 @@ A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event
 entry or a mod's code, must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. With `multiversaltale:weather-breaks-blocks` on (off by default) a meteor leaves a crater of at most 30 natural
 blocks, 8 a tick, through ControlCore's guarded change: claims (unless an admin set `controlcore:nature-in-claims`),
-other mods' guards and blocks with content are respected, and `controlcore:nature-changes-blocks` turns it off. At its
-floor lie 1 to 3 blocks of ore, at most one crash with ore per real hour and 12 a day (UTC) for the whole server, none
+other mods' guards and blocks with content are respected. A block is natural by its id, so plain stone and soil in a build can break too, also
+smooth stone from a furnace and soil from a farming bench, unless the land is claimed; and `controlcore:nature-changes-blocks` turns it off. At its
+floor lie 1 to 3 blocks of ore, at most one crash with ore per real hour and 12 per UTC calendar day for the whole server (so up to 24 can fall within 24 hours around midnight), none
 for meteors started by hand. A crater that cannot go on is dropped.
 
 A place sheet asks for weather with `planetWeather`:

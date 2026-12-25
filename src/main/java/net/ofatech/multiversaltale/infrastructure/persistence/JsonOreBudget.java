@@ -39,8 +39,13 @@ public final class JsonOreBudget implements OreBudget {
                 if (now.isBefore(last.plus(APART))) {
                     return false;
                 }
+                // Read on any day: a damaged file is never counted over.
+                int counted = saved.get("today").getAsInt();
+                if (counted < 0) {
+                    throw new IllegalStateException("a negative count");
+                }
                 if (day(last).equals(day(now))) {
-                    today = saved.get("today").getAsInt();
+                    today = counted;
                 }
             }
             if (today >= A_DAY) {

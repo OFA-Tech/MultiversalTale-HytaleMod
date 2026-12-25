@@ -88,6 +88,10 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
   ore, never a fresh count. The count is saved before the ore is placed. Craters do not fill and ore does not regrow.
 - A crater not finished when the area unloads, the place closes or the server stops is dropped, never continued. A crater
   whose floor was refused gets no ore. Five refusals before anything broke give the crater up: it lies in a claim.
+  Ten seconds of nothing but "busy" give it up too.
+- Natural is told by the block's id, which is the same for stone made in a furnace and soil from a farming bench: plain
+  stone and soil in a build can break, unless the land is claimed. The list stays, or craters would look broken.
+- The 12 a day are UTC calendar days, so up to 24 can fall within 24 hours around midnight.
 
 ## Warnings and fairness
 

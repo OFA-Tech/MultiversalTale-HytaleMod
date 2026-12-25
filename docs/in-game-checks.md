@@ -491,3 +491,5 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A crash in a claim changes nothing; across a claim border only the unclaimed side breaks.
 - [ ] A crash on a chest, planks, farmland or a path leaves them. Note what happens to a chest standing above the crater.
 - [ ] With `controlcore:nature-changes-blocks` off no crater appears.
+- [ ] Unclaimed plain stone and soil that a player placed, also smooth stone from a furnace, breaks in a crater: the
+  switch's text says so in all three languages.

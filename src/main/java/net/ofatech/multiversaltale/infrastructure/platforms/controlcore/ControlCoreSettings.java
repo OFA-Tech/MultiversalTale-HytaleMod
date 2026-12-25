@@ -88,7 +88,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 .describedAs(
                                         text(
                                                 "settings.weather_breaks.desc",
-                                                "Meteors leave small craters with a little ore. Natural stone in a wall can break too, unless the land is claimed."))
+                                                "Meteors leave small craters with a little ore. Unless the land is claimed, plain stone and soil in a build can break too, also stone from a furnace."))
                                 .inCategory(category))
                 .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
