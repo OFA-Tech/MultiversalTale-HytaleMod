@@ -34,6 +34,11 @@ public record Pull(Vec centre, double radius, double surface) {
         return List.copyOf(pulls);
     }
 
+    /** Whether nothing of these bodies, open or closed, could pull or hold someone there. */
+    public static boolean clearOfAll(Vec spot, List<Body> bodies) {
+        return bodies.stream().allMatch(body -> body.position().minus(spot).length() > REACH * body.radius());
+    }
+
     public static Vec total(List<Pull> pulls, Vec spot) {
         Vec total = Vec.ZERO;
         for (Pull pull : pulls) {

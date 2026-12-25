@@ -948,6 +948,39 @@ class TravelTest {
 
     @Test
     void theyArriveInOpenSpaceTenRadiiFromTheMoon() {
+        openSpaceWith(body(5, 64));
+
+        go("test:space").join();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_space", 645, 6, 7));
+    }
+
+    @Test
+    void theyNeverArriveWhereASecondBodyPulls() {
+        openSpaceWith(body(5, 64), body(700, 64));
+
+        go("test:space").join();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_space", -635, 6, 7));
+    }
+
+    @Test
+    void withNoSpotClearOfEveryBodyNobodyIsMoved() {
+        openSpaceWith(body(5, 64), body(700, 1000));
+        Spot before = ana.head;
+
+        TripEnd end = go("test:space").join();
+
+        assertThat(end).isEqualTo(TripEnd.UNAVAILABLE);
+        assertThat(ana.head).isEqualTo(before);
+    }
+
+    private static net.ofatech.multiversaltale.domain.model.place.Body body(double x, double radius) {
+        return new net.ofatech.multiversaltale.domain.model.place.Body(
+                "test:moon", new net.ofatech.multiversaltale.domain.model.place.Vec(x, 6, 7), radius);
+    }
+
+    private void openSpaceWith(net.ofatech.multiversaltale.domain.model.place.Body... bodies) {
         PlaceSheet bare = place("test:space", true);
         sheets = List.of(new PlaceSheet(
                 bare.id(),
@@ -963,13 +996,8 @@ class TravelTest {
                 bare.sunlight(),
                 bare.radiation(),
                 true,
-                List.of(new net.ofatech.multiversaltale.domain.model.place.Body(
-                        "test:moon", new net.ofatech.multiversaltale.domain.model.place.Vec(5, 6, 7), 64))));
+                List.of(bodies)));
         places.reload();
-
-        go("test:space").join();
-
-        assertThat(ana.head).isEqualTo(new Spot("test_space", 645, 6, 7));
     }
 
     private void nextMinute() {

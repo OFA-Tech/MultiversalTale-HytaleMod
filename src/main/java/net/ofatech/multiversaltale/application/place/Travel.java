@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.place;
 import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -76,6 +78,9 @@ public final class Travel implements FeatureModule {
 
     /** How far out from a body players arrive in open space, in its radii; nothing pulls beyond 8. */
     private static final double ARRIVAL_RADII = 10;
+
+    private static final List<Vec> ARRIVAL_SIDES =
+            List.of(new Vec(1, 0, 0), new Vec(-1, 0, 0), new Vec(0, 0, 1), new Vec(0, 0, -1));
 
     /** When players in a closed place were last sent back. */
     private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
@@ -340,7 +345,14 @@ public final class Travel implements FeatureModule {
                 finish(trip, TripEnd.UNAVAILABLE);
                 return CompletableFuture.completedFuture(Optional.empty());
             }
-            return arrival(place).thenApply(spot -> {
+            if (place.floating() && !place.bodies().isEmpty()) {
+                Optional<Spot> clear = arrival(place);
+                if (clear.isEmpty()) {
+                    finish(trip, TripEnd.UNAVAILABLE);
+                }
+                return CompletableFuture.completedFuture(clear);
+            }
+            return movers.entrance(place.worldName(), !place.floating()).thenApply(spot -> {
                 if (spot.isEmpty()) {
                     worlds.foundNoSafeSpot(place);
                 }
@@ -350,15 +362,14 @@ public final class Travel implements FeatureModule {
         carry(trip, entrance, true);
     }
 
-    /** Where the first body of a floating place is small and far: 10 radii out, where it no longer pulls. */
-    private CompletableFuture<Optional<Spot>> arrival(PlaceSheet place) {
-        if (place.floating() && !place.bodies().isEmpty()) {
-            Body body = place.bodies().getFirst();
-            Vec centre = body.position();
-            return CompletableFuture.completedFuture(Optional.of(
-                    new Spot(place.worldName(), centre.x() + ARRIVAL_RADII * body.radius(), centre.y(), centre.z())));
-        }
-        return movers.entrance(place.worldName(), !place.floating());
+    /** 10 radii from the first body, on the first side that no body's pull reaches; empty when there is none. */
+    private static Optional<Spot> arrival(PlaceSheet place) {
+        Body first = place.bodies().getFirst();
+        return ARRIVAL_SIDES.stream()
+                .map(side -> first.position().plus(side.times(ARRIVAL_RADII * first.radius())))
+                .filter(spot -> Pull.clearOfAll(spot, place.bodies()))
+                .findFirst()
+                .map(spot -> new Spot(place.worldName(), spot.x(), spot.y(), spot.z()));
     }
 
     /** Free, without a permission, and also from a place that is broken or gone. */
