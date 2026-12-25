@@ -9,6 +9,7 @@ import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /** How strong each danger is at one spot, from 0 to 1. What is unknown is no danger. */
 public record Exposure(Map<Danger, Double> strengths) {
@@ -20,7 +21,7 @@ public record Exposure(Map<Danger, Double> strengths) {
     private static final double RADIATED_HEAT = 5.670374e-8;
 
     /** K. The strongest cold and heat are NASA's range for spacewalks, -157 to 121 C; the starts are game rules. */
-    private static final double COLD_STARTS = 273.15;
+    private static final double COLD_STARTS = Unit.CELSIUS.toSi(0);
 
     private static final double COLD_STRONGEST = 116.15;
     private static final double HEAT_STARTS = 318.15;
