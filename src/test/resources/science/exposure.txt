@@ -1,0 +1,1086 @@
+of ? BREATHABLE 0 ? false {}
+of ? BREATHABLE 0 ? true {}
+of ? BREATHABLE 0 0.0 false {}
+of ? BREATHABLE 0 0.0 true {}
+of ? BREATHABLE 0 50.0 false {}
+of ? BREATHABLE 0 50.0 true {}
+of ? BREATHABLE 0 586.2 false {}
+of ? BREATHABLE 0 586.2 true {}
+of ? BREATHABLE 0 1361.0 false {}
+of ? BREATHABLE 0 1361.0 true {}
+of ? BREATHABLE 0 9000.0 false {}
+of ? BREATHABLE 0 9000.0 true {}
+of ? BREATHABLE 1 ? false {}
+of ? BREATHABLE 1 ? true {}
+of ? BREATHABLE 1 0.0 false {}
+of ? BREATHABLE 1 0.0 true {}
+of ? BREATHABLE 1 50.0 false {}
+of ? BREATHABLE 1 50.0 true {}
+of ? BREATHABLE 1 586.2 false {}
+of ? BREATHABLE 1 586.2 true {}
+of ? BREATHABLE 1 1361.0 false {}
+of ? BREATHABLE 1 1361.0 true {}
+of ? BREATHABLE 1 9000.0 false {}
+of ? BREATHABLE 1 9000.0 true {}
+of ? BREATHABLE 2 ? false {}
+of ? BREATHABLE 2 ? true {}
+of ? BREATHABLE 2 0.0 false {}
+of ? BREATHABLE 2 0.0 true {}
+of ? BREATHABLE 2 50.0 false {}
+of ? BREATHABLE 2 50.0 true {}
+of ? BREATHABLE 2 586.2 false {}
+of ? BREATHABLE 2 586.2 true {}
+of ? BREATHABLE 2 1361.0 false {}
+of ? BREATHABLE 2 1361.0 true {}
+of ? BREATHABLE 2 9000.0 false {}
+of ? BREATHABLE 2 9000.0 true {}
+of ? BREATHABLE 3 ? false {}
+of ? BREATHABLE 3 ? true {}
+of ? BREATHABLE 3 0.0 false {}
+of ? BREATHABLE 3 0.0 true {}
+of ? BREATHABLE 3 50.0 false {}
+of ? BREATHABLE 3 50.0 true {}
+of ? BREATHABLE 3 586.2 false {}
+of ? BREATHABLE 3 586.2 true {}
+of ? BREATHABLE 3 1361.0 false {}
+of ? BREATHABLE 3 1361.0 true {}
+of ? BREATHABLE 3 9000.0 false {}
+of ? BREATHABLE 3 9000.0 true {}
+of ? BREATHABLE 4 ? false {}
+of ? BREATHABLE 4 ? true {}
+of ? BREATHABLE 4 0.0 false {}
+of ? BREATHABLE 4 0.0 true {}
+of ? BREATHABLE 4 50.0 false {}
+of ? BREATHABLE 4 50.0 true {}
+of ? BREATHABLE 4 586.2 false {}
+of ? BREATHABLE 4 586.2 true {}
+of ? BREATHABLE 4 1361.0 false {}
+of ? BREATHABLE 4 1361.0 true {}
+of ? BREATHABLE 4 9000.0 false {}
+of ? BREATHABLE 4 9000.0 true {}
+of ? BREATHABLE 5 ? false {}
+of ? BREATHABLE 5 ? true {}
+of ? BREATHABLE 5 0.0 false {}
+of ? BREATHABLE 5 0.0 true {}
+of ? BREATHABLE 5 50.0 false {}
+of ? BREATHABLE 5 50.0 true {}
+of ? BREATHABLE 5 586.2 false {}
+of ? BREATHABLE 5 586.2 true {}
+of ? BREATHABLE 5 1361.0 false {}
+of ? BREATHABLE 5 1361.0 true {}
+of ? BREATHABLE 5 9000.0 false {}
+of ? BREATHABLE 5 9000.0 true {}
+of ? NOT_BREATHABLE 0 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 0 9000.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 1 9000.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 2 9000.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 3 9000.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 4 9000.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 ? false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 ? true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 0.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 0.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 50.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 50.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 586.2 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 586.2 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 1361.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 1361.0 true {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 9000.0 false {multiversaltale:air=1.0}
+of ? NOT_BREATHABLE 5 9000.0 true {multiversaltale:air=1.0}
+of ? UNKNOWN 0 ? false {}
+of ? UNKNOWN 0 ? true {}
+of ? UNKNOWN 0 0.0 false {}
+of ? UNKNOWN 0 0.0 true {}
+of ? UNKNOWN 0 50.0 false {}
+of ? UNKNOWN 0 50.0 true {}
+of ? UNKNOWN 0 586.2 false {}
+of ? UNKNOWN 0 586.2 true {}
+of ? UNKNOWN 0 1361.0 false {}
+of ? UNKNOWN 0 1361.0 true {}
+of ? UNKNOWN 0 9000.0 false {}
+of ? UNKNOWN 0 9000.0 true {}
+of ? UNKNOWN 1 ? false {}
+of ? UNKNOWN 1 ? true {}
+of ? UNKNOWN 1 0.0 false {}
+of ? UNKNOWN 1 0.0 true {}
+of ? UNKNOWN 1 50.0 false {}
+of ? UNKNOWN 1 50.0 true {}
+of ? UNKNOWN 1 586.2 false {}
+of ? UNKNOWN 1 586.2 true {}
+of ? UNKNOWN 1 1361.0 false {}
+of ? UNKNOWN 1 1361.0 true {}
+of ? UNKNOWN 1 9000.0 false {}
+of ? UNKNOWN 1 9000.0 true {}
+of ? UNKNOWN 2 ? false {}
+of ? UNKNOWN 2 ? true {}
+of ? UNKNOWN 2 0.0 false {}
+of ? UNKNOWN 2 0.0 true {}
+of ? UNKNOWN 2 50.0 false {}
+of ? UNKNOWN 2 50.0 true {}
+of ? UNKNOWN 2 586.2 false {}
+of ? UNKNOWN 2 586.2 true {}
+of ? UNKNOWN 2 1361.0 false {}
+of ? UNKNOWN 2 1361.0 true {}
+of ? UNKNOWN 2 9000.0 false {}
+of ? UNKNOWN 2 9000.0 true {}
+of ? UNKNOWN 3 ? false {}
+of ? UNKNOWN 3 ? true {}
+of ? UNKNOWN 3 0.0 false {}
+of ? UNKNOWN 3 0.0 true {}
+of ? UNKNOWN 3 50.0 false {}
+of ? UNKNOWN 3 50.0 true {}
+of ? UNKNOWN 3 586.2 false {}
+of ? UNKNOWN 3 586.2 true {}
+of ? UNKNOWN 3 1361.0 false {}
+of ? UNKNOWN 3 1361.0 true {}
+of ? UNKNOWN 3 9000.0 false {}
+of ? UNKNOWN 3 9000.0 true {}
+of ? UNKNOWN 4 ? false {}
+of ? UNKNOWN 4 ? true {}
+of ? UNKNOWN 4 0.0 false {}
+of ? UNKNOWN 4 0.0 true {}
+of ? UNKNOWN 4 50.0 false {}
+of ? UNKNOWN 4 50.0 true {}
+of ? UNKNOWN 4 586.2 false {}
+of ? UNKNOWN 4 586.2 true {}
+of ? UNKNOWN 4 1361.0 false {}
+of ? UNKNOWN 4 1361.0 true {}
+of ? UNKNOWN 4 9000.0 false {}
+of ? UNKNOWN 4 9000.0 true {}
+of ? UNKNOWN 5 ? false {}
+of ? UNKNOWN 5 ? true {}
+of ? UNKNOWN 5 0.0 false {}
+of ? UNKNOWN 5 0.0 true {}
+of ? UNKNOWN 5 50.0 false {}
+of ? UNKNOWN 5 50.0 true {}
+of ? UNKNOWN 5 586.2 false {}
+of ? UNKNOWN 5 586.2 true {}
+of ? UNKNOWN 5 1361.0 false {}
+of ? UNKNOWN 5 1361.0 true {}
+of ? UNKNOWN 5 9000.0 false {}
+of ? UNKNOWN 5 9000.0 true {}
+of 0.0 BREATHABLE 0 ? false {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 0 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 0 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0}
+of 0.0 BREATHABLE 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 0 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 BREATHABLE 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 0 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 0 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 0 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 1 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 1 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 2 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 3 ? false {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 3 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 3 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0}
+of 0.0 BREATHABLE 3 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 3 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 BREATHABLE 3 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 3 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 3 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 3 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 3 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 3 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 BREATHABLE 3 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 4 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 ? true {multiversaltale:pressure=1.0}
+of 0.0 BREATHABLE 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 BREATHABLE 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 BREATHABLE 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 BREATHABLE 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 BREATHABLE 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 0 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 0 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 0 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0}
+of 0.0 NOT_BREATHABLE 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 0 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 NOT_BREATHABLE 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 0 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 0 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 0 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 1 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 1 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 2 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 3 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 3 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 3 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0}
+of 0.0 NOT_BREATHABLE 3 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 3 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 NOT_BREATHABLE 3 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 3 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 3 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 3 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 3 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 3 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0}
+of 0.0 NOT_BREATHABLE 3 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 4 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 0.0 NOT_BREATHABLE 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 NOT_BREATHABLE 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 NOT_BREATHABLE 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 NOT_BREATHABLE 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 NOT_BREATHABLE 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 0 ? false {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 0 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 0 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0}
+of 0.0 UNKNOWN 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 0 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 UNKNOWN 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 0 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 0 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 0 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 1 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 1 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 2 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 3 ? false {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 3 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 3 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0}
+of 0.0 UNKNOWN 3 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 3 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977}
+of 0.0 UNKNOWN 3 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 3 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 3 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 3 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 3 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 3 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0}
+of 0.0 UNKNOWN 3 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 4 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 ? true {multiversaltale:pressure=1.0}
+of 0.0 UNKNOWN 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6422194707721977, multiversaltale:heat=0.0}
+of 0.0 UNKNOWN 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.009424081979314804}
+of 0.0 UNKNOWN 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.9928408545062096}
+of 0.0 UNKNOWN 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 0.0 UNKNOWN 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 0 ? false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 0 0.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 0 50.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 0 586.2 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 0 1361.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 0 9000.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 ? true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 0.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 50.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 586.2 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 1361.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 1 9000.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 2 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 3 ? false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 ? true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 0.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 0.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 50.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 50.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 586.2 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 586.2 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 1361.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 1361.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 9000.0 false {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 3 9000.0 true {multiversaltale:pressure=1.0}
+of 6265.999 BREATHABLE 4 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 BREATHABLE 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 BREATHABLE 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 0 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 1 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 2 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 3 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 3 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0}
+of 6265.999 NOT_BREATHABLE 4 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 ? false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 ? true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 NOT_BREATHABLE 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 NOT_BREATHABLE 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 ? false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 0.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 50.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 586.2 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 1361.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 0 9000.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 0 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 ? true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 1 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 0.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 1 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 50.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 1 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 586.2 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 1 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 1361.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 1 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 1 9000.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 2 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 2 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 3 ? false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 ? true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 0.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 0.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 50.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 50.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 586.2 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 586.2 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 1361.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 1361.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 9000.0 false {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 3 9000.0 true {multiversaltale:pressure=1.0}
+of 6265.999 UNKNOWN 4 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 4 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 4 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 4 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 4 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 4 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 4 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 ? false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 ? true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 5 0.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 0.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 5 50.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 50.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 5 586.2 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 586.2 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 5 1361.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 1361.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6265.999 UNKNOWN 5 9000.0 false {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6265.999 UNKNOWN 5 9000.0 true {multiversaltale:pressure=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 BREATHABLE 0 ? false {}
+of 6266.0 BREATHABLE 0 ? true {}
+of 6266.0 BREATHABLE 0 0.0 false {}
+of 6266.0 BREATHABLE 0 0.0 true {}
+of 6266.0 BREATHABLE 0 50.0 false {}
+of 6266.0 BREATHABLE 0 50.0 true {}
+of 6266.0 BREATHABLE 0 586.2 false {}
+of 6266.0 BREATHABLE 0 586.2 true {}
+of 6266.0 BREATHABLE 0 1361.0 false {}
+of 6266.0 BREATHABLE 0 1361.0 true {}
+of 6266.0 BREATHABLE 0 9000.0 false {}
+of 6266.0 BREATHABLE 0 9000.0 true {}
+of 6266.0 BREATHABLE 1 ? false {}
+of 6266.0 BREATHABLE 1 ? true {}
+of 6266.0 BREATHABLE 1 0.0 false {}
+of 6266.0 BREATHABLE 1 0.0 true {}
+of 6266.0 BREATHABLE 1 50.0 false {}
+of 6266.0 BREATHABLE 1 50.0 true {}
+of 6266.0 BREATHABLE 1 586.2 false {}
+of 6266.0 BREATHABLE 1 586.2 true {}
+of 6266.0 BREATHABLE 1 1361.0 false {}
+of 6266.0 BREATHABLE 1 1361.0 true {}
+of 6266.0 BREATHABLE 1 9000.0 false {}
+of 6266.0 BREATHABLE 1 9000.0 true {}
+of 6266.0 BREATHABLE 2 ? false {}
+of 6266.0 BREATHABLE 2 ? true {}
+of 6266.0 BREATHABLE 2 0.0 false {}
+of 6266.0 BREATHABLE 2 0.0 true {}
+of 6266.0 BREATHABLE 2 50.0 false {}
+of 6266.0 BREATHABLE 2 50.0 true {}
+of 6266.0 BREATHABLE 2 586.2 false {}
+of 6266.0 BREATHABLE 2 586.2 true {}
+of 6266.0 BREATHABLE 2 1361.0 false {}
+of 6266.0 BREATHABLE 2 1361.0 true {}
+of 6266.0 BREATHABLE 2 9000.0 false {}
+of 6266.0 BREATHABLE 2 9000.0 true {}
+of 6266.0 BREATHABLE 3 ? false {}
+of 6266.0 BREATHABLE 3 ? true {}
+of 6266.0 BREATHABLE 3 0.0 false {}
+of 6266.0 BREATHABLE 3 0.0 true {}
+of 6266.0 BREATHABLE 3 50.0 false {}
+of 6266.0 BREATHABLE 3 50.0 true {}
+of 6266.0 BREATHABLE 3 586.2 false {}
+of 6266.0 BREATHABLE 3 586.2 true {}
+of 6266.0 BREATHABLE 3 1361.0 false {}
+of 6266.0 BREATHABLE 3 1361.0 true {}
+of 6266.0 BREATHABLE 3 9000.0 false {}
+of 6266.0 BREATHABLE 3 9000.0 true {}
+of 6266.0 BREATHABLE 4 ? false {}
+of 6266.0 BREATHABLE 4 ? true {}
+of 6266.0 BREATHABLE 4 0.0 false {}
+of 6266.0 BREATHABLE 4 0.0 true {}
+of 6266.0 BREATHABLE 4 50.0 false {}
+of 6266.0 BREATHABLE 4 50.0 true {}
+of 6266.0 BREATHABLE 4 586.2 false {}
+of 6266.0 BREATHABLE 4 586.2 true {}
+of 6266.0 BREATHABLE 4 1361.0 false {}
+of 6266.0 BREATHABLE 4 1361.0 true {}
+of 6266.0 BREATHABLE 4 9000.0 false {}
+of 6266.0 BREATHABLE 4 9000.0 true {}
+of 6266.0 BREATHABLE 5 ? false {}
+of 6266.0 BREATHABLE 5 ? true {}
+of 6266.0 BREATHABLE 5 0.0 false {}
+of 6266.0 BREATHABLE 5 0.0 true {}
+of 6266.0 BREATHABLE 5 50.0 false {}
+of 6266.0 BREATHABLE 5 50.0 true {}
+of 6266.0 BREATHABLE 5 586.2 false {}
+of 6266.0 BREATHABLE 5 586.2 true {}
+of 6266.0 BREATHABLE 5 1361.0 false {}
+of 6266.0 BREATHABLE 5 1361.0 true {}
+of 6266.0 BREATHABLE 5 9000.0 false {}
+of 6266.0 BREATHABLE 5 9000.0 true {}
+of 6266.0 NOT_BREATHABLE 0 ? false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 0 0.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 0 50.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 0 586.2 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 0 1361.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 0 9000.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 0 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 ? false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 ? true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 1 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 0.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 1 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 50.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 1 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 586.2 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 1 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 1361.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 1 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 1 9000.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 2 ? false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 2 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 3 ? false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 ? true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 0.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 0.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 50.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 50.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 586.2 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 586.2 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 1361.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 1361.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 9000.0 false {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 3 9000.0 true {multiversaltale:air=1.0}
+of 6266.0 NOT_BREATHABLE 4 ? false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 4 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 4 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 4 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 4 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 4 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 4 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 ? false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 5 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 5 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 5 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 5 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 NOT_BREATHABLE 5 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 6266.0 NOT_BREATHABLE 5 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 6266.0 UNKNOWN 0 ? false {}
+of 6266.0 UNKNOWN 0 ? true {}
+of 6266.0 UNKNOWN 0 0.0 false {}
+of 6266.0 UNKNOWN 0 0.0 true {}
+of 6266.0 UNKNOWN 0 50.0 false {}
+of 6266.0 UNKNOWN 0 50.0 true {}
+of 6266.0 UNKNOWN 0 586.2 false {}
+of 6266.0 UNKNOWN 0 586.2 true {}
+of 6266.0 UNKNOWN 0 1361.0 false {}
+of 6266.0 UNKNOWN 0 1361.0 true {}
+of 6266.0 UNKNOWN 0 9000.0 false {}
+of 6266.0 UNKNOWN 0 9000.0 true {}
+of 6266.0 UNKNOWN 1 ? false {}
+of 6266.0 UNKNOWN 1 ? true {}
+of 6266.0 UNKNOWN 1 0.0 false {}
+of 6266.0 UNKNOWN 1 0.0 true {}
+of 6266.0 UNKNOWN 1 50.0 false {}
+of 6266.0 UNKNOWN 1 50.0 true {}
+of 6266.0 UNKNOWN 1 586.2 false {}
+of 6266.0 UNKNOWN 1 586.2 true {}
+of 6266.0 UNKNOWN 1 1361.0 false {}
+of 6266.0 UNKNOWN 1 1361.0 true {}
+of 6266.0 UNKNOWN 1 9000.0 false {}
+of 6266.0 UNKNOWN 1 9000.0 true {}
+of 6266.0 UNKNOWN 2 ? false {}
+of 6266.0 UNKNOWN 2 ? true {}
+of 6266.0 UNKNOWN 2 0.0 false {}
+of 6266.0 UNKNOWN 2 0.0 true {}
+of 6266.0 UNKNOWN 2 50.0 false {}
+of 6266.0 UNKNOWN 2 50.0 true {}
+of 6266.0 UNKNOWN 2 586.2 false {}
+of 6266.0 UNKNOWN 2 586.2 true {}
+of 6266.0 UNKNOWN 2 1361.0 false {}
+of 6266.0 UNKNOWN 2 1361.0 true {}
+of 6266.0 UNKNOWN 2 9000.0 false {}
+of 6266.0 UNKNOWN 2 9000.0 true {}
+of 6266.0 UNKNOWN 3 ? false {}
+of 6266.0 UNKNOWN 3 ? true {}
+of 6266.0 UNKNOWN 3 0.0 false {}
+of 6266.0 UNKNOWN 3 0.0 true {}
+of 6266.0 UNKNOWN 3 50.0 false {}
+of 6266.0 UNKNOWN 3 50.0 true {}
+of 6266.0 UNKNOWN 3 586.2 false {}
+of 6266.0 UNKNOWN 3 586.2 true {}
+of 6266.0 UNKNOWN 3 1361.0 false {}
+of 6266.0 UNKNOWN 3 1361.0 true {}
+of 6266.0 UNKNOWN 3 9000.0 false {}
+of 6266.0 UNKNOWN 3 9000.0 true {}
+of 6266.0 UNKNOWN 4 ? false {}
+of 6266.0 UNKNOWN 4 ? true {}
+of 6266.0 UNKNOWN 4 0.0 false {}
+of 6266.0 UNKNOWN 4 0.0 true {}
+of 6266.0 UNKNOWN 4 50.0 false {}
+of 6266.0 UNKNOWN 4 50.0 true {}
+of 6266.0 UNKNOWN 4 586.2 false {}
+of 6266.0 UNKNOWN 4 586.2 true {}
+of 6266.0 UNKNOWN 4 1361.0 false {}
+of 6266.0 UNKNOWN 4 1361.0 true {}
+of 6266.0 UNKNOWN 4 9000.0 false {}
+of 6266.0 UNKNOWN 4 9000.0 true {}
+of 6266.0 UNKNOWN 5 ? false {}
+of 6266.0 UNKNOWN 5 ? true {}
+of 6266.0 UNKNOWN 5 0.0 false {}
+of 6266.0 UNKNOWN 5 0.0 true {}
+of 6266.0 UNKNOWN 5 50.0 false {}
+of 6266.0 UNKNOWN 5 50.0 true {}
+of 6266.0 UNKNOWN 5 586.2 false {}
+of 6266.0 UNKNOWN 5 586.2 true {}
+of 6266.0 UNKNOWN 5 1361.0 false {}
+of 6266.0 UNKNOWN 5 1361.0 true {}
+of 6266.0 UNKNOWN 5 9000.0 false {}
+of 6266.0 UNKNOWN 5 9000.0 true {}
+of 101325.0 BREATHABLE 0 ? false {}
+of 101325.0 BREATHABLE 0 ? true {}
+of 101325.0 BREATHABLE 0 0.0 false {}
+of 101325.0 BREATHABLE 0 0.0 true {}
+of 101325.0 BREATHABLE 0 50.0 false {}
+of 101325.0 BREATHABLE 0 50.0 true {}
+of 101325.0 BREATHABLE 0 586.2 false {}
+of 101325.0 BREATHABLE 0 586.2 true {}
+of 101325.0 BREATHABLE 0 1361.0 false {}
+of 101325.0 BREATHABLE 0 1361.0 true {}
+of 101325.0 BREATHABLE 0 9000.0 false {}
+of 101325.0 BREATHABLE 0 9000.0 true {}
+of 101325.0 BREATHABLE 1 ? false {}
+of 101325.0 BREATHABLE 1 ? true {}
+of 101325.0 BREATHABLE 1 0.0 false {}
+of 101325.0 BREATHABLE 1 0.0 true {}
+of 101325.0 BREATHABLE 1 50.0 false {}
+of 101325.0 BREATHABLE 1 50.0 true {}
+of 101325.0 BREATHABLE 1 586.2 false {}
+of 101325.0 BREATHABLE 1 586.2 true {}
+of 101325.0 BREATHABLE 1 1361.0 false {}
+of 101325.0 BREATHABLE 1 1361.0 true {}
+of 101325.0 BREATHABLE 1 9000.0 false {}
+of 101325.0 BREATHABLE 1 9000.0 true {}
+of 101325.0 BREATHABLE 2 ? false {}
+of 101325.0 BREATHABLE 2 ? true {}
+of 101325.0 BREATHABLE 2 0.0 false {}
+of 101325.0 BREATHABLE 2 0.0 true {}
+of 101325.0 BREATHABLE 2 50.0 false {}
+of 101325.0 BREATHABLE 2 50.0 true {}
+of 101325.0 BREATHABLE 2 586.2 false {}
+of 101325.0 BREATHABLE 2 586.2 true {}
+of 101325.0 BREATHABLE 2 1361.0 false {}
+of 101325.0 BREATHABLE 2 1361.0 true {}
+of 101325.0 BREATHABLE 2 9000.0 false {}
+of 101325.0 BREATHABLE 2 9000.0 true {}
+of 101325.0 BREATHABLE 3 ? false {}
+of 101325.0 BREATHABLE 3 ? true {}
+of 101325.0 BREATHABLE 3 0.0 false {}
+of 101325.0 BREATHABLE 3 0.0 true {}
+of 101325.0 BREATHABLE 3 50.0 false {}
+of 101325.0 BREATHABLE 3 50.0 true {}
+of 101325.0 BREATHABLE 3 586.2 false {}
+of 101325.0 BREATHABLE 3 586.2 true {}
+of 101325.0 BREATHABLE 3 1361.0 false {}
+of 101325.0 BREATHABLE 3 1361.0 true {}
+of 101325.0 BREATHABLE 3 9000.0 false {}
+of 101325.0 BREATHABLE 3 9000.0 true {}
+of 101325.0 BREATHABLE 4 ? false {}
+of 101325.0 BREATHABLE 4 ? true {}
+of 101325.0 BREATHABLE 4 0.0 false {}
+of 101325.0 BREATHABLE 4 0.0 true {}
+of 101325.0 BREATHABLE 4 50.0 false {}
+of 101325.0 BREATHABLE 4 50.0 true {}
+of 101325.0 BREATHABLE 4 586.2 false {}
+of 101325.0 BREATHABLE 4 586.2 true {}
+of 101325.0 BREATHABLE 4 1361.0 false {}
+of 101325.0 BREATHABLE 4 1361.0 true {}
+of 101325.0 BREATHABLE 4 9000.0 false {}
+of 101325.0 BREATHABLE 4 9000.0 true {}
+of 101325.0 BREATHABLE 5 ? false {}
+of 101325.0 BREATHABLE 5 ? true {}
+of 101325.0 BREATHABLE 5 0.0 false {}
+of 101325.0 BREATHABLE 5 0.0 true {}
+of 101325.0 BREATHABLE 5 50.0 false {}
+of 101325.0 BREATHABLE 5 50.0 true {}
+of 101325.0 BREATHABLE 5 586.2 false {}
+of 101325.0 BREATHABLE 5 586.2 true {}
+of 101325.0 BREATHABLE 5 1361.0 false {}
+of 101325.0 BREATHABLE 5 1361.0 true {}
+of 101325.0 BREATHABLE 5 9000.0 false {}
+of 101325.0 BREATHABLE 5 9000.0 true {}
+of 101325.0 NOT_BREATHABLE 0 ? false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 0 0.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 0 50.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 0 586.2 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 0 1361.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 0 9000.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 0 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.6442675159235669, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 ? false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 ? true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 1 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 0.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 1 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 50.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 1 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 586.2 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 1 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 1361.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 1 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 1 9000.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 2 ? false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 2 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 3 ? false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 ? true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 0.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 0.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 50.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 50.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 586.2 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 586.2 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 1361.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 1361.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 9000.0 false {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 3 9000.0 true {multiversaltale:air=1.0}
+of 101325.0 NOT_BREATHABLE 4 ? false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 4 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 4 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 4 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 4 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 4 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 4 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 ? false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 ? true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 5 0.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 0.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 5 50.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 50.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 5 586.2 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 586.2 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 5 1361.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 1361.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 NOT_BREATHABLE 5 9000.0 false {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=1.0}
+of 101325.0 NOT_BREATHABLE 5 9000.0 true {multiversaltale:air=1.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0}
+of 101325.0 UNKNOWN 0 ? false {}
+of 101325.0 UNKNOWN 0 ? true {}
+of 101325.0 UNKNOWN 0 0.0 false {}
+of 101325.0 UNKNOWN 0 0.0 true {}
+of 101325.0 UNKNOWN 0 50.0 false {}
+of 101325.0 UNKNOWN 0 50.0 true {}
+of 101325.0 UNKNOWN 0 586.2 false {}
+of 101325.0 UNKNOWN 0 586.2 true {}
+of 101325.0 UNKNOWN 0 1361.0 false {}
+of 101325.0 UNKNOWN 0 1361.0 true {}
+of 101325.0 UNKNOWN 0 9000.0 false {}
+of 101325.0 UNKNOWN 0 9000.0 true {}
+of 101325.0 UNKNOWN 1 ? false {}
+of 101325.0 UNKNOWN 1 ? true {}
+of 101325.0 UNKNOWN 1 0.0 false {}
+of 101325.0 UNKNOWN 1 0.0 true {}
+of 101325.0 UNKNOWN 1 50.0 false {}
+of 101325.0 UNKNOWN 1 50.0 true {}
+of 101325.0 UNKNOWN 1 586.2 false {}
+of 101325.0 UNKNOWN 1 586.2 true {}
+of 101325.0 UNKNOWN 1 1361.0 false {}
+of 101325.0 UNKNOWN 1 1361.0 true {}
+of 101325.0 UNKNOWN 1 9000.0 false {}
+of 101325.0 UNKNOWN 1 9000.0 true {}
+of 101325.0 UNKNOWN 2 ? false {}
+of 101325.0 UNKNOWN 2 ? true {}
+of 101325.0 UNKNOWN 2 0.0 false {}
+of 101325.0 UNKNOWN 2 0.0 true {}
+of 101325.0 UNKNOWN 2 50.0 false {}
+of 101325.0 UNKNOWN 2 50.0 true {}
+of 101325.0 UNKNOWN 2 586.2 false {}
+of 101325.0 UNKNOWN 2 586.2 true {}
+of 101325.0 UNKNOWN 2 1361.0 false {}
+of 101325.0 UNKNOWN 2 1361.0 true {}
+of 101325.0 UNKNOWN 2 9000.0 false {}
+of 101325.0 UNKNOWN 2 9000.0 true {}
+of 101325.0 UNKNOWN 3 ? false {}
+of 101325.0 UNKNOWN 3 ? true {}
+of 101325.0 UNKNOWN 3 0.0 false {}
+of 101325.0 UNKNOWN 3 0.0 true {}
+of 101325.0 UNKNOWN 3 50.0 false {}
+of 101325.0 UNKNOWN 3 50.0 true {}
+of 101325.0 UNKNOWN 3 586.2 false {}
+of 101325.0 UNKNOWN 3 586.2 true {}
+of 101325.0 UNKNOWN 3 1361.0 false {}
+of 101325.0 UNKNOWN 3 1361.0 true {}
+of 101325.0 UNKNOWN 3 9000.0 false {}
+of 101325.0 UNKNOWN 3 9000.0 true {}
+of 101325.0 UNKNOWN 4 ? false {}
+of 101325.0 UNKNOWN 4 ? true {}
+of 101325.0 UNKNOWN 4 0.0 false {}
+of 101325.0 UNKNOWN 4 0.0 true {}
+of 101325.0 UNKNOWN 4 50.0 false {}
+of 101325.0 UNKNOWN 4 50.0 true {}
+of 101325.0 UNKNOWN 4 586.2 false {}
+of 101325.0 UNKNOWN 4 586.2 true {}
+of 101325.0 UNKNOWN 4 1361.0 false {}
+of 101325.0 UNKNOWN 4 1361.0 true {}
+of 101325.0 UNKNOWN 4 9000.0 false {}
+of 101325.0 UNKNOWN 4 9000.0 true {}
+of 101325.0 UNKNOWN 5 ? false {}
+of 101325.0 UNKNOWN 5 ? true {}
+of 101325.0 UNKNOWN 5 0.0 false {}
+of 101325.0 UNKNOWN 5 0.0 true {}
+of 101325.0 UNKNOWN 5 50.0 false {}
+of 101325.0 UNKNOWN 5 50.0 true {}
+of 101325.0 UNKNOWN 5 586.2 false {}
+of 101325.0 UNKNOWN 5 586.2 true {}
+of 101325.0 UNKNOWN 5 1361.0 false {}
+of 101325.0 UNKNOWN 5 1361.0 true {}
+of 101325.0 UNKNOWN 5 9000.0 false {}
+of 101325.0 UNKNOWN 5 9000.0 true {}
+radiation ? {}
+radiation 0.0 {multiversaltale:radiation=0.0}
+radiation 1.0 {multiversaltale:radiation=0.001}
+radiation 999.9 {multiversaltale:radiation=0.9999}
+radiation 1000.0 {multiversaltale:radiation=1.0}
+radiation 5000.0 {multiversaltale:radiation=1.0}
