@@ -321,8 +321,7 @@ running when the winner came, it ends with the reason "replaced".
 - Each number may be from 0.1 to 5. Admins change it in their file for the set, because sets can have any seasons.
 - **How:** 75 crop files share the same three growth rules, water, fertiliser and light. Hytale multiplies them **[guess]**.
   We put our own rule around the one for light: it asks the original first and then applies the season. So no crop file is
-  changed, and crops from other mods that use the light rule follow the seasons too. If another mod replaces that rule after
-  us, seasons stop changing crops, and the log says so.
+  changed, and crops from other mods that use the light rule follow the seasons too. If another mod or pack loads that rule again after us, we put ours back over theirs, which still counts. If that fails, the log says so.
 - **Fields nobody was near:** Hytale works out their growth in one go when the area loads again. The rule is not told how much time has
   passed, but it gets the crop's block, which has the time of its last growth saved **[guess]**. So we use the average over
   the seasons in between, and a field left in summer and visited in winter grows correctly. If that time is missing, the season of
