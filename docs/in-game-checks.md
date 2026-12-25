@@ -471,10 +471,10 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] With a test mod that adds a weather kind and a sheet that asks for it: its weather shows, `strike` is called near
       players, and the panel has a switch named with the mod's id, in all three languages.
 - [ ] A hurting test kind: nothing is called with "Weather hurts players" off; with it on, the warning, a full minute, then
-      calls. Never in the main world.
+      a mark on the ground and the call 3 seconds later. Never in the main world.
 - [ ] A test kind that changes a block in `strike` through `blockChanges()` succeeds (not `WrongThread`), and only with
       "Weather breaks blocks" on; a claim is respected.
-- [ ] A test kind that throws every time: a few log lines, then it is off until a restart; storms still work.
+- [ ] A test kind that throws every time: a few log lines, then it is off until the mod is loaded again; storms still work.
 - [ ] `/plugin unload` the test mod in the middle of its weather: the sky ends within a second, no errors.
 - [ ] An aurora night in the main world (`/places sky start multiversaltale:aurora`) has green colours that read as an
       aurora, and the moon keeps its phase.

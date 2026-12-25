@@ -5,6 +5,7 @@
 ### Added
 - Other mods can add weather kinds (`sky().addWeatherKind`). A place's sheet asks for one by its id; each gets a switch,
   and the switches for harm and for block damage apply to what the mod says it does. We cannot check what it really does.
+  A hurting kind marks its spot first and strikes 3 seconds later.
   Other mods also hear `WeatherStruck`. Not seen in game yet.
 - Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
   Nothing is broken, and nothing hurts unless lightning is switched on (below). Admins switch each kind off. Other mods can read the weather a world is
