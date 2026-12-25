@@ -63,7 +63,7 @@ class StationWeightTest {
                 new DriftModule(places, everyTick -> turn = everyTick, new OpenBodies(places, null, null), events);
         drifting.setup(null);
         Stations stations = new Stations(null, null, null, null, places, null, null, null, events);
-        new StationModule(stations, null, null, null, drifting, rooms, null, null, null)
+        new StationModule(stations, null, null, null, drifting, rooms, null, null, null, null)
                 .start(new ModuleContext(nothing(), null, events, null, new RecordingLog()));
         FakeFloatingBody body = new FakeFloatingBody(PlayerId.of(UUID.randomUUID()));
 

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.room.Rooms;
@@ -38,6 +39,7 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final Players players;
     private final Translations translations;
     private final Messenger messenger;
+    private final GhostsApi ghosts;
 
     private Subscription shown = () -> {};
     private Subscription booted = () -> {};
@@ -51,7 +53,8 @@ public final class StationModule implements FeatureModule, StationMenu {
             Rooms rooms,
             Players players,
             Translations translations,
-            Messenger messenger) {
+            Messenger messenger,
+            GhostsApi ghosts) {
         this.stations = stations;
         this.travel = travel;
         this.places = places;
@@ -61,6 +64,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.players = players;
         this.translations = translations;
         this.messenger = messenger;
+        this.ghosts = ghosts;
     }
 
     @Override
@@ -116,6 +120,9 @@ public final class StationModule implements FeatureModule, StationMenu {
     /** The answer also reaches the chat when it comes later than the click. */
     @Override
     public CompletableFuture<String> create(PlayerId player, String name) {
+        if (ghosts.isGhost(player)) {
+            return CompletableFuture.completedFuture(text(player, "ghost"));
+        }
         players.find(player).ifPresent(found -> stations.remember(player, found.name()));
         CompletableFuture<String> answer =
                 stations.create(player, name).thenApply(result -> said(player, result, "created"));
@@ -142,11 +149,17 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String rename(PlayerId player, String station, String name) {
+        if (ghosts.isGhost(player)) {
+            return text(player, "ghost");
+        }
         return changed(player, station, stations.rename(player, station, name), "renamed");
     }
 
     @Override
     public String invite(PlayerId player, String station, PlayerId other) {
+        if (ghosts.isGhost(player)) {
+            return text(player, "ghost");
+        }
         Optional<PlayerInfo> online = Optional.ofNullable(other).flatMap(players::find);
         if (online.isEmpty()) {
             return text(player, "nobody");
@@ -157,6 +170,9 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String remove(PlayerId player, String station, PlayerId member) {
+        if (ghosts.isGhost(player)) {
+            return text(player, "ghost");
+        }
         return member == null
                 ? text(player, "nobody")
                 : changed(
@@ -168,6 +184,9 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String handOver(PlayerId player, String station, PlayerId member) {
+        if (ghosts.isGhost(player)) {
+            return text(player, "ghost");
+        }
         return member == null
                 ? text(player, "nobody")
                 : said(player, stations.handOver(player, station, member), "handed");
@@ -175,6 +194,9 @@ public final class StationModule implements FeatureModule, StationMenu {
 
     @Override
     public String close(PlayerId player, String station) {
+        if (ghosts.isGhost(player)) {
+            return text(player, "ghost");
+        }
         return changed(player, station, stations.close(player, station), "closed");
     }
 

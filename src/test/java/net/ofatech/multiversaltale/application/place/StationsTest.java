@@ -212,9 +212,28 @@ class StationsTest {
                 null,
                 null,
                 (player, key) -> Lang.read("en-US").get(key),
-                null);
+                null,
+                player -> false);
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
+    }
+
+    @Test
+    void aGhostChangesNoStation() {
+        made();
+        Station before = store.all().getFirst();
+        StationModule module = new StationModule(
+                stations, null, null, null, null, null, null, (player, key) -> key, null, player -> true);
+
+        String no = "multiversaltale.station.ghost";
+        assertThat(module.create(ana, "Second")).isCompletedWithValue(no);
+        assertThat(module.rename(ana, before.id(), "Far")).isEqualTo(no);
+        assertThat(module.invite(ana, before.id(), PlayerId.of(UUID.randomUUID())))
+                .isEqualTo(no);
+        assertThat(module.remove(ana, before.id(), ana)).isEqualTo(no);
+        assertThat(module.handOver(ana, before.id(), ana)).isEqualTo(no);
+        assertThat(module.close(ana, before.id())).isEqualTo(no);
+        assertThat(store.all()).containsExactly(before);
     }
 
     @Test

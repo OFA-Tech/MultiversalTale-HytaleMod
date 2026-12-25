@@ -387,6 +387,7 @@ station.removed = Removed
 station.handed = They own it now
 station.closed = The station is closed. Its blocks stay.
 station.nobody = Choose a player who is online, or a member
+station.ghost = A ghost cannot change a station. Come back to life first.
 station.confirm_handover = Add confirm to the end to make them the owner
 station.confirm_close = Type /station close confirm. The blocks stay, and nothing is paid back.
 station.removed_behind = Removed, but the land still lets them build. It is tried again.
