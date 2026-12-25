@@ -447,6 +447,18 @@ class CratersTest {
     }
 
     @Test
+    void cratersOfAnEarlierStartTakeNoWaitingPlace() {
+        for (int i = 0; i < 4; i++) {
+            craters.hit(CRASH);
+        }
+        craters.start(context);
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(removed).hasSize(27);
+    }
+
+    @Test
     void nothingIsKeptForAWorldThatIsGone() {
         craters.hit(CRASH);
         worlds.open.clear();
