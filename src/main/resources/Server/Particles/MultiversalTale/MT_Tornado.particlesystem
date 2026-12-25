@@ -1,0 +1,8 @@
+{
+  "Spawners": [
+    { "SpawnerId": "MT_Tornado_Column" }
+  ],
+  "CullDistance": 100.0,
+  "BoundingRadius": 20.0,
+  "IsImportant": true
+}

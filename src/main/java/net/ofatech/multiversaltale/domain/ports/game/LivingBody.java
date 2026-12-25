@@ -46,12 +46,16 @@ public interface LivingBody extends SuitWearer {
     /** Harm that no meter counts. @param death the text of a death by it */
     void strike(String death, double share);
 
-    /** Lightning's spot and hit; a meteor's spot with its falling streak, and its crash. */
+    /** Slows the player for a moment; it ends alone. */
+    void slow();
+
+    /** Lightning's spot and hit; a meteor's spot with its falling streak, and its crash; a tornado's column. */
     enum Sign {
         MARK,
         STRIKE,
         METEOR,
-        CRASH
+        CRASH,
+        WHIRL
     }
 
     /** @param share of full health */

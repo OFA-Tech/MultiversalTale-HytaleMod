@@ -38,6 +38,8 @@ public final class FakeBody implements LivingBody {
     public double struck;
     public String struckBy;
     public final java.util.List<Sign> shown = new java.util.ArrayList<>();
+    public final java.util.List<Spot> columns = new java.util.ArrayList<>();
+    public int slowed;
     public Optional<Suit> suit = Optional.empty();
     public int gasWrites;
     public int askedAgain;
@@ -115,6 +117,9 @@ public final class FakeBody implements LivingBody {
             return false;
         }
         shown.add(sign);
+        if (sign == Sign.WHIRL) {
+            columns.add(at);
+        }
         return true;
     }
 
@@ -122,6 +127,11 @@ public final class FakeBody implements LivingBody {
     public void strike(String death, double share) {
         struck += share;
         struckBy = death;
+    }
+
+    @Override
+    public void slow() {
+        slowed++;
     }
 
     @Override

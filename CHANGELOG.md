@@ -6,6 +6,9 @@
 - Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
   Nothing is broken, and nothing hurts unless lightning is switched on (below). Admins switch each kind off. Other mods can read the weather a world is
   made to show and hear it change. Not seen in game yet.
+- Tornados: a sheet can ask for `multiversaltale:tornado`. A column crosses slowly under a storm sky; with weather
+  hurting switched on it slows and hurts players near it, after the same warning as lightning. No block changes and no
+  push. No shipped place asks for it yet. Not seen in game.
 - Season growth of crops stays within 0.1 to 5 times Hytale's own.
 - Day and night for other mods and on the Places page now follow Hytale's sunlight, so it is never called night while the
   sun can still burn.

@@ -1,0 +1,8 @@
+{
+  "ApplicationEffects": {
+    "HorizontalSpeedMultiplier": 0.7
+  },
+  "Duration": 1.5,
+  "Debuff": true,
+  "StatusEffectIcon": "UI/StatusEffects/Icon_Slow.png"
+}

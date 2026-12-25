@@ -51,6 +51,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:weather-storm",
                         "multiversaltale:weather-aurora",
                         "multiversaltale:weather-meteors",
+                        "multiversaltale:weather-tornado",
                         "multiversaltale:weather-hurts-players",
                         "multiversaltale:weather-breaks-blocks",
                         "multiversaltale:sky-notices",

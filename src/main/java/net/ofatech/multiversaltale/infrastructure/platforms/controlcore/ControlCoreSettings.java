@@ -35,6 +35,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> storms;
     private final Setting<Boolean> auroras;
     private final Setting<Boolean> meteors;
+    private final Setting<Boolean> tornados;
     private final Setting<Boolean> weatherHurts;
     private final Setting<Boolean> weatherBreaks;
     private final Setting<Boolean> seasons;
@@ -73,10 +74,12 @@ public final class ControlCoreSettings implements PlaceSettings {
         storms = weatherSwitch("storm", "Weather: storms", "Places whose sheet asks for storms have them.");
         auroras = weatherSwitch("aurora", "Weather: auroras", "Auroras show in the night sky.");
         meteors = weatherSwitch("meteors", "Weather: meteors", "Places whose sheet asks for meteors have them.");
+        tornados = weatherSwitch("tornado", "Weather: tornados", "Places whose sheet asks for tornados have them.");
         weatherHurts = settings.register(SettingDefinition.server(
                                 MOD, "weather-hurts-players", SettingType.bool(), false)
                         .named(text("settings.weather_hurts", "Weather hurts players"))
-                        .describedAs(text("settings.weather_hurts.desc", "Lightning and meteors can hit players."))
+                        .describedAs(
+                                text("settings.weather_hurts.desc", "Lightning, meteors and tornados can hit players."))
                         .inCategory(category))
                 .value();
         weatherBreaks = settings.register(
@@ -264,6 +267,7 @@ public final class ControlCoreSettings implements PlaceSettings {
             case PlanetWeather.STORM -> storms.get();
             case PlanetWeather.AURORA -> auroras.get();
             case PlanetWeather.METEORS -> meteors.get();
+            case PlanetWeather.TORNADO -> tornados.get();
             default -> true;
         };
     }

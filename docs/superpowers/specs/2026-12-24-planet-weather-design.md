@@ -61,7 +61,7 @@ harm and breaks nothing**: nobody is hurt by weather they cannot see.
 |---|---|---|---|---|
 | Aurora | night colours | nothing | nothing | nothing |
 | Storm (rain, sand, snow) | Hytale's storm weathers | lightning near a player: a marked spot, 3 s later damage within 3 blocks | nothing | nothing, and no fire: claims do not cover fire |
-| Tornado | storm sky, a moving column | pushed and damaged within 6 blocks of its path | nothing | leaves and plants on the path |
+| Tornado | storm sky, a moving column | slowed and damaged within 6 blocks of its path | nothing | leaves and plants on the path |
 | Meteors | streaks | crashes 24 to 64 blocks from a player: marked spot, 5 s later damage within 4 blocks | nothing | a small crater of at most 30 blocks |
 
 One hit takes at most a quarter of full health, at most once in 5 seconds per player.
@@ -145,8 +145,19 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
 3. Meteors without blocks, then craters and ore. **Meteors, with and without blocks, are built, not seen in game**, with lightning's
    rate (one spot per player every 20 s on average at strength 1). They keep the place's own sky; no shipped sheet asks
    for them yet.
-4. Tornado.
+4. Tornado, in two parts. **4a, without blocks** (plan below). 4b, leaves and plants on the path, waits for the lead.
 5. `addWeatherKind`.
+
+## Plan for 4a (lead, 2026-12-25)
+
+- Kind `multiversaltale:tornado`: storm sky, air rule as for storms, rank 50, its own switch. Warning, minute, teleport,
+  join, roof, room, quarter of health once in 5 s and the hidden-sky rule are the storm's, in the same code.
+- One column per world. It starts 40 blocks from a player, passes within 8 blocks of where they stood, and ends after
+  96 blocks, at unloaded ground, or with the event, place or mod. The next comes 30 s later, divided by the strength.
+- Seen before it arrives: the column itself from 40 blocks, and ground marks 6 and 12 blocks ahead of it.
+- Speeds in blocks a second, from Hytale's `MovementConfig/Default.json`: walking 1.65, running 5.5, sprinting 7.0.
+  **The column moves at 1.** Within 6 blocks of it a player is slowed to 70% (walking 1.16), so walking still gets away.
+- **No push.** We cannot make sure a push respects walls, cliff edges, claims and rooms: damage and slowing only.
 
 ## Tests before code
 

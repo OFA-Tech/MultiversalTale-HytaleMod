@@ -3,6 +3,15 @@
 What to look at once each part can run in the game. None of this has been seen in game yet. The Moon tests with throwaway
 code are a separate list: [spikes/moon-tests/PLAN.md](../spikes/moon-tests/PLAN.md).
 
+## Tornado
+
+Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts-players on and start it there.
+
+- [ ] A column is seen about 40 blocks off and crosses slowly, with marks on the ground ahead of it; no gaps in it.
+- [ ] Walking gets you away from it, also while slowed; within 6 blocks of it you are slowed and, after the minute, hurt
+  for a quarter at most every 5 seconds. A roof or a full room protects. Nothing is pushed and no block changes.
+- [ ] It does not cross into unloaded ground, and is gone when the event ends.
+
 ## Air
 
 Needs a way to reach the Moon (step 6 of the [places design](superpowers/specs/2026-12-24-places-and-moon-design.md)), one

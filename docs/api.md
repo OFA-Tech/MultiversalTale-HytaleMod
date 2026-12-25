@@ -58,7 +58,11 @@ true) and the id of our sky event if we forced it (`event()`). `weather()` is em
 player, so nobody can say what a world shows. The answer itself is empty for a world that is not open. It is looked at
 once a second.
 
-A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
+A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky.
+`multiversaltale:tornado` is a column that starts 40 blocks from a player, passes within 8 of where they stood and goes
+96 blocks at 1 block a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
+Under the lightning switch and rules, a player within 6 blocks of it is slowed to 70% and takes a quarter of full health
+at most every 5 seconds. Nothing pushes and no block changes. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
 blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
 it changes no block unless craters are on (below). A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and

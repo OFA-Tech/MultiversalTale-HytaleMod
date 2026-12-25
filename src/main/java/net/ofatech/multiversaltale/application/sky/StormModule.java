@@ -33,7 +33,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
-/** Lightning and meteors: a marked spot near a player, then the hit, with roofs, full rooms and time to get away. */
+/** Lightning, meteors and tornados: seen before they hit, with roofs, full rooms and time to get away. */
 @AutoService(FeatureModule.class)
 public final class StormModule implements FeatureModule {
 
@@ -53,6 +53,17 @@ public final class StormModule implements FeatureModule {
     private static final double CHANCE = 1.0 / 20;
 
     private static final double HARM = 0.25;
+
+    /** A tornado's column, in blocks and blocks a second; players walk at 1.65 and run at 5.5. */
+    private static final double FROM = 40;
+
+    private static final double PASSES_WITHIN = 8;
+    private static final double PATH = 96;
+    private static final double SPEED = 1;
+    private static final double[] MARKED_AHEAD = {6, 12};
+    private static final Duration NEXT_COLUMN = Duration.ofSeconds(30);
+    /** Turns come once a second, give or take. */
+    private static final Duration STEP = Duration.ofMillis(900);
 
     private static final Map<String, Hazard> HAZARDS = Map.of(
             PlanetWeather.STORM,
@@ -76,6 +87,17 @@ public final class StormModule implements FeatureModule {
                     24,
                     64,
                     4,
+                    true),
+            PlanetWeather.TORNADO,
+            new Hazard(
+                    "multiversaltale.sky.tornado.danger",
+                    "multiversaltale.death.tornado",
+                    LivingBody.Sign.WHIRL,
+                    LivingBody.Sign.WHIRL,
+                    Duration.ZERO,
+                    0,
+                    0,
+                    6,
                     true));
 
     private final Function<String, Optional<String>> shown;
@@ -91,6 +113,9 @@ public final class StormModule implements FeatureModule {
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
     /** By world name. */
     private final Map<String, Queue<Strike>> strikes = new ConcurrentHashMap<>();
+
+    /** By world name. */
+    private final Map<String, Column> columns = new ConcurrentHashMap<>();
 
     private PlaceSettings settings;
     private Subscription left = () -> {};
@@ -178,6 +203,7 @@ public final class StormModule implements FeatureModule {
         craters.stop();
         stays.clear();
         strikes.clear();
+        columns.clear();
     }
 
     private void stopListening() {
@@ -197,6 +223,10 @@ public final class StormModule implements FeatureModule {
         PlayerId player = body.player();
         String kind = shown.apply(world).orElse("");
         Hazard hazard = HAZARDS.get(kind);
+        boolean tornado = kind.equals(PlanetWeather.TORNADO);
+        if (!tornado) {
+            columns.remove(world);
+        }
         if (hazard == null) {
             stays.remove(player);
             return;
@@ -229,7 +259,16 @@ public final class StormModule implements FeatureModule {
         }
         // Asked every second, so that the rooms here are already searched when it counts.
         boolean inRoom = harm && keptOut.test(player, head);
+        // It moves and is seen whether or not anybody can be hurt yet.
+        Column column = tornado ? move(body, head, now) : null;
         if (harm && now.isBefore(stay.warned.plus(WARNED))) {
+            return;
+        }
+        if (tornado) {
+            if (harm && column != null && near(head, column.at, hazard) && !inRoom && body.openSky()) {
+                body.slow();
+                strike(body, stay, hazard, now);
+            }
             return;
         }
         Queue<Strike> here = strikes.computeIfAbsent(world, name -> new ConcurrentLinkedQueue<>());
@@ -245,12 +284,9 @@ public final class StormModule implements FeatureModule {
                     craters.hit(strike.at);
                 }
             }
-            boolean near = Math.hypot(head.x() - strike.at.x(), head.z() - strike.at.z()) <= hazard.reach
-                    && Math.abs(head.y() - strike.at.y()) <= hazard.reach + 1;
             // Looked at now, not when the spot was marked.
-            if (harm && near && !inRoom && body.openSky() && !now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
-                stay.hit = now;
-                body.strike(hazard.death, HARM);
+            if (harm && near(head, strike.at, hazard) && !inRoom && body.openSky()) {
+                strike(body, stay, hazard, now);
             }
         }
         if (!now.isBefore(stay.next) && random.getAsDouble() < CHANCE * strength(world, kind)) {
@@ -278,6 +314,67 @@ public final class StormModule implements FeatureModule {
         }
     }
 
+    private static boolean near(Spot head, Spot at, Hazard hazard) {
+        return Math.hypot(head.x() - at.x(), head.z() - at.z()) <= hazard.reach
+                && Math.abs(head.y() - at.y()) <= hazard.reach + 1;
+    }
+
+    private static void strike(LivingBody body, Stay stay, Hazard hazard, Instant now) {
+        if (!now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
+            stay.hit = now;
+            body.strike(hazard.death, HARM);
+        }
+    }
+
+    /** Brings the world's column up to now; null while there is none to be seen. */
+    private Column move(LivingBody body, Spot head, Instant now) {
+        String world = head.world();
+        Column column = columns.get(world);
+        // Nobody was here to see it: that one is over.
+        if (column == null || column.born != null && now.isAfter(column.stepped.plus(AWAY))) {
+            column = new Column();
+            columns.put(world, column);
+        }
+        if (now.isBefore(column.born == null ? column.next : column.stepped.plus(STEP))) {
+            return column.at == null ? null : column;
+        }
+        if (column.born == null) {
+            double from = random.getAsDouble() * 2 * Math.PI;
+            double aside = (random.getAsDouble() * 2 - 1) * PASSES_WITHIN;
+            column.born = now;
+            column.x = head.x() + Math.cos(from) * FROM;
+            column.z = head.z() + Math.sin(from) * FROM;
+            double toX = head.x() - Math.sin(from) * aside - column.x;
+            double toZ = head.z() + Math.cos(from) * aside - column.z;
+            column.dx = toX / Math.hypot(toX, toZ);
+            column.dz = toZ / Math.hypot(toX, toZ);
+        }
+        column.stepped = now;
+        double gone = Duration.between(column.born, now).toMillis() / 1000.0 * SPEED;
+        double x = column.x + column.dx * gone;
+        double z = column.z + column.dz * gone;
+        // Only loaded ground answers, and asking never loads it.
+        OptionalDouble ground = gone > PATH ? OptionalDouble.empty() : body.ground(x, z);
+        if (ground.isEmpty()) {
+            column.born = null;
+            column.at = null;
+            column.next = now.plusMillis((long) (NEXT_COLUMN.toMillis() / strength(world, PlanetWeather.TORNADO)));
+            return null;
+        }
+        Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
+        column.at = body.show(LivingBody.Sign.WHIRL, at) ? at : null;
+        if (column.at == null) {
+            return null;
+        }
+        for (double ahead : MARKED_AHEAD) {
+            double markX = x + column.dx * ahead;
+            double markZ = z + column.dz * ahead;
+            body.ground(markX, markZ)
+                    .ifPresent(y -> body.show(LivingBody.Sign.MARK, new Spot(world, markX, y + 1, markZ)));
+        }
+        return column;
+    }
+
     private double strength(String world, String kind) {
         return places.in(world).stream()
                 .flatMap(place -> place.planetWeather().stream())
@@ -298,6 +395,19 @@ public final class StormModule implements FeatureModule {
             double farthest,
             double reach,
             boolean shownWithoutHarm) {}
+
+    /** A tornado's column; {@code born} is null between two of them. Only its world's thread touches it. */
+    private static final class Column {
+
+        private Instant born;
+        private Instant stepped = Instant.EPOCH;
+        private Instant next = Instant.EPOCH;
+        private double x;
+        private double z;
+        private double dx;
+        private double dz;
+        private Spot at;
+    }
 
     /** One player's time under such a weather without a break. */
     private static final class Stay {

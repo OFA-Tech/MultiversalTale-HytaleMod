@@ -343,6 +343,12 @@ public final class HytaleBodies implements Bodies {
                     ParticleUtil.spawnParticleEffect("Lightning", position, commands);
                     sound("SFX_Global_Weather_Thunder", position);
                 }
+                case WHIRL -> {
+                    if (!shipped.all("MT_Tornado")) {
+                        return false;
+                    }
+                    ParticleUtil.spawnParticleEffect("MT_Tornado", position, commands);
+                }
                 case CRASH -> {
                     ParticleUtil.spawnParticleEffect("Explosion_Big", position, commands);
                     sound("SFX_Explosion_Boomshroom", position);
@@ -361,6 +367,11 @@ public final class HytaleBodies implements Bodies {
         @Override
         public void strike(String death, double share) {
             harm(death, share);
+        }
+
+        @Override
+        public void slow() {
+            effect("MT_Tornado_Slow", true);
         }
 
         @Override

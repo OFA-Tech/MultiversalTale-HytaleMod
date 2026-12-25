@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -635,5 +636,139 @@ class StormModuleTest {
         // The first, the one to the leaving connection, and the returned player's own.
         assertThat(messenger.textsTo(body.player())).hasSize(3);
         assertThat(body.struck).isZero();
+    }
+    /** Stands where the column is. */
+    private void follow(int count) {
+        for (int i = 0; i < count; i++) {
+            if (!body.columns.isEmpty()) {
+                Spot column = body.columns.getLast();
+                body.head = new Spot(column.world(), column.x(), body.head.y(), column.z());
+            }
+            seconds(1);
+        }
+    }
+
+    private void tornado() {
+        shown = Optional.of(PlanetWeather.TORNADO);
+        // The column comes straight at where the player stands.
+        roll = 0.5;
+    }
+
+    @Test
+    void aTornadoIsSeenFortyBlocksOffAndComesOneBlockASecond() {
+        tornado();
+        Spot start = body.head;
+
+        seconds(3);
+
+        assertThat(body.columns).hasSize(3);
+        assertThat(flat(body.columns.get(0), start)).isCloseTo(40, within(0.01));
+        assertThat(flat(body.columns.get(2), start)).isCloseTo(38, within(0.01));
+        assertThat(flat(body.columns.get(0), body.columns.get(1))).isCloseTo(1, within(0.01));
+        assertThat(body.shown).filteredOn(sign -> sign == LivingBody.Sign.MARK).hasSize(6);
+    }
+
+    @Test
+    void aTornadoHurtsAndSlowsOnlyAfterTheMinuteAndOnceInFiveSeconds() {
+        tornado();
+
+        follow(60);
+        assertThat(body.struck).isZero();
+        assertThat(body.slowed).isZero();
+
+        follow(11);
+        assertThat(body.struck).isEqualTo(0.75);
+        assertThat(body.struckBy).isEqualTo("multiversaltale.death.tornado");
+        assertThat(body.slowed).isEqualTo(11);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5.9, true", "6.1, false"})
+    void aTornadoReachesSixBlocks(double aside, boolean hurts) {
+        tornado();
+        follow(70);
+        double before = body.struck;
+        for (int i = 0; i < 10; i++) {
+            Spot column = body.columns.getLast();
+            Spot earlier = body.columns.get(body.columns.size() - 2);
+            // Where the column will be in a second, and then to its side.
+            double dx = column.x() - earlier.x();
+            double dz = column.z() - earlier.z();
+            body.head =
+                    new Spot(column.world(), column.x() + dx - dz * aside, body.head.y(), column.z() + dz + dx * aside);
+            seconds(1);
+        }
+
+        assertThat(body.struck > before).isEqualTo(hurts);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"roof", "room", "switch", "creative", "dead"})
+    void theProtectedAreNotHurtByATornado(String protection) {
+        tornado();
+        body.openSky = !protection.equals("roof");
+        fullRoom = protection.equals("room");
+        settings.weatherHurts = !protection.equals("switch");
+        body.canBeHurt = !protection.equals("creative");
+        body.dead = protection.equals("dead");
+
+        follow(90);
+
+        assertThat(body.struck).isZero();
+        assertThat(body.slowed).isZero();
+    }
+
+    @Test
+    void aTornadoNeverEntersUnloadedGroundAndTheNextOneComesLater() {
+        tornado();
+        seconds(3);
+        body.loaded = false;
+        seconds(1);
+        body.loaded = true;
+
+        seconds(29);
+        assertThat(body.columns).hasSize(3);
+        seconds(1);
+        assertThat(body.columns).hasSize(4);
+    }
+
+    @Test
+    void aTornadoEndsAfterItsPath() {
+        tornado();
+        seconds(97);
+        assertThat(body.columns).hasSize(97);
+
+        seconds(5);
+
+        assertThat(body.columns).hasSize(97);
+    }
+
+    @Test
+    void aTornadoEndsWithItsEvent() {
+        tornado();
+        Spot start = body.head;
+        seconds(20);
+        shown = Optional.empty();
+        seconds(1);
+        tornado();
+        body.columns.clear();
+
+        seconds(1);
+
+        assertThat(flat(body.columns.getFirst(), start)).isCloseTo(40, within(0.01));
+    }
+
+    @Test
+    void aColumnThatCannotBeShownDoesNoHarm() {
+        tornado();
+        body.canShow = false;
+
+        seconds(120);
+
+        assertThat(body.struck).isZero();
+    }
+
+    private static double flat(Spot one, Spot other) {
+        return Math.hypot(one.x() - other.x(), one.z() - other.z());
     }
 }
