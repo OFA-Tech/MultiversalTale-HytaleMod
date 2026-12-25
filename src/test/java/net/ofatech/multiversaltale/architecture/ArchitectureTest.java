@@ -61,6 +61,15 @@ class ArchitectureTest {
             .dependOnClassesThat()
             .resideInAPackage("net.ofatech.technicalcore..");
 
+    /** Breaking and unloading an Air Maker is Hytale's: we make and move no item, so we cannot double or lose one. */
+    @ArchTest
+    static final ArchRule theAirMakerHandlesNoItems = noClasses()
+            .that()
+            .resideInAPackage(ROOT + "..room..")
+            .should()
+            .dependOnClassesThat()
+            .haveNameMatching("com\\.hypixel\\..*(ItemContainer|ItemComponent|ItemUtils|InventoryComponent|Inventory)");
+
     @ArchTest
     static final ArchRule theSchedulerAsksItsLockWhetherItIsInATurn = methods()
             .that()

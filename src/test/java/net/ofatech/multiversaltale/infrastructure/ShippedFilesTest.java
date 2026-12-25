@@ -7,6 +7,8 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
@@ -32,6 +34,20 @@ class ShippedFilesTest {
                 assertThat(translated.get(key)).as(key).isNotBlank().isNotEqualTo(text);
             }
         });
+    }
+
+    /** SOURCE-TERMS asks for NASA's name, and for the authors of the Mars radiation number. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
+    void thePlacesPageCreditsWhereTheNumbersComeFrom(String language) {
+        assertThat(Lang.read(language).get("multiversaltale.places.credit"))
+                .contains("NASA", "JPL", "Hassler", "Southwest Research Institute");
+    }
+
+    @Test
+    void theStorePageCreditsThemToo() throws IOException {
+        assertThat(Files.readString(Path.of("docs/curseforge.md")))
+                .contains("NASA", "JPL", "Hassler", "Southwest Research Institute", "does not endorse");
     }
 
     @Test

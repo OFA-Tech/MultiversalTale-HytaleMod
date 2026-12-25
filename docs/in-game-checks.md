@@ -282,6 +282,9 @@ an admin.
 | H8 | Put a closed door in the wall, fill the room, open the door, then close it within 8 s | Full with the door closed, a leak while it is open, and nothing lost |
 | H9 | Put a fence, iron bars, leaves, then a lower slab in the hole | Each leaks. A stone wall block and a full block do not |
 | H10 | Blow a hole in the wall, and set off an explosion beside the machine | The hole is noticed. The machine stays |
+| H20 | With one Air Maker placed, count yours. Break it by hand and pick up what drops | Exactly one Air Maker drops, and the count goes down by one |
+| H21 | Damage an Air Maker that gives air, by hand as another player and with an explosion, again and again | No item drops while it stays. If it does break, exactly one drops and no copy stays behind |
+| H22 | Place one, travel far enough that its chunk unloads, come back, then restart the server | The one machine is there, nothing lies on the ground, and it can still be broken for exactly one item |
 | H14 | Put two machines in one room and break one | No warning, and the air stays |
 | H15 | Fill a room near the limit of 4,096 blocks and open and close its door for a minute, with the server's tick time in view | Below 1 ms more for each tick |
 | H16 | Place a machine in the main world | "The air is already good here." |
