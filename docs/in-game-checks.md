@@ -359,8 +359,13 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
 | F8 | Leave the server while floating and join again | The player goes on drifting. The speed is also kept over a server restart |
-| F11 | **Not ready to test until landing is built.** Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
-| F12 | **Not ready to test until landing is built.** Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way. There is nothing to land on yet: you pass through where it is |
+| F11 | Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
+| F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way |
+| F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. `/places back` returns you to where you left the main world |
+| F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
+| F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
+| F16 | Restart the server, go to open space and reach the Moon before anyone else has opened it, flying fast | Either you land, or you are told it is not available and pass through; flying out of reach and back lands |
+| F17 | Land, type `/places go open_space`, and do not move | You float still: the old speed does not come back |
 
 Guesses behind Drifting:
 

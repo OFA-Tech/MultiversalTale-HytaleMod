@@ -17,7 +17,7 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 public record Pull(Vec centre, double radius, double surface) {
 
     /** In radii from the centre. Beyond it nothing pulls, so there are safe places to wait. */
-    private static final double REACH = 8;
+    public static final double REACH = 8;
 
     /**
      * @param openPlaces gravity of a place by id; empty when the place is closed to this player, for whatever reason, so

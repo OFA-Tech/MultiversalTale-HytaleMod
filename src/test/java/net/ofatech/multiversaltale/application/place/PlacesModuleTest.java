@@ -498,6 +498,18 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aBodyThatTakesNobodyInSaysWhy() {
+        rights.clear();
+
+        module.bodyClosed(player, "multiversaltale:moon", true);
+        assertThat(module.land(player, "multiversaltale:moon")).isCompletedWithValue(false);
+
+        String moon = ENGLISH.get("multiversaltale.places.moon.name");
+        assertThat(messenger.textsTo(player))
+                .containsExactly(moon + " is not available right now", "You may not land on " + moon);
+    }
+
+    @Test
     void howOftenABlockCallsNeverMakesStandingStillAnAnswer() {
         settings.speed(Danger.AIR, 1);
 

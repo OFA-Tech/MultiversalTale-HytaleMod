@@ -286,6 +286,15 @@ public final class Travel implements FeatureModule {
     }
 
     CompletableFuture<TripEnd> go(PlayerId player, String placeId) {
+        return go(player, placeId, Why.ASKED);
+    }
+
+    /** Reaching a planet or moon while adrift. It is not a choice, so being stranded does not stop it. */
+    CompletableFuture<TripEnd> land(PlayerId player, String placeId) {
+        return go(player, placeId, Why.LANDED);
+    }
+
+    private CompletableFuture<TripEnd> go(PlayerId player, String placeId, Why why) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
             return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
@@ -295,7 +304,7 @@ public final class Travel implements FeatureModule {
         }
         PlaceSheet place = found.get();
         Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
-        return begin(player, Why.ASKED, there, trip -> {
+        return begin(player, why, there, trip -> {
             trip.to = placeId;
             entering.ask(PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
                     .thenAccept(refused -> answered(trip, refused))
@@ -516,6 +525,7 @@ public final class Travel implements FeatureModule {
 
     private enum Why {
         ASKED,
+        LANDED,
         /** Being stranded does not stop this one. */
         SURVIVED,
         /** The place went away or has no air, so nothing may keep the player there. */

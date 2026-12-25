@@ -448,6 +448,19 @@ class TravelTest {
     }
 
     @Test
+    void theStrandedAreStillTakenInByABodyTheyReach() {
+        go("test:space");
+        nextMinute();
+        tick.take(new FakeFloatingBody(player), 1 / 30.0);
+        for (int i = 0; i < 10; i++) {
+            second();
+        }
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.STRANDED);
+
+        assertThat(travel.land(player, "test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
     void aClosedPlaceSendsStrandedPlayersBackToo() {
         go("test:space");
         nextMinute();
@@ -998,6 +1011,26 @@ class TravelTest {
                 true,
                 List.of(bodies)));
         places.reload();
+    }
+
+    @Test
+    void reachingABodyTakesThemThereAndKeepsTheWayBack() {
+        openSpaceWith(
+                body(5, 64),
+                new net.ofatech.multiversaltale.domain.model.place.Body(
+                        "test:moon", new net.ofatech.multiversaltale.domain.model.place.Vec(50_000, 0, 0), 64));
+        sheets = List.of(sheets.getFirst(), place("test:moon", false));
+        places.reload();
+        Spot main = ana.head;
+        go("test:space").join();
+        nextMinute();
+
+        TripEnd end = travel.land(player, "test:moon").join();
+
+        assertThat(end).isEqualTo(TripEnd.ARRIVED);
+        nextMinute();
+        travel.back(player).join();
+        assertThat(ana.head).isEqualTo(main);
     }
 
     private void nextMinute() {

@@ -1,15 +1,19 @@
 package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -45,6 +49,34 @@ public final class DriftModule implements FeatureModule {
 
     private final OpenBodies open;
 
+    /** What happens at a planet or moon; trips and messages belong to the places module. */
+    interface Landing {
+
+        /** Completes with whether they arrived. */
+        CompletableFuture<Boolean> land(PlayerId player, String placeId);
+
+        /** @param allowed false when the player may not travel there, true when the place is not available */
+        void closed(PlayerId player, String placeId, boolean allowed);
+    }
+
+    private volatile Landing landing = new Landing() {
+        @Override
+        public CompletableFuture<Boolean> land(PlayerId player, String placeId) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        @Override
+        public void closed(PlayerId player, String placeId, boolean allowed) {}
+    };
+
+    /** Bodies that take a player in again only after they have been out of reach. */
+    private final Map<PlayerId, Set<String>> shut = new ConcurrentHashMap<>();
+
+    /** Bodies a player was already told about. */
+    private final Map<PlayerId, Set<String>> told = new ConcurrentHashMap<>();
+
+    private final Set<PlayerId> arriving = ConcurrentHashMap.newKeySet();
+
     public DriftModule(Places places, Floating floating, OpenBodies open) {
         this.open = open;
         this.places = places;
@@ -53,6 +85,10 @@ public final class DriftModule implements FeatureModule {
 
     void keepIn(PlayerKeep store) {
         speeds.store(store);
+    }
+
+    void landWith(Landing landing) {
+        this.landing = landing;
     }
 
     @Override
@@ -81,6 +117,8 @@ public final class DriftModule implements FeatureModule {
         Spot feet = body.feet();
         boolean space = places.in(feet.world()).filter(PlaceSheet::floating).isPresent();
         if (!space) {
+            shut.remove(body.player());
+            told.remove(body.player());
             footholds.remove(body.player());
         } else if (body.standing()) {
             footholds.put(body.player(), feet);
@@ -104,13 +142,94 @@ public final class DriftModule implements FeatureModule {
                         position)
                 : before.course().after(position, seconds);
         now = now.withSpeed(body.withHits(now.speed()), position);
+        Vec from = position;
+        if (before != null && before.at().world().equals(feet.world())) {
+            Vec last = vec(before.at());
+            double fastest =
+                    Math.max(before.course().speed().length(), now.speed().length());
+            // Further than their speed explains is a teleport, which crosses nothing on the way.
+            if (position.minus(last).length() <= fastest * seconds * 2 + 1) {
+                from = last;
+            }
+        }
         // Asked once a second, as the design says.
         boolean stale = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
         List<Pull> pulls = stale ? open.in(body.player(), feet.world()) : before.pulls();
+        List<Body> bodies = places.in(feet.world()).map(PlaceSheet::bodies).orElse(List.of());
+        for (Body planet : bodies) {
+            meet(body.player(), planet, between(from, position, planet.position()) / planet.radius(), stale);
+        }
+        Set<String> closed = shut.getOrDefault(body.player(), Set.of());
+        pulls = pulls.stream()
+                .filter(pull -> bodies.stream()
+                        .noneMatch(
+                                planet -> planet.position().equals(pull.centre()) && closed.contains(planet.place())))
+                .toList();
         now = now.pulled(Pull.total(pulls, position).times(seconds));
         flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
+    }
+
+    /** @param near the closest they were to its centre since the last tick, in its radii */
+    private void meet(PlayerId player, Body planet, double near, boolean stale) {
+        String id = planet.place();
+        if (near > Pull.REACH) {
+            forget(shut, player, id);
+            forget(told, player, id);
+            return;
+        }
+        if (shut.getOrDefault(player, Set.of()).contains(id) || !stale && near > 2) {
+            return;
+        }
+        OpenBodies.Way way = open.way(player, id);
+        if (way != OpenBodies.Way.OPEN) {
+            tell(player, id, way != OpenBodies.Way.NOT_ALLOWED);
+            return;
+        }
+        if (near > 2) {
+            return;
+        }
+        open.prepare(id);
+        if (near > 1) {
+            return;
+        }
+        if (!open.ready(id)) {
+            note(shut, player, id);
+            tell(player, id, true);
+        } else if (arriving.add(player)) {
+            landing.land(player, id).whenComplete((arrived, error) -> {
+                if (Boolean.TRUE.equals(arrived)) {
+                    speeds.put(player, Vec.ZERO);
+                } else {
+                    note(shut, player, id);
+                }
+                arriving.remove(player);
+            });
+        }
+    }
+
+    private void tell(PlayerId player, String placeId, boolean allowed) {
+        if (note(told, player, placeId)) {
+            landing.closed(player, placeId, allowed);
+        }
+    }
+
+    private static boolean note(Map<PlayerId, Set<String>> bodies, PlayerId player, String id) {
+        return bodies.computeIfAbsent(player, who -> ConcurrentHashMap.newKeySet())
+                .add(id);
+    }
+
+    private static void forget(Map<PlayerId, Set<String>> bodies, PlayerId player, String id) {
+        bodies.getOrDefault(player, new HashSet<>()).remove(id);
+    }
+
+    /** How close the straight way from one spot to the next came to a point. */
+    private static double between(Vec from, Vec to, Vec point) {
+        Vec way = to.minus(from);
+        double length = way.dot(way);
+        double along = length == 0 ? 0 : Math.clamp(point.minus(from).dot(way) / length, 0, 1);
+        return point.minus(from.plus(way.times(along))).length();
     }
 
     /** Empty while the player is not floating. */

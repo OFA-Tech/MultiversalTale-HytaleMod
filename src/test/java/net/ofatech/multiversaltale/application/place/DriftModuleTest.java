@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -90,9 +91,139 @@ class DriftModuleTest {
 
     private boolean mayLand = true;
 
+    private CompletableFuture<Void> worldOpening = CompletableFuture.completedFuture(null);
+    private int opens;
+    private final List<String> landings = new ArrayList<>();
+    private final List<String> closed = new ArrayList<>();
+    private CompletableFuture<Boolean> landed = new CompletableFuture<>();
+
+    private void listen(DriftModule drift) {
+        drift.landWith(new DriftModule.Landing() {
+            @Override
+            public CompletableFuture<Boolean> land(PlayerId player, String placeId) {
+                landings.add(placeId);
+                return landed;
+            }
+
+            @Override
+            public void closed(PlayerId player, String placeId, boolean allowed) {
+                closed.add(placeId + " " + allowed);
+            }
+        });
+    }
+
+    private void at(double x) {
+        body.position = new Vec(x, 0, 0);
+        ticks(1);
+    }
+
+    @Test
+    void reachingTheSurfaceAsksForOneLandingAtATime() {
+        listen(module);
+        at(9_940);
+        ticks(90);
+
+        assertThat(landings).containsExactly("test:moon");
+    }
+
+    @Test
+    void aFastPlayerCannotPassThroughBetweenTwoTicks() {
+        listen(module);
+        body.ownSpeed = new Vec(60_000, 0, 0);
+        at(9_000);
+        at(11_000);
+
+        assertThat(landings).containsExactly("test:moon");
+    }
+
+    @Test
+    void beingPutOnTheFarSideIsNoLanding() {
+        listen(module);
+        at(9_000);
+        at(11_000);
+
+        assertThat(landings).isEmpty();
+    }
+
+    @Test
+    void aRefusedLandingIsNotTriedAgainUntilTheyHaveBeenFarAway() {
+        listen(module);
+        landed = CompletableFuture.completedFuture(false);
+        at(9_940);
+        ticks(90);
+
+        assertThat(landings).hasSize(1);
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+
+        at(9_000);
+        at(9_940);
+
+        assertThat(landings).hasSize(2);
+    }
+
+    @Test
+    void landingForgetsTheKeptSpeed() {
+        FakePlayerKeep store = new FakePlayerKeep();
+        restart(store);
+        listen(restarted);
+        body.ownSpeed = new Vec(3, 0, 0);
+        at(9_940);
+
+        landed.complete(true);
+        restart(store);
+        body.ownSpeed = Vec.ZERO;
+        at(0);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void theWorldStartsOpeningAtTwoRadii() {
+        listen(module);
+        at(9_800);
+        assertThat(opens).isZero();
+
+        at(9_880);
+        ticks(30);
+
+        assertThat(opens).isEqualTo(1);
+    }
+
+    @Test
+    void aWorldNotOpenAtTheSurfaceClosesTheBody() {
+        listen(module);
+        worldOpening = new CompletableFuture<>();
+        at(9_880);
+        at(9_940);
+        worldOpening.complete(null);
+        ticks(90);
+
+        assertThat(landings).isEmpty();
+        assertThat(closed).containsExactly("test:moon true");
+    }
+
+    @Test
+    void aBodyTheyMayNotLandOnIsSaidOnceAndTakesNobodyIn() {
+        listen(module);
+        mayLand = false;
+        at(9_880);
+        ticks(90);
+        at(9_940);
+
+        assertThat(landings).isEmpty();
+        assertThat(closed).containsExactly("test:moon false");
+        assertThat(opens).isZero();
+    }
+
     private OpenBodies open() {
         PlaceWorlds worlds = new PlaceWorlds(
-                places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), new FakeClock());
+                places,
+                sheet -> {
+                    opens++;
+                    return worldOpening;
+                },
+                new RecordingLog(),
+                new FakeClock());
         return new OpenBodies(places, worlds, (who, node) -> mayLand);
     }
 
@@ -117,6 +248,7 @@ class DriftModuleTest {
 
     @Test
     void aFallFromRestIsNotTakenForSomethingInTheWay() {
+        listen(module);
         body.position = new Vec(9_936, 0, 0);
         double expected = 0;
         for (int i = 0; i < 61; i++) {

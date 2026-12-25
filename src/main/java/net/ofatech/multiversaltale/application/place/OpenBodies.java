@@ -21,6 +21,33 @@ public final class OpenBodies {
         this.permissions = permissions;
     }
 
+    enum Way {
+        OPEN,
+        NOT_ALLOWED,
+        UNAVAILABLE
+    }
+
+    /** Whether the body of this place takes this player in. */
+    Way way(PlayerId player, String placeId) {
+        Optional<PlaceSheet> place = places.get(placeId);
+        if (place.isEmpty()) {
+            return Way.UNAVAILABLE;
+        }
+        if (!Travel.mayTravel(permissions, player, placeId)) {
+            return Way.NOT_ALLOWED;
+        }
+        return worlds.whyUnavailable(place.get()).isEmpty() ? Way.OPEN : Way.UNAVAILABLE;
+    }
+
+    /** Starts opening the world of this place, so that it is ready when they reach it. */
+    void prepare(String placeId) {
+        places.get(placeId).filter(place -> !worlds.isOpen(place)).ifPresent(worlds::open);
+    }
+
+    boolean ready(String placeId) {
+        return places.get(placeId).filter(worlds::isOpen).isPresent();
+    }
+
     /** The name of the place whose body is around this spot, as a translation key. */
     Optional<String> name(String world, Vec centre) {
         return places.in(world)
@@ -36,8 +63,7 @@ public final class OpenBodies {
                 .map(here -> Pull.of(
                         here.bodies(),
                         id -> places.get(id)
-                                .filter(there -> Travel.mayTravel(permissions, player, id)
-                                        && worlds.whyUnavailable(there).isEmpty())
+                                .filter(there -> way(player, id) == Way.OPEN)
                                 .map(PlaceSheet::gravity)))
                 .orElse(List.of());
     }

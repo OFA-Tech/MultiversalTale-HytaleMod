@@ -149,6 +149,17 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void setup(ModuleContext context) {
         bodies.everySecond(this::turn);
+        drifting.landWith(new DriftModule.Landing() {
+            @Override
+            public CompletableFuture<Boolean> land(PlayerId player, String placeId) {
+                return PlacesModule.this.land(player, placeId);
+            }
+
+            @Override
+            public void closed(PlayerId player, String placeId, boolean allowed) {
+                bodyClosed(player, placeId, allowed);
+            }
+        });
         booted = context.events().subscribe(ServerStarted.class, event -> places.allModsStarted());
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
@@ -232,6 +243,32 @@ public final class PlacesModule implements FeatureModule {
             return CompletableFuture.completedFuture(TripEnd.ASKED);
         }
         return travel.go(player, place.id());
+    }
+
+    /** A player adrift reached the body of this place. */
+    CompletableFuture<Boolean> land(PlayerId player, String placeId) {
+        return travel.land(player, placeId).thenApply(end -> {
+            if (end == TripEnd.ARRIVED) {
+                return true;
+            }
+            if (end == TripEnd.NOT_ALLOWED) {
+                bodyClosed(player, placeId, false);
+            } else if (end == TripEnd.REFUSED) {
+                tellOnce(player, words(player, places.get(placeId), key(end), end));
+            } else if (end != TripEnd.LEFT && end != TripEnd.ALREADY_TRAVELLING) {
+                bodyClosed(player, placeId, true);
+            }
+            return false;
+        });
+    }
+
+    void bodyClosed(PlayerId player, String placeId, boolean allowed) {
+        Optional<PlaceSheet> place = places.get(placeId);
+        // A place this server lacks has no name to say.
+        if (place.isPresent()) {
+            String key = allowed ? "travel.not_available_now" : "travel.may_not_land";
+            tellOnce(player, words(player, place, key, TripEnd.UNAVAILABLE));
+        }
     }
 
     private String words(PlayerId player, Optional<PlaceSheet> place, String key, TripEnd end) {

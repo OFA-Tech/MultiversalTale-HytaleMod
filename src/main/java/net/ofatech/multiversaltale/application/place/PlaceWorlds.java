@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,6 +24,7 @@ public final class PlaceWorlds {
 
     private final Clock clock;
     private final Map<String, CompletableFuture<Boolean>> opening = new ConcurrentHashMap<>();
+    private final Set<String> opened = ConcurrentHashMap.newKeySet();
     private final Map<String, String> unavailable = new ConcurrentHashMap<>();
     private final Map<String, Failure> failed = new ConcurrentHashMap<>();
     private final Map<String, Failure> noSafeSpot = new ConcurrentHashMap<>();
@@ -54,33 +56,40 @@ public final class PlaceWorlds {
             return CompletableFuture.completedFuture(false);
         }
         // There before the opener runs, so that isOpening can answer without this lock.
-        CompletableFuture<Boolean> opened = new CompletableFuture<>();
-        opening.put(place.id(), opened);
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        opening.put(place.id(), result);
         int reloads = places.reloads();
         ask(place).whenComplete((done, error) -> {
             if (error == null) {
                 unavailable.remove(place.id());
+                opened.add(place.id());
                 try {
                     whenOpened.accept(place);
                 } catch (RuntimeException e) {
                     log.error("The world of " + place.id() + " opened, but could not be set up", e);
                 }
-                opened.complete(true);
+                result.complete(true);
                 return;
             }
             Throwable cause =
                     error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+            opened.remove(place.id());
             unavailable.put(place.id(), cause.getMessage() == null ? cause.toString() : cause.getMessage());
             failed.put(place.id(), remember(reloads));
             log.error("The world of " + place.id() + " could not open", cause);
-            opened.complete(false);
+            result.complete(false);
         });
-        return opened;
+        return result;
     }
 
     public boolean isOpening(PlaceSheet place) {
         CompletableFuture<Boolean> running = opening.get(place.id());
         return running != null && !running.isDone();
+    }
+
+    /** Whether the last try to open this world worked, so that a player can be taken there at once. */
+    boolean isOpen(PlaceSheet place) {
+        return opened.contains(place.id());
     }
 
     /** Whether the arrival area of this place was just searched without finding a safe spot. */
