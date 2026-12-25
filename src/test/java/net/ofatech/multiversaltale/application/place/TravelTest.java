@@ -120,8 +120,14 @@ class TravelTest {
         ghosts = new GhostModule(
                 new GhostBodies() {
                     @Override
-                    public void onDeath(Predicate<Death> becomesGhost) {
-                        dies = becomesGhost;
+                    public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered) {
+                        dies = death -> {
+                            boolean may = becomesGhost.test(death);
+                            if (may) {
+                                entered.accept(death);
+                            }
+                            return may;
+                        };
                     }
 
                     @Override
@@ -217,7 +223,7 @@ class TravelTest {
     @Test
     void aGhostTheGameDoesNotHoldInTheModeIsNoneAnyMore() {
         settings.ghosts = true;
-        assertThat(dies.test(new GhostBodies.Death(player, HOME, false))).isTrue();
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
 
         lost.accept(player);
 
@@ -228,7 +234,7 @@ class TravelTest {
     @Test
     void aGhostGoesNowhereAndNoOtherModMovesThem() {
         settings.ghosts = true;
-        assertThat(dies.test(new GhostBodies.Death(player, HOME, false))).isTrue();
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
 
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.GHOST);
         assertThat(teleports.mayTravel(player, HOME.world(), HOME.world())).isFalse();

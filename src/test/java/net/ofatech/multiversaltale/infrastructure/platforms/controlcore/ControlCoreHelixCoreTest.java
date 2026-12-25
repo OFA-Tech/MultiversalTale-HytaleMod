@@ -30,7 +30,7 @@ class ControlCoreHelixCoreTest {
     @Test
     void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() throws InterruptedException {
         var subscription = ControlCoreHelixCore.offers(
-                        api(), () -> {}, name -> HelixCoreCalls.has(name), new RecordingLog())
+                        api(), () -> {}, name -> HelixCoreCalls.has(name), body -> false, new RecordingLog())
                 .start();
 
         assertThat(links).singleElement().satisfies(link -> {
@@ -66,7 +66,7 @@ class ControlCoreHelixCoreTest {
 
     @Test
     void aFlagReadBeforeTheStopIsNoAnswerAfterIt() throws InterruptedException {
-        ControlCoreHelixCore.offers(api(), () -> {}, name -> true, new RecordingLog())
+        ControlCoreHelixCore.offers(api(), () -> {}, name -> true, body -> false, new RecordingLog())
                 .start();
         links.getFirst().start().accept(context());
         ProgressSource flags = (ProgressSource) offered.getFirst();
@@ -89,6 +89,7 @@ class ControlCoreHelixCoreTest {
                             throw new NoSuchMethodError("calendar");
                         },
                         name -> false,
+                        body -> false,
                         new RecordingLog())
                 .start();
 
@@ -96,6 +97,19 @@ class ControlCoreHelixCoreTest {
                         () -> links.getFirst().start().accept(context()))
                 .isInstanceOf(NoSuchMethodError.class);
         assertThat(offered).isEmpty();
+    }
+
+    @Test
+    void creaturesAreAskedAboutOnlyWhileTheLinkRuns() {
+        var offers = ControlCoreHelixCore.offers(api(), () -> {}, name -> false, body -> true, new RecordingLog());
+        UUID wolf = UUID.randomUUID();
+        var subscription = offers.start();
+        assertThat(offers.answeredFor(wolf)).isFalse();
+        links.getFirst().start().accept(context());
+        assertThat(offers.answeredFor(wolf)).isTrue();
+        stops.forEach(Runnable::run);
+        assertThat(offers.answeredFor(wolf)).isFalse();
+        subscription.close();
     }
 
     @Test

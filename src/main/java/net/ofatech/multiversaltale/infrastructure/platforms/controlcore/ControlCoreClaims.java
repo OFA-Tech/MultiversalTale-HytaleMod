@@ -9,11 +9,15 @@ final class ControlCoreClaims {
     private ControlCoreClaims() {}
 
     static Claims connect() {
-        ClaimsApi claims = ControlCoreApi.get().claims();
-        return (player, spot) -> claims.mayUse(
-                net.ofatech.controlcore.domain.model.PlayerId.of(player.value()),
-                spot.world(),
-                (int) Math.floor(spot.x()),
-                (int) Math.floor(spot.z()));
+        return over(ControlCoreApi.get().claims());
+    }
+
+    static Claims over(ClaimsApi claims) {
+        return (player, spot) -> claims.problem().isEmpty()
+                && claims.mayUse(
+                        net.ofatech.controlcore.domain.model.PlayerId.of(player.value()),
+                        spot.world(),
+                        (int) Math.floor(spot.x()),
+                        (int) Math.floor(spot.z()));
     }
 }

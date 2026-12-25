@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.application.ghost;
 
 import com.google.auto.service.AutoService;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.GhostLeft;
@@ -9,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 
 /** Connects the ghost rules to the game. Without our settings, kept data or claims there are no ghosts. */
@@ -38,8 +41,12 @@ public final class GhostModule implements FeatureModule {
                 () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
                 claims::mayUse,
                 keep,
-                player -> events.announce(new GhostLeft(player)));
-        bodies.onDeath(ghosts::died);
+                player -> events.announce(new GhostLeft(player)),
+                context.capabilities()
+                        .find(HelixCoreOffers.class)
+                        .<Predicate<UUID>>map(offers -> offers::answeredFor)
+                        .orElse(body -> false));
+        bodies.onDeath(ghosts::mayBecome, ghosts::became);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);
         bodies.onLost(ghosts::end);

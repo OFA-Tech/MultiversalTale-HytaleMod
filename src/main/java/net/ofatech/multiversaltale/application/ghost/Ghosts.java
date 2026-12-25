@@ -3,9 +3,11 @@ package net.ofatech.multiversaltale.application.ghost;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -29,22 +31,33 @@ public final class Ghosts {
     private final BiPredicate<PlayerId, Spot> mayUse;
     private final PlayerKeep keep;
     private final Consumer<PlayerId> left;
+    private final Predicate<UUID> playersCreature;
     private final Map<PlayerId, Optional<State>> states = new ConcurrentHashMap<>();
 
-    public Ghosts(Supplier<Rules> rules, BiPredicate<PlayerId, Spot> mayUse, PlayerKeep keep, Consumer<PlayerId> left) {
+    public Ghosts(
+            Supplier<Rules> rules,
+            BiPredicate<PlayerId, Spot> mayUse,
+            PlayerKeep keep,
+            Consumer<PlayerId> left,
+            Predicate<UUID> playersCreature) {
         this.left = left;
+        this.playersCreature = playersCreature;
         this.rules = rules;
         this.mayUse = mayUse;
         this.keep = keep;
     }
 
-    /** @return whether this death makes a ghost */
-    public boolean died(Death death) {
+    /** Saves nothing: the game may still refuse the mode. */
+    public boolean mayBecome(Death death) {
         if (!rules.get().on() || death.byPlayer() || !mayUse.test(death.player(), death.at())) {
             return false;
         }
+        return death.creature() == null || !playersCreature.test(death.creature());
+    }
+
+    /** The game has the player in ghost mode now. */
+    public void became(Death death) {
         put(death.player(), new State(death.at(), death.at(), 0));
-        return true;
     }
 
     public void turn(Ghost ghost) {

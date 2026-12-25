@@ -13,4 +13,6 @@ public interface HelixCoreApi {
     FlagsApi flags();
 
     CalendarApi calendar();
+
+    IndividualsApi individuals();
 }

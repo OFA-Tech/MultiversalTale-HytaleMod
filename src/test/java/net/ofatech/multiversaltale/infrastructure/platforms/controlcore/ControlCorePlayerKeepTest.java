@@ -80,6 +80,8 @@ class ControlCorePlayerKeepTest {
 
         keep.write(player, "meters", Map.of("a:b", 0.5));
         keep.write(player, "drift", Map.of("x", 1.0));
+        // Writing is called from world threads: only a flush may write the file.
+        assertThat(flushed).isZero();
         keep.flush();
         keep.flush();
 

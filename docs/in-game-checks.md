@@ -142,6 +142,7 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH6 | Press **Come back to life**; die again and type `/ghost return` | Both give an ordinary respawn with health |
 | GH7 | As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
 | GH8 | Let another player kill you, then die on their claimed land | The normal death screen both times |
+| GH11 | With HelixCore, let another player's named summon or adopted creature kill you | The normal death screen |
 | GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers |
 | GH10 | As a ghost, kill the server process, start it again with our mod and join | Either a full ghost (you fly, touch nothing, can come back) or an ordinary living player, never a mix |
 

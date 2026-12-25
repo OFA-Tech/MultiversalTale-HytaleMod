@@ -15,6 +15,7 @@ import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.protocol.InteractionType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
+import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
@@ -75,8 +76,8 @@ public final class HytaleGhosts implements GhostBodies {
     }
 
     @Override
-    public void onDeath(Predicate<Death> becomesGhost) {
-        registry.registerSystem(new Deaths(becomesGhost));
+    public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered) {
+        registry.registerSystem(new Deaths(becomesGhost, entered));
         registry.registerSystem(new Hands());
         events.registerAsyncGlobal(
                 PlayerChatEvent.class,
@@ -119,7 +120,11 @@ public final class HytaleGhosts implements GhostBodies {
                     return;
                 }
                 // A killed server saves them in the mode, and then there is nothing to enter.
-                GameModeTypes.enter(ref, store, MODE);
+                try {
+                    GameModeTypes.enter(ref, store, MODE);
+                } catch (Throwable e) {
+                    failures.report(log, "ghost join", "A kept ghost could not be put back", e);
+                }
                 if (MODE.equals(GameModeTypes.getCurrentTypeId(ref, store))) {
                     ghosts.add(player.getUuid());
                 } else {
@@ -203,7 +208,10 @@ public final class HytaleGhosts implements GhostBodies {
 
         private final Predicate<Death> becomesGhost;
 
-        Deaths(Predicate<Death> becomesGhost) {
+        private final Consumer<Death> entered;
+
+        Deaths(Predicate<Death> becomesGhost, Consumer<Death> entered) {
+            this.entered = entered;
             this.becomesGhost = becomesGhost;
         }
 
@@ -232,12 +240,19 @@ public final class HytaleGhosts implements GhostBodies {
                 PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
                 Vector3d at = store.getComponent(ref, TransformComponent.getComponentType())
                         .getPosition();
-                boolean byPlayer = death.getDeathInfo() != null
-                        && death.getDeathInfo().getSource() instanceof Damage.EntitySource source
-                        && source.getRef().isValid()
-                        && store.getComponent(source.getRef(), PlayerRef.getComponentType()) != null;
+                // An arrow's source is its shooter, and so is a poison's while they are there.
+                Ref<EntityStore> attacker = death.getDeathInfo() != null
+                                && death.getDeathInfo().getSource() instanceof Damage.EntitySource source
+                        ? source.getRef()
+                        : null;
+                boolean there = attacker != null && attacker.isValid() && attacker.getStore() == store;
+                boolean byPlayer = there && store.getComponent(attacker, PlayerRef.getComponentType()) != null;
+                UUIDComponent creature =
+                        there && !byPlayer ? store.getComponent(attacker, UUIDComponent.getComponentType()) : null;
                 UUID uuid = player.getUuid();
-                if (!becomesGhost.test(new Death(PlayerId.of(uuid), spot(store, at), byPlayer))) {
+                Death found = new Death(
+                        PlayerId.of(uuid), spot(store, at), byPlayer, creature == null ? null : creature.getUuid());
+                if (!becomesGhost.test(found)) {
                     ghosts.remove(uuid);
                     return;
                 }
@@ -251,6 +266,7 @@ public final class HytaleGhosts implements GhostBodies {
                     try {
                         if (GameModeTypes.enterOnDeath(ref, later, MODE)) {
                             ghosts.add(uuid);
+                            entered.accept(found);
                             return;
                         }
                     } finally {

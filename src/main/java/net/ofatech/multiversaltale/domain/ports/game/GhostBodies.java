@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -10,7 +11,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 public interface GhostBodies {
 
     /** Asked at each death the world's own rules leave to us, on the world's thread; true makes a ghost. */
-    void onDeath(Predicate<Death> becomesGhost);
+    void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered);
 
     /** Called once a second for each ghost, on the thread of its world. */
     void everySecond(Consumer<Ghost> turn);
@@ -27,7 +28,7 @@ public interface GhostBodies {
     /** Takes every online ghost out of the mode without a respawn; they are put back at their next join. */
     void release();
 
-    record Death(PlayerId player, Spot at, boolean byPlayer) {}
+    record Death(PlayerId player, Spot at, boolean byPlayer, UUID creature) {}
 
     interface Ghost {
 

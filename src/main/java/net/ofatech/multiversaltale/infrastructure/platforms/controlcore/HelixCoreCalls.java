@@ -4,9 +4,11 @@ import static java.lang.invoke.MethodType.methodType;
 
 import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.UUID;
 import net.ofatech.helixcore.api.CalendarApi;
 import net.ofatech.helixcore.api.FlagsApi;
 import net.ofatech.helixcore.api.HelixCoreApi;
+import net.ofatech.helixcore.domain.model.individual.Individual;
 import net.ofatech.helixcore.domain.model.world.Calendar;
 import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 
@@ -39,6 +41,22 @@ final class HelixCoreCalls {
     /** Can wait for HelixCore to write a file, so never call it from a turn. */
     static boolean has(String flag) {
         return HelixCoreApi.get().flags().has(flag);
+    }
+
+    /**
+     * Only named summons and adopted creatures: HelixCore's API does not say who answers for the others. A HelixCore
+     * without this call keeps the rest of the link.
+     */
+    static boolean answeredFor(UUID body) {
+        try {
+            return HelixCoreApi.get()
+                    .individuals()
+                    .findByBody(body)
+                    .map(Individual::owner)
+                    .isPresent();
+        } catch (LinkageError e) {
+            return false;
+        }
     }
 
     /** Answered from HelixCore's memory. Empty with no calendar. */

@@ -1,10 +1,12 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinkContext;
@@ -12,6 +14,7 @@ import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.api.ProgressSource;
 import net.ofatech.multiversaltale.api.SeasonCalendar;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -23,11 +26,17 @@ final class ControlCoreHelixCore {
     static HelixCoreOffers connect(Log log) {
         // Only these lambdas' bodies name HelixCore, through a class of its own.
         return offers(
-                ControlCoreApi.get().links(), () -> HelixCoreCalls.resolve(), name -> HelixCoreCalls.has(name), log);
+                ControlCoreApi.get().links(),
+                () -> HelixCoreCalls.resolve(),
+                name -> HelixCoreCalls.has(name),
+                body -> HelixCoreCalls.answeredFor(body),
+                log);
     }
 
-    static HelixCoreOffers offers(LinksApi links, Runnable fits, Predicate<String> has, Log log) {
-        return () -> {
+    static HelixCoreOffers offers(
+            LinksApi links, Runnable fits, Predicate<String> has, Predicate<UUID> answered, Log log) {
+        AtomicBoolean running = new AtomicBoolean();
+        Supplier<Subscription> start = () -> {
             var link = links.register(new Link(
                     "multiversaltale:helixcore",
                     Text.key("multiversaltale.links.helixcore", "Link with HelixCore"),
@@ -39,8 +48,21 @@ final class ControlCoreHelixCore {
                         // Before anything is offered: a link that fails after offering counts as a broken calendar.
                         fits.run();
                         start(context, has, log);
+                        running.set(true);
+                        context.onStop(() -> running.set(false));
                     }));
             return link::close;
+        };
+        return new HelixCoreOffers() {
+            @Override
+            public Subscription start() {
+                return start.get();
+            }
+
+            @Override
+            public boolean answeredFor(UUID body) {
+                return running.get() && answered.test(body);
+            }
         };
     }
 

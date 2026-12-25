@@ -20,8 +20,10 @@ class GhostsTest {
     private final FakePlayerKeep keep = new FakePlayerKeep();
     private Ghosts.Rules rules = new Ghosts.Rules(true, 32, 10);
     private boolean claimed;
+    private final java.util.Set<UUID> creatures = new java.util.HashSet<>();
     private final List<PlayerId> left = new ArrayList<>();
-    private final Ghosts ghosts = new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add);
+    private final Ghosts ghosts =
+            new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add, creatures::contains);
 
     private static final class Body implements Ghost {
         final PlayerId player;
@@ -54,7 +56,29 @@ class GhostsTest {
     }
 
     private boolean die() {
-        return ghosts.died(new Death(player, DIED, false));
+        Death death = new Death(player, DIED, false, null);
+        boolean may = ghosts.mayBecome(death);
+        if (may) {
+            ghosts.became(death);
+        }
+        return may;
+    }
+
+    @Test
+    void aDeathWhoseModeWasNeverEnteredLeavesNoGhost() {
+        assertThat(ghosts.mayBecome(new Death(player, DIED, false, null))).isTrue();
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(keep.kept).isEmpty();
+        assertThat(left).isEmpty();
+    }
+
+    @Test
+    void whoIsKilledByAPlayersCreatureDoesNotBecomeOne() {
+        UUID wolf = UUID.randomUUID();
+        creatures.add(wolf);
+        assertThat(ghosts.mayBecome(new Death(player, DIED, false, wolf))).isFalse();
+        assertThat(ghosts.mayBecome(new Death(player, DIED, false, UUID.randomUUID())))
+                .isTrue();
     }
 
     @Test
@@ -72,7 +96,7 @@ class GhostsTest {
 
     @Test
     void whoIsKilledByAPlayerDoesNot() {
-        assertThat(ghosts.died(new Death(player, DIED, true))).isFalse();
+        assertThat(ghosts.mayBecome(new Death(player, DIED, true, null))).isFalse();
     }
 
     @Test
@@ -165,7 +189,7 @@ class GhostsTest {
         for (int second = 0; second < 40; second++) {
             ghosts.turn(body);
         }
-        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add);
+        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains);
         assertThat(after.isGhost(player)).isTrue();
         Body again = new Body(player);
         again.at = new Spot("moon", 40, 100, 0);
