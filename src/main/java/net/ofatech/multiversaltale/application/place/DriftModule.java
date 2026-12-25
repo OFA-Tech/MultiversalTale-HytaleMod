@@ -24,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.space.WayBack;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Players keep their speed where a place lets nothing fall. */
 @AutoService(FeatureModule.class)
@@ -75,7 +76,11 @@ public final class DriftModule implements FeatureModule {
     /** Bodies a player was already told about. */
     private final Map<PlayerId, Set<String>> told = new ConcurrentHashMap<>();
 
-    private final Set<PlayerId> arriving = ConcurrentHashMap.newKeySet();
+    private static final double ARRIVAL_SECONDS = 60;
+
+    private final Map<PlayerId, Arrival> arriving = new ConcurrentHashMap<>();
+
+    private volatile Log log;
 
     public DriftModule(Places places, Floating floating, OpenBodies open) {
         this.open = open;
@@ -99,9 +104,15 @@ public final class DriftModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(this::keepIn);
-        leaving = context.events()
-                .subscribe(
-                        PlayerLeft.class, event -> speeds.write(event.player().id()));
+        log = context.log();
+        leaving = context.events().subscribe(PlayerLeft.class, event -> {
+            PlayerId player = event.player().id();
+            // First, so that a landing that ends meanwhile sees that they are gone.
+            arriving.remove(player);
+            shut.remove(player);
+            told.remove(player);
+            speeds.leave(player);
+        });
     }
 
     @Override
@@ -115,6 +126,7 @@ public final class DriftModule implements FeatureModule {
 
     private void turn(FloatingBody body, double seconds) {
         Spot feet = body.feet();
+        giveUpOnArrival(body.player(), seconds);
         boolean space = places.in(feet.world()).filter(PlaceSheet::floating).isPresent();
         if (!space) {
             shut.remove(body.player());
@@ -197,15 +209,48 @@ public final class DriftModule implements FeatureModule {
         if (!open.ready(id)) {
             note(shut, player, id);
             tell(player, id, true);
-        } else if (arriving.add(player)) {
-            landing.land(player, id).whenComplete((arrived, error) -> {
+        } else {
+            arrive(player, id);
+        }
+    }
+
+    private void arrive(PlayerId player, String id) {
+        Arrival mine = new Arrival(id);
+        if (arriving.putIfAbsent(player, mine) != null) {
+            return;
+        }
+        CompletableFuture<Boolean> trip;
+        try {
+            trip = landing.land(player, id);
+        } catch (RuntimeException e) {
+            trip = CompletableFuture.failedFuture(e);
+        }
+        trip.whenComplete((arrived, error) -> {
+            Log found = log;
+            if (error != null && found != null) {
+                found.error("Could not take a drifting player to " + id, error);
+            }
+            // Under the key's lock, so that leaving happens wholly before or after this.
+            arriving.compute(player, (who, current) -> {
+                boolean waiting = current == mine;
                 if (Boolean.TRUE.equals(arrived)) {
                     speeds.put(player, Vec.ZERO);
-                } else {
+                    if (!waiting) {
+                        speeds.leave(player);
+                    }
+                } else if (waiting) {
                     note(shut, player, id);
                 }
-                arriving.remove(player);
+                return waiting ? null : current;
             });
+        });
+    }
+
+    /** A landing that never ends must not keep them from ever landing again. */
+    private void giveUpOnArrival(PlayerId player, double seconds) {
+        Arrival arrival = arriving.get(player);
+        if (arrival != null && (arrival.waited += seconds) > ARRIVAL_SECONDS && arriving.remove(player, arrival)) {
+            note(shut, player, arrival.place);
         }
     }
 
@@ -272,6 +317,17 @@ public final class DriftModule implements FeatureModule {
 
     private static Vec vec(Spot spot) {
         return new Vec(spot.x(), spot.y(), spot.z());
+    }
+
+    /** A landing under way. Told apart by identity, so that a late answer is not taken for a newer one. */
+    private static final class Arrival {
+
+        private final String place;
+        private double waited;
+
+        private Arrival(String place) {
+            this.place = place;
+        }
     }
 
     /** @param age seconds since the pulls were asked for */

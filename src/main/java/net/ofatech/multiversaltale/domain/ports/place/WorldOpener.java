@@ -9,4 +9,9 @@ public interface WorldOpener {
 
     /** Fails with the reason, and then leaves the files of a world that already exists as they were. */
     CompletableFuture<Void> open(PlaceSheet place);
+
+    /** False once a world that had opened was unloaded or removed. */
+    default boolean loaded(PlaceSheet place) {
+        return true;
+    }
 }

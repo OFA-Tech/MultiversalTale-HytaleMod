@@ -87,9 +87,9 @@ public final class PlaceWorlds {
         return running != null && !running.isDone();
     }
 
-    /** Whether the last try to open this world worked, so that a player can be taken there at once. */
+    /** Whether this world opened and is still there, so that a player can be taken there at once. */
     boolean isOpen(PlaceSheet place) {
-        return opened.contains(place.id());
+        return opened.contains(place.id()) && opener.loaded(place);
     }
 
     /** Whether the arrival area of this place was just searched without finding a safe spot. */

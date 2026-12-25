@@ -105,6 +105,12 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
     }
 
     @Override
+    public boolean loaded(PlaceSheet place) {
+        World world = Universe.get().getWorld(place.worldName());
+        return world != null && world.isAlive();
+    }
+
+    @Override
     public boolean made(String name) {
         World world = Universe.get().getWorld(name);
         return world != null && ours(world.getWorldConfig());

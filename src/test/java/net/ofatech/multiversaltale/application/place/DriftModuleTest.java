@@ -5,16 +5,23 @@ import static org.assertj.core.api.Assertions.within;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
@@ -93,6 +100,7 @@ class DriftModuleTest {
 
     private CompletableFuture<Void> worldOpening = CompletableFuture.completedFuture(null);
     private int opens;
+    private boolean worldLoaded;
     private final List<String> landings = new ArrayList<>();
     private final List<String> closed = new ArrayList<>();
     private CompletableFuture<Boolean> landed = new CompletableFuture<>();
@@ -215,12 +223,149 @@ class DriftModuleTest {
         assertThat(opens).isZero();
     }
 
+    /** Starts the module as the server does, so that it hears who leaves. */
+    private DomainEventBus started(DriftModule drift) {
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        Capabilities none = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.empty();
+            }
+        };
+        drift.start(new ModuleContext(none, null, events, null, new RecordingLog()));
+        return events;
+    }
+
+    private void leaves(DomainEventBus events) {
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "Ana")));
+    }
+
+    @Test
+    void whoeverLeavesFindsNoBodyClosedWhenTheyComeBack() {
+        listen(module);
+        DomainEventBus events = started(module);
+        landed = CompletableFuture.completedFuture(false);
+        at(9_940);
+        leaves(events);
+
+        at(9_940);
+
+        assertThat(landings).hasSize(2);
+    }
+
+    @Test
+    void whoeverLeavesIsToldAgainWhenTheyComeBack() {
+        listen(module);
+        DomainEventBus events = started(module);
+        mayLand = false;
+        at(9_880);
+        leaves(events);
+
+        at(9_880);
+
+        assertThat(closed).hasSize(2);
+    }
+
+    @Test
+    void leavingFreesALandingThatWasStillRunning() {
+        listen(module);
+        DomainEventBus events = started(module);
+        at(9_940);
+        leaves(events);
+
+        at(9_940);
+
+        assertThat(landings).hasSize(2);
+    }
+
+    @Test
+    void aLandingThatThrowsLetsThemLandLater() {
+        module.landWith(new DriftModule.Landing() {
+            @Override
+            public CompletableFuture<Boolean> land(PlayerId player, String placeId) {
+                landings.add(placeId);
+                throw new IllegalStateException("broken");
+            }
+
+            @Override
+            public void closed(PlayerId player, String placeId, boolean allowed) {}
+        });
+        at(9_940);
+        at(9_000);
+        at(9_940);
+
+        assertThat(landings).hasSize(2);
+    }
+
+    @Test
+    void aLandingThatNeverEndsIsGivenUpAfterAMinute() {
+        listen(module);
+        at(9_940);
+        ticks(30 * 59);
+        at(9_000);
+        at(9_940);
+        assertThat(landings).hasSize(1);
+
+        ticks(30 * 2);
+        at(9_000);
+        at(9_940);
+
+        assertThat(landings).hasSize(2);
+    }
+
+    @Test
+    void anArrivalAfterTheyLeftClearsTheSpeedAndKeepsNothingForThem() {
+        FakePlayerKeep store = new FakePlayerKeep();
+        restart(store);
+        listen(restarted);
+        DomainEventBus events = started(restarted);
+        restarted.keepIn(store);
+        body.ownSpeed = new Vec(3, 0, 0);
+        at(9_940);
+        leaves(events);
+        String key = store.kept.keySet().iterator().next();
+        Map<String, Double> speed = store.kept.get(key);
+
+        landed.complete(true);
+        assertThat(store.kept).isEmpty();
+
+        // Had something of theirs stayed in memory, it would count as unchanged and the old speed would stay stored.
+        store.kept.put(key, speed);
+        body.canFloat = false;
+        at(0);
+        restarted.saveKept();
+        assertThat(store.kept).isEmpty();
+    }
+
+    @Test
+    void aWorldUnloadedSinceItOpenedIsOpenedAgainBeforeTheSurface() {
+        listen(module);
+        at(9_880);
+        assertThat(opens).isEqualTo(1);
+        ticks(1);
+        assertThat(opens).isEqualTo(1);
+
+        worldLoaded = false;
+        ticks(1);
+
+        assertThat(opens).isEqualTo(2);
+    }
+
     private OpenBodies open() {
         PlaceWorlds worlds = new PlaceWorlds(
                 places,
-                sheet -> {
-                    opens++;
-                    return worldOpening;
+                new WorldOpener() {
+                    @Override
+                    public CompletableFuture<Void> open(PlaceSheet sheet) {
+                        opens++;
+                        worldLoaded = true;
+                        return worldOpening;
+                    }
+
+                    @Override
+                    public boolean loaded(PlaceSheet sheet) {
+                        return worldLoaded;
+                    }
                 },
                 new RecordingLog(),
                 new FakeClock());
