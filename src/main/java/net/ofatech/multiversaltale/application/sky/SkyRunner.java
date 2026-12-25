@@ -394,7 +394,9 @@ public final class SkyRunner implements FeatureModule {
 
     private Optional<SkyEvent> event(PlanetWeather weather, PlaceSheet place) {
         if (PlanetWeather.known(weather.kind())) {
-            return weather.event(place);
+            return PlanetWeather.METEORS.equals(weather.kind())
+                    ? weather.inRealTime(clocks.mainDaySeconds()).event(place)
+                    : weather.event(place);
         }
         Optional<WeatherKind> added = asked(weather.kind());
         return added.flatMap(kind -> weather.event(place, kind));

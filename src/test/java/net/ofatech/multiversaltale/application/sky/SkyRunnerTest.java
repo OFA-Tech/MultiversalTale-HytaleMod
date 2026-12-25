@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -433,6 +434,21 @@ class SkyRunnerTest {
         assertThat(said).containsExactly("+test:hand by hand", "-test:hand STOPPED");
         assertThat(log.lines.stream().filter(line -> line.contains(admin.toString())))
                 .hasSize(2);
+    }
+
+    @Test
+    void meteorsKeepTheirPaceInRealTimeWhateverTheDayLength() {
+        asks(airy("test:one", 0, new PlanetWeather(PlanetWeather.METEORS, 5.43, 60, 1, Optional.empty())));
+        for (double daySeconds : new double[] {2880, 1440, 5760}) {
+            clocks.mainDaySeconds = daySeconds;
+
+            SkyEvent meteors = runner.events("test_one").stream()
+                    .filter(event -> event.id().startsWith(PlanetWeather.METEORS))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(daySeconds / meteors.chance()).isCloseTo(5.43 * 2880, within(0.001));
+        }
     }
 
     @Test

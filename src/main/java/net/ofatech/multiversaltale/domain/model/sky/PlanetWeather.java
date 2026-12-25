@@ -58,6 +58,11 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
         return RANKS.containsKey(kind);
     }
 
+    /** Its days counted as 48 real minutes each. At most one start in a day of the main world. */
+    public PlanetWeather inRealTime(double mainDaySeconds) {
+        return new PlanetWeather(kind, Math.max(1, everyDays * 2880 / mainDaySeconds), minutes, strength, weather);
+    }
+
     /** The sky event this is in that place; empty where it does not fit. */
     public Optional<SkyEvent> event(PlaceSheet place) {
         if (problem(kind, place.pressure()).isPresent()) {

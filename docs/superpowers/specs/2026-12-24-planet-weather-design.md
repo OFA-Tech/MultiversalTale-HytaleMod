@@ -194,6 +194,9 @@ Built: `{ "kind": "multiversaltale:meteors", "everyDays": 5.43, "minutes": 60, "
 The proposal said `everyDays` 1; that was wrong, because `everyDays` counts the main world's days of 48 minutes, not
 the Moon's. A Moon day on Balanced is 5.43 of them (4.3 real hours), so the showers come about once a Moon day there.
 They keep that pace under Real (a Moon day of 23.6 hours, so about 6 showers in one) and Off (about one in 5 days).
+Meteor showers keep that pace in real time when the main world's day length changes (lead, 2026-12-25). A day longer
+than the gap holds one shower.
+
 Nobody is hurt and no block breaks unless an admin switches that on. For an admin who adds Mars weather: dust storm `everyDays` 10, tornado 20.
 
 ## Tests before code

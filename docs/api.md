@@ -112,7 +112,8 @@ A place sheet asks for weather with `planetWeather`:
 "planetWeather": [ { "kind": "multiversaltale:storm", "everyDays": 20, "minutes": 60, "weather": "Zone2_Sand_Storm" } ]
 ```
 
-`everyDays` is the average gap in game days (1 to 1000), `minutes` (game minutes, 0 is the usual length), `weather` (a
+`everyDays` is the average gap in game days (1 to 1000; for meteors a day counts as 48 real minutes, whatever
+the day length), `minutes` (game minutes, 0 is the usual length), `weather` (a
 Hytale weather id) and `strength` (0.1 to 3, how often lightning marks a spot) may be left out. Admins switch each kind off with
 `multiversaltale:weather-storm` and `multiversaltale:weather-aurora`.
 
