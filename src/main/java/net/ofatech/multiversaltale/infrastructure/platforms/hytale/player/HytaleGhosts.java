@@ -24,6 +24,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -72,7 +74,7 @@ public final class HytaleGhosts implements GhostBodies {
                     if (ghosts.contains(event.getSender().getUuid())) {
                         event.setTargets(event.getTargets().stream()
                                 .filter(target -> ghosts.contains(target.getUuid()))
-                                .toList());
+                                .collect(Collectors.toCollection(ArrayList::new)));
                     }
                     return event;
                 }));
