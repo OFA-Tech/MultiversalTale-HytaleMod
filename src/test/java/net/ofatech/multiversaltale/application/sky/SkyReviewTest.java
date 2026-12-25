@@ -74,7 +74,8 @@ class SkyReviewTest {
                 messenger,
                 (player, key) -> key.endsWith("sky.soon") ? "soon {event}" : key,
                 (player, permission) -> true,
-                events);
+                events,
+                new net.ofatech.multiversaltale.fakes.FakeCrops());
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {

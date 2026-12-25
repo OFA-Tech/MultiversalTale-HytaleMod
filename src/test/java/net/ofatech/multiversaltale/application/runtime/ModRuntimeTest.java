@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
+import net.ofatech.multiversaltale.application.sky.StormModule;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -129,6 +130,22 @@ class ModRuntimeTest {
                         .error()
                         .code())
                 .isEqualTo("Room.NoMachine");
+    }
+
+    @Test
+    void theStormTurnAndTheCropRuleReallyStart() {
+        platform.mods.loaded.add(TestModPlatforms.SETTINGS);
+        runtime.setup();
+
+        runtime.start();
+
+        assertThat(platform.turns)
+                .extracting(turn -> turn.getClass().getName())
+                .anyMatch(name -> name.startsWith(StormModule.class.getName() + "$$"));
+        assertThat(platform.crops.followed).isPresent();
+
+        runtime.shutdown();
+        assertThat(platform.crops.released).isTrue();
     }
 
     @Test

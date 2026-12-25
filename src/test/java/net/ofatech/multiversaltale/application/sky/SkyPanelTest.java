@@ -78,7 +78,8 @@ class SkyPanelTest {
                 new FakeMessenger(),
                 english,
                 (player, permission) -> player.equals(admin),
-                events);
+                events,
+                new net.ofatech.multiversaltale.fakes.FakeCrops());
         runner.start(context);
         panel = new SkyPanel(
                 runner,

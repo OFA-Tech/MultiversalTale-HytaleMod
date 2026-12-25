@@ -97,7 +97,8 @@ class SkySeasonTest {
                 messenger,
                 (who, key) -> key.endsWith("sky.season.begins") ? "{season} {days}" : key,
                 (who, permission) -> false,
-                events);
+                events,
+                crops);
         WrittenCalendar calendar = () -> {
             asked++;
             if (calendarBroken != null) {
@@ -110,9 +111,6 @@ class SkySeasonTest {
             public <T> Optional<T> find(Class<T> capability) {
                 if (capability == PlaceSettings.class) {
                     return Optional.of(capability.cast(settings));
-                }
-                if (capability == net.ofatech.multiversaltale.domain.ports.game.Crops.class) {
-                    return Optional.of(capability.cast(crops));
                 }
                 return capability == WrittenCalendar.class ? Optional.of(capability.cast(calendar)) : Optional.empty();
             }

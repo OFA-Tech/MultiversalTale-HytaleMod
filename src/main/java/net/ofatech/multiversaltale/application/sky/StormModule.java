@@ -55,6 +55,7 @@ public final class StormModule implements FeatureModule {
     private final Messenger messenger;
     private final Translations translations;
     private final Clock clock;
+    private final Bodies bodies;
     private final DoubleSupplier random;
 
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
@@ -70,7 +71,8 @@ public final class StormModule implements FeatureModule {
             PlaceExposure exposure,
             Messenger messenger,
             Translations translations,
-            Clock clock) {
+            Clock clock,
+            Bodies bodies) {
         this(
                 sky::shownKind,
                 places,
@@ -78,6 +80,7 @@ public final class StormModule implements FeatureModule {
                 messenger,
                 translations,
                 clock,
+                bodies,
                 () -> ThreadLocalRandom.current().nextDouble());
     }
 
@@ -88,7 +91,9 @@ public final class StormModule implements FeatureModule {
             Messenger messenger,
             Translations translations,
             Clock clock,
+            Bodies bodies,
             DoubleSupplier random) {
+        this.bodies = bodies;
         this.shown = shown;
         this.places = places;
         this.keptOut = keptOut;
@@ -102,7 +107,7 @@ public final class StormModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
-            context.capabilities().find(Bodies.class).ifPresent(bodies -> bodies.everySecond(this::turn));
+            bodies.everySecond(this::turn);
             left = context.events()
                     .subscribe(
                             PlayerLeft.class,

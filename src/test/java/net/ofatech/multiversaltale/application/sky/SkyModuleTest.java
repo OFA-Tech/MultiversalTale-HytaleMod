@@ -56,7 +56,17 @@ class SkyModuleTest {
     private final SkyModule module = new SkyModule(entries);
     private final SkyApi sky = new SkyService(
             entries,
-            new SkyRunner(entries, null, null, new FakeWorldClocks(), new FakeSkyWorlds(), null, null, null, events));
+            new SkyRunner(
+                    entries,
+                    null,
+                    null,
+                    new FakeWorldClocks(),
+                    new FakeSkyWorlds(),
+                    null,
+                    null,
+                    null,
+                    events,
+                    new net.ofatech.multiversaltale.fakes.FakeCrops()));
 
     @Test
     void theReloadTellsWhatIsWrongWithTheSkyFiles() {

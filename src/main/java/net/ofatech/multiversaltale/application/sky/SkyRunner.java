@@ -92,6 +92,7 @@ public final class SkyRunner implements FeatureModule {
     private final Translations translations;
     private final Permissions permissions;
     private final EventPublisher events;
+    private final Crops crops;
 
     /** By world name. */
     private final Map<String, Sky> skies = new HashMap<>();
@@ -113,7 +114,6 @@ public final class SkyRunner implements FeatureModule {
     private volatile List<CalendarSeason> written = List.of();
     private boolean calendarBroken;
     private final Failures failures = new Failures();
-    private Optional<Crops> crops = Optional.empty();
     private Optional<SkyHistory> history = Optional.empty();
     private MoonPhase drawn;
     private volatile boolean stopped;
@@ -138,7 +138,9 @@ public final class SkyRunner implements FeatureModule {
             Messenger messenger,
             Translations translations,
             Permissions permissions,
-            EventPublisher events) {
+            EventPublisher events,
+            Crops crops) {
+        this.crops = crops;
         this.entries = entries;
         this.places = places;
         this.ownWorlds = ownWorlds;
@@ -156,7 +158,6 @@ public final class SkyRunner implements FeatureModule {
         stopped = false;
         calendar = context.capabilities().find(WrittenCalendar.class);
         history = context.capabilities().find(SkyHistory.class);
-        crops = context.capabilities().find(Crops.class);
         // Before growth can ask: it only ever reads the last answer.
         askWritten();
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
@@ -167,14 +168,14 @@ public final class SkyRunner implements FeatureModule {
             context.scheduler().schedule(SECOND, SECOND, this::turn);
         });
         // Last: growth asks at once, and it only reads what is worked out above.
-        crops.ifPresent(found -> found.follow(this::growth));
+        crops.follow(this::growth);
     }
 
     @Override
     public void shutdown() {
         // Set first: weather already queued for a world looks at it there, before it is forced.
         stopped = true;
-        crops.ifPresent(Crops::release);
+        crops.release();
         Set<String> worlds = new LinkedHashSet<>(ours.keySet());
         synchronized (this) {
             worlds.addAll(skies.keySet());

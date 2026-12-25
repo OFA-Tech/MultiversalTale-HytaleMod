@@ -1,7 +1,9 @@
 package net.ofatech.multiversaltale.fakes;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -9,7 +11,9 @@ import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
+import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -44,6 +48,8 @@ public final class FakePlatform implements Platform {
     public final FakeCommandRegistrar commands = new FakeCommandRegistrar();
     public final FakeModLookup mods = new FakeModLookup();
     public final FakeBreathing breathing = new FakeBreathing();
+    public final FakeCrops crops = new FakeCrops();
+    public final List<Consumer<LivingBody>> turns = new ArrayList<>();
     public EventPublisher connectedPublisher;
 
     @Override
@@ -64,7 +70,8 @@ public final class FakePlatform implements Platform {
         binder.bind(CommandRegistrar.class, commands);
         binder.bind(ModLookup.class, mods);
         binder.bind(Breathing.class, breathing);
-        binder.bind(Bodies.class, turn -> {});
+        binder.bind(Bodies.class, turns::add);
+        binder.bind(Crops.class, crops);
         binder.bind(AirMakerBlocks.class, new NoAirMakerBlocks());
         binder.bind(Floating.class, turn -> {});
         binder.bind(Movers.class, new NoMovers());

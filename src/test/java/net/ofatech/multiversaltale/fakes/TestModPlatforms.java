@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.fakes;
 
 import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
 
@@ -9,6 +10,7 @@ public final class TestModPlatforms {
 
     public static final String WORKING = "Test:Working";
     public static final String BROKEN = "Test:Broken";
+    public static final String SETTINGS = "Test:Settings";
 
     private TestModPlatforms() {}
 
@@ -23,6 +25,21 @@ public final class TestModPlatforms {
         @Override
         public void bind(CapabilityBinder binder) {
             binder.provide(TestComponents.Motto.class, () -> () -> "Mind the gap");
+        }
+    }
+
+    /** As ControlCore does: gives the settings, which some modules wait for. */
+    @AutoService(ModPlatform.class)
+    public static final class Settings implements ModPlatform {
+
+        @Override
+        public String modId() {
+            return SETTINGS;
+        }
+
+        @Override
+        public void bind(CapabilityBinder binder) {
+            binder.provide(PlaceSettings.class, FakePlaceSettings::new);
         }
     }
 

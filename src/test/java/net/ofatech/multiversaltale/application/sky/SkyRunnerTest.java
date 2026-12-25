@@ -79,7 +79,8 @@ class SkyRunnerTest {
                 messenger,
                 (player, key) -> key.endsWith("sky.soon") || key.endsWith("sky.hidden") ? key + " {event}" : key,
                 (player, permission) -> player.equals(admin) && permission.equals(SkyRunner.RUN),
-                events);
+                events,
+                new net.ofatech.multiversaltale.fakes.FakeCrops());
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {

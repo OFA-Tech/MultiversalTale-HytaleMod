@@ -51,15 +51,12 @@ class StormModuleTest {
                 messenger,
                 (player, key) -> key,
                 clock,
+                turns::add,
                 this::random);
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> type) {
-                Object found = type == PlaceSettings.class
-                        ? settings
-                        : type == net.ofatech.multiversaltale.domain.ports.game.Bodies.class
-                                ? (net.ofatech.multiversaltale.domain.ports.game.Bodies) turns::add
-                                : null;
+                Object found = type == PlaceSettings.class ? settings : null;
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
