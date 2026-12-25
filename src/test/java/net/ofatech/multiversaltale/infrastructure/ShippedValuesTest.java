@@ -27,7 +27,7 @@ class ShippedValuesTest {
                 "titan  | gravity=1.35 pressure=162000 temperatureMin=94 temperatureMax=94 sunlight=14.82 dayLength=15.945448 radiation=?",
                 "europa | gravity=1.31 pressure=0 air=? temperatureMin=50 temperatureMax=140 sunlight=50.26 dayLength=3.525463 radiation=?",
                 "mercury| gravity=3.7 pressure=5.0E-10 air=? temperatureMin=93 temperatureMax=703 sunlight=9082.7 dayLength=175.94 radiation=?",
-                "io     | gravity=1.8 pressure=0 air=? temperatureMin=? temperatureMax=? sunlight=50.26 dayLength=1.762732 radiation=?"
+                "io     | gravity=1.8 pressure=0 air=? temperatureMin=90 temperatureMax=? sunlight=50.26 dayLength=1.762732 radiation=?"
             })
     void aSheetHasItsNumbersAndSaysWhatIsUnknown(String sheet, String expected) throws IOException {
         JsonObject json = json("/sheets/" + sheet + ".json");

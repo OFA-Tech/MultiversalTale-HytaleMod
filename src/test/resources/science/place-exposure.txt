@@ -1,6 +1,6 @@
 multiversaltale:callisto {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6407953987824744, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:europa {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
-multiversaltale:io {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.6407953987824744, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
+multiversaltale:io {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:mars {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.5678343949044585, multiversaltale:heat=0.0, multiversaltale:radiation=6.7E-4}
 multiversaltale:mercury {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=1.0, multiversaltale:radiation=0.0}
 multiversaltale:moon {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.992840758790893, multiversaltale:radiation=0.0}

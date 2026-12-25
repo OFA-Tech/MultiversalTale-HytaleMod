@@ -17,7 +17,7 @@
 
 ### Added
 - Where no air holds the heat and the night temperature is unknown, shade is as cold as the sunlit side:
-  Callisto and Io no longer stop being cold when you step out of the sun. Europa has its temperatures.
+  Callisto and Io no longer stop being cold when you step out of the sun. Europa has its temperatures, and Io its night one.
 - Five more places: Titan (thick, cold air nobody can breathe), Europa and Callisto (ice), Mercury and Io (lava in the
   low ground). The Places page also lists the rest of the solar system with its sourced values; nobody can go there and
   those values change nothing.

@@ -15,7 +15,7 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 |---|---|---|---|---|---|---|
 | Callisto | 1.24 | 0 | unknown | unknown | 50.26 | 16.69044 |
 | Europa | 1.31 | 0 | 50 | 140 | 50.26 | 3.525463 |
-| Io | 1.8 | 0 | unknown | unknown | 50.26 | 1.762732 |
+| Io | 1.8 | 0 | 90 | unknown | 50.26 | 1.762732 |
 | Mars | 3.73 | 636 | 184 | 242 | 586.2 | 1.0275 |
 | Mercury | 3.7 | 5e-10 | 93 | 703 | 9082.7 | 175.94 |
 | Moon | 1.62 | 3e-10 | 95 | 390 | 1361.0 | 29.53 |
