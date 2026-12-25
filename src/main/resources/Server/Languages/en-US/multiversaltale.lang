@@ -10,6 +10,7 @@ places.deimos.name = Deimos
 places.open_space.name = Open Space
 dangers.table = Dangers
 zones.table = Zones
+suits.table = Suits
 sky.events = Sky events
 sky.seasons = Seasons
 sky.solar_eclipse = Solar eclipse

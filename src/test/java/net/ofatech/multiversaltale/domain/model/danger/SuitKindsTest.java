@@ -2,7 +2,12 @@ package net.ofatech.multiversaltale.domain.model.danger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +18,39 @@ class SuitKindsTest {
 
     private final RecordingLog log = new RecordingLog();
     private final SuitKinds kinds = new SuitKinds(log);
+
+    @Test
+    void everySuitIsInTheSharedTableWhereAdminsSeeTwoModsWithOneItem() {
+        Map<String, SuitKind> puts = new LinkedHashMap<>();
+        Map<String, SuitKind> chosen = new HashMap<>();
+        EntryTable<SuitKind> table = new EntryTable<>() {
+            @Override
+            public Subscription put(String modId, int priority, SuitKind entry) {
+                puts.put(modId + " " + entry.item(), entry);
+                chosen.put(entry.item(), entry);
+                return () -> puts.remove(modId + " " + entry.item());
+            }
+
+            @Override
+            public Collection<SuitKind> all() {
+                return chosen.values();
+            }
+        };
+        kinds.register("early", 0, suit("Other_Suit", Map.of(), 1));
+
+        kinds.start(table);
+        var late = kinds.register("late", 0, suit("Other_Suit", Map.of(), 2));
+
+        assertThat(puts).containsOnlyKeys("multiversaltale MT_Space_Suit", "early Other_Suit", "late Other_Suit");
+        // The table's winner counts, which an admin may have chosen.
+        assertThat(kinds.of("Other_Suit").orElseThrow().gas()).isEqualTo(2);
+
+        late.close();
+        kinds.stop();
+
+        assertThat(puts).isEmpty();
+        assertThat(kinds.of("MT_Space_Suit")).isPresent();
+    }
 
     @Test
     void theBasicSuitIsTheFirstEntry() {

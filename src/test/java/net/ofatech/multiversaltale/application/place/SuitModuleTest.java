@@ -68,8 +68,15 @@ class SuitModuleTest {
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
-        SuitModule suits =
-                new SuitModule(exposure, air, turns::add, action -> press = action, drifting, dangers, clock);
+        SuitModule suits = new SuitModule(
+                exposure,
+                air,
+                turns::add,
+                action -> press = action,
+                drifting,
+                dangers,
+                clock,
+                new net.ofatech.multiversaltale.domain.model.danger.SuitKinds(new RecordingLog()));
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(SuitDisplay.class, display);

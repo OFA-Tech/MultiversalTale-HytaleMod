@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The suits of this server: our basic one and those of other mods. Safe to use from any thread. */
@@ -15,11 +16,23 @@ public final class SuitKinds {
 
     private final Log log;
     private final List<Added> added = new CopyOnWriteArrayList<>();
+    private volatile EntryTable<SuitKind> shared;
 
     public SuitKinds(Log log) {
         this.log = log;
         SuitKind basic = new SuitKind(BASIC_ITEM, SuitKind.Slot.CHEST, Suit.BASIC_COVERS, Suit.BASIC_GAS, true);
         added.add(new Added("multiversaltale", 0, basic));
+    }
+
+    /** Enters every suit into the table admins see, also those added later. */
+    public synchronized void start(EntryTable<SuitKind> table) {
+        shared = table;
+        added.forEach(one -> one.shared = table.put(one.modId, one.priority, one.kind));
+    }
+
+    public synchronized void stop() {
+        shared = null;
+        added.forEach(one -> one.shared.close());
     }
 
     /**
@@ -35,12 +48,27 @@ public final class SuitKinds {
         }
         // Not a record: the same suit added twice must be two.
         Added one = new Added(modId, priority, kind);
-        added.add(one);
-        return () -> added.removeIf(other -> other == one);
+        synchronized (this) {
+            added.add(one);
+            if (shared != null) {
+                one.shared = shared.put(modId, priority, kind);
+            }
+        }
+        return () -> remove(one);
+    }
+
+    private synchronized void remove(Added one) {
+        if (added.removeIf(other -> other == one)) {
+            one.shared.close();
+        }
     }
 
     /** The suit this item is. */
     public Optional<SuitKind> of(String item) {
+        EntryTable<SuitKind> table = shared;
+        if (table != null) {
+            return table.all().stream().filter(kind -> kind.item().equals(item)).findFirst();
+        }
         return added.stream()
                 .filter(one -> one.kind.item().equals(item))
                 .min(Comparator.<Added>comparingInt(one -> one.priority)
@@ -79,6 +107,7 @@ public final class SuitKinds {
         private final String modId;
         private final int priority;
         private final SuitKind kind;
+        private Subscription shared = () -> {};
 
         Added(String modId, int priority, SuitKind kind) {
             this.modId = modId;

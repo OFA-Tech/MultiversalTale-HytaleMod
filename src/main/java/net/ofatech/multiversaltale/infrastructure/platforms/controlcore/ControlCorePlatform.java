@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
+import net.ofatech.multiversaltale.domain.ports.place.SuitTables;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
@@ -59,6 +60,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(DangerRatings.class, () -> ControlCoreDangerRatings.connect(binder.service(Log.class)));
         binder.provide(DangerSources.class, () -> ControlCoreDangerSources.connect(binder.service(Log.class)));
         binder.provide(ZoneTables.class, ControlCoreZoneTables::connect);
+        binder.provide(SuitTables.class, ControlCoreSuitTables::connect);
         binder.provide(ProgressSources.class, () -> ControlCoreProgressSources.connect(binder.service(Log.class)));
         binder.provide(HelixCoreOffers.class, () -> ControlCoreHelixCore.connect(binder.service(Log.class)));
         binder.provide(SunOffers.class, ControlCoreTechnicalCore::connect);

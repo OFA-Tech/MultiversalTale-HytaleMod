@@ -311,6 +311,8 @@ api.suits().register("mymod", 0, new SuitKind(
   where the basic suit does.
 - Your item needs `"Armor": {"ArmorSlot": ...}` for the same slot, and `DurabilityLossOnHit` 0 and
   `DurabilityLossOnDeath` false, or hits and deaths take gas.
+- When two mods register the same item, the higher priority wins, then the mod id. Admins see both on ControlCore's
+  Health tab and may choose there.
 - Of several worn suits the chest one counts, then head, hands, legs. Their covers are not added up.
 - A refused suit (our basic suit's item, a value out of range) says why in one line of the log.
 

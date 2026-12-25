@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKinds;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
@@ -28,6 +29,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay.Refusal;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
+import net.ofatech.multiversaltale.domain.ports.place.SuitTables;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
 /** What a worn suit does: gives air and pressure, takes in new gas, pushes, and shows how much is left. */
@@ -61,6 +63,7 @@ public final class SuitModule implements FeatureModule {
     private volatile Optional<SuitDisplay> display = Optional.empty();
     private volatile PlaceSettings settings;
     private Subscription leaving = () -> {};
+    private final SuitKinds kinds;
 
     public SuitModule(
             PlaceExposure exposure,
@@ -69,7 +72,9 @@ public final class SuitModule implements FeatureModule {
             Thrusters thrusters,
             DriftModule drifting,
             DangerModule dangers,
-            Clock clock) {
+            Clock clock,
+            SuitKinds kinds) {
+        this.kinds = kinds;
         this.exposure = exposure;
         this.air = air;
         this.bodies = bodies;
@@ -93,6 +98,7 @@ public final class SuitModule implements FeatureModule {
 
     @Override
     public void start(ModuleContext context) {
+        context.capabilities().find(SuitTables.class).ifPresent(tables -> kinds.start(tables.suits()));
         display = context.capabilities().find(SuitDisplay.class);
         settings = context.capabilities().find(PlaceSettings.class).orElse(null);
     }
@@ -101,6 +107,7 @@ public final class SuitModule implements FeatureModule {
     public void shutdown() {
         leaving.close();
         settings = null;
+        kinds.stop();
     }
 
     private void turn(LivingBody body) {
