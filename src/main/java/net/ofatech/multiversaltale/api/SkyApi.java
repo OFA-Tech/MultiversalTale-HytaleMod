@@ -32,7 +32,7 @@ public interface SkyApi {
 
     /**
      * @param event id of the event
-     * @return when it begins next; empty if it does not come within the next 4,000 days
+     * @return when it begins next; empty if it does not come within the next 8,000 days
      */
     Optional<LocalDateTime> next(String world, String event);
 

@@ -3,10 +3,111 @@
 What to look at once each part can run in the game. None of this has been seen in game yet. The Moon tests with throwaway
 code are a separate list: [spikes/moon-tests/PLAN.md](../spikes/moon-tests/PLAN.md).
 
-In the order to test them: go down each group. In the first, worlds loading, travel and the way back, and saved things
-come first. A section can be in more than one group; its guesses and remarks are where it is first.
+In the order to test them: go down each group. Group 1 is what could lose items, break a build or keep a world
+from loading: use a throwaway server or a copy, some of it needs a restart. Group 2 is one player in one go.
+A section can be in more than one group; its guesses and remarks are in the group where most of it is.
+Nothing is held back from testing.
 
-## 1. One player alone
+## 1. First: what could lose items or lock a world
+
+### The places' worlds
+
+Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and access to the server's files.
+
+| # | Do | Expected |
+|---|---|---|
+| W6 | Start the server once without our mod, then with it again | The world stays unloaded without the mod, and is back unchanged with it |
+
+### World owner files
+
+Where and who: a new server and the places' worlds; `ofatech.multiversaltale.travel`, and access to the server's files.
+
+- [ ] A new place of ours (the Moon, on a server without it) still opens the first time.
+- [ ] A new place of another mod still opens the first time, and again after a restart.
+- [ ] An ordinary world with the world name of a mod's place still loads; `/places reload` says why the place is off.
+
+### The places' worlds: Travel
+
+Where and who: main world, Moon and open space; `ofatech.multiversaltale.travel`.
+
+| # | Do | Expected |
+|---|---|---|
+| T10 | Go to the Moon and end the server's process at once, start, join, go back | You stand where you left the ordinary world |
+
+### Mars
+
+Where and who: Moon and Mars; `ofatech.multiversaltale.travel` and `ofatech.multiversaltale.travel.multiversaltale.mars`.
+
+- [ ] Stop the server after a visit to the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`. Start again:
+      the Moon loads and jumps high
+- [ ] End the server process while somebody is on the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`.
+      Start again: the Moon loads, and jumps high once a player is there
+- [ ] The same without the mod at the next start: every world loads
+- [ ] Load the mod while the server runs: jumps stay as usual and the log says once that a restart is needed
+- [ ] Unload the mod with somebody on the Moon: their jump goes back to normal
+
+### Rooms that hold air
+
+Where and who: Moon (H16 main world); `ofatech.multiversaltale.travel`, Adventure mode, admin for the settings.
+
+| # | Do | Expected |
+|---|---|---|
+| H18 | With a full room on the Moon and nobody there, remove the Moon's world with Hytale's own world command, keep its files, and load it again | The room is full again within about 10 s of somebody arriving, and the log shows no errors |
+| H19 | Remove the Moon's world and delete its folder, travel there again, and place a machine where the old one stood | It starts with "Looking for holes..." and no air. The old machines no longer count towards the 10 |
+
+### The survivor's return
+
+Where and who: open space; `ofatech.multiversaltale.travel`, admin for the setting.
+
+| # | Do | Expected |
+|---|---|---|
+| R4 | Go back with the button | You stand where you left the ordinary world, with all items, health and suit gas as they were |
+
+### Seasons and crops
+
+Where and who: main world and a second world with seasons; admin.
+
+- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
+
+### The suit and its thrusters
+
+Where and who: open space and main world; `ofatech.multiversaltale.travel`, Adventure mode.
+
+| # | Do | Expected |
+|---|---|---|
+| S3 | Wear the suit in the main world, get hit, and die | The suit's bar does not drop, and it cannot be repaired |
+
+### Planet weather and lightning
+
+Where and who: main world, Moon and other places; admin with `ofatech.multiversaltale.sky.run`.
+
+- [ ] With `multiversaltale:weather-breaks-blocks` on: a crash leaves a bowl 5 across and 3 deep with ore at the bottom,
+      no dropped items, no errors. A second crash within the hour has no ore.
+- [ ] A crash in a claim changes nothing; across a claim border only the unclaimed side breaks.
+- [ ] A crash on a chest, planks, farmland or a path leaves them. Note what happens to a chest standing above the crater.
+- [ ] With `controlcore:nature-changes-blocks` off no crater appears.
+- [ ] Unclaimed plain stone and soil that a player placed, also smooth stone from a furnace, breaks in a crater: the
+  switch's text says so in all three languages.
+
+### Tornado
+
+Where and who: a place other than the main world, then the main world; admin with `ofatech.multiversaltale.sky.run`.
+
+- [ ] With `multiversaltale:weather-breaks-blocks` on, outside the main world: after 10 seconds leaves and wild grass
+  under the column go, a few each second, with no drops. Note how it looks, and what hangs or falls when the leaves or
+  the soil-standing plants around go (vines, leaves that lost their support: do they drop items?).
+- [ ] Crops, saplings, berry bushes, trunks, soil and stone stay; so do plants under a roof or in a claim. Note plants
+  under a glass roof.
+- [ ] In the main world, with the switch off, after the event ends: nothing breaks.
+
+### Dying and respawning
+
+Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
+
+- [ ] Die on the Moon and in open space, then press respawn: you are back where you left from, with a message, and
+      lose no health to the lack of air. A bed on the Moon changes nothing.
+
+## 2. One player, in one go
 
 ### The places' worlds
 
@@ -18,20 +119,13 @@ Travel with `/places`. Going needs the permission `ofatech.multiversaltale.trave
 |---|---|---|
 | W1 | Start a new server and look in its `universe/worlds` folder | No `multiversaltale_` world yet |
 | W2 | Go to open space for the first time | An empty world opens: no blocks, no creatures |
-| W3 | Build something there, restart, and go back | It is still there |
 | W4 | In open space, go below height 0 and above 320 | No harm, and blocks can be placed there |
-| W6 | Start the server once without our mod, then with it again | The world stays unloaded without the mod, and is back unchanged with it |
-| W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
 
 ### World owner files
 
 Where and who: a new server and the places' worlds; `ofatech.multiversaltale.travel`, and access to the server's files.
 
 Our folder and owner file are now written before Hytale makes a new world.
-
-- [ ] A new place of ours (the Moon, on a server without it) still opens the first time.
-- [ ] A new place of another mod still opens the first time, and again after a restart.
-- [ ] An ordinary world with the world name of a mod's place still loads; `/places reload` says why the place is off.
 
 ### The places' worlds: Travel
 
@@ -49,9 +143,7 @@ Hytale 0.8.3.
 | T5 | Leave from the air while flying, return | You arrive on the ground below, without damage |
 | T6 | Cut the connection during the loading screen, then join again | You are in one of the two worlds. On the Moon, the way back still works |
 | T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
-| T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
 | T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |
-| T10 | Go to the Moon and end the server's process at once, start, join, go back | You stand where you left the ordinary world |
 | T11 | Stand on the Moon, move its sheet out of the places folder, and type `/places reload`. Repeat while floating, stranded, in open space | Within 1 s you are sent to where you left the ordinary world, and told that the place was closed |
 
 | Guess | Check | If it is wrong |
@@ -77,13 +169,6 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] Jumps are about 5.7 blocks and a full jump hurts nobody; a day lasts about 49 minutes
 - [ ] Moon on Balanced: a jump is about 13 blocks, a full jump hurts nobody, falling looks as usual, and the page says "Higher jumps, normal falling"
 - [ ] On the very first visit to a new world the jump is already high on arrival
-- [ ] Stop the server after a visit to the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`. Start again:
-      the Moon loads and jumps high
-- [ ] End the server process while somebody is on the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`.
-      Start again: the Moon loads, and jumps high once a player is there
-- [ ] The same without the mod at the next start: every world loads
-- [ ] Load the mod while the server runs: jumps stay as usual and the log says once that a restart is needed
-- [ ] Unload the mod with somebody on the Moon: their jump goes back to normal
 - [ ] With another mod's speed or flight on a player, open a new place for the first time and change realism: the speed
       or flight stays
 - [ ] With ControlCore's jump setting at half for that world: half of the Moon's jump, not of the main world's
@@ -109,7 +194,6 @@ Needs: an admin with `ofatech.multiversaltale.travel`, and the setting `multiver
 | D5 | Change the setting to `off`, then back to `balanced`, while on the Moon | The day runs at normal speed, then slowly again, without going out and in |
 | D7 | Stop the time in the main world with Hytale's command while on the Moon, wait 3 minutes, and let it go on | Within a minute the Moon's sun stands still, after at most one small jump. It goes on within a minute |
 | D8 | Set the main world's time dilation to 4, and stay on the Moon for 5 minutes | After at most one jump the Moon's sun moves four times as fast, without a jump each minute |
-| D6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
 
 Guesses behind Days on the Moon:
 
@@ -147,14 +231,10 @@ an admin.
 | H8 | Put a closed door in the wall, fill the room, open the door, then close it within 8 s | Full with the door closed, a leak while it is open, and nothing lost |
 | H9 | Put a fence, iron bars, leaves, then a lower slab in the hole | Each leaks. A stone wall block and a full block do not |
 | H10 | Blow a hole in the wall, and set off an explosion beside the machine | The hole is noticed. The machine stays |
-| H12 | Log out inside without a suit, restart the server the usual way, join | No harm, and the room is full again within about 10 s. The machine still knows its owner |
-| H13 | Switch the machine off, restart, join | Its 5 minutes went on running |
 | H14 | Put two machines in one room and break one | No warning, and the air stays |
 | H15 | Fill a room near the limit of 4,096 blocks and open and close its door for a minute, with the server's tick time in view | Below 1 ms more for each tick |
 | H16 | Place a machine in the main world | "The air is already good here." |
 | H17 | Place an eleventh machine | Refused: "You can have 10 Air Makers. Break one first." |
-| H18 | With a full room on the Moon and nobody there, remove the Moon's world with Hytale's own world command, keep its files, and load it again | The room is full again within about 10 s of somebody arriving, and the log shows no errors |
-| H19 | Remove the Moon's world and delete its folder, travel there again, and place a machine where the old one stood | It starts with "Looking for holes..." and no air. The old machines no longer count towards the 10 |
 
 Guesses behind Rooms that hold air:
 
@@ -187,8 +267,6 @@ Set `multiversaltale:survivor-wait` to 1 minute. One player in open space, with 
 |---|---|---|
 | R1 | Open the Places page at once | "Go back in 1 min" is greyed out. Once stranded, giving up is beside it, each with its cost, and nothing is cut off |
 | R2 | Log out after 30 s, wait 2 minutes, join, and type `/space return` | Refused: 1 minute more. It works about 30 s later, also while stranded |
-| R3 | Restart the server the usual way while waiting | The wait goes on where it was |
-| R4 | Go back with the button | You stand where you left the ordinary world, with all items, health and suit gas as they were |
 | R5 | Type `/space return` on the Moon and in the main world | Refused: only for players in space |
 
 After a crash the wait can be up to 5 minutes behind, because our player file is written that often.
@@ -205,9 +283,6 @@ Where and who: main world and a second world with seasons; admin.
 - [ ] A field in a second world with seasons follows that world's season.
 - [ ] `/time` forward a few seasons: nothing ripens further than Hytale allows. Back again: nothing shrinks.
 - [ ] Berry bushes grow as in plain Hytale in winter; the fishing trap is slower.
-- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
-- [ ] Unload the mod on a running server: Hytale's own crop rule is back, and crop rules of other packs still work.
-- [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
 - [ ] A season with slow crops really slows a crop on a fresh server, and the log has no crop error.
 
 ### The places' worlds: The Places page and its commands
@@ -314,7 +389,6 @@ a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times c
 | D9 | Air on, air speed 2, then 0.5 | The breath bar empties twice as fast, then half as fast |
 | D10 | Die from a danger, then respawn | No warning, dark screen or slowness is left over |
 | D11 | Leave the server with frostbite and join again | Frostbite is still there, and goes away in a safe place |
-| D12 | Restart the server while a player is passed out or has frostbite | It ends within 3 s of joining, even if our mod is gone. Meters are not saved yet |
 | D13 | Creative mode with everything on | No warning and no harm |
 | D14 | Wear armour and repeat D2 | The same harm as without armour |
 | D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
@@ -358,13 +432,11 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
-| F8 | Leave the server while floating and join again | The player goes on drifting. The speed is also kept over a server restart |
 | F11 | Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
 | F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way |
 | F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. `/places back` returns you to where you left the main world |
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
 | F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
-| F16 | Restart the server, go to open space and reach the Moon before anyone else has opened it, flying fast | Either you land, or you are told it is not available and pass through; flying out of reach and back lands |
 | F17 | Land, type `/places go open_space`, and do not move | You float still: the old speed does not come back |
 
 Guesses behind Drifting:
@@ -392,7 +464,6 @@ One player in Adventure mode, with air and pressure on from S4.
 |---|---|---|
 | S1 | Craft the Basic Space Suit at the Workbench, under Survival: 10 iron bars, 8 light leather, 10 linen scraps | One suit and one Thruster Control. The control can also be crafted alone |
 | S2 | Look at both items, wear the suit, hold the control. Repeat in Spanish and Brazilian Portuguese | Names and texts in that language. The suit looks like Hytale's diving chest piece, the control like its spyglass |
-| S3 | Wear the suit in the main world, get hit, and die | The suit's bar does not drop, and it cannot be repaired |
 | S4 | Go to open space with the suit, and wait 60 s | No harm. The bar at the top shows the gas falling by 10% a minute |
 | S5 | Take the suit off, then put it on again | The dangers start at once, then stop. The breath bar follows without moving |
 | S6 | Wait until the gas is at 25%, 10% and 0% | "Suit gas low", "Suit gas almost empty", then the dangers start |
@@ -403,7 +474,6 @@ One player in Adventure mode, with air and pressure on from S4.
 | S11 | Click with little gas left, far from where you last stood | "Only enough to get back. Press again to push anyway". A second click pushes, if it comes 1 to 5 s after the last one. Holding the button for 3 s keeps the question open and pushes nothing |
 | S12 | Click without a suit, then on the ground, then with less than 10 s of gas | A message says why, and nothing moves |
 | S13 | Use the gas for 5 minutes with the control in the hand and the inventory open | The hand does not shake and the inventory does not close or jump each second |
-| S14 | Leave with a half full suit, restart the server, join | The same gas |
 | S15 | At home with a half full suit, put your head under water for 10 s, then come up | It fills only above water |
 | S16 | Wear a suit with no gas in open space with cold and heat on | It stays on, no harm from cold or heat, and it fills again at home |
 
@@ -457,8 +527,6 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 - [ ] With it on, start a lunar eclipse: the red moon is full.
 - [ ] The Places page fits the sky lines and buttons; the right side scrolls and the start buttons work.
 - [ ] With a weather set by `/weather set`, a sky event leaves it alone and admins are told.
-- [ ] Stop the server during an event and start again: the weather is as before the event.
-- [ ] Kill the server process during an event and start again: the weather is not the event's.
 - [ ] The notice comes one game hour before, once; a player who switched their notices off gets none.
 - [ ] A stop button on a page left open does not end an event that began afterwards.
 - [ ] The moon line on the Places page names the moon you see in the main world, by day and at night; on the Moon it says there is none.
@@ -504,13 +572,6 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
       teleport request, a teleporter block, a respawn. Walking, a mount, a glider and a launch pad do not. Note what
       waking up in a bed does.
 - [ ] Get out of bed in a storm with hurting on: the warning comes once more (read in Hytale's code, never seen).
-- [ ] With `multiversaltale:weather-breaks-blocks` on: a crash leaves a bowl 5 across and 3 deep with ore at the bottom,
-      no dropped items, no errors. A second crash within the hour has no ore.
-- [ ] A crash in a claim changes nothing; across a claim border only the unclaimed side breaks.
-- [ ] A crash on a chest, planks, farmland or a path leaves them. Note what happens to a chest standing above the crater.
-- [ ] With `controlcore:nature-changes-blocks` off no crater appears.
-- [ ] Unclaimed plain stone and soil that a player placed, also smooth stone from a furnace, breaks in a crater: the
-  switch's text says so in all three languages.
 
 ### Tornado
 
@@ -523,12 +584,6 @@ Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts
 - [ ] A column is seen about 40 blocks off and crosses slowly, with marks on the ground ahead of it; no gaps in it.
 - [ ] Walking gets you away from it, also while slowed; within 6 blocks of it you are slowed and, after the minute, hurt
   for a quarter at most every 5 seconds. A roof or a full room protects. Nothing is pushed; with weather-breaks-blocks off no block changes.
-- [ ] With `multiversaltale:weather-breaks-blocks` on, outside the main world: after 10 seconds leaves and wild grass
-  under the column go, a few each second, with no drops. Note how it looks, and what hangs or falls when the leaves or
-  the soil-standing plants around go (vines, leaves that lost their support: do they drop items?).
-- [ ] Crops, saplings, berry bushes, trunks, soil and stone stay; so do plants under a roof or in a claim. Note plants
-  under a glass roof.
-- [ ] In the main world, with the switch off, after the event ends: nothing breaks.
 - [ ] Start in its middle and walk, in any direction, also the column's own: you are out of reach within about 12 seconds.
 - [ ] With frostbite, the column does not slow you further; you can still get away (frostbite alone is very close to the
   column's speed). Note whether two slowing effects multiply for a player.
@@ -561,7 +616,104 @@ Where and who: open space; `ofatech.multiversaltale.travel`.
 | S2 | Leave it open for 20 s while drifting | The numbers change once a second |
 | S3 | Close it, open it again, then close it with Escape | It opens and closes each time |
 
-## 2. With a second player
+### Craters with nobody near
+
+Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
+
+- [ ] With weather block damage on, walk more than 96 blocks away just after a meteor hits: no crater is dug, also not
+      when you come back.
+
+## 3. One player, with a restart
+
+### The places' worlds
+
+Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and access to the server's files.
+
+| # | Do | Expected |
+|---|---|---|
+| W3 | Build something there, restart, and go back | It is still there |
+| W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
+
+### The places' worlds: Travel
+
+Where and who: main world, Moon and open space; `ofatech.multiversaltale.travel`.
+
+| # | Do | Expected |
+|---|---|---|
+| T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
+
+### Days on the Moon
+
+Where and who: Moon, with time commands in the main world; admin with `ofatech.multiversaltale.travel`.
+
+| # | Do | Expected |
+|---|---|---|
+| D6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
+
+### Rooms that hold air
+
+Where and who: Moon (H16 main world); `ofatech.multiversaltale.travel`, Adventure mode, admin for the settings.
+
+| # | Do | Expected |
+|---|---|---|
+| H12 | Log out inside without a suit, restart the server the usual way, join | No harm, and the room is full again within about 10 s. The machine still knows its owner |
+| H13 | Switch the machine off, restart, join | Its 5 minutes went on running |
+
+### The survivor's return
+
+Where and who: open space; `ofatech.multiversaltale.travel`, admin for the setting.
+
+| # | Do | Expected |
+|---|---|---|
+| R3 | Restart the server the usual way while waiting | The wait goes on where it was |
+
+### Seasons and crops
+
+Where and who: main world and a second world with seasons; admin.
+
+- [ ] Unload the mod on a running server: Hytale's own crop rule is back, and crop rules of other packs still work.
+- [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
+
+### Pressure, cold, heat and radiation
+
+Where and who: Moon; `ofatech.multiversaltale.travel`, Adventure mode, admin for the settings.
+
+| # | Do | Expected |
+|---|---|---|
+| D12 | Restart the server while a player is passed out or has frostbite | It ends within 3 s of joining, even if our mod is gone. Meters are not saved yet |
+
+### Drifting
+
+Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
+
+| # | Do | Expected |
+|---|---|---|
+| F8 | Leave the server while floating and join again | The player goes on drifting. The speed is also kept over a server restart |
+| F16 | Restart the server, go to open space and reach the Moon before anyone else has opened it, flying fast | Either you land, or you are told it is not available and pass through; flying out of reach and back lands |
+
+### The suit and its thrusters
+
+Where and who: open space and main world; `ofatech.multiversaltale.travel`, Adventure mode.
+
+| # | Do | Expected |
+|---|---|---|
+| S14 | Leave with a half full suit, restart the server, join | The same gas |
+
+### Sky events
+
+Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`.
+
+- [ ] Stop the server during an event and start again: the weather is as before the event.
+- [ ] Kill the server process during an event and start again: the weather is not the event's.
+
+### Saved meters and drift
+
+Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
+
+- [ ] Get half way to fainting on the Moon and drift in open space, then restart the server and join: the meters and the
+      drift speed are as before. The breath bar and the suit's gas are not refilled by leaving and joining.
+
+## 4. With a second player
 
 ### The places' worlds: Travel
 
@@ -640,7 +792,7 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 | H3 | Either of you types `/space help stop` | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player typed it |
 | H4 | Type `/space help <other> pull` for someone who has not called | Refused |
 
-## 3. With another mod, a test mod or a broken file
+## 5. With another mod, a test mod or a broken file
 
 ### The places' worlds
 
@@ -757,12 +909,6 @@ switch that danger on and run `/places reload`.
       In open space it follows that world's own day and night. Start once without TechnicalCore: nothing about it in the log.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.
-- [ ] Die on the Moon and in open space, then press respawn: you are back where you left from, with a message, and
-      lose no health to the lack of air. A bed on the Moon changes nothing.
-- [ ] Get half way to fainting on the Moon and drift in open space, then restart the server and join: the meters and the
-      drift speed are as before. The breath bar and the suit's gas are not refilled by leaving and joining.
-- [ ] With weather block damage on, walk more than 96 blocks away just after a meteor hits: no crater is dug, also not
-      when you come back.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
       "(immune)" and is still listed.
