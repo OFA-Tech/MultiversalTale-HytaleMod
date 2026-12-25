@@ -75,7 +75,7 @@ final class HytaleMoonPictures implements MoonPictures {
             if (bySlot.isEmpty()) {
                 return;
             }
-            throw new IllegalStateException("No weather has Hytale's five moon pictures: the pictures do not match");
+            throw new Mismatch("No weather has Hytale's five moon pictures: the pictures do not match");
         }
         target.getPacketHandler().write(new UpdateWeathers(UpdateType.AddOrUpdate, changed));
     }

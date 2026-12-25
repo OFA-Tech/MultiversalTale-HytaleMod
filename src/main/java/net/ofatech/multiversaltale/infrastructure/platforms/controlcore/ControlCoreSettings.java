@@ -145,7 +145,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(
                                 text(
                                         "settings.own_moons.desc",
-                                        "Balanced and Real. Eight moons of our own instead of Hytale's five. New: look at it in the game first."))
+                                        "Balanced and Real. Eight moons of our own instead of Hytale's five. On Balanced the month also changes from 5 days to 29, or 9 with More eclipses. New: look at it in the game first."))
                         .inCategory(category))
                 .value();
         callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)

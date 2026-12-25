@@ -9,9 +9,19 @@ public interface MoonPictures {
 
     /**
      * @param bySlot the phase to draw in each of Hytale's five places
-     * @throws RuntimeException if they could not be sent, or the server's moon pictures do not match
+     * @throws Mismatch if the server's moon pictures do not match
+     * @throws RuntimeException if they could not be sent to this player
      */
     void show(PlayerId player, Map<Integer, MoonPhase> bySlot);
+
+    /** The server's moon pictures are not the ones ours are made for, so no send can work. */
+    final class Mismatch extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        public Mismatch(String message) {
+            super(message);
+        }
+    }
 
     /** Gives the player Hytale's pictures back. */
     void restore(PlayerId player);

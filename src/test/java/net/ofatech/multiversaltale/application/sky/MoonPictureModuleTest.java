@@ -35,13 +35,20 @@ class MoonPictureModuleTest {
     private final List<String> sent = new ArrayList<>();
     private final Set<PlayerId> inMain = new HashSet<>();
     private boolean breaks;
+    private boolean mismatch;
+    private final Set<PlayerId> failing = new HashSet<>();
+    private final List<PlayerId> shownTo = new ArrayList<>();
 
     private final MoonPictureModule module = new MoonPictureModule(worlds, clocks, new MoonPictures() {
         @Override
         public void show(PlayerId player, Map<Integer, MoonPhase> bySlot) {
-            if (breaks) {
+            if (mismatch) {
+                throw new MoonPictures.Mismatch("no");
+            }
+            if (breaks || failing.contains(player)) {
                 throw new IllegalStateException("no");
             }
+            shownTo.add(player);
             assertThat(bySlot).containsOnlyKeys(0, 1, 2, 3, 4);
             sent.add("show");
         }
@@ -116,15 +123,55 @@ class MoonPictureModuleTest {
     }
 
     @Test
-    void aFailureSwitchesThemOffForEverybody() {
+    void picturesThatDoNotMatchSwitchThemOffForEverybodyAtOnce() {
         start();
-        breaks = true;
+        mismatch = true;
         turn();
         turn();
 
         assertThat(settings.ownMoonPictures()).isFalse();
         assertThat(SkySettings.rules(settings).orElseThrow().ownPictures()).isFalse();
         assertThat(sent).containsExactly("restore");
+    }
+
+    @Test
+    void onePlayerWhoCannotBeSentToIsSkippedAndTheOthersGetThem() {
+        PlayerId ben = new PlayerId(UUID.randomUUID());
+        start();
+        inMain.add(ben);
+        failing.add(ana);
+        for (int i = 0; i < 100; i++) {
+            turn();
+        }
+
+        assertThat(shownTo).containsExactly(ben);
+        assertThat(settings.ownMoonPictures()).isTrue();
+    }
+
+    @Test
+    void aSendThatFailedOnceIsTriedAgain() {
+        start();
+        breaks = true;
+        turn();
+        breaks = false;
+        turn();
+        turn();
+
+        assertThat(shownTo).containsExactly(ana);
+    }
+
+    @Test
+    void sendsThatKeepFailingSwitchThemOff() {
+        start();
+        inMain.add(new PlayerId(UUID.randomUUID()));
+        inMain.add(new PlayerId(UUID.randomUUID()));
+        inMain.add(new PlayerId(UUID.randomUUID()));
+        breaks = true;
+        for (int i = 0; i < 3; i++) {
+            turn();
+        }
+
+        assertThat(settings.ownMoonPictures()).isFalse();
     }
 
     private void start() {
