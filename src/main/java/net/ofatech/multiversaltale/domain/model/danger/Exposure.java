@@ -63,6 +63,10 @@ public record Exposure(Map<Danger, Double> strengths) {
                 double kelvin = inSun && !holds ? sunTemperature(source.value()) : source.value();
                 strengths.put(Danger.COLD, share((COLD_STARTS - kelvin) / (COLD_STARTS - COLD_STRONGEST)));
                 strengths.put(Danger.HEAT, share((kelvin - HEAT_STARTS) / (HEAT_STRONGEST - HEAT_STARTS)));
+            } else if (!inSun && !holds && sunlight instanceof Fact.Known<Double> light) {
+                // Shade is no warmer than the sun, so the sun's cold is a safe least. It says nothing about heat.
+                double most = sunTemperature(light.value());
+                strengths.put(Danger.COLD, share((COLD_STARTS - most) / (COLD_STARTS - COLD_STRONGEST)));
             }
         }
         return new Exposure(strengths);

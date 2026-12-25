@@ -183,7 +183,7 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] Titan without a suit: the air runs out and the cold harms you; there is no pressure warning.
 - [ ] Jumps: about 16 blocks on Titan and Europa, 17 on Callisto, 12 on Io, 6 on Mercury; landing from your own jump
       does not hurt.
-- [ ] Record server start time, memory and the `worlds` folder's size with none, one, three and all of our worlds saved.
+- [ ] **Required before any release:** record server start time, memory and the `worlds` folder's size with none, one, three and all of our worlds saved.
 - [ ] The Places page lists the planets and moons after the places, with their names in all three languages; the list
       scrolls to the last one. Choosing Jupiter shows its values with their source, says nobody can go there, and **Go**
       stays grey.

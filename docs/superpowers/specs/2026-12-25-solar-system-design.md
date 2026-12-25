@@ -93,7 +93,7 @@ above would mostly not be shown. Smallest step: let facts-only sheets carry thos
 | Low gravity | No jump change at all (above) | Apply `speedScale` to our worlds, together with the floating settings that already change the same numbers. Cap the jump: without one, Enceladus gives about 190 blocks and Ceres about 76 | Slow falling: the player's own game works out the fall |
 | Temperature in thick air | With air at 6266 Pa or more we say nothing, so Titan at -179 C is harmless | The thin-air rule of Mars (day value in the sun, night value otherwise) also for air nobody can breathe, outside the main world | Wind chill, how fast thick air takes heat |
 | Unknown pressure | No pressure danger, and the vacuum rules do not start | On airless moons write a `rule` value, as open space does ("almost none, we count it as none") | |
-| Unknown night temperature | No cold at night | Leave it unknown. The sunlit side is still worked out from the sunlight | A guessed number |
+| Unknown night temperature | With no air, shade and night are at least as cold as the sunlit side (lead, 2026-12-25); never hot. With no sunlight value, nothing | Leave it unknown on the facts page. The sunlit side is still worked out from the sunlight | A guessed number |
 | Too much pressure, heat a suit does not stop | No upper pressure limit, and the basic suit covers all heat | Nothing now; Venus stays facts only | Armoured suits, crushing |
 | Very long days | Already work. Balanced takes the square root: Mercury about 11 h of play, Venus about 9 h. Real gives 176 and 117 game days | Nothing. Say it on the facts page | |
 | Backwards days and orbits | A period must be above zero; the sun always rises in the east | Say it in the text | Sun rising in the west |

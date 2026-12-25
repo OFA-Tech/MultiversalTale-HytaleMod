@@ -82,6 +82,23 @@ class ExposureTest {
         assertThat(here.strength(Danger.COLD)).isZero();
     }
 
+    @Test
+    void anUnknownShadeIsAsColdAsTheSunWhereNoAirHoldsTheHeatAndNeverHot() {
+        for (double sunlight : new double[] {50, 1361, 5000}) {
+            Exposure sun = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, true);
+            Exposure shade = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, false);
+
+            assertThat(shade.strength(Danger.COLD)).isEqualTo(sun.strength(Danger.COLD));
+            assertThat(shade.strength(Danger.HEAT)).isZero();
+        }
+        assertThat(Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false)
+                        .strength(Danger.COLD))
+                .isPositive();
+        assertThat(Exposure.of(known(636), Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false)
+                        .strength(Danger.COLD))
+                .isZero();
+    }
+
     @ParameterizedTest
     @CsvSource({"0, 1", "6265, 1", "6266, 0", "101325, 0"})
     void pressureIsADangerBelowThePointWhereBodyWaterBoils(double pascal, double strength) {
