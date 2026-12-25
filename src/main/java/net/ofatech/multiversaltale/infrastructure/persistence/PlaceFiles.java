@@ -43,7 +43,29 @@ public final class PlaceFiles implements PlaceSource {
             "multiversaltale:deimos", "multiversaltale:mars");
 
     private static final List<String> SHIPPED = List.of(
-            "sun.json", "earth.json", "moon.json", "mars.json", "phobos.json", "deimos.json", "open_space.json");
+            "mercury.json",
+            "venus.json",
+            "jupiter.json",
+            "saturn.json",
+            "uranus.json",
+            "neptune.json",
+            "pluto.json",
+            "io.json",
+            "europa.json",
+            "ganymede.json",
+            "callisto.json",
+            "enceladus.json",
+            "titan.json",
+            "titania.json",
+            "triton.json",
+            "ceres.json",
+            "sun.json",
+            "earth.json",
+            "moon.json",
+            "mars.json",
+            "phobos.json",
+            "deimos.json",
+            "open_space.json");
 
     private final Map<String, String> shipped;
     private final Path folder;

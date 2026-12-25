@@ -51,8 +51,19 @@ final class PlaceSheetReader {
             "sources");
 
     /** All that a file without a place may have. */
-    private static final Set<String> SKY_FIELDS =
-            Set.of("id", "name", "place", "radius", "axisTilt", "orbit", "seasons", "sources");
+    private static final Set<String> SKY_FIELDS = Set.of(
+            "id",
+            "name",
+            "place",
+            "radius",
+            "axisTilt",
+            "orbit",
+            "seasons",
+            "sources",
+            "gravity",
+            "pressure",
+            "temperatureMin",
+            "temperatureMax");
 
     /** What the main world may say about itself, although it is not one of the places. */
     private static final Set<String> MAIN_FIELDS = Set.of(
@@ -130,7 +141,12 @@ final class PlaceSheetReader {
                 tilt,
                 sheet.has("orbit") ? Optional.of(orbit(object(sheet.get("orbit"), "orbit"))) : Optional.empty(),
                 sheet.has("seasons") ? Optional.of(idIn(sheet, "seasons", "seasons")) : Optional.empty(),
-                extras());
+                extras(),
+                new SkyBody.Surface(
+                        number("gravity", "m/s2", true),
+                        number("pressure", "Pa", false),
+                        number("temperatureMin", "K", false),
+                        number("temperatureMax", "K", false)));
     }
 
     private Orbit orbit(JsonObject orbit) {

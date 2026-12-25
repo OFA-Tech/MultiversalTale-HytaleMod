@@ -33,6 +33,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
@@ -1185,6 +1186,43 @@ class PlacesModuleTest {
         rights.clear();
         seconds(3);
         assertThat(drawn).hasSize(1);
+    }
+
+    @Test
+    void aBodyNobodyCanGoToShowsItsFactsAndNoTrip() {
+        catalog = new PlaceCatalog(
+                List.of(moon()),
+                List.of(new SkyBody(
+                        "test:giant",
+                        "Giant",
+                        new Fact.Unknown<>("?"),
+                        new Fact.Unknown<>("?"),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Map.of(),
+                        new SkyBody.Surface(
+                                new Fact.Known<>(25.92, "", Optional.empty(), true),
+                                new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?")))),
+                List.of());
+        PlacesScreen screen = page();
+        screen.act("reload");
+
+        screen.act("choose:test:giant");
+        PlacesView view = screen.view();
+
+        assertThat(view.places()).anyMatch(row -> row.id().equals("test:giant") && row.chosen());
+        assertThat(view.details().orElseThrow().title()).isEqualTo("giant");
+        assertThat(view.details().orElseThrow().facts().getFirst()).contains("25.92 m/s2");
+        assertThat(view.details().orElseThrow().dangers()).contains("nobody can go there");
+        assertThat(view.buttons())
+                .filteredOn(button -> button.action().equals("go"))
+                .singleElement()
+                .matches(button -> !button.enabled());
+        screen.act("go");
+        assertThat(screen.view().done()).isFalse();
+        assertThat(ana.head).isEqualTo(HOME);
     }
 
     private PlacesScreen page() {

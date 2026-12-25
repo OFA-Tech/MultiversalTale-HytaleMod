@@ -1,0 +1,11 @@
+{
+  "id": "multiversaltale:enceladus",
+  "name": "multiversaltale.places.enceladus.name",
+  "place": false,
+  "gravity": {"value": 0.11, "unit": "m/s2", "source": "jpl-phys", "note": "worked out: GM / radius squared"},
+  "temperatureMin": {"value": 72, "unit": "K", "source": "nasa-enceladus", "note": "about -201 C"},
+  "temperatureMax": {"value": 72, "unit": "K", "source": "nasa-enceladus", "note": "about -201 C"},
+  "radius": {"value": 252.1, "unit": "km", "source": "jpl-phys"},
+  "orbit": {"around": "multiversaltale:saturn", "distance": {"value": 238400, "unit": "km", "source": "jpl-elem"}, "period": {"value": 1.370218, "unit": "earth days", "source": "jpl-elem"}},
+  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "nasa-enceladus": {"url": "https://science.nasa.gov/saturn/moons/enceladus/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}}
+}

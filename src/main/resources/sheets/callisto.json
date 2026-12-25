@@ -1,0 +1,9 @@
+{
+  "id": "multiversaltale:callisto",
+  "name": "multiversaltale.places.callisto.name",
+  "place": false,
+  "gravity": {"value": 1.24, "unit": "m/s2", "source": "jpl-phys", "note": "worked out: GM / radius squared"},
+  "radius": {"value": 2410.3, "unit": "km", "source": "jpl-phys"},
+  "orbit": {"around": "multiversaltale:jupiter", "distance": {"value": 1882700, "unit": "km", "source": "jpl-elem"}, "period": {"value": 16.69044, "unit": "earth days", "source": "jpl-elem"}},
+  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}}
+}

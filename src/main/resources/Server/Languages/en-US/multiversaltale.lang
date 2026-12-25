@@ -1,6 +1,22 @@
 # MultiversalTale - English (United States). Keys are read as multiversaltale.<key>.
 mod_name = MultiversalTale
 
+places.mercury.name = Mercury
+places.venus.name = Venus
+places.jupiter.name = Jupiter
+places.saturn.name = Saturn
+places.uranus.name = Uranus
+places.neptune.name = Neptune
+places.pluto.name = Pluto
+places.io.name = Io
+places.europa.name = Europa
+places.ganymede.name = Ganymede
+places.callisto.name = Callisto
+places.enceladus.name = Enceladus
+places.titan.name = Titan
+places.titania.name = Titania
+places.triton.name = Triton
+places.ceres.name = Ceres
 places.sun.name = Sun
 places.earth.name = Earth
 places.moon.name = Moon
@@ -157,6 +173,7 @@ places.fact.sunlight = Sunlight
 places.fact.day = Day
 places.fact.radiation = Radiation
 places.days = {n} Earth days
+places.facts_only = Only facts: nobody can go there.
 places.unknown = unknown
 places.jump = Higher jumps, normal falling
 places.own_rule = our own rule

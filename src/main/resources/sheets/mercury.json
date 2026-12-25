@@ -1,0 +1,12 @@
+{
+  "id": "multiversaltale:mercury",
+  "name": "multiversaltale.places.mercury.name",
+  "place": false,
+  "gravity": {"value": 3.7, "unit": "m/s2", "source": "nssdc-mercury"},
+  "temperatureMin": {"value": 93, "unit": "K", "source": "nasa-mercury", "note": "-180 C at night"},
+  "temperatureMax": {"value": 703, "unit": "K", "source": "nasa-mercury", "note": "430 C by day"},
+  "radius": {"value": 2440.5, "unit": "km", "source": "nssdc-mercury", "note": "equator"},
+  "axisTilt": {"value": 0.034, "unit": "degrees", "source": "nssdc-mercury"},
+  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 57909000, "unit": "km", "source": "nssdc-mercury", "note": "half the length of the orbit"}, "period": {"value": 87.969, "unit": "earth days", "source": "nssdc-mercury"}, "tilt": {"value": 7.004, "unit": "degrees", "source": "nssdc-mercury"}},
+  "sources": {"nssdc-mercury": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html", "checked": "2026-12-25"}, "nasa-mercury": {"url": "https://science.nasa.gov/mercury/facts/", "checked": "2026-12-25"}}
+}

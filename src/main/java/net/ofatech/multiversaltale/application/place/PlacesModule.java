@@ -39,6 +39,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
@@ -492,6 +493,31 @@ public final class PlacesModule implements FeatureModule {
                         : text(player, "places.dangers").replace("{dangers}", dangers));
     }
 
+    private List<SkyBody> factsOnly() {
+        return places.bodies().stream()
+                .filter(body -> places.get(body.id()).isEmpty())
+                .toList();
+    }
+
+    private String title(PlayerId player, SkyBody body) {
+        String title = translations.text(player, body.name());
+        return title.equals(body.name())
+                ? body.id().substring(body.id().indexOf(':') + 1).replace('_', ' ')
+                : title;
+    }
+
+    private PlacesView.Details details(PlayerId player, SkyBody body) {
+        SkyBody.Surface surface = body.surface();
+        return new PlacesView.Details(
+                title(player, body),
+                List.of(
+                        fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
+                        fact(player, "pressure", surface.pressure(), value -> number(value) + " Pa"),
+                        fact(player, "coldest", surface.coldest(), PlacesModule::celsius),
+                        fact(player, "hottest", surface.hottest(), PlacesModule::celsius)),
+                text(player, "places.facts_only"));
+    }
+
     private <T> String fact(PlayerId player, String name, Fact<T> fact, Function<T, String> words) {
         String label = text(player, "places.fact." + name) + ": ";
         return switch (fact) {
@@ -726,14 +752,21 @@ public final class PlacesModule implements FeatureModule {
 
         private void choose(String action) {
             String id = action.startsWith("choose:") ? action.substring("choose:".length()) : "";
-            if (places.get(id).isPresent()) {
+            if (places.get(id).isPresent()
+                    || factsOnly().stream().anyMatch(body -> body.id().equals(id))) {
                 chosen = id;
                 note = "";
             }
         }
 
         private Optional<PlaceSheet> chosenPlace() {
-            return places.get(chosen).or(() -> sorted(player).stream().findFirst());
+            return chosenBody().isPresent()
+                    ? Optional.empty()
+                    : places.get(chosen).or(() -> sorted(player).stream().findFirst());
+        }
+
+        private Optional<SkyBody> chosenBody() {
+            return factsOnly().stream().filter(body -> body.id().equals(chosen)).findFirst();
         }
 
         private PlacesView draw() {
@@ -747,6 +780,17 @@ public final class PlacesModule implements FeatureModule {
                             status(each, here),
                             each.id().equals(chosenId)))
                     .toList();
+            Optional<SkyBody> body = chosenBody();
+            rows = Stream.concat(
+                            rows.stream(),
+                            factsOnly().stream()
+                                    .map(each -> new PlacesView.Row(
+                                            each.id(),
+                                            title(player, each),
+                                            "",
+                                            each.id().equals(chosen)))
+                                    .sorted(Comparator.comparing(PlacesView.Row::label)))
+                    .toList();
             SkyPanel.Part skyNow = skyPanel.part(player);
             // A greyed Go button cannot be pressed to hear why.
             String said = note.isEmpty()
@@ -756,7 +800,7 @@ public final class PlacesModule implements FeatureModule {
                     : note;
             return new PlacesView(
                     rows,
-                    place.map(each -> details(player, each)),
+                    body.map(each -> details(player, each)).or(() -> place.map(each -> details(player, each))),
                     skyNow.lines(),
                     Stream.concat(buttons(place.map(PlaceSheet::id), here).stream(), skyNow.buttons().stream())
                             .toList(),

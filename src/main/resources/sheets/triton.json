@@ -1,0 +1,11 @@
+{
+  "id": "multiversaltale:triton",
+  "name": "multiversaltale.places.triton.name",
+  "place": false,
+  "gravity": {"value": 0.78, "unit": "m/s2", "source": "jpl-phys", "note": "worked out: GM / radius squared"},
+  "temperatureMin": {"value": 38, "unit": "K", "source": "nasa-triton", "note": "-235 C"},
+  "temperatureMax": {"value": 38, "unit": "K", "source": "nasa-triton", "note": "-235 C"},
+  "radius": {"value": 1352.6, "unit": "km", "source": "jpl-phys"},
+  "orbit": {"around": "multiversaltale:neptune", "distance": {"value": 354800, "unit": "km", "source": "jpl-elem"}, "period": {"value": 5.8792, "unit": "earth days", "source": "jpl-elem"}},
+  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "nasa-triton": {"url": "https://science.nasa.gov/neptune/moons/triton/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}}
+}

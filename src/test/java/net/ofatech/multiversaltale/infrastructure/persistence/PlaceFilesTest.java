@@ -749,14 +749,53 @@ class PlaceFilesTest {
     }
 
     @Test
+    void theRestOfTheSolarSystemShipsAsFactsOnly() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems()).isEmpty();
+        // Gravity m/s2, pressure Pa, coldest K, hottest K; -1 is unknown. NASA and JPL, see the sheets.
+        Map<String, List<Double>> expected = new LinkedHashMap<>();
+        expected.put("sun", List.of(274.0, -1.0, 5772.0, 5772.0));
+        expected.put("mercury", List.of(3.7, -1.0, 93.0, 703.0));
+        expected.put("venus", List.of(8.87, 9200000.0, 737.0, 737.0));
+        expected.put("jupiter", List.of(25.92, -1.0, 165.0, 165.0));
+        expected.put("saturn", List.of(11.19, -1.0, 134.0, 134.0));
+        expected.put("uranus", List.of(9.01, -1.0, 76.0, 76.0));
+        expected.put("neptune", List.of(11.27, -1.0, 72.0, 72.0));
+        expected.put("pluto", List.of(0.62, 1.3, 24.0, 38.0));
+        expected.put("io", List.of(1.8, -1.0, -1.0, -1.0));
+        expected.put("europa", List.of(1.31, -1.0, -1.0, -1.0));
+        expected.put("ganymede", List.of(1.43, -1.0, 90.0, 160.0));
+        expected.put("callisto", List.of(1.24, -1.0, -1.0, -1.0));
+        expected.put("enceladus", List.of(0.11, -1.0, 72.0, 72.0));
+        expected.put("titan", List.of(1.35, 162000.0, 94.0, 94.0));
+        expected.put("titania", List.of(0.36, -1.0, -1.0, -1.0));
+        expected.put("triton", List.of(0.78, -1.0, 38.0, 38.0));
+        expected.put("ceres", List.of(0.28, -1.0, -1.0, -1.0));
+        expected.forEach((name, values) -> {
+            var body = loaded.sky().stream()
+                    .filter(each -> each.id().equals("multiversaltale:" + name))
+                    .findFirst()
+                    .orElseThrow();
+            var surface = body.surface();
+            assertThat(Stream.of(surface.gravity(), surface.pressure(), surface.coldest(), surface.hottest())
+                            .map(fact -> fact instanceof Fact.Known<Double> known ? known.value() : -1.0)
+                            .toList())
+                    .as(name)
+                    .isEqualTo(values);
+            assertThat(loaded.places()).noneMatch(place -> place.id().equals(body.id()));
+        });
+    }
+
+    @Test
     void onlyTheEarthMayGiveValuesWithoutBeingAPlace() throws IOException {
-        admin("sun.json", "{ \"gravity\": { \"value\": 274, \"unit\": \"m/s2\", \"rule\": \"ours\" } }");
+        admin("sun.json", "{ \"sunlight\": { \"value\": 1, \"unit\": \"W/m2\", \"rule\": \"ours\" } }");
 
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 
         assertThat(loaded.problems())
                 .extracting(PlaceCatalog.Problem::reason)
-                .anyMatch(reason -> reason.contains("gravity does not belong"));
+                .anyMatch(reason -> reason.contains("sunlight does not belong"));
     }
 
     @Test

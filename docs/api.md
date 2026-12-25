@@ -61,6 +61,11 @@ and empty `moons()`. The moon's phase, the season and the sky events are not her
 
 `worlds().dangers(player)` gives the dangers that fill or are not yet empty for a player on the server.
 
+`worlds().bodies()` gives the sun, planets and moons our sheets name, also those nobody can go to, with radius, tilt,
+orbit and `surface()`: gravity, pressure, coldest and hottest, each a `Fact` that may be unknown. These values are for
+showing only; a place's own values are on its sheet and in `at(world)`. A sheet with `"place": false` may name
+`gravity`, `pressure`, `temperatureMin` and `temperatureMax`.
+
 ## Weather
 
 `sky().weather(world)`, from any thread, gives the weather the whole world is made to show (`weather()`, so `forced()` is

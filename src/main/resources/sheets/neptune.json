@@ -1,0 +1,12 @@
+{
+  "id": "multiversaltale:neptune",
+  "name": "multiversaltale.places.neptune.name",
+  "place": false,
+  "gravity": {"value": 11.27, "unit": "m/s2", "source": "nssdc-neptune"},
+  "temperatureMin": {"value": 72, "unit": "K", "source": "nssdc-neptune", "note": "at the 1 bar level; there is no surface"},
+  "temperatureMax": {"value": 72, "unit": "K", "source": "nssdc-neptune", "note": "at the 1 bar level"},
+  "radius": {"value": 24764, "unit": "km", "source": "nssdc-neptune", "note": "equator"},
+  "axisTilt": {"value": 28.32, "unit": "degrees", "source": "nssdc-neptune"},
+  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 4514953000, "unit": "km", "source": "nssdc-neptune", "note": "half the length of the orbit"}, "period": {"value": 60189.018, "unit": "earth days", "source": "nssdc-neptune"}, "tilt": {"value": 1.77, "unit": "degrees", "source": "nssdc-neptune"}},
+  "sources": {"nssdc-neptune": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html", "checked": "2026-12-25"}}
+}

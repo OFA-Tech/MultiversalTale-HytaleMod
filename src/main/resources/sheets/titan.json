@@ -1,0 +1,12 @@
+{
+  "id": "multiversaltale:titan",
+  "name": "multiversaltale.places.titan.name",
+  "place": false,
+  "gravity": {"value": 1.35, "unit": "m/s2", "source": "jpl-phys", "note": "worked out: GM / radius squared"},
+  "pressure": {"value": 162000, "unit": "Pa", "source": "nasa-titan", "note": "about 60 percent more than Earth's"},
+  "temperatureMin": {"value": 94, "unit": "K", "source": "nasa-titan", "note": "-179 C"},
+  "temperatureMax": {"value": 94, "unit": "K", "source": "nasa-titan", "note": "-179 C"},
+  "radius": {"value": 2574.8, "unit": "km", "source": "jpl-phys"},
+  "orbit": {"around": "multiversaltale:saturn", "distance": {"value": 1221900, "unit": "km", "source": "jpl-elem"}, "period": {"value": 15.945448, "unit": "earth days", "source": "jpl-elem"}},
+  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "nasa-titan": {"url": "https://science.nasa.gov/saturn/moons/titan/facts/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}}
+}

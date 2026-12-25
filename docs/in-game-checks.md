@@ -175,6 +175,9 @@ Where and who: Moon and Mars; `ofatech.multiversaltale.travel` and `ofatech.mult
 
 Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 
+- [ ] The Places page lists the planets and moons after the places, with their names in all three languages; the list
+      scrolls to the last one. Choosing Jupiter shows its values with their source, says nobody can go there, and **Go**
+      stays grey.
 - [ ] The Places page lists Mars and says it is reached by permission until ships exist; its page shows every fact with a source
 - [ ] Travel there with a suit: low hills of red sand over red sandstone, nothing growing, no creatures
 - [ ] The sky: hazy butterscotch by day, a smaller sun, a bluish dusk, dark with stars at night, no moon drawn

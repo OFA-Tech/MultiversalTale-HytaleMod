@@ -2,6 +2,9 @@
   "id": "multiversaltale:sun",
   "name": "multiversaltale.places.sun.name",
   "place": false,
+  "gravity": { "value": 274.0, "unit": "m/s2", "source": "nssdc-sun" },
+  "temperatureMin": { "value": 5772, "unit": "K", "source": "nssdc-sun", "note": "effective temperature" },
+  "temperatureMax": { "value": 5772, "unit": "K", "source": "nssdc-sun", "note": "effective temperature" },
   "radius": { "value": 695700, "unit": "km", "source": "nssdc-sun" },
   "sources": {
     "nssdc-sun": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "checked": "2026-12-24" }

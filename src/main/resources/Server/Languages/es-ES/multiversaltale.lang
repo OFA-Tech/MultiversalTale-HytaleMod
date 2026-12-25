@@ -1,6 +1,22 @@
 # MultiversalTale - Español (España). Las claves se leen como multiversaltale.<clave>.
 mod_name = MultiversalTale
 
+places.mercury.name = Mercurio
+places.venus.name = Venus
+places.jupiter.name = Júpiter
+places.saturn.name = Saturno
+places.uranus.name = Urano
+places.neptune.name = Neptuno
+places.pluto.name = Plutón
+places.io.name = Ío
+places.europa.name = Europa
+places.ganymede.name = Ganímedes
+places.callisto.name = Calisto
+places.enceladus.name = Encélado
+places.titan.name = Titán
+places.titania.name = Titania
+places.triton.name = Tritón
+places.ceres.name = Ceres
 places.sun.name = Sol
 places.earth.name = Tierra
 places.moon.name = Luna
@@ -157,6 +173,7 @@ places.fact.sunlight = Luz solar
 places.fact.day = Día
 places.fact.radiation = Radiación
 places.days = {n} días terrestres
+places.facts_only = Solo datos: nadie puede ir allí.
 places.unknown = desconocido
 places.jump = Saltos más altos, caída normal
 places.own_rule = regla propia

@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,6 +60,13 @@ public final class WorldsService implements WorldsApi {
             failures.report(log, "details " + world, "The details of " + world + " could not be read", e);
             return unknown(world);
         }
+    }
+
+    @Override
+    public List<SkyBody> bodies() {
+        return places.bodies().stream()
+                .sorted(Comparator.comparing(SkyBody::id))
+                .toList();
     }
 
     private static WorldDetails unknown(String world) {
