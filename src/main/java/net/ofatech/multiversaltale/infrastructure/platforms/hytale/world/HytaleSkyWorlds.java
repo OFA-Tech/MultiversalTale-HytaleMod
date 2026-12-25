@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -15,6 +16,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.mapping.Ids;
 public final class HytaleSkyWorlds implements SkyWorlds {
 
     private final Log log;
+    private final Failures failures = new Failures();
 
     public HytaleSkyWorlds(Log log) {
         this.log = log;
@@ -58,17 +60,30 @@ public final class HytaleSkyWorlds implements SkyWorlds {
         if (world == null || !world.isAlive()) {
             return;
         }
+        // Kept apart by the work's class: a look that works does not make a failing change news again.
+        String what = name + " " + work.getClass().getName();
         // A closing world refuses new work, and a fault of the work shows on its thread.
         try {
             world.execute(() -> {
                 try {
+                    // A world is listed before its store is there.
+                    if (world.getEntityStore().getStore() == null) {
+                        return;
+                    }
                     work.accept(new Forced(world));
+                    failures.worked(what);
                 } catch (Throwable e) {
-                    log.error("The weather of " + name + " could not be set", e);
+                    failed(what, name, e);
                 }
             });
         } catch (Throwable e) {
-            log.error("The weather of " + name + " could not be set", e);
+            failed(what, name, e);
+        }
+    }
+
+    private void failed(String what, String name, Throwable e) {
+        if (failures.news(what, e)) {
+            log.error("The weather of " + name + " could not be read or set", e);
         }
     }
 

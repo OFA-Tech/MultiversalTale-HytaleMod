@@ -48,6 +48,43 @@ public final class WorldsService implements WorldsApi {
 
     @Override
     public WorldDetails at(String world) {
+        if (world == null) {
+            return unknown("");
+        }
+        try {
+            WorldDetails details = details(world);
+            failures.worked("details " + world);
+            return details;
+        } catch (Throwable e) {
+            if (failures.news("details " + world, e)) {
+                log.error("The details of " + world + " could not be read", e);
+            }
+            return unknown(world);
+        }
+    }
+
+    private static WorldDetails unknown(String world) {
+        Fact<Double> none = new Fact.Unknown<>("this world cannot be read now");
+        return new WorldDetails(
+                world,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                List.of(),
+                none,
+                none,
+                new Fact.Unknown<>("this world cannot be read now"),
+                none,
+                none,
+                none,
+                none,
+                none,
+                none);
+    }
+
+    private WorldDetails details(String world) {
         Optional<LocalDateTime> time = time(world);
         Optional<Vec> toSun = time.map(Sun::at);
         // An open world of this name that we did not make is somebody else's.

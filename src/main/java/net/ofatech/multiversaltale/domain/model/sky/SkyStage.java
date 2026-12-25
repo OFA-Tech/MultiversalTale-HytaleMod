@@ -46,7 +46,9 @@ public final class SkyStage {
                         .findFirst()
                         .map(one -> new Shown(one, false)));
         Shown before = shown;
-        if (before != null && winner.filter(now -> same(before, now)).isPresent()) {
+        if (before != null
+                && winner.filter(now -> same(before, now) || goesOn(before, now))
+                        .isPresent()) {
             shown = winner.get();
             return Optional.empty();
         }
@@ -106,6 +108,19 @@ public final class SkyStage {
             return Reason.STOPPED;
         }
         return covers(old.occurrence(), day) ? Reason.REPLACED : Reason.OVER;
+    }
+
+    /** The next of the same event began while this one ran: to a player it is one that lasts longer. */
+    private boolean goesOn(Shown before, Shown now) {
+        return !now.byHand() && !stopped(before.occurrence()) && continues(now.occurrence());
+    }
+
+    public boolean continues(Occurrence next) {
+        return shown != null
+                && !shown.byHand()
+                && shown.event().id().equals(next.event().id())
+                && shown.event().weather().equals(next.event().weather())
+                && next.start() < shown.occurrence().end();
     }
 
     private static boolean same(Shown one, Shown other) {

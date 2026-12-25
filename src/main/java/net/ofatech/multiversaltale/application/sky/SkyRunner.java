@@ -12,8 +12,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -99,6 +101,9 @@ public final class SkyRunner implements FeatureModule {
     // Read from any thread, so it is what the last turn saw.
     private final Map<String, WeatherNow> seen = new ConcurrentHashMap<>();
 
+    /** Noted on the worlds' threads and told by the turn: listeners are other mods' code. */
+    private final Queue<WorldWeatherChanged> changes = new ConcurrentLinkedQueue<>();
+
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
@@ -171,6 +176,7 @@ public final class SkyRunner implements FeatureModule {
             skies.clear();
             years.clear();
             seen.clear();
+            changes.clear();
             seasonSeen.clear();
             found.clear();
             settings = null;
@@ -245,9 +251,8 @@ public final class SkyRunner implements FeatureModule {
                         shown.event(), SkyModel.time(shown.occurrence().end()), shown.byHand()));
     }
 
-    /** When the event starts next in this world by itself. */
     public Optional<WeatherNow> weather(String world) {
-        return Optional.ofNullable(seen.get(world));
+        return world == null ? Optional.empty() : Optional.ofNullable(seen.get(world));
     }
 
     /** The list's events and those the places' sheets ask for, without what is switched off or does not fit. */
@@ -255,7 +260,9 @@ public final class SkyRunner implements FeatureModule {
         List<SkyEvent> all = new ArrayList<>(entries.events().all());
         places.all()
                 .forEach(place -> place.planetWeather()
-                        .forEach(weather -> weather.event(place).ifPresent(all::add)));
+                        .forEach(weather -> guard(
+                                "weather " + weather.kind() + " " + place.id(),
+                                () -> weather.event(place).ifPresent(all::add))));
         return all.stream().flatMap(event -> fitting(event).stream()).toList();
     }
 
@@ -268,8 +275,8 @@ public final class SkyRunner implements FeatureModule {
         Set<String> there = event.places().stream()
                 .filter(place -> (place.equals(SkyEvent.MAIN_WORLD) ? places.main() : places.get(place))
                         .filter(sheet -> PlanetWeather.problem(kind.get(), sheet.pressure())
-                                .isPresent())
-                        .isEmpty())
+                                .isEmpty())
+                        .isPresent())
                 .collect(Collectors.toSet());
         if (!current.weatherKind(kind.get()) || there.isEmpty()) {
             return Optional.empty();
@@ -308,10 +315,11 @@ public final class SkyRunner implements FeatureModule {
                         .map(Mine::event));
         WeatherNow before = seen.put(world, now);
         if (before != null && !before.equals(now)) {
-            events.publish(new WorldWeatherChanged(world, before, now));
+            changes.add(new WorldWeatherChanged(world, before, now));
         }
     }
 
+    /** When the event starts next in this world by itself. */
     public synchronized Optional<LocalDateTime> next(String world, String event) {
         return placeIn(world)
                 .flatMap(place -> day().flatMap(day -> agenda().flatMap(agenda -> {
@@ -549,6 +557,10 @@ public final class SkyRunner implements FeatureModule {
     private void turn() {
         List<Runnable> then = new ArrayList<>();
         List<CalendarSeason> written = askWritten();
+        for (WorldWeatherChanged change = changes.poll(); change != null; change = changes.poll()) {
+            WorldWeatherChanged noted = change;
+            then.add(() -> events.publish(noted));
+        }
         synchronized (this) {
             if (settings != null) {
                 // What was queued is already counted as done, so it runs even if a later part fails.
@@ -690,6 +702,7 @@ public final class SkyRunner implements FeatureModule {
         agenda.running(sky.place, day + HOUR).stream()
                 .filter(soon -> !sky.stage.stopped(soon))
                 .findFirst()
+                .filter(soon -> !sky.stage.continues(soon))
                 .filter(soon -> !taken
                         && soon.start() > day
                         && soon.start() - HOUR > looked

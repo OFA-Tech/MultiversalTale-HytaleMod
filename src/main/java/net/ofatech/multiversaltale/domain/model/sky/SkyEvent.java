@@ -52,6 +52,7 @@ public record SkyEvent(
 
     /** @throws IllegalArgumentException if a value is wrong */
     public SkyEvent {
+        Check.that(kind != null, "kind needs a value, empty for none");
         places = Set.copyOf(places);
         Check.id(id, "id");
         Check.that(!name.isBlank(), "name needs a text");

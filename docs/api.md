@@ -23,8 +23,7 @@ listener that throws is logged and the others still hear the event.
 | `SkyEventStarted`, `SkyEventEnded` (says why) | a world's sky event starts or ends, also because the world closed. Not at server shutdown | our timer, not a world's thread |
 | `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our timer |
 | `DayStarted`, `NightStarted` | the sun rises or sets in the main world or one of our places | our timer |
-| `WorldWeatherChanged` | the weather a whole world is made to show changes, seen up to a second late | the thread of that world |
-| `WorldWeatherChanged` | the weather a whole world is made to show changes, seen up to a second late | the thread of that world |
+| `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our timer |
 | `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft` |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
@@ -47,25 +46,6 @@ of its place sheet. A value nobody gives says why it is unknown. A world that is
 and empty `moons()`. The moon's phase, the season and the sky events are not here: read them from `sky()`.
 
 `worlds().dangers(player)` gives the dangers that fill or are not yet empty for a player on the server.
-
-## Weather
-
-`sky().weather(world)`, from any thread, gives the weather the whole world is made to show (`weather()`, so `forced()` is
-true) and the id of our sky event if we forced it (`event()`). `weather()` is empty when Hytale picks the weather for each
-player, so nobody can say what a world shows. The answer itself is empty for a world that is not open. It is looked at
-once a second.
-
-A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both only a look in the sky so far.
-A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
-there. A place sheet asks for weather with `planetWeather`:
-
-```json
-"planetWeather": [ { "kind": "multiversaltale:storm", "everyDays": 20, "minutes": 60, "weather": "Zone2_Sand_Storm" } ]
-```
-
-`everyDays` is the average gap in game days (1 to 1000), `minutes` (game minutes, 0 is the usual length), `weather` (a
-Hytale weather id) and `strength` (0.1 to 3, not used yet) may be left out. Admins switch each kind off with
-`multiversaltale:weather-storm` and `multiversaltale:weather-aurora`.
 
 ## Weather
 

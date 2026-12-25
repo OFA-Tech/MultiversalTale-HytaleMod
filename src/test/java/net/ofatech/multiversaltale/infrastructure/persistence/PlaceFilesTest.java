@@ -622,6 +622,32 @@ class PlaceFilesTest {
     }
 
     @Test
+    void anAdminsCopyOfTheEarlierEarthStillLoads() throws IOException {
+        admin("earth.json", """
+                {
+                  "id": "multiversaltale:earth",
+                  "name": "multiversaltale.places.earth.name",
+                  "place": false,
+                  "radius": { "value": 6378.1, "unit": "km", "source": "nssdc-earth", "note": "equator" },
+                  "axisTilt": { "value": 23.44, "unit": "degrees", "source": "nssdc-earth" },
+                  "orbit": {
+                    "around": "multiversaltale:sun",
+                    "distance": { "value": 149598000, "unit": "km", "source": "nssdc-earth", "note": "half the length of the orbit" },
+                    "period": { "value": 365.256, "unit": "earth days", "source": "nssdc-earth" }
+                  },
+                  "sources": {
+                    "nssdc-earth": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html", "checked": "2026-12-24" }
+                  }
+                }
+                """);
+
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(rule(loaded.main().orElseThrow().gravity())).isEqualTo(9.81);
+        assertThat(loaded.problems()).isEmpty();
+    }
+
+    @Test
     void onlyTheEarthMayGiveValuesWithoutBeingAPlace() throws IOException {
         admin("sun.json", "{ \"gravity\": { \"value\": 274, \"unit\": \"m/s2\", \"rule\": \"ours\" } }");
 

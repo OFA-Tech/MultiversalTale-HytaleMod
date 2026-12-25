@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.WorldDetails;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
@@ -307,5 +308,24 @@ class WorldsTest {
         clocks.unreadable = MOON;
         scheduler.runAll();
         assertThat(log.lines).hasSize(2);
+    }
+
+    @Test
+    void aWorldThatCannotBeReadIsUnknownAndNoFault() {
+        RecordingLog log = new RecordingLog();
+        OwnWorlds broken = world -> {
+            throw new IllegalStateException("closing");
+        };
+
+        clocks.times.put(MOON, java.time.LocalDateTime.of(2000, 1, 1, 12, 0));
+        WorldDetails moon = new WorldsService(places, broken, clocks, worlds, null, log).at(MOON);
+        assertThat(moon.world()).isEqualTo(MOON);
+        assertThat(moon.place()).isEmpty();
+        assertThat(moon.gravity()).isInstanceOf(Fact.Unknown.class);
+
+        worlds.mainBroken = true;
+        WorldsService service = new WorldsService(places, world -> true, clocks, worlds, null, log);
+        assertThat(service.at(MOON).place()).isEmpty();
+        assertThat(service.at(null).place()).isEmpty();
     }
 }

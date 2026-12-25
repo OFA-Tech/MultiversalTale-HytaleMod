@@ -41,6 +41,10 @@ public final class FakeSkyWorlds implements SkyWorlds {
         waiting.forEach(Runnable::run);
     }
 
+    public void runOne() {
+        queue.removeFirst().run();
+    }
+
     public FakeSkyWorlds() {
         this("default");
     }

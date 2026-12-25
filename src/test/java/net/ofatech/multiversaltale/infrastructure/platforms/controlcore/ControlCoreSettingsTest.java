@@ -19,6 +19,7 @@ import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 
@@ -109,6 +110,17 @@ class ControlCoreSettingsTest {
         assertThat(settings.realism()).isEqualTo(Realism.REAL);
         stored.put("multiversaltale:realism", "off");
         assertThat(settings.realism()).isEqualTo(Realism.OFF);
+    }
+
+    @Test
+    void eachKindOfWeatherHasItsOwnSwitch() {
+        assertThat(settings.weatherKind(PlanetWeather.STORM)).isTrue();
+        stored.put("multiversaltale:weather-storm", false);
+
+        assertThat(settings.weatherKind(PlanetWeather.STORM)).isFalse();
+        assertThat(settings.weatherKind(PlanetWeather.AURORA)).isTrue();
+        stored.put("multiversaltale:weather-aurora", false);
+        assertThat(settings.weatherKind(PlanetWeather.AURORA)).isFalse();
     }
 
     @Test

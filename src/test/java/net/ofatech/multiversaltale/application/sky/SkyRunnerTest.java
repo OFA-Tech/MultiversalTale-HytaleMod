@@ -635,6 +635,7 @@ class SkyRunnerTest {
 
         at(3.0);
         assertThat(runner.weather(MAIN)).contains(new WeatherNow(Optional.of(WEATHER), Optional.of("test:a")));
+        at(3.001);
         assertThat(said).contains(MAIN + " " + WEATHER + " test:a");
 
         worlds.forced.put(MAIN, "Admins_Rain");
@@ -663,5 +664,122 @@ class SkyRunnerTest {
                 unknown,
                 false,
                 List.of());
+    }
+
+    @Test
+    void aWeatherChangeIsToldByTheNextTurnAndNoneIsLost() {
+        events.subscribe(
+                WorldWeatherChanged.class, e -> said.add(e.after().weather().orElse("?")));
+        worlds.open.add(MAIN);
+        at(2.5);
+        worlds.queued = true;
+        at(2.51);
+        at(2.52);
+        worlds.forced.put(MAIN, "Admins_Rain");
+        worlds.runOne();
+        worlds.forced.put(MAIN, "MT_Other");
+        worlds.runOne();
+        assertThat(said).as("not on the world's thread").isEmpty();
+
+        at(2.53);
+
+        assertThat(said).containsExactly("Admins_Rain", "MT_Other");
+    }
+
+    @Test
+    void theFirstLookAtAWorldTellsNothing() {
+        events.subscribe(WorldWeatherChanged.class, e -> said.add("changed"));
+        worlds.open.add(MAIN);
+        worlds.forced.put(MAIN, "Admins_Rain");
+
+        at(2.5);
+        at(2.51);
+
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    void theWeatherOfNoWorldIsEmpty() {
+        assertThat(runner.weather(null)).isEmpty();
+    }
+
+    @Test
+    void oneBadSheetDoesNotTakeTheOtherEventsAway() {
+        sheets.set(1, airy("test:two", 600, new PlanetWeather(PlanetWeather.STORM, 0.5, 0, 1, Optional.empty())));
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        night("test:a", WEATHER);
+
+        at(3.0);
+
+        assertThat(said).contains("+test:a");
+        assertThat(runner.events("test_one")).extracting(SkyEvent::id).contains("multiversaltale:storm_test_one");
+    }
+
+    @Test
+    void aPlaceWithoutASheetHasNoWeather() {
+        SkyEvent dust = SkyEvent.builder("test:dust", "test:dust", SkyMoment.NEVER)
+                .minutes(60)
+                .kind(PlanetWeather.STORM)
+                .build();
+        entries.events().add("test", 0, dust);
+
+        assertThat(runner.events(MAIN)).isEmpty();
+    }
+
+    @Test
+    void airOfExactly100PascalIsEnoughAndAnUnknownPressureIsNot() {
+        asks(airy("test:one", 100, daily(PlanetWeather.STORM)));
+
+        assertThat(runner.events("test_one")).hasSize(1);
+        assertThat(PlanetWeather.problem(PlanetWeather.STORM, new Fact.Unknown<>("?")))
+                .isPresent();
+    }
+
+    @Test
+    void anOccurrenceThatBeginsWhileOneRunsOnlyMakesItLonger() {
+        worlds.players.put("test_one", List.of(guest));
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step <= 200; step++) {
+            at(5.0 + step / 50.0);
+        }
+
+        assertThat(said).containsExactly("+multiversaltale:storm_test_one");
+        assertThat(messenger.sent).isEmpty();
+
+        assertThat(runner.stop(admin, "test_one").isSuccess()).isTrue();
+        at(9.02);
+
+        assertThat(said).containsExactly("+multiversaltale:storm_test_one", "-multiversaltale:storm_test_one STOPPED");
+    }
+
+    @Test
+    void aStormDoesNotTouchTheWeatherAnAdminSet() {
+        worlds.forced.put("test_one", "Admins_Rain");
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        at(5.0);
+        at(5.01);
+
+        assertThat(worlds.forced).containsOnly(Map.entry("test_one", "Admins_Rain"));
+    }
+
+    @Test
+    void clockJumpsDoNotMakeAnAnyTimeEventSearchAgainAndAgain() {
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.STORM, 1000, 0, 1, Optional.empty())));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        String storm = "multiversaltale:storm_test_one";
+
+        for (double day : new double[] {500, 3, 40_000}) {
+            at(day);
+            int before = runner.searches;
+            runner.next("test_one", storm);
+            runner.next("test_one", storm);
+            at(day + 0.001);
+            runner.next("test_one", storm);
+            assertThat(runner.searches - before).isLessThanOrEqualTo(1);
+        }
     }
 }
