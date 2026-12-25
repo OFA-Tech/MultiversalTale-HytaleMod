@@ -64,6 +64,10 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     }
 
     private synchronized void later(DomainEvent event) {
+        // A turn may still be running after clear(): it must not leave a thread behind.
+        if (listeners.isEmpty()) {
+            return;
+        }
         if (news == null) {
             news = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(WAITING), work -> {
                 Thread thread = new Thread(work, "MultiversalTale news");

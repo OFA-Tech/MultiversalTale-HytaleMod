@@ -1300,4 +1300,20 @@ class SkyRunnerTest {
         assertThatThrownBy(() -> sky.addWeatherKind("mymod", 0, null)).hasMessageContaining("kind");
         assertThatThrownBy(() -> sky.addWeatherKind("other", 0, kind)).hasMessageContaining("mymod:hail");
     }
+
+    @Test
+    void aSkyThatBeginsAgainIsAnotherShowing() {
+        night("test:a", WEATHER);
+        worlds.open.add(MAIN);
+        at(3.0);
+        long first = runner.shownSince(MAIN);
+        at(3.001);
+        assertThat(runner.shownSince(MAIN)).isEqualTo(first);
+
+        at(3.3);
+        at(4.0);
+
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+        assertThat(runner.shownSince(MAIN)).isNotZero().isNotEqualTo(first);
+    }
 }

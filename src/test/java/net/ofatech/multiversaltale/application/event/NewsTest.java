@@ -110,6 +110,23 @@ class NewsTest {
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
     }
 
+    @Test
+    void aTurnStillRunningAfterTheStopStartsNoNewThread() {
+        hang();
+        bus.clear();
+        long before = newsThreads();
+
+        turn.run(() -> bus.publish(new DayStarted("late")));
+
+        assertThat(newsThreads()).isEqualTo(before);
+    }
+
+    private static long newsThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().equals("MultiversalTale news"))
+                .count();
+    }
+
     private void hang() {
         bus.subscribe(DayStarted.class, event -> {
             heard.add(event.world());
