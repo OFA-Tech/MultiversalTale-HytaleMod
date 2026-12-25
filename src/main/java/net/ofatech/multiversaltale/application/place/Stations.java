@@ -1,0 +1,327 @@
+package net.ofatech.multiversaltale.application.place;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.Purse;
+import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
+import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
+import net.ofatech.multiversaltale.domain.ports.place.StationStore;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.domain.result.Error;
+import net.ofatech.multiversaltale.domain.result.Result;
+
+/** Making, sharing and closing stations. Changes come one at a time; the record is the truth, the claim follows it. */
+public final class Stations {
+
+    static final String OPEN_SPACE = "multiversaltale:open_space";
+    static final String ADMIN = "ofatech.multiversaltale.admin";
+
+    /** The height of every deck. */
+    private static final int DECK_Y = 120;
+
+    private final StationStore store;
+    private final StationClaims claims;
+    private final StationDeck deck;
+    private final Purse purse;
+    private final Places places;
+    private final PlaceWorlds worlds;
+    private final Permissions permissions;
+    private final Log log;
+    private final Set<PlayerId> making = ConcurrentHashMap.newKeySet();
+
+    private volatile Combat combat = player -> false;
+    private volatile PlaceSettings settings;
+
+    public Stations(
+            StationStore store,
+            StationClaims claims,
+            StationDeck deck,
+            Purse purse,
+            Places places,
+            PlaceWorlds worlds,
+            Permissions permissions,
+            Log log) {
+        this.store = store;
+        this.claims = claims;
+        this.deck = deck;
+        this.purse = purse;
+        this.places = places;
+        this.worlds = worlds;
+        this.permissions = permissions;
+        this.log = log;
+    }
+
+    void use(Combat fights, PlaceSettings chosen) {
+        combat = fights;
+        settings = chosen;
+    }
+
+    static Spot middle(String world, int spot) {
+        return new Spot(world, StationGrid.x(spot), DECK_Y, StationGrid.z(spot));
+    }
+
+    /** The stations this player owns that count against their limit. */
+    synchronized List<Station> owned(PlayerId player) {
+        return store.all().stream()
+                .filter(station -> station.owner().equals(player) && station.state() != Station.State.CLOSED)
+                .toList();
+    }
+
+    /** From the thread of the player's world. */
+    CompletableFuture<Result<Station>> create(PlayerId player, String name) {
+        if (!making.add(player)) {
+            return done(no("Busy", "Your station is still being made"));
+        }
+        CompletableFuture<Result<Station>> made;
+        try {
+            made = start(player, name.strip());
+        } catch (RuntimeException e) {
+            made = CompletableFuture.failedFuture(e);
+        }
+        return made.exceptionally(error -> {
+                    log.error("A station could not be made", error);
+                    return no("Failed", "The station could not be made");
+                })
+                .whenComplete((result, error) -> making.remove(player));
+    }
+
+    private CompletableFuture<Result<Station>> start(PlayerId player, String name) {
+        Optional<PlaceSheet> space = places.get(OPEN_SPACE);
+        PlaceSettings now = settings;
+        if (space.isEmpty()) {
+            return done(no("Unavailable", "Open space is not there"));
+        }
+        if (!Travel.mayTravel(permissions, player, OPEN_SPACE)) {
+            return done(no("NotAllowed", "You may not travel to open space"));
+        }
+        if (combat.fighting(player) && !now.travelInFights()) {
+            return done(no("InFight", "Not during a fight"));
+        }
+        if (!store.readable()) {
+            return done(no("Unreadable", "The stations file cannot be read"));
+        }
+        if (!claims.working()) {
+            return done(no("Claims", "Land claims are not working"));
+        }
+        if (!validName(name)) {
+            return done(no("BadName", "A name has 1 to 32 letters"));
+        }
+        if (owned(player).size() >= now.stationLimit()) {
+            return done(no("Limit", "You have as many stations as you can have"));
+        }
+        int iron = now.stationIron();
+        int copper = now.stationCopper();
+        if (!purse.has(player, iron, copper)) {
+            return done(no("Price", "You do not carry the price"));
+        }
+        PlaceSheet place = space.get();
+        return worlds.open(place)
+                .thenCompose(ready -> ready
+                        ? build(player, name, place.worldName(), iron, copper)
+                        : done(no("Unavailable", "Open space cannot open")));
+    }
+
+    private CompletableFuture<Result<Station>> build(PlayerId player, String name, String world, int iron, int copper) {
+        OptionalInt spot = store.takeSpot();
+        Station unfinished = spot.isEmpty()
+                ? null
+                : new Station(
+                        UUID.randomUUID().toString(),
+                        spot.getAsInt(),
+                        name,
+                        player,
+                        Set.of(),
+                        Station.State.MAKING,
+                        "");
+        if (unfinished == null || !store.save(unfinished)) {
+            return done(no("NotSaved", "The station could not be saved"));
+        }
+        Spot middle = middle(world, unfinished.spot());
+        Optional<String> claim = claims.create(name, world, (int) middle.x(), (int) middle.z());
+        if (claim.isEmpty()) {
+            store.remove(unfinished.id());
+            return done(no("Failed", "The land could not be claimed"));
+        }
+        Station claimed = unfinished.claimed(claim.get());
+        Station open = claimed.withState(Station.State.OPEN);
+        if (!store.save(claimed)) {
+            return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
+        }
+        return deck.place(middle)
+                .thenCompose(placed -> {
+                    if (!placed) {
+                        return undo(claimed, middle, no("Failed", "The deck could not be placed"));
+                    }
+                    if (!claims.keep(open)) {
+                        return undo(claimed, middle, no("Failed", "The land could not be claimed"));
+                    }
+                    return purse.take(player, iron, copper).thenCompose(paid -> {
+                        if (!paid) {
+                            return undo(claimed, middle, no("Price", "You do not carry the price"));
+                        }
+                        if (!store.save(open)) {
+                            log.warn("Player " + player.value() + " paid for station " + open.id()
+                                    + ", which could not be saved as finished; give the price back by hand");
+                            return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
+                        }
+                        return done(Result.success(open));
+                    });
+                })
+                .exceptionallyCompose(error -> {
+                    log.error("A station could not be made", error);
+                    return undo(claimed, middle, no("Failed", "The station could not be made"));
+                });
+    }
+
+    private CompletableFuture<Result<Station>> undo(Station station, Spot middle, Result<Station> why) {
+        return deck.remove(middle)
+                .exceptionally(error -> {
+                    log.error("The deck of an unfinished station stays at " + middle, error);
+                    return null;
+                })
+                .thenApply(removed -> {
+                    drop(station);
+                    return why;
+                });
+    }
+
+    /** A record that cannot lose its claim stays, to be tried again at the next start. */
+    private synchronized void drop(Station station) {
+        if (station.claim().isEmpty() || claims.release(station.claim())) {
+            store.remove(station.id());
+        } else {
+            log.warn("The claim of the unfinished station " + station.id() + " could not be released yet");
+        }
+    }
+
+    /** At start: removes what a crash left half made and makes every claim match its station. */
+    synchronized void recover() {
+        Optional<String> world = places.get(OPEN_SPACE).map(PlaceSheet::worldName);
+        if (!claims.working()) {
+            return;
+        }
+        for (Station station : store.all()) {
+            if (station.state() != Station.State.MAKING) {
+                claims.keep(station);
+            } else if (world.isPresent()) {
+                Spot middle = middle(world.get(), station.spot());
+                Station known = station.claim().isEmpty()
+                        ? claims.find(station.name(), world.get(), (int) middle.x(), (int) middle.z())
+                                .map(station::claimed)
+                                .orElse(station)
+                        : station;
+                log.warn("Station " + station.id() + " of player "
+                        + station.owner().value() + " was left half made and is removed; check whether they paid");
+                drop(known);
+            }
+        }
+    }
+
+    synchronized Result<Station> rename(PlayerId actor, String id, String name) {
+        String clean = name.strip();
+        return change(
+                actor,
+                id,
+                station -> validName(clean)
+                        ? Result.success(station.named(clean))
+                        : no("BadName", "A name has 1 to 32 letters"));
+    }
+
+    synchronized Result<Station> invite(PlayerId actor, String id, PlayerId who) {
+        return change(actor, id, station -> {
+            if (station.has(who)) {
+                return no("Already", "They are a member already");
+            }
+            return station.members().size() >= Station.MOST_MEMBERS
+                    ? no("Full", "A station has at most " + Station.MOST_MEMBERS + " members")
+                    : Result.success(station.with(who));
+        });
+    }
+
+    /** A member may also take themselves out. */
+    synchronized Result<Station> remove(PlayerId actor, String id, PlayerId who) {
+        return change(
+                actor.equals(who) ? null : actor,
+                id,
+                station -> station.members().contains(who)
+                        ? Result.success(station.without(who))
+                        : no("NotMember", "They are not a member"));
+    }
+
+    synchronized Result<Station> handOver(PlayerId actor, String id, PlayerId who) {
+        return change(actor, id, station -> {
+            if (!station.members().contains(who)) {
+                return no("NotMember", "Invite them first");
+            }
+            return owned(who).size() >= settings.stationLimit()
+                    ? no("Limit", "They have as many stations as they can have")
+                    : Result.success(station.handedTo(who));
+        });
+    }
+
+    /** No block and no item is touched, and the land stays claimed. */
+    synchronized Result<Station> close(PlayerId actor, String id) {
+        return change(actor, id, station -> Result.success(station.withState(Station.State.CLOSED)));
+    }
+
+    private interface Change {
+        Result<Station> of(Station station);
+    }
+
+    /** A null actor was already checked. */
+    private Result<Station> change(PlayerId actor, String id, Change change) {
+        if (!store.readable()) {
+            return no("Unreadable", "The stations file cannot be read");
+        }
+        Optional<Station> found = store.all().stream()
+                .filter(station -> station.id().equals(id) && station.state() == Station.State.OPEN)
+                .findFirst();
+        if (found.isEmpty()) {
+            return no("Unknown", "There is no such station");
+        }
+        if (actor != null && !found.get().owner().equals(actor) && !permissions.has(actor, ADMIN)) {
+            return no("NotYours", "Only the owner and admins can do that");
+        }
+        if (!claims.working()) {
+            return no("Claims", "Land claims are not working");
+        }
+        Result<Station> next = change.of(found.get());
+        if (next.isFailure()) {
+            return next;
+        }
+        if (!store.save(next.value())) {
+            return no("NotSaved", "The station could not be saved");
+        }
+        if (!claims.keep(next.value())) {
+            log.warn("The claim of station " + id + " could not be changed; it is tried again at the next start");
+        }
+        return next;
+    }
+
+    private static boolean validName(String name) {
+        return !name.isEmpty()
+                && name.length() <= Station.MAX_NAME
+                && name.chars().noneMatch(Character::isISOControl);
+    }
+
+    private static <T> Result<T> no(String code, String description) {
+        return Result.failure(Error.conflict("Station." + code, description));
+    }
+
+    private static <T> CompletableFuture<T> done(T value) {
+        return CompletableFuture.completedFuture(value);
+    }
+}

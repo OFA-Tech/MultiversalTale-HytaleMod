@@ -1,0 +1,22 @@
+package net.ofatech.multiversaltale.domain.ports.place;
+
+import java.util.List;
+import java.util.OptionalInt;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+
+/** The saved stations. A record that cannot be read is left out of the list and kept in the file. */
+public interface StationStore {
+
+    /** Whether the file could be read. While it could not, nothing is saved and no station may be made or changed. */
+    boolean readable();
+
+    List<Station> all();
+
+    /** A spot nobody had before, also not a station that is gone; empty if that could not be saved. */
+    OptionalInt takeSpot();
+
+    /** Adds the station or replaces the one with its id. False if it could not be saved. */
+    boolean save(Station station);
+
+    boolean remove(String id);
+}

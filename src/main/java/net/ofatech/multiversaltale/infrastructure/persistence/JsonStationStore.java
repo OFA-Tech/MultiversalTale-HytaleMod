@@ -1,0 +1,173 @@
+package net.ofatech.multiversaltale.infrastructure.persistence;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.ports.place.StationStore;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+
+/**
+ * {@code stations.json}. Unlike {@link JsonFile}, a file that cannot be read is not moved aside: starting empty would
+ * hand out spots that are already built on.
+ */
+public final class JsonStationStore implements StationStore {
+
+    private static final int VERSION = 1;
+
+    private final Path file;
+    private final Log log;
+    private final Map<String, Station> stations = new LinkedHashMap<>();
+    /** Records we cannot read, written back as they were. */
+    private final List<JsonElement> damaged = new ArrayList<>();
+
+    private int nextSpot;
+    private final boolean readable;
+
+    public JsonStationStore(Path folder, Log log) {
+        file = folder.resolve("stations.json");
+        this.log = log;
+        readable = load();
+    }
+
+    private boolean load() {
+        if (!Files.exists(file)) {
+            return true;
+        }
+        try {
+            JsonObject saved = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            if (saved.get("version").getAsInt() > VERSION) {
+                throw new IllegalStateException("made by a newer version of the mod");
+            }
+            nextSpot = saved.get("nextSpot").getAsInt();
+            for (JsonElement record : saved.getAsJsonArray("stations")) {
+                try {
+                    Station station = read(record.getAsJsonObject());
+                    stations.put(station.id(), station);
+                    nextSpot = Math.max(nextSpot, station.spot() + 1);
+                } catch (RuntimeException e) {
+                    damaged.add(record);
+                    log.error("A station in " + file + " cannot be read; it is kept there and not used", e);
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            log.error("The stations in " + file + " cannot be read, so none can be made or changed", e);
+            return false;
+        }
+    }
+
+    private static Station read(JsonObject saved) {
+        Set<PlayerId> members = new HashSet<>();
+        saved.getAsJsonArray("members").forEach(member -> members.add(player(member)));
+        return new Station(
+                saved.get("id").getAsString(),
+                saved.get("spot").getAsInt(),
+                saved.get("name").getAsString(),
+                player(saved.get("owner")),
+                members,
+                Station.State.valueOf(saved.get("state").getAsString()),
+                saved.get("claim").getAsString());
+    }
+
+    private static PlayerId player(JsonElement id) {
+        return PlayerId.of(UUID.fromString(id.getAsString()));
+    }
+
+    @Override
+    public boolean readable() {
+        return readable;
+    }
+
+    @Override
+    public synchronized List<Station> all() {
+        return List.copyOf(stations.values());
+    }
+
+    @Override
+    public synchronized OptionalInt takeSpot() {
+        nextSpot++;
+        if (write()) {
+            return OptionalInt.of(nextSpot - 1);
+        }
+        nextSpot--;
+        return OptionalInt.empty();
+    }
+
+    @Override
+    public synchronized boolean save(Station station) {
+        Station before = stations.put(station.id(), station);
+        if (write()) {
+            return true;
+        }
+        if (before == null) {
+            stations.remove(station.id());
+        } else {
+            stations.put(station.id(), before);
+        }
+        return false;
+    }
+
+    @Override
+    public synchronized boolean remove(String id) {
+        Station before = stations.remove(id);
+        if (write()) {
+            return true;
+        }
+        if (before != null) {
+            stations.put(id, before);
+        }
+        return false;
+    }
+
+    private boolean write() {
+        if (!readable) {
+            return false;
+        }
+        JsonArray records = new JsonArray();
+        damaged.forEach(records::add);
+        for (Station station : stations.values()) {
+            JsonObject record = new JsonObject();
+            record.addProperty("id", station.id());
+            record.addProperty("spot", station.spot());
+            record.addProperty("name", station.name());
+            record.addProperty("owner", station.owner().value().toString());
+            JsonArray members = new JsonArray();
+            station.members().forEach(member -> members.add(member.value().toString()));
+            record.add("members", members);
+            record.addProperty("state", station.state().name());
+            record.addProperty("claim", station.claim());
+            records.add(record);
+        }
+        JsonObject saved = new JsonObject();
+        saved.addProperty("version", VERSION);
+        saved.addProperty("nextSpot", nextSpot);
+        saved.add("stations", records);
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Path next = file.resolveSibling("stations.json.tmp");
+            Files.writeString(
+                    next, new GsonBuilder().setPrettyPrinting().create().toJson(saved));
+            Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException e) {
+            log.error("Could not save the stations to " + file, e);
+            return false;
+        }
+    }
+}
