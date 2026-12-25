@@ -48,6 +48,11 @@ public final class HytaleSkyWorlds implements SkyWorlds {
     }
 
     @Override
+    public long opening(String name) {
+        return System.identityHashCode(Universe.get().getWorld(name));
+    }
+
+    @Override
     public void weather(String name, Consumer<SkyWorlds.Weather> work) {
         World world = Universe.get().getWorld(name);
         if (world == null || !world.isAlive()) {
@@ -58,11 +63,11 @@ public final class HytaleSkyWorlds implements SkyWorlds {
             world.execute(() -> {
                 try {
                     work.accept(new Forced(world));
-                } catch (RuntimeException e) {
+                } catch (Throwable e) {
                     log.error("The weather of " + name + " could not be set", e);
                 }
             });
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             log.error("The weather of " + name + " could not be set", e);
         }
     }

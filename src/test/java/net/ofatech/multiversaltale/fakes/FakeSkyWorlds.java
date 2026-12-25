@@ -21,6 +21,7 @@ public final class FakeSkyWorlds implements SkyWorlds {
     private final Set<String> known;
     private final String main;
     public int forces;
+    public final Map<String, Long> openings = new HashMap<>();
     public final List<String> open = new ArrayList<>();
 
     /** World work waits here while {@code queued}, as it does on a server, until {@link #run}. */
@@ -55,6 +56,11 @@ public final class FakeSkyWorlds implements SkyWorlds {
             throw new IllegalStateException("no main world");
         }
         return Optional.of(main);
+    }
+
+    @Override
+    public long opening(String world) {
+        return openings.getOrDefault(world, 1L);
     }
 
     @Override

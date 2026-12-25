@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.DangerEnded;
@@ -40,6 +41,8 @@ public final class DangerModule implements FeatureModule {
 
     private static final String MOD = "multiversaltale";
 
+    private static final long KEPT = java.time.Duration.ofMinutes(1).toNanos();
+
     private final Dangers registry;
     private final PlaceExposure exposure;
     private final Bodies bodies;
@@ -55,7 +58,8 @@ public final class DangerModule implements FeatureModule {
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
     private Subscription leaving = () -> {};
     private Subscription joining = () -> {};
-    private final Set<PlayerId> gone = ConcurrentHashMap.newKeySet();
+    private final Map<PlayerId, Watched> watched = new ConcurrentHashMap<>();
+    private final LongSupplier nanos;
     private Log log;
 
     private final Map<PlayerId, Map<String, DangerNow>> latest = new ConcurrentHashMap<>();
@@ -66,6 +70,16 @@ public final class DangerModule implements FeatureModule {
             Bodies bodies,
             Dangers registry,
             net.ofatech.multiversaltale.domain.ports.event.EventPublisher events) {
+        this(exposure, bodies, registry, events, System::nanoTime);
+    }
+
+    DangerModule(
+            PlaceExposure exposure,
+            Bodies bodies,
+            Dangers registry,
+            net.ofatech.multiversaltale.domain.ports.event.EventPublisher events,
+            LongSupplier nanos) {
+        this.nanos = nanos;
         this.events = events;
         this.exposure = exposure;
         this.bodies = bodies;
@@ -80,8 +94,7 @@ public final class DangerModule implements FeatureModule {
         leaving = context.events()
                 .subscribe(PlayerLeft.class, event -> leave(event.player().id()));
         joining = context.events()
-                .subscribe(
-                        PlayerJoined.class, event -> gone.remove(event.player().id()));
+                .subscribe(PlayerJoined.class, event -> join(event.player().id()));
     }
 
     @Override
@@ -106,17 +119,84 @@ public final class DangerModule implements FeatureModule {
         registry.stop();
     }
 
-    private void leave(PlayerId player) {
-        gone.add(player);
-        latest.remove(player);
-        Map<Danger, Stage> before = shown.remove(player);
-        if (before != null) {
-            before.forEach((danger, stage) -> {
-                if (stage != Stage.NONE) {
-                    events.publish(new DangerEnded(player, danger.id()));
-                }
-            });
+    /**
+     * Leaving and the turns run on different threads. Only one of them at a time tells about a player, and it holds no
+     * lock while it does: listeners are other mods' code and may wait for a world.
+     */
+    private static final class Watched {
+        /** A turn or a leave is telling right now. */
+        boolean busy;
+        /** The player is not here. */
+        boolean left;
+        /** A leave nobody has told about yet, also when the player is back already. */
+        boolean owesEnd;
+
+        long leftAt;
+
+        synchronized boolean owesEnd() {
+            return owesEnd;
         }
+    }
+
+    private void join(PlayerId player) {
+        Watched state = watched.get(player);
+        if (state != null) {
+            synchronized (state) {
+                state.left = false;
+            }
+        }
+    }
+
+    private void leave(PlayerId player) {
+        forgetTheLongGone();
+        Watched state = watched.computeIfAbsent(player, unused -> new Watched());
+        latest.remove(player);
+        synchronized (state) {
+            state.left = true;
+            state.owesEnd = true;
+            state.leftAt = nanos.getAsLong();
+            if (state.busy) {
+                return;
+            }
+            state.busy = true;
+        }
+        release(player, state);
+    }
+
+    /** Tells the ends that are owed, then lets the next one tell. */
+    private void release(PlayerId player, Watched state) {
+        while (true) {
+            synchronized (state) {
+                if (!state.owesEnd) {
+                    state.busy = false;
+                    return;
+                }
+                state.owesEnd = false;
+            }
+            latest.remove(player);
+            Map<Danger, Stage> before = shown.remove(player);
+            if (before != null) {
+                before.forEach((danger, stage) -> {
+                    if (stage != Stage.NONE) {
+                        events.publish(new DangerEnded(player, danger.id()));
+                    }
+                });
+            }
+        }
+    }
+
+    /** A turn may still come right after a player left, so they are remembered for a while. */
+    private void forgetTheLongGone() {
+        long now = nanos.getAsLong();
+        watched.values().removeIf(state -> {
+            synchronized (state) {
+                return state.left && !state.busy && now - state.leftAt > KEPT;
+            }
+        });
+    }
+
+    int watched() {
+        return watched.size();
     }
 
     Map<String, DangerNow> now(PlayerId player) {
@@ -129,9 +209,26 @@ public final class DangerModule implements FeatureModule {
 
     private void turn(LivingBody body) {
         PlaceSettings now = settings;
-        if (now == null || gone.contains(body.player())) {
+        if (now == null) {
             return;
         }
+        PlayerId player = body.player();
+        Watched state = watched.computeIfAbsent(player, unused -> new Watched());
+        synchronized (state) {
+            if (state.left || state.busy) {
+                return;
+            }
+            state.busy = true;
+        }
+        try {
+            turn(body, now, state);
+        } finally {
+            release(player, state);
+        }
+    }
+
+    /** A player who left meanwhile is told nothing new, is not hurt and gets no breath. */
+    private void turn(LivingBody body, PlaceSettings now, Watched state) {
         if (body.dead()) {
             latest.remove(body.player());
             update(registry.all(), body, Meters.EMPTY, false);
@@ -139,11 +236,17 @@ public final class DangerModule implements FeatureModule {
         }
         List<Danger> dangers = registry.all();
         Map<Danger, Double> factors = factors(dangers, body, now);
+        if (state.owesEnd()) {
+            return;
+        }
         Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
         // Before the events, so that a listener who asks gets the new answer.
         remember(body.player(), dangers, step.meters(), factors);
         update(dangers, body, step.meters(), air > 0);
+        if (state.owesEnd()) {
+            return;
+        }
         if (air > 0 && air != 1) {
             body.addBreath(HYTALE_BREATH * (1 - air));
         }
@@ -203,12 +306,6 @@ public final class DangerModule implements FeatureModule {
         // Hytale's own breath bar and drowning show the rest.
         stages.put(Danger.AIR, noAir ? Stage.FIRST_SIGN : Stage.NONE);
         Map<Danger, Stage> before = shown.put(player, stages);
-        // shortcut: a player who leaves between here and the events still gets them, lock both if that is ever seen.
-        if (gone.contains(player)) {
-            shown.remove(player);
-            latest.remove(player);
-            return;
-        }
         if (before != null) {
             // A danger that was taken out ends its warning, and is then forgotten.
             before.forEach((danger, stage) -> {

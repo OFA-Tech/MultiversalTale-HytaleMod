@@ -40,13 +40,15 @@ class DangerModuleTest {
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody body = new FakeBody(IN_SPACE);
     private Consumer<LivingBody> turn;
+    private long nanos;
     private boolean warningsFail;
     private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
     private final DangerModule module = new DangerModule(
             new PlaceExposure(places, SettledAir.of(places)),
             everySecond -> turn = everySecond,
             new Dangers(new RecordingLog()),
-            events);
+            events,
+            () -> nanos);
 
     @Test
     void everyDangerShipsOff() {
@@ -359,5 +361,115 @@ class DangerModuleTest {
 
     private static Fact<Double> known(double value) {
         return new Fact.Known<>(value, "", Optional.empty());
+    }
+
+    private List<String> said() {
+        List<String> said = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> said.add("+"));
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerEnded.class, e -> said.add("-"));
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        return said;
+    }
+
+    private void elsewhere(Runnable work) {
+        Thread thread = new Thread(work);
+        thread.start();
+        try {
+            thread.join(2000);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        assertThat(thread.isAlive()).as("nobody waits for a lock").isFalse();
+    }
+
+    private void left() {
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "name")));
+    }
+
+    private void joined() {
+        events.publish(new PlayerJoined(new PlayerInfo(body.player(), "name")));
+    }
+
+    @Test
+    void aLeaveWhileATurnIsTellingSendsTheEndAfterTheStart() {
+        List<String> said = said();
+        List<String> meanwhile = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> {
+            elsewhere(this::left);
+            meanwhile.addAll(said);
+        });
+
+        seconds(1);
+
+        assertThat(meanwhile).containsExactly("+");
+        assertThat(said).containsExactly("+", "-");
+        assertThat(module.now(body.player())).isEmpty();
+    }
+
+    @Test
+    void aRejoinWhileThatTurnStillRunsDoesNotLoseTheEnd() {
+        List<String> said = said();
+        boolean[] once = {true};
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> {
+            if (once[0]) {
+                once[0] = false;
+                elsewhere(() -> {
+                    left();
+                    joined();
+                });
+            }
+        });
+
+        seconds(1);
+        assertThat(said).containsExactly("+", "-");
+
+        seconds(1);
+        assertThat(said).containsExactly("+", "-", "+");
+    }
+
+    @Test
+    void aTurnThatFindsThePlayerGoneTellsNothingAndHarmsNobody() {
+        List<String> said = said();
+        settings.speed(Danger.AIR, 2);
+        body.onHead = () -> elsewhere(this::left);
+
+        seconds(1);
+
+        assertThat(said).isEmpty();
+        assertThat(body.harm).isEmpty();
+        assertThat(body.breath).isZero();
+        assertThat(module.now(body.player())).isEmpty();
+    }
+
+    @Test
+    void aTurnWhileTheLeaveIsStillTellingWaitsForTheNextSecond() {
+        List<String> said = said();
+        List<String> meanwhile = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerEnded.class, e -> {
+            joined();
+            elsewhere(() -> seconds(1));
+            meanwhile.addAll(said);
+        });
+        seconds(1);
+
+        left();
+
+        assertThat(meanwhile).containsExactly("+", "-");
+        seconds(1);
+        assertThat(said).containsExactly("+", "-", "+");
+    }
+
+    @Test
+    void aPlayerWhoLeftLongAgoIsForgotten() {
+        start(settings);
+        seconds(1);
+        left();
+
+        nanos += java.time.Duration.ofMinutes(2).toNanos();
+        events.publish(new PlayerLeft(new PlayerInfo(
+                new net.ofatech.multiversaltale.domain.model.PlayerId(java.util.UUID.randomUUID()), "b")));
+
+        assertThat(module.watched()).isOne();
     }
 }

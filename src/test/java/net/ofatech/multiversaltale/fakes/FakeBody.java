@@ -18,6 +18,9 @@ public final class FakeBody implements LivingBody {
     public final Map<Danger, Double> harm = new HashMap<>();
     public Set<Affliction> afflictions = Set.of();
     public Spot head;
+    /** Run once, when the head is next asked for. */
+    public Runnable onHead = () -> {};
+
     public boolean headInAir = true;
     public boolean dead;
     public boolean blockInReach;
@@ -43,6 +46,9 @@ public final class FakeBody implements LivingBody {
 
     @Override
     public Spot head() {
+        Runnable first = onHead;
+        onHead = () -> {};
+        first.run();
         return head;
     }
 

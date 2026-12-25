@@ -91,7 +91,7 @@ public final class HytalePlatform implements Platform {
                 CommandRegistrar.class,
                 new HytaleCommandRegistrar(plugin.getCommandRegistry(), plugin.getBasePermission(), log));
         binder.bind(ModLookup.class, new HytaleModLookup());
-        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry()));
+        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry(), log));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry()));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
         binder.bind(Movers.class, new HytaleMovers(plugin.getEventRegistry()));

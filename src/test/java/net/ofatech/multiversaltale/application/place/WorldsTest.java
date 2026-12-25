@@ -12,6 +12,7 @@ import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.DayStarted;
 import net.ofatech.multiversaltale.domain.event.NightStarted;
 import net.ofatech.multiversaltale.domain.event.PlaceChanged;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -35,7 +36,8 @@ class WorldsTest {
     private final FakeSkyWorlds worlds = new FakeSkyWorlds("default");
     private final List<String> said = new ArrayList<>();
     private boolean ours = true;
-    private final WorldsService service = new WorldsService(places, world -> ours, clocks, worlds, null);
+    private final WorldsService service =
+            new WorldsService(places, world -> ours, clocks, worlds, null, new RecordingLog());
 
     @Test
     void anOpenPlaceTellsItsSheetItsTimeAndWhereItStands() {
@@ -95,6 +97,7 @@ class WorldsTest {
         FakeScheduler scheduler = new FakeScheduler();
         new WorldsModule(places, world -> true, clocks, worlds, events)
                 .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        events.publish(new ServerStarted());
         scheduler.runAll();
 
         catalog.set(withMain(5));
@@ -150,6 +153,7 @@ class WorldsTest {
         FakeScheduler scheduler = new FakeScheduler();
         new WorldsModule(places, world -> !world.equals("default"), clocks, worlds, events)
                 .start(new ModuleContext(null, null, events, scheduler, log));
+        events.publish(new ServerStarted());
         clocks.times.put("default", NOON);
         clocks.times.put(MOON, NOON.withHour(0));
         scheduler.runAll();
@@ -185,6 +189,7 @@ class WorldsTest {
         FakeScheduler scheduler = new FakeScheduler();
         new WorldsModule(places, world -> true, clocks, worlds, events)
                 .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        events.publish(new ServerStarted());
         scheduler.runAll();
         assertThat(said).isEmpty();
 
@@ -249,5 +254,53 @@ class WorldsTest {
                 unknown,
                 Optional.of(new Orbit(around, unknown, unknown, unknown, false)),
                 Optional.empty());
+    }
+
+    @Test
+    void placesOtherModsAddWhileTheServerStartsAreNotNews() {
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
+        FakeScheduler scheduler = new FakeScheduler();
+        PlaceCatalog full = catalog.get();
+        catalog.set(new PlaceCatalog(List.of(), full.sky(), List.of()));
+        places.reload();
+        new WorldsModule(places, world -> true, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        scheduler.runAll();
+
+        catalog.set(full);
+        places.reload();
+        events.publish(new ServerStarted());
+        scheduler.runAll();
+
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    void aClockThatCannotBeReadGivesUnknownInsteadOfThrowing() {
+        clocks.unreadable = MOON;
+
+        WorldDetails moon = service.at(MOON);
+
+        assertThat(moon.time()).isEmpty();
+        assertThat(moon.gravity()).isEqualTo(known(1.62));
+    }
+
+    @Test
+    void anUnreadableSunIsLoggedAgainOnlyAfterItWorked() {
+        RecordingLog log = new RecordingLog();
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> true, clocks, worlds, new DomainEventBus(log))
+                .start(new ModuleContext(null, null, new DomainEventBus(log), scheduler, log));
+        clocks.unreadable = MOON;
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(log.lines).hasSize(1);
+
+        clocks.unreadable = "";
+        scheduler.runAll();
+        clocks.unreadable = MOON;
+        scheduler.runAll();
+        assertThat(log.lines).hasSize(2);
     }
 }

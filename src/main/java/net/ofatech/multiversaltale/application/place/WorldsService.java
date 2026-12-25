@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import net.ofatech.multiversaltale.api.WorldsApi;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -20,6 +21,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 @AutoService(WorldsApi.class)
 public final class WorldsService implements WorldsApi {
@@ -31,19 +33,22 @@ public final class WorldsService implements WorldsApi {
     private final WorldClocks clocks;
     private final SkyWorlds worlds;
     private final DangerModule dangers;
+    private final Log log;
+    private final Failures failures = new Failures();
 
     public WorldsService(
-            Places places, OwnWorlds ownWorlds, WorldClocks clocks, SkyWorlds worlds, DangerModule dangers) {
+            Places places, OwnWorlds ownWorlds, WorldClocks clocks, SkyWorlds worlds, DangerModule dangers, Log log) {
         this.places = places;
         this.ownWorlds = ownWorlds;
         this.clocks = clocks;
         this.worlds = worlds;
         this.dangers = dangers;
+        this.log = log;
     }
 
     @Override
     public WorldDetails at(String world) {
-        Optional<LocalDateTime> time = clocks.time(world);
+        Optional<LocalDateTime> time = time(world);
         Optional<Vec> toSun = time.map(Sun::at);
         // An open world of this name that we did not make is somebody else's.
         Optional<PlaceSheet> sheet = places.in(world).filter(place -> time.isEmpty() || ownWorlds.made(world));
@@ -78,6 +83,20 @@ public final class WorldsService implements WorldsApi {
                 of(values, PlaceSheet::sunlight),
                 of(values, PlaceSheet::dayLength),
                 of(values, PlaceSheet::radiation));
+    }
+
+    /** Unknown rather than a fault of ours in the caller. */
+    private Optional<LocalDateTime> time(String world) {
+        try {
+            Optional<LocalDateTime> time = clocks.time(world);
+            failures.worked(world);
+            return time;
+        } catch (Throwable e) {
+            if (failures.news(world, e)) {
+                log.error("The time of " + world + " could not be read", e);
+            }
+            return Optional.empty();
+        }
     }
 
     private static <T> Fact<T> of(Optional<PlaceSheet> sheet, Function<PlaceSheet, Fact<T>> value) {

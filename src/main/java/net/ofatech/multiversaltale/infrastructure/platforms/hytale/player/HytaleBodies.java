@@ -42,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -50,6 +51,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 public final class HytaleBodies implements Bodies {
 
@@ -68,7 +70,11 @@ public final class HytaleBodies implements Bodies {
     /** Whose healing we stopped, so we never end a stop that something else asked for. */
     private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
 
-    public HytaleBodies(ComponentRegistryProxy<EntityStore> registry) {
+    private final Failures failures = new Failures();
+    private final Log log;
+
+    public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, Log log) {
+        this.log = log;
         this.registry = registry;
     }
 
@@ -115,7 +121,18 @@ public final class HytaleBodies implements Bodies {
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
             HytaleBody body = new HytaleBody(index, chunk, store, commands);
-            turns.forEach(turn -> turn.accept(body));
+            // Each by itself: a fault of one, maybe another mod's, does not cost the others their turn.
+            for (int i = 0; i < turns.size(); i++) {
+                String what = "turn " + i + " " + body.player().value();
+                try {
+                    turns.get(i).accept(body);
+                    failures.worked(what);
+                } catch (Throwable e) {
+                    if (failures.news(what, e)) {
+                        log.error("A player's turn failed", e);
+                    }
+                }
+            }
         }
     }
 

@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import net.ofatech.multiversaltale.api.DangersApi;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.sky.SkyList;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -32,6 +33,7 @@ public final class Dangers implements DangersApi {
     private final SkyList<Danger> added;
     private final Map<String, String> settingKeys = new ConcurrentHashMap<>();
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
+    private final Failures failures = new Failures();
     /** Ids of dangers that are left out because their settings could not be made. */
     private final Set<String> broken = ConcurrentHashMap.newKeySet();
 
@@ -103,9 +105,11 @@ public final class Dangers implements DangersApi {
     /** The speed an admin chose. A danger whose setting cannot be read is off, and costs no other. */
     double speed(PlaceSettings settings, Danger danger) {
         try {
-            return settings.speed(danger);
+            double speed = settings.speed(danger);
+            failures.worked("setting " + danger.id());
+            return speed;
         } catch (Throwable e) {
-            if (reported.add("setting " + danger.id())) {
+            if (failures.news("setting " + danger.id(), e)) {
                 log.error("The setting of the danger " + danger.id() + " cannot be read, so it is off", e);
             }
             return 0;
@@ -139,12 +143,19 @@ public final class Dangers implements DangersApi {
     /** What other mods add to a danger at this spot, from 0 to 1. */
     double added(Danger danger, PlayerId player, Spot spot) {
         double sum = 0;
+        String what = "strength " + danger.id() + " " + player.value();
+        String bad = null;
         for (double strength : sources.strengths(danger.id(), player, spot)) {
             if (strength >= 0 && Double.isFinite(strength)) {
                 sum += strength;
-            } else if (reported.add(danger.id())) {
-                log.warn("A mod answered " + strength + " for the strength of " + danger.id() + ". It counts as 0");
+            } else {
+                bad = String.valueOf(strength < 0 ? "below 0" : strength);
             }
+        }
+        if (bad == null) {
+            failures.worked(what);
+        } else if (failures.news(what, bad)) {
+            log.warn("A mod answered " + bad + " for the strength of " + danger.id() + ". It counts as 0");
         }
         return Math.min(sum, 1);
     }

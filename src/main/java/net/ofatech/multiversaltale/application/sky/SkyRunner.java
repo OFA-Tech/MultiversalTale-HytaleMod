@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -103,8 +104,9 @@ public final class SkyRunner implements FeatureModule {
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
     private final Map<String, Optional<SeasonYear>> years = new ConcurrentHashMap<>();
     private Optional<WrittenCalendar> calendar = Optional.empty();
-    private volatile List<CalendarSeason> written;
+    private volatile List<CalendarSeason> written = List.of();
     private boolean calendarBroken;
+    private final Failures failures = new Failures();
     private Optional<Crops> crops = Optional.empty();
     private Optional<SkyHistory> history = Optional.empty();
     private MoonPhase drawn;
@@ -149,6 +151,8 @@ public final class SkyRunner implements FeatureModule {
         calendar = context.capabilities().find(WrittenCalendar.class);
         history = context.capabilities().find(SkyHistory.class);
         crops = context.capabilities().find(Crops.class);
+        // Before growth can ask: it only ever reads the last answer.
+        askWritten();
         crops.ifPresent(found -> found.follow(this::growth));
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
@@ -172,7 +176,7 @@ public final class SkyRunner implements FeatureModule {
             settings = null;
         }
         // Also worlds where ours is not set yet: what is queued there now may still run before this.
-        worlds.forEach(world -> guard(world, () -> weather(world, Optional.empty(), () -> {})));
+        worlds.forEach(world -> guard("end " + world, () -> weather(world, Optional.empty(), () -> {})));
     }
 
     public Result<Void> start(PlayerId player, String world, String event) {
@@ -194,9 +198,7 @@ public final class SkyRunner implements FeatureModule {
             if (wanted.isEmpty()) {
                 return Result.failure(NO_EVENT);
             }
-            skies.computeIfAbsent(world, name -> new Sky(place.get()))
-                    .stage
-                    .start(agenda.get(), wanted.get(), day.get());
+            skyOf(world, place.get()).stage.start(agenda.get(), wanted.get(), day.get());
         }
         log.info(player + " started the sky event " + event + " in " + world);
         history.ifPresent(found -> found.started(player, world, event));
@@ -373,7 +375,7 @@ public final class SkyRunner implements FeatureModule {
 
     /** What a player in this world can be told of its sky; empty where there are no sky events. */
     public Optional<SeasonNow> season(String world) {
-        List<CalendarSeason> written = lastWritten();
+        List<CalendarSeason> written = this.written;
         synchronized (this) {
             return day().flatMap(day -> year(world, written).map(year -> now(year, day)));
         }
@@ -381,8 +383,9 @@ public final class SkyRunner implements FeatureModule {
 
     /**
      * How much faster a crop grew over its last {@code days} days; 1 where no season counts, and for a time that was set
-     * back, so that Hytale's own answer stands. Growth asks this on a world's thread, so it may not wait for our lock.
-     * Another mod's calendar is asked only the first time for a world.
+     * back, so that Hytale's own answer stands. Growth asks this on a world's thread under Hytale's asset lock, so it does
+     * not wait for our lock and reaches no other mod: a calendar counts with its last answer. Only the short lock of the
+     * list of season sets is taken.
      */
     public double growth(String world, double days) {
         PlaceSettings current = settings;
@@ -392,7 +395,7 @@ public final class SkyRunner implements FeatureModule {
         }
         Optional<SeasonYear> year = years.get(world);
         if (year == null) {
-            year = year(world, lastWritten());
+            year = year(world, written);
             years.putIfAbsent(world, year);
         }
         return year.map(found -> found.crops(today.get() - days, today.get())).orElse(1.0);
@@ -405,12 +408,6 @@ public final class SkyRunner implements FeatureModule {
                 year.set(), span.season(), (int) (today - span.start()) + 1, (int) (span.end() - today) - 1);
     }
 
-    /** The last turn's answer, so questions do not reach the other mod; asks only before the first turn. */
-    private List<CalendarSeason> lastWritten() {
-        List<CalendarSeason> answer = written;
-        return answer == null ? askWritten() : answer;
-    }
-
     /** Asked outside our lock: another mod answers. A failure keeps what it said last. */
     private List<CalendarSeason> askWritten() {
         try {
@@ -420,9 +417,6 @@ public final class SkyRunner implements FeatureModule {
             if (!calendarBroken) {
                 calendarBroken = true;
                 log.error("The calendar of another mod could not be read", e);
-            }
-            if (written == null) {
-                written = List.of();
             }
         }
         return written;
@@ -492,7 +486,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     Optional<Sight> sight(String world) {
-        List<CalendarSeason> written = lastWritten();
+        List<CalendarSeason> written = this.written;
         synchronized (this) {
             return sight(world, written);
         }
@@ -582,68 +576,81 @@ public final class SkyRunner implements FeatureModule {
         worlds.main().ifPresent(open::add);
         places.all().stream()
                 .map(PlaceSheet::worldName)
-                .forEach(name -> guard(name, () -> {
+                .forEach(name -> guard("made " + name, () -> {
                     if (ownWorlds.made(name)) {
                         open.add(name);
                     }
                 }));
         open.removeIf(world -> !open(world, false));
-        open.forEach(world -> guard(world, () -> seasonTurn(world, written, day.get(), then)));
+        open.forEach(world -> guard("season " + world, () -> seasonTurn(world, written, day.get(), then)));
         years.keySet().retainAll(open);
         seasonSeen.keySet().retainAll(open);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();
         allEvents().forEach(event -> ids.addAll(event.places()));
         skies.values().forEach(sky -> ids.add(sky.place));
+        skies.entrySet().removeIf(entry -> {
+            boolean anew = worlds.opening(entry.getKey()) != entry.getValue().opening;
+            if (anew) {
+                forget(entry.getKey(), entry.getValue(), day.get(), then);
+            }
+            return anew;
+        });
         for (String place : ids) {
             guard(
-                    place,
+                    "turn " + place,
                     () -> worldOf(place)
                             .filter(name -> open(name, false))
-                            .ifPresent(name -> turn(
-                                    name,
-                                    skies.computeIfAbsent(name, unused -> new Sky(place)),
-                                    agenda,
-                                    day.get(),
-                                    then)));
+                            .ifPresent(name -> turn(name, skyOf(name, place), agenda, day.get(), then)));
         }
         // A closed world starts fresh when it opens again, with the weather of its configuration.
         skies.entrySet().removeIf(entry -> {
-            String world = entry.getKey();
-            boolean closed = !open(world, true);
+            boolean closed = !open(entry.getKey(), true);
             if (closed) {
-                ours.remove(world);
-                entry.getValue().stage.shown().ifPresent(dropped -> {
-                    SkyStage.Reason why =
-                            day.get() < dropped.occurrence().end() ? SkyStage.Reason.STOPPED : SkyStage.Reason.OVER;
-                    then.add(() -> events.publish(new SkyEventEnded(world, dropped.event(), why)));
-                });
+                forget(entry.getKey(), entry.getValue(), day.get(), then);
             }
             return closed;
         });
     }
 
+    /** What a world shows; a world that was loaded anew since the last look starts again. */
+    private Sky skyOf(String world, String place) {
+        long opening = worlds.opening(world);
+        return skies.computeIfAbsent(world, name -> new Sky(place, opening));
+    }
+
+    private void forget(String world, Sky sky, double day, List<Runnable> then) {
+        ours.remove(world);
+        sky.stage.shown().ifPresent(dropped -> {
+            SkyStage.Reason why = day < dropped.occurrence().end() ? SkyStage.Reason.STOPPED : SkyStage.Reason.OVER;
+            then.add(() -> events.publish(new SkyEventEnded(world, dropped.event(), why)));
+        });
+    }
+
     private boolean open(String world, boolean whenUnreadable) {
         try {
-            return clocks.time(world).isPresent();
+            boolean open = clocks.time(world).isPresent();
+            failures.worked("open " + world);
+            return open;
         } catch (Throwable e) {
-            broken(world, e);
+            broken("open " + world, e);
             return whenUnreadable;
         }
     }
 
-    private void guard(String world, Runnable work) {
+    /** @param what names the work, so that one that works does not make another's failure news again */
+    private void guard(String what, Runnable work) {
         try {
             work.run();
+            failures.worked(what);
         } catch (Throwable e) {
-            broken(world, e);
+            broken(what, e);
         }
     }
 
-    private void broken(String world, Throwable e) {
-        // Once per world, but running out of memory and the like every time.
-        if (unknown.add("world " + world) || e instanceof VirtualMachineError) {
-            log.error("The sky of " + world + " could not be worked out", e);
+    private void broken(String what, Throwable e) {
+        if (failures.news(what, e)) {
+            log.error("The sky could not be worked out (" + what + ")", e);
         }
     }
 
@@ -748,7 +755,14 @@ public final class SkyRunner implements FeatureModule {
 
     /** Empty while the main world has no time yet. */
     private Optional<Double> day() {
-        return clocks.mainTime().map(SkyModel::days);
+        try {
+            Optional<Double> day = clocks.mainTime().map(SkyModel::days);
+            failures.worked("the clock");
+            return day;
+        } catch (Throwable e) {
+            broken("the clock", e);
+            return Optional.empty();
+        }
     }
 
     /** Empty when the sky is left to Hytale, or the mod is not running. */
@@ -806,7 +820,10 @@ public final class SkyRunner implements FeatureModule {
         /** shortcut: grows by one line per notice until restart; prune it if a server ever shows that. */
         double looked = Double.NaN;
 
-        Sky(String place) {
+        private final long opening;
+
+        Sky(String place, long opening) {
+            this.opening = opening;
             this.place = place;
         }
     }

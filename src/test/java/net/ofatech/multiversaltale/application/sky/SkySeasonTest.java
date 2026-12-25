@@ -368,4 +368,32 @@ class SkySeasonTest {
 
         assertThat(changes).containsExactly(MAIN + " summer");
     }
+
+    @Test
+    void theOtherCalendarIsAskedAtStartAndNeverByGrowth() {
+        assertThat(asked).as("at start").isOne();
+
+        runner.growth(MAIN, 1);
+        runner.growth("MT_Somewhere", 1);
+
+        assertThat(asked).isOne();
+    }
+
+    @Test
+    void aWorldThatKeepsFailingIsLoggedOnceUntilItWorkedInBetween() {
+        ownWorldsBroken = true;
+        at(1);
+        at(1.1);
+        long first = log.lines.stream().filter(line -> line.startsWith("ERROR")).count();
+
+        ownWorldsBroken = false;
+        at(1.2);
+        ownWorldsBroken = true;
+        at(1.3);
+        at(1.4);
+
+        assertThat(first).isPositive();
+        assertThat(log.lines.stream().filter(line -> line.startsWith("ERROR")).count())
+                .isEqualTo(2 * first);
+    }
 }

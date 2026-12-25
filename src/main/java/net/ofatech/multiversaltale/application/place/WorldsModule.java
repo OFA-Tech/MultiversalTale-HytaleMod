@@ -9,11 +9,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.DayStarted;
 import net.ofatech.multiversaltale.domain.event.NightStarted;
 import net.ofatech.multiversaltale.domain.event.PlaceChanged;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Sun;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -37,7 +40,9 @@ public final class WorldsModule implements FeatureModule {
     private final EventPublisher events;
     private final Map<String, Boolean> days = new HashMap<>();
     private final Map<String, PlaceSheet> sheets = new HashMap<>();
-    private final Set<String> broken = new HashSet<>();
+    private final Failures failures = new Failures();
+    private volatile boolean booted;
+    private Subscription booting = () -> {};
     private Scheduler.ScheduledTask task = () -> {};
     private Log log;
     private boolean looked;
@@ -54,12 +59,14 @@ public final class WorldsModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         log = context.log();
+        booting = context.events().subscribe(ServerStarted.class, event -> booted = true);
         task = context.scheduler().schedule(SECOND, SECOND, this::turn);
     }
 
     @Override
     public void shutdown() {
         task.cancel();
+        booting.close();
     }
 
     private void turn() {
@@ -75,6 +82,7 @@ public final class WorldsModule implements FeatureModule {
                 Optional<Vec> sun = main && i == 0 || ownWorlds.made(world)
                         ? clocks.time(world).map(Sun::at)
                         : Optional.empty();
+                failures.worked(world);
                 if (sun.isEmpty()) {
                     days.remove(world);
                     continue;
@@ -85,14 +93,14 @@ public final class WorldsModule implements FeatureModule {
                     events.publish(day ? new DayStarted(world) : new NightStarted(world));
                 }
             } catch (Throwable e) {
-                if (broken.add(world)) {
+                if (failures.news(world, e)) {
                     log.error("The sun of " + world + " could not be read", e);
                 }
             }
         }
     }
 
-    /** What is there at the first look is not news. */
+    /** What is there when all mods have started is not news: other mods add their places while they start. */
     private void changes() {
         Set<String> present = new HashSet<>();
         List<PlaceSheet> told = new ArrayList<>(places.all());
@@ -105,11 +113,11 @@ public final class WorldsModule implements FeatureModule {
         }
         sheets.keySet().removeIf(id -> {
             boolean removed = !present.contains(id);
-            if (removed) {
+            if (removed && looked) {
                 events.publish(new PlaceChanged(id));
             }
             return removed;
         });
-        looked = true;
+        looked = booted;
     }
 }

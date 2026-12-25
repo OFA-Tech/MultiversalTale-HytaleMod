@@ -14,6 +14,9 @@ public interface SkyWorlds {
     /** Chances in the sky follow from it. */
     long seed();
 
+    /** A number that changes when a world is loaded anew, with the weather of its configuration again. */
+    long opening(String world);
+
     Collection<PlayerId> players(String world);
 
     /** Every world that is open. */

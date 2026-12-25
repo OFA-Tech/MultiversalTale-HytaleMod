@@ -51,11 +51,12 @@ public final class HytaleWorldClocks implements WorldClocks {
         double speed = light
                 ? WorldTimeResource.DAYTIME_SECONDS / (double) main.getDaytimeDurationSeconds()
                 : WorldTimeResource.NIGHTTIME_SECONDS / (double) main.getNighttimeDurationSeconds();
-        return speed
-                * main.getEntityStore()
-                        .getStore()
-                        .getResource(TimeResource.getResourceType())
-                        .getTimeDilationModifier();
+        // The same store time() found: null only while the world loads.
+        var store = main.getEntityStore().getStore();
+        if (store == null) {
+            return speed;
+        }
+        return speed * store.getResource(TimeResource.getResourceType()).getTimeDilationModifier();
     }
 
     @Override
@@ -97,6 +98,9 @@ public final class HytaleWorldClocks implements WorldClocks {
         }
         run(world, () -> {
             var store = world.getEntityStore().getStore();
+            if (store == null) {
+                return;
+            }
             store.getResource(WorldTimeResource.getResourceType())
                     .setGameTime(time.toInstant(WorldTimeResource.ZONE_OFFSET), world, store);
         });
@@ -121,7 +125,7 @@ public final class HytaleWorldClocks implements WorldClocks {
         world.execute(() -> {
             try {
                 work.run();
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 log.error("The clock of " + world.getName() + " could not be set", e);
             }
         });
@@ -132,7 +136,12 @@ public final class HytaleWorldClocks implements WorldClocks {
         if (world == null || !world.isAlive()) {
             return Optional.empty();
         }
-        var time = world.getEntityStore().getStore().getResource(WorldTimeResource.getResourceType());
+        // A world is listed before its store is there.
+        var store = world.getEntityStore().getStore();
+        if (store == null) {
+            return Optional.empty();
+        }
+        var time = store.getResource(WorldTimeResource.getResourceType());
         return Optional.ofNullable(time.getGameTime())
                 .map(now -> LocalDateTime.ofInstant(now, WorldTimeResource.ZONE_OFFSET));
     }

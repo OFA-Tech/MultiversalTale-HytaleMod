@@ -25,7 +25,7 @@ listener that throws is logged and the others still hear the event.
 | `DayStarted`, `NightStarted` | the sun rises or sets in the main world or one of our places | our timer |
 | `WorldWeatherChanged` | the weather a whole world is made to show changes, seen up to a second late | the thread of that world |
 | `WorldWeatherChanged` | the weather a whole world is made to show changes, seen up to a second late | the thread of that world |
-| `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there at the start | our timer |
+| `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft` |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
@@ -128,6 +128,9 @@ do not list it, so seasons leave them alone. A block of your mod follows the sea
 A growth rule of your own with `LightLevel` as its parent must also give its `Type`. Without one it fails to load while
 we are installed, because the parent it finds is our wrapper. Give every field too: Hytale hands only `Modifier` down
 from a parent.
+
+With `multiversaltale:season-crops` or `multiversaltale:seasons` off our rule stays in place and answers 1, so crops grow
+by Hytale's own number. The rule itself goes when the mod is shut down.
 
 ## Dangers
 `dangers().register(modId, priority, danger)` adds a danger with its own meter, warnings and harm. Ids are

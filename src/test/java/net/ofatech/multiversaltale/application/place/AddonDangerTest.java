@@ -368,4 +368,34 @@ class AddonDangerTest {
         module.setup(context);
         module.start(context);
     }
+
+    @Test
+    void aFaultIsLoggedAgainOnlyWhenItChangesOrAfterItWorked() {
+        RuntimeException[] broken = {new IllegalStateException("no settings")};
+        net.ofatech.multiversaltale.domain.ports.config.PlaceSettings faulty =
+                (net.ofatech.multiversaltale.domain.ports.config.PlaceSettings)
+                        java.lang.reflect.Proxy.newProxyInstance(
+                                getClass().getClassLoader(),
+                                new Class<?>[] {net.ofatech.multiversaltale.domain.ports.config.PlaceSettings.class},
+                                (proxy, method, args) -> {
+                                    if (broken[0] != null) {
+                                        throw broken[0];
+                                    }
+                                    return 1.0;
+                                });
+
+        registry.speed(faulty, TOXIN);
+        registry.speed(faulty, TOXIN);
+        assertThat(log.lines).hasSize(1);
+
+        broken[0] = new IllegalStateException("another thing");
+        registry.speed(faulty, TOXIN);
+        assertThat(log.lines).hasSize(2);
+
+        broken[0] = null;
+        assertThat(registry.speed(faulty, TOXIN)).isOne();
+        broken[0] = new IllegalStateException("another thing");
+        registry.speed(faulty, TOXIN);
+        assertThat(log.lines).hasSize(3);
+    }
 }

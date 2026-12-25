@@ -418,6 +418,8 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] The moon line on the Places page names the moon you see in the main world, by day and at night; on the Moon it says there is none.
 - [ ] From another mod, `worlds().at` in an open place gives a sun direction that is up by day and down by night, and
       `DayStarted` and `NightStarted` come at sunrise and sunset.
+- [ ] Dusk and dawn: note the game time at which the world turns dark and light, and whether a player in the open still
+      warms from the sun then. Compare with `DayStarted` (4:48) and `NightStarted` (19:12).
 
 ## Sky events in History
 
@@ -435,7 +437,9 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] `/time` forward a few seasons: nothing ripens further than Hytale allows. Back again: nothing shrinks.
 - [ ] Berry bushes grow as in plain Hytale in winter; the fishing trap is slower.
 - [ ] Change and save a `LightLevel` rule file while the server runs, then remove it: crops follow the new rule and the
-      season each time, and the log shows no error.- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
+      season each time, and the log shows no error.
+- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
+- [ ] Unload the mod on a running server: Hytale's own crop rule is back, and crop rules of other packs still work.
 - [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
 
 ## Planet weather (sky only)

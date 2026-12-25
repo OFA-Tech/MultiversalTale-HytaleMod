@@ -21,6 +21,7 @@ class ControlCoreSkyHistoryTest {
     private final List<String> entries = new ArrayList<>();
     private Result<Long> answer = Result.success(1L);
     private RuntimeException thrown;
+    private LinkageError old;
 
     private final ControlCoreSkyHistory history = new ControlCoreSkyHistory(
             new HistoryApi() {
@@ -33,6 +34,9 @@ class ControlCoreSkyHistoryTest {
                         String before,
                         String after,
                         boolean adminOnly) {
+                    if (old != null) {
+                        throw old;
+                    }
                     if (thrown != null) {
                         throw thrown;
                     }
@@ -96,5 +100,14 @@ class ControlCoreSkyHistoryTest {
         history.started(admin, "default", "test:a");
 
         assertThat(log.lines).anyMatch(line -> line.startsWith("WARN") || line.startsWith("ERROR"));
+    }
+
+    @Test
+    void aHistoryOfAnotherVersionDoesNotReachTheCaller() {
+        old = new NoSuchMethodError("record");
+
+        history.started(admin, "default", "test:a");
+
+        assertThat(log.lines).anyMatch(line -> line.startsWith("ERROR"));
     }
 }

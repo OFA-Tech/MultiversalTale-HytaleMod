@@ -52,6 +52,7 @@ class SkyReviewTest {
     private final FakeSkyWorlds worlds = new FakeSkyWorlds(MAIN, A, B, "Admins_Rain");
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> said = new ArrayList<>();
+    private final List<String> recorded = new ArrayList<>();
     private Places places;
     private SkyRunner runner;
 
@@ -77,6 +78,9 @@ class SkyReviewTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
+                if (capability == net.ofatech.multiversaltale.domain.ports.game.SkyHistory.class) {
+                    return Optional.of(capability.cast(history()));
+                }
                 return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
             }
         };
@@ -327,5 +331,91 @@ class SkyReviewTest {
     void everyTextIsInEveryLanguage() {
         assertThat(Lang.read("es-ES").keySet()).isEqualTo(Lang.read("en-US").keySet());
         assertThat(Lang.read("pt-BR").keySet()).isEqualTo(Lang.read("en-US").keySet());
+    }
+
+    private net.ofatech.multiversaltale.domain.ports.game.SkyHistory history() {
+        return new net.ofatech.multiversaltale.domain.ports.game.SkyHistory() {
+            @Override
+            public void started(PlayerId player, String world, String event) {
+                record("started " + event, world);
+            }
+
+            @Override
+            public void stopped(PlayerId player, String world, String event) {
+                record("stopped " + event, world);
+            }
+        };
+    }
+
+    /** As History does, it tells a listener at once, who asks us something from its own thread. */
+    private void record(String line, String world) {
+        Thread listener = new Thread(() -> runner.now(world));
+        listener.start();
+        try {
+            listener.join(2000);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        recorded.add(line + (listener.isAlive() ? " under our lock" : ""));
+    }
+
+    @Test
+    void historyIsToldOutsideOurLock() {
+        night("test:a", A);
+        at(1.0);
+
+        runner.start(admin, MAIN, "test:a");
+        runner.stop(admin, MAIN);
+
+        assertThat(recorded).containsExactly("started test:a", "stopped test:a");
+    }
+
+    @Test
+    void anEventThatEndsByItselfRecordsNothing() {
+        night("test:a", A);
+        at(3.0);
+        at(3.5);
+
+        assertThat(said).containsExactly("+test:a", "-test:a OVER");
+        assertThat(recorded).isEmpty();
+    }
+
+    @Test
+    void aClosedWorldsEventStartsOnceAfterItOpensAgain() {
+        night("test:a", A);
+        at(3.0);
+        clocks.times.remove(MAIN);
+        worlds.forced.clear();
+        at(3.01);
+        clocks.times.put(MAIN, SkyModel.time(3.02));
+        at(3.02);
+        at(3.03);
+
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED", "+test:a");
+        assertThat(worlds.forced).containsEntry(MAIN, A);
+    }
+
+    @Test
+    void aWorldThatClosesAndOpensBetweenTwoTurnsStartsItsEventOnceAgain() {
+        night("test:a", A);
+        at(3.0);
+        worlds.openings.put(MAIN, 2L);
+        worlds.forced.clear();
+        at(3.01);
+        at(3.02);
+
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED", "+test:a");
+        assertThat(worlds.forced).containsEntry(MAIN, A);
+    }
+
+    @Test
+    void commandsAnswerWhenTheClockCannotBeRead() {
+        night("test:a", A);
+        clocks.unreadable = "main";
+
+        assertThat(runner.start(admin, MAIN, "test:a").isFailure()).isTrue();
+        assertThat(runner.next(MAIN, "test:a")).isEmpty();
+        assertThat(runner.moon(MAIN)).isEmpty();
+        assertThat(runner.season(MAIN)).isEmpty();
     }
 }

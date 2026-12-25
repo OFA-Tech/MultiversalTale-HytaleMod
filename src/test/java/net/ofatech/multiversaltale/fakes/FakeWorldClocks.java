@@ -23,6 +23,9 @@ public final class FakeWorldClocks implements WorldClocks {
 
     @Override
     public Optional<LocalDateTime> mainTime() {
+        if (unreadable.equals("main")) {
+            throw new IllegalStateException("unreadable");
+        }
         return Optional.ofNullable(main);
     }
 
