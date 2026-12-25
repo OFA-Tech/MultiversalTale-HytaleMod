@@ -31,6 +31,8 @@
 - Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
   Nothing is broken, and nothing hurts unless lightning is switched on (below). Admins switch each kind off. Other mods can read the weather a world is
   made to show and hear it change. Not seen in game yet.
+- Dust storms: a sheet can ask for `multiversaltale:dust_storm`, with its own switch. Poor sight only. No place ships
+  with it. Not seen in game yet.
 - Tornados: a sheet can ask for `multiversaltale:tornado`. A column starts near one player, one for each world, and crosses
   slowly under a storm sky; with weather
   hurting switched on it slows and hurts players near it, after the same warning as lightning. No push. With

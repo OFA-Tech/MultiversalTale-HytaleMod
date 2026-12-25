@@ -1029,6 +1029,34 @@ class SkyRunnerTest {
     }
 
     @Test
+    void aDustStormOnlyShowsAndWarnsOfNoDangerEvenWhereWeatherMayHurt() {
+        worlds.players.put("test_one", List.of(guest));
+        settings.weatherHurts = true;
+        settings.skyNotices = false;
+        asks(airy("test:one", 600, daily(PlanetWeather.DUST_STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+
+        assertThat(messenger.textsTo(guest)).noneMatch(text -> text.contains("sky.soon_danger"));
+        assertThat(PlanetWeather.hurts(PlanetWeather.DUST_STORM)).isFalse();
+    }
+
+    @Test
+    void aDustStormShowsHytalesSandStormAndNeedsAir() {
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.DUST_STORM, 1, 0, 1, Optional.empty())));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        at(5.0);
+
+        assertThat(runner.now("test_one").orElseThrow().event().weather()).contains("Zone2_Sand_Storm");
+        assertThat(PlanetWeather.problem(PlanetWeather.DUST_STORM, new Fact.Unknown<>("?")))
+                .isPresent();
+    }
+
+    @Test
     void meteorsComeBeforeAStormAtTheSameTime() {
         asks(airy("test:one", 600, daily(PlanetWeather.STORM), daily(PlanetWeather.METEORS)));
         clocks.times.put("test_one", SkyModel.time(2.5));

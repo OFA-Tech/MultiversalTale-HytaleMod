@@ -37,6 +37,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> auroras;
     private final Setting<Boolean> meteors;
     private final Setting<Boolean> tornados;
+    private final Setting<Boolean> dustStorms;
     private final Setting<Boolean> weatherHurts;
     private final Setting<Boolean> weatherBreaks;
     private final Setting<Boolean> seasons;
@@ -76,6 +77,10 @@ public final class ControlCoreSettings implements PlaceSettings {
         auroras = weatherSwitch("aurora", "Weather: auroras", "Auroras show in the night sky.");
         meteors = weatherSwitch("meteors", "Weather: meteors", "Places whose sheet asks for meteors have them.");
         tornados = weatherSwitch("tornado", "Weather: tornados", "Places whose sheet asks for tornados have them.");
+        dustStorms = weatherSwitch(
+                "dust_storm",
+                "Weather: dust storms",
+                "Places whose sheet asks for dust storms have them. Poor sight only.");
         weatherHurts = settings.register(SettingDefinition.server(
                                 MOD, "weather-hurts-players", SettingType.bool(), false)
                         .named(text("settings.weather_hurts", "Weather hurts players"))
@@ -194,10 +199,11 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     private Setting<Boolean> weatherSwitch(String kind, String name, String description) {
         String id = "settings.weather_" + kind;
-        return registry.register(SettingDefinition.server(MOD, "weather-" + kind, SettingType.bool(), true)
-                        .named(text(id, name))
-                        .describedAs(text(id + ".desc", description))
-                        .inCategory(category))
+        return registry.register(
+                        SettingDefinition.server(MOD, "weather-" + kind.replace('_', '-'), SettingType.bool(), true)
+                                .named(text(id, name))
+                                .describedAs(text(id + ".desc", description))
+                                .inCategory(category))
                 .value();
     }
 
@@ -270,6 +276,7 @@ public final class ControlCoreSettings implements PlaceSettings {
             case PlanetWeather.AURORA -> auroras.get();
             case PlanetWeather.METEORS -> meteors.get();
             case PlanetWeather.TORNADO -> tornados.get();
+            case PlanetWeather.DUST_STORM -> dustStorms.get();
             default -> {
                 Setting<Boolean> added = kinds.get(kind);
                 yield added == null || added.get();

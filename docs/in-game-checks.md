@@ -529,6 +529,9 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
 - [ ] From the Moon to Mars and then back: you return to where you first left the main world
 
+- [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a brown sand storm that is hard to
+      see through, no damage, no push, walking as fast as before; under a roof no sand blows; switching it off ends it
+
 ## Zones
 
 Put a file like the example of docs/api.md in the folder `zones`, with `multiversaltale:radiation` as the danger,

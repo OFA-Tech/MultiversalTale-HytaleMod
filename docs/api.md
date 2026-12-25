@@ -64,6 +64,8 @@ player, so nobody can say what a world shows. The answer itself is empty for a w
 once a second.
 
 A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky.
+`multiversaltale:dust_storm` is Hytale's sand storm: poor sight, no harm, no push and no slowing, and it needs air of
+100 Pa or more. No place ships with it; an admin adds it to a sheet, Mars for one.
 `multiversaltale:tornado` is a column, one for each world, that starts 40 blocks from one player, passes within 8 of where
 they stood and goes 96 blocks at 0.8 blocks a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
 Under the lightning switch and rules, nobody is slowed or hurt in its first 10 seconds. After that

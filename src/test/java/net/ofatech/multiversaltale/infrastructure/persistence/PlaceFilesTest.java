@@ -421,6 +421,7 @@ class PlaceFilesTest {
 
         assertThat(loaded.problems()).isEmpty();
         PlaceSheet mars = shipped(loaded, "multiversaltale:mars");
+        assertThat(mars.planetWeather()).isEmpty();
         assertThat(facts(mars).toList()).allSatisfy(fact -> {
             assertThat(fact).isInstanceOf(Fact.Known.class);
             assertThat(((Fact.Known<?>) fact).source()).isPresent();

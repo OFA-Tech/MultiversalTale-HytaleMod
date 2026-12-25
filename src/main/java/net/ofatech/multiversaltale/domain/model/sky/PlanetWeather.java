@@ -20,11 +20,13 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
     public static final String AURORA = "multiversaltale:aurora";
     public static final String METEORS = "multiversaltale:meteors";
     public static final String TORNADO = "multiversaltale:tornado";
+    public static final String DUST_STORM = "multiversaltale:dust_storm";
 
     // Meteors have none of their own: they fall out of the place's own sky.
     private static final Map<String, String> WEATHERS =
-            Map.of(STORM, "Zone1_Storm", AURORA, "MT_Aurora", TORNADO, "Zone1_Storm");
-    private static final Map<String, Integer> RANKS = Map.of(TORNADO, 50, METEORS, 40, STORM, 10, AURORA, 5);
+            Map.of(STORM, "Zone1_Storm", AURORA, "MT_Aurora", TORNADO, "Zone1_Storm", DUST_STORM, "Zone2_Sand_Storm");
+    private static final Map<String, Integer> RANKS =
+            Map.of(TORNADO, 50, METEORS, 40, DUST_STORM, 20, STORM, 10, AURORA, 5);
 
     // A game rule: Mars passes, the Moon does not.
     private static final double THINNEST_AIR = 100;

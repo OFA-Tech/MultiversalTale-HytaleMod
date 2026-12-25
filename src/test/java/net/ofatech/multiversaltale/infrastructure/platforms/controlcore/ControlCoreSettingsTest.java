@@ -52,6 +52,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:weather-aurora",
                         "multiversaltale:weather-meteors",
                         "multiversaltale:weather-tornado",
+                        "multiversaltale:weather-dust-storm",
                         "multiversaltale:weather-hurts-players",
                         "multiversaltale:weather-breaks-blocks",
                         "multiversaltale:sky-notices",
@@ -141,6 +142,9 @@ class ControlCoreSettingsTest {
         assertThat(settings.weatherKind(PlanetWeather.TORNADO)).isTrue();
         stored.put("multiversaltale:weather-tornado", false);
         assertThat(settings.weatherKind(PlanetWeather.TORNADO)).isFalse();
+        assertThat(settings.weatherKind(PlanetWeather.DUST_STORM)).isTrue();
+        stored.put("multiversaltale:weather-dust-storm", false);
+        assertThat(settings.weatherKind(PlanetWeather.DUST_STORM)).isFalse();
         assertThat(settings.weatherKind(PlanetWeather.AURORA)).isFalse();
     }
 
