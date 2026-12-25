@@ -237,13 +237,13 @@ Needs: an admin with `ofatech.multiversaltale.travel`, and the setting `multiver
 
 | # | Do | Expected |
 |---|---|---|
-| D1 | Set the main world to midnight of day 2 (the first full moon), go to the Moon and wait a minute | It is noon there |
-| D2 | Stay on the Moon for 10 minutes and watch the sun and the shadows | The sun moves slowly and evenly, with no jump each minute |
-| D3 | Set the time in the Moon's world with Hytale's time command, and wait a minute | It goes back, and the log says so once |
-| D4 | Skip a night in the main world by sleeping, while somebody is on the Moon | The Moon's sun jumps once by about a tenth of its day |
-| D5 | Change the setting to `off`, then back to `balanced`, while on the Moon | The day runs at normal speed, then slowly again, without going out and in |
-| D7 | Stop the time in the main world with Hytale's command while on the Moon, wait 3 minutes, and let it go on | Within a minute the Moon's sun stands still, after at most one small jump. It goes on within a minute |
-| D8 | Set the main world's time dilation to 4, and stay on the Moon for 5 minutes | After at most one jump the Moon's sun moves four times as fast, without a jump each minute |
+| MD1 | Set the main world to midnight of day 2 (the first full moon), go to the Moon and wait a minute | It is noon there |
+| MD2 | Stay on the Moon for 10 minutes and watch the sun and the shadows | The sun moves slowly and evenly, with no jump each minute |
+| MD3 | Set the time in the Moon's world with Hytale's time command, and wait a minute | It goes back, and the log says so once |
+| MD4 | Skip a night in the main world by sleeping, while somebody is on the Moon | The Moon's sun jumps once by about a tenth of its day |
+| MD5 | Change the setting to `off`, then back to `balanced`, while on the Moon | The day runs at normal speed, then slowly again, without going out and in |
+| MD7 | Stop the time in the main world with Hytale's command while on the Moon, wait 3 minutes, and let it go on | Within a minute the Moon's sun stands still, after at most one small jump. It goes on within a minute |
+| MD8 | Set the main world's time dilation to 4, and stay on the Moon for 5 minutes | After at most one jump the Moon's sun moves four times as fast, without a jump each minute |
 
 Guesses behind Days on the Moon:
 
@@ -251,10 +251,10 @@ All of them come from reading Hytale 0.8.3, and all are in `HytaleWorldClocks`.
 
 | Guess | Check | If it is wrong |
 |---|---|---|
-| The length of a day can be changed while a world runs, through Hytale's own settings reader | D5, D6 | Set it before the world opens |
-| The game shows a slow day smoothly | D2 | Send the time more often |
-| Small corrections of the clock are not visible | D2 | Correct only while nobody is there |
-| Hytale's switch for stopped time and its time dilation can be read from the main world | D7, D8 | Read them on the main world's own thread |
+| The length of a day can be changed while a world runs, through Hytale's own settings reader | MD5, MD6 | Set it before the world opens |
+| The game shows a slow day smoothly | MD2 | Send the time more often |
+| Small corrections of the clock are not visible | MD2 | Correct only while nobody is there |
+| Hytale's switch for stopped time and its time dilation can be read from the main world | MD7, MD8 | Read them on the main world's own thread |
 
 Guess about ControlCore, to check once a mod adds a danger: a setting registered while the server runs shows in the
 panel. If not, it shows after the panel is opened again or a restart.
@@ -354,9 +354,9 @@ the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's sou
 | P8 | Float until stranded, open the page, drag the slider to its end, hold it for 1 s and let go. Then hold it for 3 s and let go | The first time it only says to hold for 3 s, and the slider goes back. The second time you die: "You gave up, lost in space" |
 | P9 | While floating, use both call buttons, and switch the automatic call off and on | The group or the players near are called, and the switch says on or off |
 | P10 | Optional, for those who use commands: type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
-| P12 | Open the Places page and read the list | Planets come under the Sun and moons under their planet, each level indented; no text is cut off or pushed off the page |
-| P13 | Scroll the list to its end | It scrolls, every place can be chosen, and the facts at the right stay readable |
-| P14 | As an admin, break one place sheet, press **Reload places**; then look as a player without the reload permission | The place is in the list as Unavailable. Only the admin reads why. It comes back after the file is repaired and reloaded |
+| P15 | Open the Places page and read the list | Planets come under the Sun and moons under their planet, each level indented; no text is cut off or pushed off the page |
+| P16 | Scroll the list to its end | It scrolls, every place can be chosen, and the facts at the right stay readable |
+| P17 | As an admin, break one place sheet, press **Reload places**; then look as a player without the reload permission | The place is in the list as Unavailable. Only the admin reads why. It comes back after the file is repaired and reloaded |
 | P11 | Die, and before respawning press **Ctrl + F** and try to open the Places page | The page does not open, and the respawn screen stays |
 | P12 | With a danger switched on and no suit, double-click Go | You stay, and the question stays. A click after 1 s travels |
 | P13 | While stranded, drag the slider to its end, move the mouse off the slider and let go there. Wait 6 s, then touch the slider briefly | If the game told us of the release, the slider goes back at once. If not, it goes back after 6 s with a message. The brief touch never gives up |
@@ -377,10 +377,10 @@ Not seen in game. Hytale's own reader accepts both files, and the heights below 
 
 | # | Do | Expected |
 |---|---|---|
-| G1 | Go to the Moon | Low, smooth grey hills between about height 90 and 110. No water, plants, creatures, holes or floating rocks |
-| G2 | Dig down | 4 blocks of basalt, then stone, then one layer of bedrock at height 0 |
-| G3 | Look at the sky | A black sky with stars, a white sun by the Moon's clock, no moon drawn |
-| G4 | Walk far in one direction | The hills go on without seams or a repeating pattern |
+| MG1 | Go to the Moon | Low, smooth grey hills between about height 90 and 110. No water, plants, creatures, holes or floating rocks |
+| MG2 | Dig down | 4 blocks of basalt, then stone, then one layer of bedrock at height 0 |
+| MG3 | Look at the sky | A black sky with stars, a white sun by the Moon's clock, no moon drawn |
+| MG4 | Walk far in one direction | The hills go on without seams or a repeating pattern |
 
 Guesses behind The places' worlds: The Moon's ground:
 
@@ -678,9 +678,9 @@ Where and who: open space; `ofatech.multiversaltale.travel`.
 
 | # | Do | Expected |
 |---|---|---|
-| S1 | Float in a suit, press **Ctrl + F**, open Mod Hub, MultiversalTale, **Space** | A page with your meters, gas, speed and distance, with no error in the log |
-| S2 | Leave it open for 20 s while drifting | The numbers change once a second |
-| S3 | Close it, open it again, then close it with Escape | It opens and closes each time |
+| SP1 | Float in a suit, press **Ctrl + F**, open Mod Hub, MultiversalTale, **Space** | A page with your meters, gas, speed and distance, with no error in the log |
+| SP2 | Leave it open for 20 s while drifting | The numbers change once a second |
+| SP3 | Close it, open it again, then close it with Escape | It opens and closes each time |
 
 ### Craters with nobody near
 
@@ -738,7 +738,7 @@ Where and who: Moon, with time commands in the main world; admin with `ofatech.m
 
 | # | Do | Expected |
 |---|---|---|
-| D6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
+| MD6 | Restart the server and look at the Moon's `config.json` | The day and night lengths are 7,200 seconds each, and the world opens |
 
 ### Rooms that hold air
 
@@ -883,10 +883,10 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 
 | # | Do | Expected |
 |---|---|---|
-| H1 | With different gas, within 4 blocks, the one with more picks the other on the MultiversalTale page in Mod Hub and presses **Give air** | Within 2 s both gauges show the middle of the two |
-| H2 | The other presses the call-near button, then you press **Pull** and push with your suit | They follow about 2 blocks behind, without jerking |
-| H3 | Either of you presses **Stop pulling** | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player pressed it |
-| H4 | Press **Pull** for someone who has not called | Refused |
+| RS1 | With different gas, within 4 blocks, the one with more picks the other on the MultiversalTale page in Mod Hub and presses **Give air** | Within 2 s both gauges show the middle of the two |
+| RS2 | The other presses the call-near button, then you press **Pull** and push with your suit | They follow about 2 blocks behind, without jerking |
+| RS3 | Either of you presses **Stop pulling** | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player pressed it |
+| RS4 | Press **Pull** for someone who has not called | Refused |
 
 ## 5. With another mod, a test mod or a broken file
 
