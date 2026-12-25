@@ -3,8 +3,10 @@ package net.ofatech.multiversaltale.application.ghost;
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.GhostLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
@@ -16,7 +18,10 @@ public final class GhostModule implements FeatureModule {
     private final GhostBodies bodies;
     private Ghosts ghosts;
 
-    public GhostModule(GhostBodies bodies) {
+    private final EventPublisher events;
+
+    public GhostModule(GhostBodies bodies, EventPublisher events) {
+        this.events = events;
         this.bodies = bodies;
     }
 
@@ -32,7 +37,8 @@ public final class GhostModule implements FeatureModule {
         ghosts = new Ghosts(
                 () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
                 claims::mayUse,
-                keep);
+                keep,
+                player -> events.announce(new GhostLeft(player)));
         bodies.onDeath(ghosts::died);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);

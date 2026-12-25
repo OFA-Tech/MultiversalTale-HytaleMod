@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -27,9 +28,11 @@ public final class Ghosts {
     private final Supplier<Rules> rules;
     private final BiPredicate<PlayerId, Spot> mayUse;
     private final PlayerKeep keep;
+    private final Consumer<PlayerId> left;
     private final Map<PlayerId, Optional<State>> states = new ConcurrentHashMap<>();
 
-    public Ghosts(Supplier<Rules> rules, BiPredicate<PlayerId, Spot> mayUse, PlayerKeep keep) {
+    public Ghosts(Supplier<Rules> rules, BiPredicate<PlayerId, Spot> mayUse, PlayerKeep keep, Consumer<PlayerId> left) {
+        this.left = left;
         this.rules = rules;
         this.mayUse = mayUse;
         this.keep = keep;
@@ -71,8 +74,12 @@ public final class Ghosts {
 
     /** The ghost ended some other way, or is being ended. */
     public void end(PlayerId player) {
+        boolean was = isGhost(player);
         states.put(player, Optional.empty());
         keep.write(player, KEY, Map.of());
+        if (was) {
+            left.accept(player);
+        }
     }
 
     public boolean isGhost(PlayerId player) {

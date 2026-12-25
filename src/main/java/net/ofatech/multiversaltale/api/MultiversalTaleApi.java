@@ -51,4 +51,6 @@ public interface MultiversalTaleApi {
     SpaceApi space();
 
     StationsApi stations();
+
+    GhostsApi ghosts();
 }

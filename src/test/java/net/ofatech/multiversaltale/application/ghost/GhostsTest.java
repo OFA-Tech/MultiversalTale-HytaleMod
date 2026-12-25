@@ -2,6 +2,8 @@ package net.ofatech.multiversaltale.application.ghost;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -18,7 +20,8 @@ class GhostsTest {
     private final FakePlayerKeep keep = new FakePlayerKeep();
     private Ghosts.Rules rules = new Ghosts.Rules(true, 32, 10);
     private boolean claimed;
-    private final Ghosts ghosts = new Ghosts(() -> rules, (who, spot) -> !claimed, keep);
+    private final List<PlayerId> left = new ArrayList<>();
+    private final Ghosts ghosts = new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add);
 
     private static final class Body implements Ghost {
         final PlayerId player;
@@ -76,6 +79,16 @@ class GhostsTest {
     void whoDiesOnLandTheyMayNotUseDoesNot() {
         claimed = true;
         assertThat(die()).isFalse();
+    }
+
+    @Test
+    void aGhostThatEndsIsToldOnce() {
+        ghosts.end(player);
+        assertThat(left).isEmpty();
+        die();
+        ghosts.end(player);
+        ghosts.end(player);
+        assertThat(left).containsExactly(player);
     }
 
     @Test
@@ -152,7 +165,7 @@ class GhostsTest {
         for (int second = 0; second < 40; second++) {
             ghosts.turn(body);
         }
-        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep);
+        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add);
         assertThat(after.isGhost(player)).isTrue();
         Body again = new Body(player);
         again.at = new Spot("moon", 40, 100, 0);

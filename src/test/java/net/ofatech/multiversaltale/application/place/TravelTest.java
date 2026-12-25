@@ -116,26 +116,28 @@ class TravelTest {
                 },
                 new RecordingLog(),
                 clock);
-        ghosts = new GhostModule(new GhostBodies() {
-            @Override
-            public void onDeath(Predicate<Death> becomesGhost) {
-                dies = becomesGhost;
-            }
+        ghosts = new GhostModule(
+                new GhostBodies() {
+                    @Override
+                    public void onDeath(Predicate<Death> becomesGhost) {
+                        dies = becomesGhost;
+                    }
 
-            @Override
-            public void everySecond(Consumer<Ghost> turn) {}
+                    @Override
+                    public void everySecond(Consumer<Ghost> turn) {}
 
-            @Override
-            public void atJoin(Predicate<PlayerId> wasGhost) {}
+                    @Override
+                    public void atJoin(Predicate<PlayerId> wasGhost) {}
 
-            @Override
-            public CompletableFuture<Boolean> revive(PlayerId who) {
-                return CompletableFuture.completedFuture(true);
-            }
+                    @Override
+                    public CompletableFuture<Boolean> revive(PlayerId who) {
+                        return CompletableFuture.completedFuture(true);
+                    }
 
-            @Override
-            public void release() {}
-        });
+                    @Override
+                    public void release() {}
+                },
+                events);
         travel = new Travel(
                 places,
                 worlds,
