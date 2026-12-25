@@ -29,6 +29,11 @@ class ExposureTest {
     }
 
     @Test
+    void noLightAtAllIsAsColdAsItGets() {
+        assertThat(Exposure.sunTemperature(0)).isZero();
+    }
+
+    @Test
     void theSunBurnsAndTheShadeFreezes() {
         assertThat(IN_SUN.strength(Danger.HEAT)).isCloseTo(1, within(0.01));
         assertThat(IN_SUN.strength(Danger.COLD)).isZero();
