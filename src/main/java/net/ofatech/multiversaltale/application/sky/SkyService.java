@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.api.SkyApi;
+import net.ofatech.multiversaltale.api.SkyEventHandle;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
@@ -13,6 +14,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.SkyForecast;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
@@ -70,8 +72,34 @@ public final class SkyService implements SkyApi {
     }
 
     @Override
-    public Subscription addEvent(String modId, int priority, SkyEvent event) {
-        return entries.events().add(modId, priority, event);
+    public List<SkyForecast> forecast(String world, int days) {
+        return runner.forecast(world, days);
+    }
+
+    @Override
+    public SkyEventHandle addEvent(String modId, int priority, SkyEvent event) {
+        Subscription added = entries.events().add(modId, priority, event);
+        return new SkyEventHandle() {
+            @Override
+            public Result<Void> start(String world) {
+                return runner.startOwn(event, world);
+            }
+
+            @Override
+            public Result<Void> stop(String world) {
+                return runner.stopOwn(event, world);
+            }
+
+            @Override
+            public void close() {
+                added.close();
+            }
+        };
+    }
+
+    @Override
+    public SkyEventHandle addEvent(String modId, int priority, String json) {
+        return addEvent(modId, priority, entries.event(json));
     }
 
     @Override

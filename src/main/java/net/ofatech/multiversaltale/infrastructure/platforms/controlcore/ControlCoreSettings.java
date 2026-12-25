@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 
 /** Our settings in ControlCore's registry, so they show in its panel and commands. */
@@ -30,6 +31,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Text category;
 
     private final Map<String, Setting<Boolean>> kinds = new ConcurrentHashMap<>();
+    private final Map<String, Setting<Boolean>> events = new ConcurrentHashMap<>();
     private final Setting<String> realism;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
@@ -319,6 +321,32 @@ public final class ControlCoreSettings implements PlaceSettings {
                                         .with("mod", modId))
                                 .inCategory(category))
                         .value());
+    }
+
+    @Override
+    public synchronized void offerEvent(String modId, SkyEvent event) {
+        if (events.containsKey(event.id())) {
+            return;
+        }
+        String name = event.id().substring(event.id().indexOf(':') + 1);
+        events.put(
+                event.id(),
+                registry.register(SettingDefinition.server(
+                                        MOD, "event-" + event.id().replace(':', '.'), SettingType.bool(), true)
+                                .named(text("settings.event_added", "Sky event: {name} (mod {mod})")
+                                        .with("name", name, "mod", modId))
+                                .describedAs(text(
+                                                "settings.event_added.desc",
+                                                "Added by the mod {mod}. Off: it does not come and the mod cannot start it.")
+                                        .with("mod", modId))
+                                .inCategory(category))
+                        .value());
+    }
+
+    @Override
+    public boolean skyEvent(String id) {
+        Setting<Boolean> added = events.get(id);
+        return added == null || added.get();
     }
 
     @Override

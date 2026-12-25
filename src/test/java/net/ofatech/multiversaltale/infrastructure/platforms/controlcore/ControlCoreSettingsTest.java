@@ -20,6 +20,8 @@ import net.ofatech.controlcore.domain.result.Result;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 
@@ -136,6 +138,22 @@ class ControlCoreSettingsTest {
         assertThat(settings.weatherBreaksBlocks()).isFalse();
         stored.put("multiversaltale:weather-breaks-blocks", true);
         assertThat(settings.weatherBreaksBlocks()).isTrue();
+    }
+
+    @Test
+    void anotherModsSkyEventGetsOneSwitchThatShipsOn() {
+        var event = SkyEvent.builder("test:blood_moon", "Blood moon", SkyMoment.NIGHT)
+                .build();
+        int before = registered.size();
+
+        settings.offerEvent("test", event);
+        settings.offerEvent("test", event);
+
+        assertThat(registered).hasSize(before + 1);
+        assertThat(settings.skyEvent("test:blood_moon")).isTrue();
+        stored.put("multiversaltale:event-test.blood_moon", false);
+        assertThat(settings.skyEvent("test:blood_moon")).isFalse();
+        assertThat(settings.skyEvent("test:unknown")).isTrue();
     }
 
     @Test

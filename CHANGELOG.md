@@ -11,6 +11,8 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- Other mods can bring sky events of their own: rules for nights apart, moon phases and seasons, starting and stopping
+  their own event, and a list of what is due. Each such event has a switch in ControlCore's panel.
 - Everything our commands do can be done without typing: **Ctrl + F**, Mod Hub, **MultiversalTale** opens the Places and
   Space pages and helps a floating player nearby. [docs/screens.md](docs/screens.md) lists the control for each command.
   Not seen in game yet.

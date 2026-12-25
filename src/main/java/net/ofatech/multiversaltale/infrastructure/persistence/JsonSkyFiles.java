@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.danger.Zone;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
@@ -30,8 +31,9 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 /** Reads the folders {@code sky_events}, {@code seasons} and {@code zones}. */
 public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
 
-    private static final Set<String> EVENT_FIELDS =
-            Set.of("id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "kind", "enabled");
+    private static final Set<String> EVENT_FIELDS = Set.of(
+            "id", "name", "when", "chance", "places", "minutes", "weather", "rank", "warn", "kind", "atLeast", "moon",
+            "seasons", "enabled");
 
     private final Path folder;
     private final Log log;
@@ -59,6 +61,13 @@ public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
         read("sky_events", JsonSkyFiles::event, keep);
         read("seasons", JsonSkyFiles::seasonSet, keep);
         return problems;
+    }
+
+    @Override
+    public SkyEvent event(String json) {
+        SkyEvent event = event(PlaceFiles.parse(json)).apply(Optional.empty());
+        PlaceSheetReader.check(event != null, "enabled must not be false here");
+        return event;
     }
 
     @Override
@@ -140,6 +149,9 @@ public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
                 PlanetWeather.known(wanted)
                         || wanted.matches("[a-z0-9_]+:[a-z0-9_]+") && !wanted.startsWith("multiversaltale:"),
                 "there is no weather kind " + wanted));
+        Optional<Integer> atLeast = given(entry, "atLeast", value -> whole(value, "atLeast"));
+        Optional<Set<MoonPhase>> moon = given(entry, "moon", JsonSkyFiles::phases);
+        Optional<Set<String>> seasons = given(entry, "seasons", value -> texts(value, "seasons"));
         if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
             return before -> null;
         }
@@ -153,7 +165,10 @@ public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
                 weather.orElseGet(() -> before.flatMap(SkyEvent::weather)),
                 rank.or(() -> before.map(SkyEvent::rank)).orElse(0),
                 warn.or(() -> before.map(SkyEvent::warn)).orElse(true),
-                kind.or(() -> before.flatMap(SkyEvent::kind)));
+                kind.or(() -> before.flatMap(SkyEvent::kind)),
+                atLeast.or(() -> before.map(SkyEvent::atLeast)).orElse(0),
+                moon.or(() -> before.map(SkyEvent::moon)).orElse(Set.of()),
+                seasons.or(() -> before.map(SkyEvent::seasons)).orElse(Set.of()));
     }
 
     private static Function<Optional<SeasonSet>, SeasonSet> seasonSet(JsonObject entry) {
@@ -245,13 +260,29 @@ public final class JsonSkyFiles implements SkyFiles, ZoneFiles {
     }
 
     private static Set<String> places(JsonElement value) {
-        Set<String> places = new HashSet<>();
-        for (JsonElement place : PlaceSheetReader.list(value, "places")) {
+        return texts(value, "places");
+    }
+
+    private static Set<String> texts(JsonElement value, String field) {
+        Set<String> texts = new HashSet<>();
+        for (JsonElement text : PlaceSheetReader.list(value, field)) {
             PlaceSheetReader.check(
-                    place.isJsonPrimitive() && place.getAsJsonPrimitive().isString(), "places needs texts");
-            places.add(place.getAsString());
+                    text.isJsonPrimitive() && text.getAsJsonPrimitive().isString(), field + " needs texts");
+            texts.add(text.getAsString());
         }
-        return places;
+        return texts;
+    }
+
+    private static Set<MoonPhase> phases(JsonElement value) {
+        List<String> known = Stream.of(MoonPhase.values())
+                .map(phase -> phase.name().toLowerCase(Locale.ROOT))
+                .toList();
+        Set<MoonPhase> phases = new HashSet<>();
+        for (String text : texts(value, "moon")) {
+            PlaceSheetReader.check(known.contains(text), "moon must name " + String.join(", ", known));
+            phases.add(MoonPhase.values()[known.indexOf(text)]);
+        }
+        return phases;
     }
 
     private static int whole(JsonElement value, String field) {

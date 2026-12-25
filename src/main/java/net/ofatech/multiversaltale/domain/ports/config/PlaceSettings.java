@@ -5,6 +5,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 
 /** What the server's admins decide about places. */
@@ -29,6 +30,12 @@ public interface PlaceSettings {
 
     /** Gives another mod's kind its switch. */
     void offerKind(String modId, WeatherKind kind);
+
+    /** Gives another mod's event its switch. */
+    void offerEvent(String modId, SkyEvent event);
+
+    /** If this event is switched on. True for one we have no switch for. */
+    boolean skyEvent(String id);
 
     /** Off unless an admin says so; off means no damage and no warning of danger. */
     boolean weatherHurts();

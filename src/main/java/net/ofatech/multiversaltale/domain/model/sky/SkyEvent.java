@@ -26,7 +26,24 @@ public record SkyEvent(
         Optional<String> weather,
         int rank,
         boolean warn,
-        Optional<String> kind) {
+        Optional<String> kind,
+        int atLeast,
+        Set<MoonPhase> moon,
+        Set<String> seasons) {
+
+    public SkyEvent(
+            String id,
+            String name,
+            SkyMoment when,
+            double chance,
+            Set<String> places,
+            int minutes,
+            Optional<String> weather,
+            int rank,
+            boolean warn,
+            Optional<String> kind) {
+        this(id, name, when, chance, places, minutes, weather, rank, warn, kind, 0, Set.of(), Set.of());
+    }
 
     public SkyEvent(
             String id,
@@ -72,6 +89,27 @@ public record SkyEvent(
         Check.that(weather.isEmpty() || !weather.get().isBlank(), "weather needs a text");
         // A kind is seen and struck only while its weather shows.
         Check.that(kind.isEmpty() || weather.isPresent(), "an event with a kind needs a weather");
+        moon = Set.copyOf(moon);
+        seasons = Set.copyOf(seasons);
+        Check.that(atLeast >= 0 && atLeast <= MAX_APART, "atLeast must be from 0 to " + MAX_APART);
+        Check.that(
+                atLeast == 0 || when == SkyMoment.NIGHT || when == SkyMoment.ANY_TIME,
+                "atLeast works only with any night or any time");
+        Check.that(
+                moon.isEmpty() || when == SkyMoment.NIGHT && places.equals(Set.of(MAIN_WORLD)),
+                "moon works only with any night in " + MAIN_WORLD);
+    }
+
+    /** The most nights {@link #atLeast} can ask for between two. */
+    public static final int MAX_APART = 100;
+
+    SkyEvent withWeather(String value) {
+        return new SkyEvent(
+                id, name, when, chance, places, minutes, Optional.of(value), rank, warn, kind, atLeast, moon, seasons);
+    }
+
+    public SkyEvent withPlaces(Set<String> value) {
+        return new SkyEvent(id, name, when, chance, value, minutes, weather, rank, warn, kind, atLeast, moon, seasons);
     }
 
     /**
@@ -95,6 +133,9 @@ public record SkyEvent(
         private int rank;
         private boolean warn = true;
         private Optional<String> kind = Optional.empty();
+        private int atLeast;
+        private Set<MoonPhase> moon = Set.of();
+        private Set<String> seasons = Set.of();
 
         private Builder(String id, String name, SkyMoment when) {
             this.id = id;
@@ -138,8 +179,27 @@ public record SkyEvent(
             return this;
         }
 
+        /** At least this many nights from one to the next; only for any night and any time. */
+        public Builder atLeast(int nights) {
+            atLeast = nights;
+            return this;
+        }
+
+        /** Only in nights with one of these phases, as players see the moon; only for any night in the main world. */
+        public Builder moon(MoonPhase... value) {
+            moon = Set.of(value);
+            return this;
+        }
+
+        /** Only while the place is in one of these seasons. A place without seasons never has it. */
+        public Builder seasons(String... value) {
+            seasons = Set.of(value);
+            return this;
+        }
+
         public SkyEvent build() {
-            return new SkyEvent(id, name, when, chance, places, minutes, weather, rank, warn, kind);
+            return new SkyEvent(
+                    id, name, when, chance, places, minutes, weather, rank, warn, kind, atLeast, moon, seasons);
         }
     }
 

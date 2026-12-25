@@ -30,6 +30,10 @@ public final class SkyEntries {
         return events;
     }
 
+    SkyEvent event(String json) {
+        return files.event(json);
+    }
+
     SkyList<SeasonSet> seasons() {
         return seasons;
     }

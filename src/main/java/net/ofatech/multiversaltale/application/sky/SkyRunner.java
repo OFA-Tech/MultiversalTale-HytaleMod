@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -46,6 +47,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonYear;
 import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.SkyForecast;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
@@ -93,6 +95,14 @@ public final class SkyRunner implements FeatureModule {
     private static final Error NO_SKY = Error.unavailable("Sky.Unavailable", "This world has no sky events now");
     private static final Error NO_EVENT = Error.notFound("Sky.UnknownEvent", "This world has no such sky event");
     private static final Error NOTHING = Error.conflict("Sky.Nothing", "No sky event is running here");
+    private static final Error SWITCHED_OFF =
+            Error.unavailable("Sky.SwitchedOff", "The admins switched this event off");
+    private static final Error NOT_OWN = Error.forbidden("Sky.NotOwn", "Another mod's event of this id is in use");
+
+    private static final String OURS = "multiversaltale";
+
+    /** The most game days a forecast holds. */
+    private static final int MOST_DAYS = 100;
 
     private final SkyEntries entries;
     private final Places places;
@@ -142,6 +152,7 @@ public final class SkyRunner implements FeatureModule {
     private final Map<String, Found> found = new HashMap<>();
     private SkyModel foundModel;
     private List<SkyEvent> foundEvents;
+    private List<Object> foundYear;
     private long foundSeed;
     int searches;
     private SkyModel model;
@@ -260,6 +271,58 @@ public final class SkyRunner implements FeatureModule {
         return Result.success();
     }
 
+    /** For the mod that added the event: no player, no permission, only the admins' switches. */
+    synchronized Result<Void> startOwn(SkyEvent own, String world) {
+        if (settings == null) {
+            return Result.failure(NO_SKY);
+        }
+        if (!entries.events().wins(own)) {
+            return Result.failure(NOT_OWN);
+        }
+        if (!settings.skyEvents() || !settings.skyEvent(own.id())) {
+            return Result.failure(SWITCHED_OFF);
+        }
+        Optional<String> place = placeIn(world);
+        Optional<Double> day = day();
+        Optional<SkyAgenda> agenda = agenda();
+        if (place.isEmpty() || day.isEmpty() || agenda.isEmpty()) {
+            return Result.failure(NO_SKY);
+        }
+        Optional<SkyEvent> wanted = allEvents().stream()
+                .filter(one -> one.id().equals(own.id()) && one.places().contains(place.get()))
+                .findFirst();
+        if (wanted.isEmpty()) {
+            return Result.failure(NO_EVENT);
+        }
+        SkyStage stage = skyOf(world, place.get()).stage;
+        if (!stage.startedByHand(own.id())) {
+            stage.start(agenda.get(), wanted.get(), day.get());
+            log.info("A mod started its sky event " + own.id() + " in " + world);
+        }
+        return Result.success();
+    }
+
+    synchronized Result<Void> stopOwn(SkyEvent own, String world) {
+        if (!entries.events().wins(own)) {
+            return Result.failure(NOT_OWN);
+        }
+        Sky sky = skies.get(world);
+        return sky != null && sky.stage.stopEvent(own.id()) ? Result.success() : Result.failure(NOTHING);
+    }
+
+    public synchronized List<SkyForecast> forecast(String world, int days) {
+        return placeIn(world)
+                .flatMap(place -> day().flatMap(day -> agenda().map(agenda ->
+                        agenda.forecast(place, day, Math.clamp(days, 1, MOST_DAYS)).stream()
+                                .map(due -> new SkyForecast(
+                                        due.event(),
+                                        SkyModel.time(due.start()),
+                                        SkyModel.time(due.end()),
+                                        due.coveredBy()))
+                                .toList())))
+                .orElse(List.of());
+    }
+
     /** Ends what the world's sky shows. */
     public Result<Void> stop(PlayerId player, String world) {
         return stop(player, world, SkyStage::stopping, SkyStage::stop);
@@ -312,7 +375,21 @@ public final class SkyRunner implements FeatureModule {
                         .forEach(weather -> guard(
                                 "weather " + weather.kind() + " " + place.id(),
                                 () -> event(weather, place).ifPresent(all::add))));
-        return all.stream().flatMap(event -> fitting(event).stream()).toList();
+        return all.stream()
+                .filter(this::switchedOn)
+                .flatMap(event -> fitting(event).stream())
+                .toList();
+    }
+
+    /** Events of other mods have their own switch; it is made the first time the event is seen. */
+    private boolean switchedOn(SkyEvent event) {
+        PlaceSettings current = settings;
+        Optional<String> mod = entries.events().owner(event.id()).filter(owner -> !owner.equals(OURS));
+        if (current == null || mod.isEmpty()) {
+            return true;
+        }
+        guard("the switch of " + event.id(), () -> current.offerEvent(mod.get(), event));
+        return current.skyEvent(event.id());
     }
 
     private Optional<SkyEvent> event(PlanetWeather weather, PlaceSheet place) {
@@ -355,20 +432,7 @@ public final class SkyRunner implements FeatureModule {
         if (!current.weatherKind(kind.get()) || there.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(
-                there.equals(event.places())
-                        ? event
-                        : new SkyEvent(
-                                event.id(),
-                                event.name(),
-                                event.when(),
-                                event.chance(),
-                                there,
-                                event.minutes(),
-                                event.weather(),
-                                event.rank(),
-                                event.warn(),
-                                event.kind()));
+        return Optional.of(there.equals(event.places()) ? event : event.withPlaces(there));
     }
 
     private void look() {
@@ -438,8 +502,13 @@ public final class SkyRunner implements FeatureModule {
     private OptionalDouble nextStart(SkyAgenda agenda, String place, String id, double day) {
         List<SkyEvent> events = allEvents();
         long seed = worlds.seed();
-        if (model != foundModel || seed != foundSeed || !events.equals(foundEvents)) {
+        // All that moves a season: the calendar of another mod and the settings of the year.
+        List<Object> year = settings == null
+                ? List.of()
+                : List.of(written, settings.seasons(), settings.realism(), settings.yearDays());
+        if (model != foundModel || seed != foundSeed || !events.equals(foundEvents) || !year.equals(foundYear)) {
             found.clear();
+            foundYear = year;
             foundModel = model;
             foundEvents = events;
             foundSeed = seed;
@@ -815,8 +884,11 @@ public final class SkyRunner implements FeatureModule {
             boolean byHand = change.started().map(SkyStage.Shown::byHand).orElse(false);
             then.add(() -> weather(world, next, byHand, () -> tell(world, "sky.hidden", next.orElseThrow())));
             change.started()
-                    .ifPresent(shown ->
-                            then.add(() -> events.publish(new SkyEventStarted(world, shown.event(), shown.byHand()))));
+                    .ifPresent(shown -> then.add(() -> events.publish(new SkyEventStarted(
+                            world,
+                            shown.event(),
+                            shown.byHand(),
+                            SkyModel.time(shown.occurrence().start())))));
         });
         dim(world, sky, day);
         double looked = sky.looked;
@@ -1039,7 +1111,15 @@ public final class SkyRunner implements FeatureModule {
         if (settings == null || !settings.skyEvents()) {
             return Optional.empty();
         }
-        return model().map(sky -> new SkyAgenda(sky, allEvents(), worlds.seed()));
+        return model().map(sky -> new SkyAgenda(sky, allEvents(), worlds.seed(), seasonsAt()));
+    }
+
+    /** The season of a place in a night, with each place's year worked out once. */
+    private BiFunction<String, Long, Optional<String>> seasonsAt() {
+        List<CalendarSeason> calendar = written;
+        Map<String, Optional<SeasonYear>> of = new HashMap<>();
+        return (place, night) -> of.computeIfAbsent(place, id -> yearOf(id, calendar))
+                .map(year -> year.at(night).season().id());
     }
 
     private Optional<String> worldOf(String place) {

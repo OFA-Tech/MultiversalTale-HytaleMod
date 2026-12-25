@@ -899,6 +899,9 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 
 Where and who: main world, Moon and other places; admin with `ofatech.multiversaltale.sky.run`.
 
+- [ ] With a test mod that adds a sky event (see docs/api.md): the panel has its switch, named with the mod's id, in all
+      three languages. The mod's `start` shows the sky and `stop` ends it; with the switch off `start` is refused and a
+      running one ends.
 - [ ] With a test mod that adds a weather kind and a sheet that asks for it: its weather shows, `strike` is called near
       players, and the panel has a switch named with the mod's id, in all three languages.
 - [ ] A hurting test kind: nothing is called with "Weather hurts players" off; with it on, the warning, a full minute, then

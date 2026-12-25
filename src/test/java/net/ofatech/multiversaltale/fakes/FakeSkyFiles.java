@@ -29,4 +29,9 @@ public final class FakeSkyFiles implements SkyFiles {
     public List<EntryChange<SeasonSet>> seasons() {
         return seasons;
     }
+
+    @Override
+    public net.ofatech.multiversaltale.domain.model.sky.SkyEvent event(String json) {
+        throw new IllegalArgumentException("not a real reader");
+    }
 }

@@ -13,6 +13,9 @@ public interface SkyFiles {
 
     List<EntryChange<SeasonSet>> seasons();
 
+    /** @throws IllegalArgumentException if the text is not a whole event */
+    SkyEvent event(String json);
+
     /** Files that are not read, with the reason. */
     List<PlaceCatalog.Problem> problems();
 }

@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.SkyForecast;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
@@ -32,9 +33,18 @@ public interface SkyApi {
 
     /**
      * @param event id of the event
-     * @return when it begins next; empty if it does not come within the next 8,000 days
+     * @return when it is shown next; empty if it is not shown within the next 8,000 days. Nobody can know of an event
+     *     started or stopped by hand, a weather fixed later, a changed setting or calendar, or a time command
      */
     Optional<LocalDateTime> next(String world, String event);
+
+    /**
+     * Every event of a world that runs now or begins within these game days, in the order of showing. What something else
+     * covers all the time says what covers it.
+     *
+     * @param days from 1 to 100; more counts as 100
+     */
+    List<SkyForecast> forecast(String world, int days);
 
     /**
      * Starts an event for a player, with the same checks as the button.
@@ -60,9 +70,18 @@ public interface SkyApi {
      * Adds an event. If two mods add the same id, the higher priority wins, then the mod that comes first in the alphabet.
      *
      * @param priority use 0 unless it is meant to replace another mod's
-     * @return close it to take the event out again
+     * <p>Each event a mod adds gets its own switch in ControlCore's panel.
+     *
+     * @return starts and stops your event; close it to take the event out again
      */
-    Subscription addEvent(String modId, int priority, SkyEvent event);
+    SkyEventHandle addEvent(String modId, int priority, SkyEvent event);
+
+    /**
+     * {@link #addEvent(String, int, SkyEvent)} with the text of a {@code sky_events} file.
+     *
+     * @throws IllegalArgumentException if the text is wrong
+     */
+    SkyEventHandle addEvent(String modId, int priority, String json);
 
     /**
      * Adds a kind of weather. A place has it if its sheet names its id in {@code planetWeather}. While its sky shows and a

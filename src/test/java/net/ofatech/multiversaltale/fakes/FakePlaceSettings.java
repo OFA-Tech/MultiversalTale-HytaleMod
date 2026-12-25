@@ -104,6 +104,19 @@ public final class FakePlaceSettings implements PlaceSettings {
         return !offKinds.contains(kind);
     }
 
+    public final java.util.Set<String> offEvents = new java.util.HashSet<>();
+    public final java.util.Set<String> offeredEvents = new java.util.LinkedHashSet<>();
+
+    @Override
+    public void offerEvent(String modId, net.ofatech.multiversaltale.domain.model.sky.SkyEvent event) {
+        offeredEvents.add(modId + " " + event.id());
+    }
+
+    @Override
+    public boolean skyEvent(String id) {
+        return !offEvents.contains(id);
+    }
+
     @Override
     public boolean weatherBreaksBlocks() {
         return weatherBreaksBlocks;

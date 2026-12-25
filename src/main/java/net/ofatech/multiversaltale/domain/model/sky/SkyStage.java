@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.domain.model.sky;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda.Occurrence;
@@ -60,6 +62,21 @@ public final class SkyStage {
     /** The caller has checked that the event belongs to this world. It shows from the next turn on. */
     public void start(SkyAgenda agenda, SkyEvent event, double day) {
         byHand.addFirst(new Occurrence(event, day, day + agenda.length(event, day)));
+    }
+
+    public boolean startedByHand(String id) {
+        return byHand.stream().anyMatch(one -> one.event().id().equals(id));
+    }
+
+    /** Ends this event, shown or started. False if it is neither. */
+    public boolean stopEvent(String id) {
+        List<Occurrence> of = new ArrayList<>(byHand);
+        if (shown != null) {
+            of.add(shown.occurrence());
+        }
+        of.removeIf(one -> !one.event().id().equals(id) || stopped(one));
+        of.forEach(this::stop);
+        return !of.isEmpty();
     }
 
     /** Ends what is shown. False if nothing is. */

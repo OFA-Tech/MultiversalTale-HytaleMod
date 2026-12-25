@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
@@ -152,6 +154,40 @@ class JsonSkyFilesTest {
                         Optional.of("Red_Sky"),
                         5,
                         true));
+    }
+
+    @Test
+    void theRulesForNightsAreReadAndKept() throws IOException {
+        event("a.json", """
+                { "id": "test:stars", "name": "Stars", "when": "night", "atLeast": 7,
+                  "moon": ["full", "new"], "seasons": ["spring"] }
+                """);
+
+        SkyEvent read = files().events().getFirst().change().apply(Optional.empty());
+
+        assertThat(read.atLeast()).isEqualTo(7);
+        assertThat(read.moon()).containsExactlyInAnyOrder(MoonPhase.FULL, MoonPhase.NEW);
+        assertThat(read.seasons()).containsExactly("spring");
+        // A later file that names none of them keeps them: an admin lowers a rank, nothing else.
+        event("a.json", """
+                { "id": "test:stars", "rank": -5 }
+                """);
+        SkyEvent lowered = files().events().getFirst().change().apply(Optional.of(read));
+        assertThat(lowered.atLeast()).isEqualTo(7);
+        assertThat(lowered.moon()).isEqualTo(read.moon());
+        assertThat(lowered.seasons()).isEqualTo(read.seasons());
+        assertThat(lowered.rank()).isEqualTo(-5);
+    }
+
+    @Test
+    void aModCanGiveTheTextOfAFile() {
+        assertThat(files().event("""
+                                { "id": "test:stars", "name": "Stars", "when": "night" }""").id()).isEqualTo("test:stars");
+        assertThatThrownBy(() -> files().event("{ \"id\": \"test:stars\", \"moon\": [\"blue\"] }"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("moon");
+        assertThatThrownBy(() -> files().event("{ \"id\": \"test:stars\", \"enabled\": false }"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

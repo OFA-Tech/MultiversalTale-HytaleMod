@@ -10,7 +10,7 @@ API survives Hytale updates.
 | `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
-| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
+| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons ([Sky events of your mod](#sky-events-of-your-mod)). `forecast(world, days)` lists what is due. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
 
 ## Events
 
@@ -163,6 +163,35 @@ A place has it when its sheet asks for it, like ours:
 - Closing the `Subscription`, or unloading your mod, takes the kind away within a second and ends its events; a strike may still come in that second. A sheet that
   still asks for it keeps working, and the log says so once, and again if it came and went.
 - `sky().weatherKinds(modId)` lists what your mod added.
+
+## Sky events of your mod
+
+We ship no event of our own for this. `addEvent` takes a `SkyEvent` or the text of a `sky_events` file and returns a
+`SkyEventHandle`:
+
+```java
+SkyEventHandle moon = MultiversalTaleApi.get().sky().addEvent("mymod", 0, """
+        { "id": "mymod:blood_moon", "name": "Blood moon", "when": "night", "weather": "Red_Sky",
+          "chance": 0.3, "atLeast": 8, "moon": ["full"], "seasons": ["multiversaltale:autumn"] }
+        """);
+moon.start(world);
+```
+
+- `atLeast` (0 to 100) is the fewest nights from one to the next, only for `night` and `any_time`.
+- `moon` (`new`, `waxing_crescent`, `first_quarter`, `waxing_gibbous`, `full`, `waning_gibbous`, `last_quarter`,
+  `waning_crescent`) keeps a `night` event of the main world to nights with that moon, as players see it.
+- `seasons` keeps it to those seasons of the place, by id. A place without seasons never has it.
+- `handle.start(world)` and `handle.stop(world)` move only your own event, with no player and no permission. Refused while
+  the admins have sky events or your event's switch off, and when another mod's event of the same id is in use. Starting
+  one twice changes nothing. `close()` takes the event away.
+- Each event has its own switch in ControlCore's panel, named with your mod's id, on by default. Off: it does not come,
+  `start` is refused and a running one ends.
+- Of two events at once the higher `rank` shows, also over our eclipses. An admin lowers yours with a file in
+  `sky_events` that names its id and a `rank`.
+- `forecast(world, days)` (1 to 100 game days) lists every event in the order it shows; one that something covers all the
+  time says by what. Events started by hand, a weather set by command and a later change of settings are not foreseen.
+- `SkyEventStarted.since()` is the same when a run is announced again after a restart or after something covered it, so
+  keep it if you reward once.
 
 ## Services your mod can offer
 

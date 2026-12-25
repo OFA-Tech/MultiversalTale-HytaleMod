@@ -158,6 +158,28 @@ public final class SkyList<T> {
         return List.copyOf(entries.values());
     }
 
+    /** The mod whose entry of this id is in use, before the admins' files. */
+    synchronized Optional<String> owner(String wanted) {
+        return winner(wanted)
+                .flatMap(winner -> added.stream()
+                        .filter(one -> one.entry == winner)
+                        .map(one -> one.modId)
+                        .findFirst());
+    }
+
+    /** Whether this very entry is the one in use. */
+    synchronized boolean wins(T entry) {
+        return winner(id.apply(entry)).filter(winner -> winner == entry).isPresent();
+    }
+
+    private Optional<T> winner(String wanted) {
+        return table == null
+                ? Optional.empty()
+                : table.all().stream()
+                        .filter(entry -> id.apply(entry).equals(wanted))
+                        .findFirst();
+    }
+
     Optional<T> find(String wanted) {
         return all().stream().filter(entry -> id.apply(entry).equals(wanted)).findFirst();
     }

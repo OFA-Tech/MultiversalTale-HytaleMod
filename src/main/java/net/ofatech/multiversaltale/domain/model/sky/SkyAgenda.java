@@ -2,9 +2,14 @@ package net.ofatech.multiversaltale.domain.model.sky;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 /**
  * Which events the orbits bring to each place, and when. Times are in days of the main world. What somebody starts or stops by
@@ -23,10 +28,22 @@ public final class SkyAgenda {
 
     private static final Set<String> RED = Set.of("MT_Lunar_Eclipse", "MT_Moon_Eclipse");
 
+    private final BiFunction<String, Long, Optional<String>> season;
+    private final Map<Block, Set<Long>> walked = new HashMap<>();
+
+    private record Block(SkyEvent event, String place, long first) {}
+
     public SkyAgenda(SkyModel model, List<SkyEvent> events, long seed) {
+        this(model, events, seed, (place, night) -> Optional.empty());
+    }
+
+    /** @param season the id of the season of a place in a night; empty where there are none */
+    public SkyAgenda(
+            SkyModel model, List<SkyEvent> events, long seed, BiFunction<String, Long, Optional<String>> season) {
         this.model = model;
         this.events = List.copyOf(events);
         this.seed = seed;
+        this.season = season;
     }
 
     /** What runs in a place at this time, the one that is shown first. */
@@ -41,7 +58,7 @@ public final class SkyAgenda {
             long first = nearest(event.when(), day - longest) - 1;
             for (long moment = nearest(event.when(), day); moment >= first; moment--) {
                 Optional<Occurrence> found =
-                        occurrence(event, moment).filter(one -> one.start() <= day && day < one.end());
+                        occurrence(event, place, moment).filter(one -> one.start() <= day && day < one.end());
                 if (found.isPresent()) {
                     running.add(found.get());
                     break;
@@ -52,13 +69,13 @@ public final class SkyAgenda {
         return running;
     }
 
-    /** The next time it begins; empty if it does not within {@link SkyModel#HORIZON}. */
+    /** The next time it is shown; empty if it is not within {@link SkyModel#HORIZON}. */
     public Optional<Occurrence> next(String place, String id, double day) {
         return events.stream()
                 .filter(event -> event.id().equals(id) && event.places().contains(place))
                 .filter(event -> event.when() != SkyMoment.NEVER)
                 .findFirst()
-                .flatMap(event -> next(event, day));
+                .flatMap(event -> next(event, place, day));
     }
 
     boolean has(String id) {
@@ -87,20 +104,113 @@ public final class SkyAgenda {
         return 2 * HALF_NIGHT;
     }
 
-    private Optional<Occurrence> next(SkyEvent event, double day) {
+    private Optional<Occurrence> next(SkyEvent event, String place, double day) {
         double horizon = day + SkyModel.HORIZON;
-        for (long moment = nearest(event.when(), day) - 1; about(event.when(), moment) <= horizon + 1; moment++) {
-            Optional<Occurrence> found =
-                    occurrence(event, moment).filter(next -> next.start() > day && next.start() <= horizon);
-            if (found.isPresent()) {
-                return found;
+        double longest = Math.max(1, event.minutes() / 1440.0);
+        for (long moment = nearest(event.when(), day - longest) - 1;
+                about(event.when(), moment) <= horizon + 1;
+                moment++) {
+            Optional<Occurrence> found = occurrence(event, place, moment).filter(one -> one.end() > day);
+            if (found.isEmpty()) {
+                continue;
+            }
+            OptionalDouble shown =
+                    shownFrom(place, found.get(), Math.max(found.get().start(), day));
+            if (shown.isPresent() && shown.getAsDouble() > day && shown.getAsDouble() <= horizon) {
+                return Optional.of(new Occurrence(
+                        found.get().event(), shown.getAsDouble(), found.get().end()));
             }
         }
         return Optional.empty();
     }
 
+    /** Every event of a place that runs from {@code day} on and begins within {@code days}, in the order of showing. */
+    public List<SkyForecast.Due> forecast(String place, double day, int days) {
+        List<SkyForecast.Due> due = new ArrayList<>();
+        for (SkyEvent event : events) {
+            if (!event.places().contains(place) || event.when() == SkyMoment.NEVER) {
+                continue;
+            }
+            double longest = Math.max(1, event.minutes() / 1440.0);
+            for (long moment = nearest(event.when(), day - longest) - 1;
+                    about(event.when(), moment) <= day + days + 1;
+                    moment++) {
+                occurrence(event, place, moment)
+                        .filter(one -> one.end() > day && one.start() < day + days)
+                        .ifPresent(one -> due.add(due(place, one)));
+            }
+        }
+        due.sort(Comparator.comparingDouble(SkyForecast.Due::start)
+                .thenComparing(SkyForecast.Due::event, SkyEvent.WINNER_FIRST));
+        return due;
+    }
+
+    private SkyForecast.Due due(String place, Occurrence one) {
+        OptionalDouble shown = shownFrom(place, one, one.start());
+        if (shown.isPresent()) {
+            return new SkyForecast.Due(one.event(), shown.getAsDouble(), one.end(), Optional.empty());
+        }
+        return new SkyForecast.Due(
+                one.event(),
+                one.start(),
+                one.end(),
+                cover(place, one, one.start()).map(Occurrence::event));
+    }
+
+    /** The first moment from {@code from} at which nothing that comes first runs; empty if it ends before. */
+    private OptionalDouble shownFrom(String place, Occurrence one, double from) {
+        double at = from;
+        while (at < one.end()) {
+            Optional<Occurrence> cover = cover(place, one, at);
+            if (cover.isEmpty()) {
+                return OptionalDouble.of(at);
+            }
+            at = cover.get().end();
+        }
+        return OptionalDouble.empty();
+    }
+
+    private Optional<Occurrence> cover(String place, Occurrence one, double at) {
+        return running(place, at).stream()
+                .filter(other -> SkyEvent.WINNER_FIRST.compare(other.event(), one.event()) < 0)
+                .findFirst();
+    }
+
+    private boolean comes(SkyEvent event, String place, long night) {
+        if (event.atLeast() == 0) {
+            return passes(event, place, night);
+        }
+        long size = 64L * event.atLeast();
+        long first = Math.floorDiv(night, size) * size;
+        Block block = new Block(event, event.seasons().isEmpty() ? "" : place, first);
+        return walked.computeIfAbsent(block, this::walk).contains(night);
+    }
+
+    /** The counted nights of a block. Its last ones never count, so the gap also holds from block to block. */
+    private Set<Long> walk(Block block) {
+        SkyEvent event = block.event();
+        Set<Long> counted = new HashSet<>();
+        long last = block.first() - event.atLeast();
+        for (long night = block.first(); night <= block.first() + 63L * event.atLeast(); night++) {
+            if (night - last >= event.atLeast() && passes(event, block.place(), night)) {
+                counted.add(night);
+                last = night;
+            }
+        }
+        return counted;
+    }
+
+    private boolean passes(SkyEvent event, String place, long night) {
+        return event.comes(seed, night)
+                && (event.moon().isEmpty() || event.moon().contains(model.drawnPhase(night)))
+                && (event.seasons().isEmpty()
+                        || season.apply(place, night)
+                                .filter(event.seasons()::contains)
+                                .isPresent());
+    }
+
     /** @param moment a night, or a new or full moon, as {@link #nearest} counts them */
-    private Optional<Occurrence> occurrence(SkyEvent event, long moment) {
+    private Optional<Occurrence> occurrence(SkyEvent event, String place, long moment) {
         double start;
         double end;
         long night;
@@ -125,7 +235,7 @@ public final class SkyAgenda {
             start = night - HALF_NIGHT;
             end = night + HALF_NIGHT;
         }
-        if (!event.comes(seed, night)) {
+        if (!comes(event, place, night)) {
             return Optional.empty();
         }
         return Optional.of(new Occurrence(
@@ -136,17 +246,7 @@ public final class SkyAgenda {
     private static SkyEvent dimmed(SkyEvent event) {
         return event.weather()
                 .filter(RED::contains)
-                .map(red -> new SkyEvent(
-                        event.id(),
-                        event.name(),
-                        event.when(),
-                        event.chance(),
-                        event.places(),
-                        event.minutes(),
-                        Optional.of(red + "_Partial"),
-                        event.rank(),
-                        event.warn(),
-                        event.kind()))
+                .map(red -> event.withWeather(red + "_Partial"))
                 .orElse(event);
     }
 

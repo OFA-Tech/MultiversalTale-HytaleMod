@@ -130,6 +130,126 @@ class SkyRunnerTest {
         return entries.events().add("test", 0, event.build());
     }
 
+    private SkyEvent handOnly(String id) {
+        return SkyEvent.builder(id, id, SkyMoment.NEVER)
+                .minutes(60)
+                .weather(WEATHER)
+                .build();
+    }
+
+    @Test
+    void aModStartsAndStopsItsOwnEvent() {
+        SkyEvent event = handOnly("test:a");
+        entries.events().add("test", 0, event);
+        at(2.4);
+
+        assertThat(runner.startOwn(event, MAIN).isSuccess()).isTrue();
+        assertThat(runner.startOwn(event, MAIN).isSuccess()).isTrue();
+        at(2.41);
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+        assertThat(runner.stopOwn(event, MAIN).isSuccess()).isTrue();
+        at(2.42);
+
+        assertThat(said).containsExactly("+test:a by hand", "-test:a STOPPED");
+        assertThat(settings.offeredEvents).containsExactly("test test:a");
+    }
+
+    @Test
+    void startingAgainDoesNotMakeTheRunLonger() {
+        SkyEvent event = handOnly("test:a");
+        entries.events().add("test", 0, event);
+        at(2.4);
+        runner.startOwn(event, MAIN);
+        at(2.43);
+        runner.startOwn(event, MAIN);
+        at(2.45);
+
+        assertThat(said).containsExactly("+test:a by hand", "-test:a OVER");
+    }
+
+    @Test
+    void aModCannotStartAnEventThatIsOffOrNotItsOwn() {
+        SkyEvent mine = handOnly("test:a");
+        entries.events().add("test", 0, mine);
+        at(2.4);
+
+        settings.offEvents.add("test:a");
+        assertThat(runner.startOwn(mine, MAIN).error().code()).isEqualTo("Sky.SwitchedOff");
+        settings.offEvents.clear();
+        settings.skyEvents = false;
+        assertThat(runner.startOwn(mine, MAIN).isSuccess()).isFalse();
+        settings.skyEvents = true;
+        entries.events().add("other", 1, handOnly("test:a"));
+        assertThat(runner.startOwn(mine, MAIN).isSuccess()).isFalse();
+        at(2.5);
+
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    void anAdminWhoLowersAModsEventLeavesItTheModsAndOneThatGivesWay() {
+        SkyEvent mine = SkyEvent.builder("test:a", "a", SkyMoment.NEVER)
+                .minutes(60)
+                .weather(WEATHER)
+                .rank(50)
+                .build();
+        entries.events().add("test", 0, mine);
+        entries.events()
+                .change(List.of(new net.ofatech.multiversaltale.domain.model.sky.EntryChange<>(
+                        "a.json",
+                        "test:a",
+                        before -> SkyEvent.builder("test:a", "a", SkyMoment.NEVER)
+                                .minutes(60)
+                                .weather(WEATHER)
+                                .rank(-50)
+                                .build())));
+        at(2.4);
+
+        assertThat(runner.startOwn(mine, MAIN).isSuccess()).isTrue();
+        at(2.41);
+
+        assertThat(said).containsExactly("+test:a by hand");
+        assertThat(settings.offeredEvents).containsExactly("test test:a");
+        assertThat(entries.events().find("test:a").orElseThrow().rank()).isEqualTo(-50);
+    }
+
+    @Test
+    void anEventSwitchedOffDoesNotComeAndGoesWhenItIsSwitchedOffWhileRunning() {
+        night("test:a", WEATHER);
+        at(3.0);
+        settings.offEvents.add("test:a");
+        at(3.01);
+        at(4.0);
+
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
+        assertThat(runner.next(MAIN, "test:a")).isEmpty();
+        assertThat(runner.forecast(MAIN, 10)).isEmpty();
+    }
+
+    @Test
+    void theForecastHoldsAsManyDaysAsAskedAndAHundredAtMost() {
+        night("test:a", WEATHER);
+
+        at(2.5);
+        assertThat(runner.forecast(MAIN, 3)).hasSize(3);
+        assertThat(runner.forecast(MAIN, 5000)).hasSize(100);
+        assertThat(runner.forecast("nowhere", 3)).isEmpty();
+    }
+
+    @Test
+    void whoHearsOfAnEventIsToldSinceWhenThisRunGoes() {
+        night("test:a", WEATHER);
+        List<java.time.LocalDateTime> since = new ArrayList<>();
+        events.subscribe(SkyEventStarted.class, e -> since.add(e.since()));
+
+        at(3.0);
+        runner.shutdown();
+        runner.start(context);
+        at(3.1);
+
+        assertThat(since).containsExactly(SkyModel.time(2.8), SkyModel.time(2.8));
+    }
+
     @Test
     void anEventShowsItsWeatherAndPutsItBack() {
         night("test:a", WEATHER);
