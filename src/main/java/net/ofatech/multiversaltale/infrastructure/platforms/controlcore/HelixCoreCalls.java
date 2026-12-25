@@ -5,10 +5,11 @@ import static java.lang.invoke.MethodType.methodType;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.ofatech.helixcore.api.CalendarApi;
 import net.ofatech.helixcore.api.FlagsApi;
 import net.ofatech.helixcore.api.HelixCoreApi;
-import net.ofatech.helixcore.domain.model.individual.Individual;
+import net.ofatech.helixcore.api.IndividualsApi;
 import net.ofatech.helixcore.domain.model.world.Calendar;
 import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 
@@ -43,17 +44,14 @@ final class HelixCoreCalls {
         return HelixCoreApi.get().flags().has(flag);
     }
 
-    /**
-     * Only named summons and adopted creatures: HelixCore's API does not say who answers for the others. A HelixCore
-     * without this call keeps the rest of the link.
-     */
+    /** Whether a player or a group answers for this creature. A HelixCore without this call keeps the rest of the link. */
     static boolean answeredFor(UUID body) {
+        return answeredFor(() -> HelixCoreApi.get().individuals(), body);
+    }
+
+    static boolean answeredFor(Supplier<IndividualsApi> individuals, UUID body) {
         try {
-            return HelixCoreApi.get()
-                    .individuals()
-                    .findByBody(body)
-                    .map(Individual::owner)
-                    .isPresent();
+            return individuals.get().answererOf(body).isPresent();
         } catch (LinkageError e) {
             return false;
         }

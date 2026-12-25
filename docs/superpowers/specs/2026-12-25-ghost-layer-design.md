@@ -33,7 +33,7 @@ We ship one asset, `MT_Ghost`, with `Parent: Spectator` and three changes: `NoCl
 - With the admin switch on, a player who dies becomes a ghost where they died. Items are dropped or kept by the world's
   death rules, as today.
 - Not a ghost, so the normal death screen: the world already sets a game mode on death (hardcore: Hytale's rules win);
-  killed by a player; died inside a claim the player may not use.
+  killed by a player, or by a creature a player or a group answers for (HelixCore's `answererOf`); died inside a claim the player may not use.
 - Coming back: `/ghost return` at any time, and by itself after the time limit. It is Hytale's own respawn
   (`respawnPlayer`), so beds and last safe places work as after any death.
 - Without HelixCore this is all. With HelixCore nothing changes by itself and there is no link to build: a race, power or

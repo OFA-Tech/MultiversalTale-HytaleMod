@@ -8,8 +8,7 @@ Not tested in game yet.
 - It stays within 32 blocks of where it died, for at most 10 minutes. Admins can change both.
 - Come back to life at any time: **Come back to life** on the MultiversalTale page, or `/ghost return`.
 - No ghost after a kill by a player, or on claimed land you may not use.
-- With HelixCore, a kill by a player's named summon or adopted creature counts as a kill by a player. A summon
-  without a name of its own does not count yet.
+- With HelixCore, a kill by a creature that a player or a group answers for (a summon, named or not, an adopted creature or a group's creature) counts as a kill by a player. Without HelixCore, or with a version too old to say who answers, such a kill leaves a ghost like any other creature's. HelixCore forgets an unnamed summon after a restart or when its world is removed.
 - No new ghost while ControlCore cannot read its claims, and a ghost stays where it last was allowed to be.
 
 **Other mods' commands still work for a ghost**, for example a teleport home, a shop or a private message. Think of

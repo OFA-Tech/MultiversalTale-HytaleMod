@@ -76,6 +76,8 @@ tasks.named("test") { dependsOn(stubs.classesTaskName) }
 
 dependencies {
     compileOnly(stubs.output)
+    // HelixCore's API hands out ControlCore's PlayerId.
+    "stubsCompileOnly"("net.ofatech:controlcore:${prop("controlcore_version")}")
 
     compileOnly("com.google.auto.service:auto-service-annotations:1.1.1")
     annotationProcessor("com.google.auto.service:auto-service:1.1.1")

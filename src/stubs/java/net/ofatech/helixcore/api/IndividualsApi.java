@@ -2,9 +2,11 @@ package net.ofatech.helixcore.api;
 
 import java.util.Optional;
 import java.util.UUID;
-import net.ofatech.helixcore.domain.model.individual.Individual;
+import net.ofatech.controlcore.domain.model.PlayerId;
 
 public interface IndividualsApi {
 
-    Optional<Individual> findByBody(UUID body);
+    record Answerer(PlayerId player, String groupId) {}
+
+    Optional<Answerer> answererOf(UUID body);
 }

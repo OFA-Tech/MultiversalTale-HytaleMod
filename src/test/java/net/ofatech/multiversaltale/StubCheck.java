@@ -47,7 +47,7 @@ public final class StubCheck {
             return;
         }
         List<String> wrong = new ArrayList<>();
-        try (var ours = new URLClassLoader(url(stubs), ClassLoader.getPlatformClassLoader());
+        try (var ours = new URLClassLoader(url(stubs), StubCheck.class.getClassLoader());
                 var theirs = new URLClassLoader(url(real), StubCheck.class.getClassLoader())) {
             for (String name : names) {
                 try {

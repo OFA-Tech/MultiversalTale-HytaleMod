@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 class HelixCoreCallsTest {
@@ -44,6 +49,70 @@ class HelixCoreCallsTest {
 
             assertThat(seasons)
                     .hasToString("[CalendarSeason[name=Harvest, days=12], CalendarSeason[name=Long Night, days=3]]");
+        }
+    }
+
+    @Test
+    void aPlayersCreatureIsAnsweredFor() throws Exception {
+        assertThat(answered(answerer -> Optional.of(answerer.of(true, null)))).isTrue();
+    }
+
+    @Test
+    void aGroupsCreatureIsAnsweredFor() throws Exception {
+        assertThat(answered(answerer -> Optional.of(answerer.of(false, "guild"))))
+                .isTrue();
+    }
+
+    @Test
+    void nobodysCreatureIsNot() throws Exception {
+        assertThat(answered(answerer -> Optional.empty())).isFalse();
+    }
+
+    @Test
+    void aHelixCoreWithoutTheCallAnswersForNothing() throws Exception {
+        assertThatCode(() -> assertThat(answered(answerer -> {
+                            throw new NoSuchMethodError("answererOf");
+                        }))
+                        .isFalse())
+                .doesNotThrowAnyException();
+    }
+
+    private interface Answerers {
+        Object of(boolean player, String group);
+    }
+
+    /** What our call says about a creature, when HelixCore's answererOf says this. */
+    private static boolean answered(Function<Answerers, Object> says) throws Exception {
+        URL controlCore = net.ofatech.controlcore.domain.model.PlayerId.class
+                .getProtectionDomain()
+                .getCodeSource()
+                .getLocation();
+        try (var loader = new URLClassLoader(
+                new URL[] {MAIN.toUri().toURL(), STUBS.toUri().toURL(), controlCore},
+                ClassLoader.getPlatformClassLoader())) {
+            var api = loader.loadClass("net.ofatech.helixcore.api.IndividualsApi");
+            var answerer = loader.loadClass("net.ofatech.helixcore.api.IndividualsApi$Answerer")
+                    .getDeclaredConstructors()[0];
+            answerer.setAccessible(true);
+            var playerId =
+                    answerer.getParameterTypes()[0].getConstructor(UUID.class).newInstance(UUID.randomUUID());
+            Answerers answerers = (player, group) -> {
+                try {
+                    return answerer.newInstance(player ? playerId : null, group);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            };
+            Object individuals = Proxy.newProxyInstance(
+                    loader,
+                    new Class<?>[] {api},
+                    (proxy, method, args) ->
+                            method.getName().equals("answererOf") ? says.apply(answerers) : Optional.empty());
+            var method = loader.loadClass(HelixCoreCallsTest.class.getPackageName() + ".HelixCoreCalls")
+                    .getDeclaredMethod("answeredFor", Supplier.class, UUID.class);
+            method.setAccessible(true);
+            Supplier<Object> get = () -> individuals;
+            return (boolean) method.invoke(null, get, UUID.randomUUID());
         }
     }
 

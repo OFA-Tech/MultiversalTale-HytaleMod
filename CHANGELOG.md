@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Ghosts, off until an admin turns them on: whoever dies stays as a ghost near the spot, unseen and unable to act, until they use **Come back to life**, `/ghost return` or the time is up. No ghost after a kill by a player (with HelixCore, also by their named summon or adopted creature) or on claimed land you may not use, and none while the claims cannot be read. Other mods' commands still work for a ghost.
+- Ghosts, off until an admin turns them on: whoever dies stays as a ghost near the spot, unseen and unable to act, until they use **Come back to life**, `/ghost return` or the time is up. No ghost after a kill by a player (with HelixCore, also by a player's or a group's creature, summons included) or on claimed land you may not use, and none while the claims cannot be read. Other mods' commands still work for a ghost.
 - Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
 - Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
 - Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;
