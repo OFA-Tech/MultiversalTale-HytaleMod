@@ -70,6 +70,17 @@ class SkyStageTest {
     }
 
     @Test
+    void oneStartedAMomentAgoCanBeStoppedBeforeTheSkyHasTurned() {
+        turn(2.9);
+        stage.start(agenda, SHORT, 2.9);
+
+        assertThat(stage.stop()).isTrue();
+        assertThat(turn(2.9)).isEmpty();
+        assertThat(stage.shown())
+                .hasValueSatisfying(shown -> assertThat(shown.event()).isEqualTo(NIGHT));
+    }
+
+    @Test
     void theLatestByHandWins() {
         stage.start(agenda, SHORT, 2.5);
         stage.start(agenda, LOUD, 2.51);

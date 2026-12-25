@@ -7,6 +7,7 @@ import java.util.Optional;
  * What the Places page shows to one player, in their language. Says nothing about how it is drawn.
  *
  * @param details the chosen place; empty if this server has no places
+ * @param sky what the sky of the player's world shows and what comes; empty where it has no events
  * @param note answer to the last click, or empty text
  * @param survivorReturn the way back for players who survive in space; empty anywhere else
  * @param canGiveUp whether to offer the control that is held to give up
@@ -15,6 +16,7 @@ import java.util.Optional;
 public record PlacesView(
         List<Row> places,
         Optional<Details> details,
+        List<String> sky,
         List<Button> buttons,
         String note,
         String credit,

@@ -29,7 +29,8 @@ $C.@PageOverlay {
         }
 
         Group {
-          LayoutMode: Top;
+          LayoutMode: TopScrolling;
+          ScrollbarStyle: $C.@DefaultScrollbarStyle;
           FlexWeight: 1;
 
           Label #PlaceTitle {
@@ -44,6 +45,11 @@ $C.@PageOverlay {
           Label #Dangers {
             Anchor: (Top: 8);
             Style: (...@TextStyle, TextColor: #d9b45a);
+          }
+
+          Group #Sky {
+            LayoutMode: Top;
+            Anchor: (Top: 12);
           }
         }
       }

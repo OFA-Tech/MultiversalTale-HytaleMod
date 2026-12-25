@@ -86,6 +86,7 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
         UIEventBuilder events = new UIEventBuilder();
         commands.clear("#Places");
         commands.clear("#Facts");
+        commands.clear("#Sky");
         commands.clear("#Buttons");
         draw(view, commands, events);
         sendUpdate(commands, events, false);
@@ -110,6 +111,10 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
         for (int i = 0; i < facts.size(); i++) {
             commands.append("#Facts", FILES + "PlaceFact.ui");
             commands.set("#Facts[" + i + "].Text", facts.get(i));
+        }
+        for (int i = 0; i < view.sky().size(); i++) {
+            commands.append("#Sky", FILES + "PlaceFact.ui");
+            commands.set("#Sky[" + i + "].Text", view.sky().get(i));
         }
         for (int i = 0; i < view.buttons().size(); i++) {
             PlacesView.Button button = view.buttons().get(i);

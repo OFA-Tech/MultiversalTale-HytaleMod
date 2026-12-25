@@ -57,10 +57,12 @@ public final class SkyStage {
 
     /** Ends what is shown. False if nothing is. */
     public boolean stop() {
-        if (shown == null) {
+        // One started a moment ago may not have been shown yet.
+        Occurrence wanted = byHand.isEmpty() ? (shown == null ? null : shown.occurrence()) : byHand.peekFirst();
+        if (wanted == null) {
             return false;
         }
-        String key = key(shown.occurrence());
+        String key = key(wanted);
         stopped.add(key);
         byHand.removeIf(one -> key(one).equals(key));
         return true;

@@ -24,6 +24,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
+import net.ofatech.multiversaltale.application.sky.SkyPanel;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
@@ -80,6 +81,7 @@ public final class PlacesModule implements FeatureModule {
     private final CallModule calls;
     private final DriftModule drifting;
     private final SkyEntries sky;
+    private final SkyPanel skyPanel;
     private final Bodies bodies;
     private final Movers movers;
     private final Permissions permissions;
@@ -110,6 +112,7 @@ public final class PlacesModule implements FeatureModule {
             CallModule calls,
             DriftModule drifting,
             SkyEntries sky,
+            SkyPanel skyPanel,
             Bodies bodies,
             Movers movers,
             Permissions permissions,
@@ -127,6 +130,7 @@ public final class PlacesModule implements FeatureModule {
         this.calls = calls;
         this.drifting = drifting;
         this.sky = sky;
+        this.skyPanel = skyPanel;
         this.bodies = bodies;
         this.movers = movers;
         this.permissions = permissions;
@@ -259,6 +263,19 @@ public final class PlacesModule implements FeatureModule {
         lines.add(details.dangers());
         lines.add(text(player, "places.credit"));
         return String.join("\n", lines);
+    }
+
+    /** {@code /places sky}, {@code sky start <event>} or {@code sky stop}. */
+    String sky(PlayerId player, String words) {
+        String[] parts = words.split("\\s+", 2);
+        String action = parts[0].toLowerCase(Locale.ROOT);
+        if (words.isEmpty()) {
+            return skyPanel.text(player);
+        }
+        if (action.equals("start") && parts.length > 1) {
+            return skyPanel.start(player, parts[1]);
+        }
+        return action.equals("stop") ? skyPanel.stop(player) : text(player, "sky.usage");
     }
 
     String reload(PlayerId player) {
@@ -529,7 +546,14 @@ public final class PlacesModule implements FeatureModule {
                     note = text(player, on ? "space.call.auto_on" : "space.call.auto_off");
                 }
                 case "reload" -> note = reload(player);
-                default -> choose(action);
+                case "sky:stop" -> note = skyPanel.stop(player);
+                default -> {
+                    if (action.startsWith("sky:start:")) {
+                        note = skyPanel.start(player, action.substring("sky:start:".length()));
+                    } else {
+                        choose(action);
+                    }
+                }
             }
         }
 
@@ -648,10 +672,13 @@ public final class PlacesModule implements FeatureModule {
                             status(each, here),
                             each.id().equals(chosenId)))
                     .toList();
+            SkyPanel.Part skyNow = skyPanel.part(player);
             return new PlacesView(
                     rows,
                     place.map(each -> details(player, each)),
-                    buttons(place.map(PlaceSheet::id), here),
+                    skyNow.lines(),
+                    Stream.concat(buttons(place.map(PlaceSheet::id), here).stream(), skyNow.buttons().stream())
+                            .toList(),
                     note,
                     text(player, "places.credit"),
                     survivorReturn(),

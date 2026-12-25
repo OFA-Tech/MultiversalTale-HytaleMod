@@ -1,0 +1,171 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.result.Result;
+
+/** The sky of the world a player is in, in words and buttons: for the Places page and the /places command. */
+public final class SkyPanel {
+
+    static final List<String> TEXTS = List.of(
+            "sky.quiet",
+            "sky.running",
+            "sky.days",
+            "sky.hours",
+            "sky.later",
+            "sky.byhand",
+            "sky.sun_down",
+            "sky.moon_down",
+            "sky.wait.solar",
+            "sky.wait.lunar",
+            "sky.start",
+            "sky.stop",
+            "sky.started",
+            "sky.stopped",
+            "sky.none",
+            "sky.unknown",
+            "sky.nothing",
+            "sky.not_allowed",
+            "sky.usage");
+
+    private final SkyRunner runner;
+    private final Movers movers;
+    private final Translations translations;
+    private final Permissions permissions;
+
+    public SkyPanel(SkyRunner runner, Movers movers, Translations translations, Permissions permissions) {
+        this.runner = runner;
+        this.movers = movers;
+        this.translations = translations;
+        this.permissions = permissions;
+    }
+
+    /** Buttons only for those who may press them; both lists empty where there is no sky to tell of. */
+    public record Part(List<String> lines, List<PlacesView.Button> buttons) {}
+
+    public Part part(PlayerId player) {
+        Optional<SkyRunner.Sight> found = world(player).flatMap(runner::sight);
+        if (found.isEmpty() || found.get().coming().isEmpty()) {
+            return new Part(List.of(), List.of());
+        }
+        SkyRunner.Sight sight = found.get();
+        List<String> lines = new ArrayList<>();
+        lines.add(sight.now()
+                .map(now -> text(player, "sky.running")
+                        .replace("{event}", name(player, now.event().name())))
+                .orElseGet(() -> text(player, "sky.quiet")));
+        for (SkyRunner.Coming coming : sight.coming()) {
+            lines.add(line(player, coming, sight.day()));
+        }
+        sight.solarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.solar", days)));
+        sight.lunarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.lunar", days)));
+        List<PlacesView.Button> buttons = new ArrayList<>();
+        if (permissions.has(player, SkyRunner.RUN)) {
+            for (SkyRunner.Coming coming : sight.coming()) {
+                buttons.add(new PlacesView.Button(
+                        "sky:start:" + coming.event().id(),
+                        text(player, "sky.start")
+                                .replace("{event}", name(player, coming.event().name())),
+                        true));
+            }
+            buttons.add(new PlacesView.Button(
+                    "sky:stop", text(player, "sky.stop"), sight.now().isPresent()));
+        }
+        return new Part(List.copyOf(lines), List.copyOf(buttons));
+    }
+
+    public String text(PlayerId player) {
+        Part part = part(player);
+        return part.lines().isEmpty() ? text(player, "sky.none") : String.join("\n", part.lines());
+    }
+
+    /** @param name the event's id, the part after the colon, or its name in the player's language */
+    public String start(PlayerId player, String name) {
+        String world = world(player).orElse("");
+        String wanted = plain(name);
+        Optional<SkyRunner.Coming> found = runner.sight(world).stream()
+                .flatMap(sight -> sight.coming().stream())
+                .filter(coming -> {
+                    String id = coming.event().id();
+                    return wanted.equals(plain(id))
+                            || wanted.equals(plain(id.substring(id.indexOf(':') + 1)))
+                            || wanted.equals(plain(name(player, coming.event().name())));
+                })
+                .findFirst();
+        String id = found.map(coming -> coming.event().id()).orElse(name);
+        Result<Void> started = runner.start(player, world, id);
+        return started.isSuccess()
+                ? text(player, "sky.started")
+                        .replace(
+                                "{event}",
+                                name(player, found.orElseThrow().event().name()))
+                : why(player, started);
+    }
+
+    public String stop(PlayerId player) {
+        Result<Void> stopped = runner.stop(player, world(player).orElse(""));
+        return stopped.isSuccess() ? text(player, "sky.stopped") : why(player, stopped);
+    }
+
+    private String why(PlayerId player, Result<Void> result) {
+        String key = switch (result.error().code()) {
+            case "Sky.NotAllowed" -> "sky.not_allowed";
+            case "Sky.UnknownEvent" -> "sky.unknown";
+            case "Sky.Nothing" -> "sky.nothing";
+            default -> "sky.none";
+        };
+        return text(player, key);
+    }
+
+    private String line(PlayerId player, SkyRunner.Coming coming, double day) {
+        String event = name(player, coming.event().name());
+        String line;
+        if (coming.event().when() == SkyMoment.NEVER) {
+            line = text(player, "sky.byhand");
+        } else if (coming.days().isEmpty()) {
+            line = text(player, "sky.later");
+        } else {
+            double days = coming.days().getAsDouble();
+            line = days < 1
+                    ? text(player, "sky.hours").replace("{n}", String.valueOf((long) Math.ceil(days * 24)))
+                    : text(player, "sky.days").replace("{n}", String.valueOf((long) days));
+        }
+        // Said before the button is pressed: a sky event can be started at any hour.
+        double hour = day - Math.floor(day);
+        boolean sunUp = hour >= 0.2 && hour < 0.8;
+        if (coming.event().when() == SkyMoment.SOLAR_ECLIPSE && !sunUp) {
+            line += " " + text(player, "sky.sun_down");
+        } else if (coming.event().when() == SkyMoment.LUNAR_ECLIPSE && sunUp) {
+            line += " " + text(player, "sky.moon_down");
+        }
+        return line.replace("{event}", event);
+    }
+
+    private String wait(PlayerId player, String key, double days) {
+        return text(player, key).replace("{n}", String.valueOf((long) Math.ceil(days)));
+    }
+
+    private Optional<String> world(PlayerId player) {
+        return movers.feet(player).map(feet -> feet.world());
+    }
+
+    private String name(PlayerId player, String key) {
+        return translations.text(player, key);
+    }
+
+    private String text(PlayerId player, String key) {
+        return translations.text(player, "multiversaltale." + key);
+    }
+
+    private static String plain(String name) {
+        return name.strip().toLowerCase(Locale.ROOT).replace(' ', '_');
+    }
+}

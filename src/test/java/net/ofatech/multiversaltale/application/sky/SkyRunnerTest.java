@@ -3,10 +3,7 @@ package net.ofatech.multiversaltale.application.sky;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -19,19 +16,17 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
-import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
-import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
-import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyTables;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -59,20 +54,7 @@ class SkyRunnerTest {
 
     @BeforeEach
     void setUp() {
-        entries.start(new SkyTables() {
-            private final Table<SkyEvent> eventTable = new Table<>(SkyEvent::id);
-            private final Table<SeasonSet> seasonTable = new Table<>(SeasonSet::id);
-
-            @Override
-            public EntryTable<SkyEvent> events() {
-                return eventTable;
-            }
-
-            @Override
-            public EntryTable<SeasonSet> seasons() {
-                return seasonTable;
-            }
-        });
+        entries.start(new FakeSkyTables());
         Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
         events.subscribe(SkyEventStarted.class, e -> said.add("+" + e.event().id() + (e.byHand() ? " by hand" : "")));
         events.subscribe(SkyEventEnded.class, e -> said.add("-" + e.event().id() + " " + e.why()));
@@ -420,26 +402,5 @@ class SkyRunnerTest {
         at(3.0);
 
         assertThat(said).isEmpty();
-    }
-
-    private static final class Table<T> implements EntryTable<T> {
-
-        private final Map<String, T> all = new LinkedHashMap<>();
-        private final java.util.function.Function<T, String> id;
-
-        Table(java.util.function.Function<T, String> id) {
-            this.id = id;
-        }
-
-        @Override
-        public Subscription put(String modId, int priority, T entry) {
-            all.put(id.apply(entry), entry);
-            return () -> all.remove(id.apply(entry));
-        }
-
-        @Override
-        public Collection<T> all() {
-            return List.copyOf(all.values());
-        }
     }
 }

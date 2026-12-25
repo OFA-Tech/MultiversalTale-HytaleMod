@@ -24,7 +24,10 @@ public final class PlacesCommand implements ModCommand {
     public CommandSpec spec() {
         return CommandSpec.named("places")
                 .description("Travel to other places and back")
-                .optionalArg("action", ArgType.GREEDY_STRING, "go <place>, back, info <place>, reload")
+                .optionalArg(
+                        "action",
+                        ArgType.GREEDY_STRING,
+                        "go <place>, back, info <place>, sky [start <event> | stop], reload")
                 .requirePlayer();
     }
 
@@ -42,6 +45,7 @@ public final class PlacesCommand implements ModCommand {
             case "go" -> places.go(player, place);
             case "back" -> places.back(player);
             case "info" -> places.info(player, place);
+            case "sky" -> places.sky(player, place);
             case "reload" -> places.reload(player);
             default -> places.text(player, "places.usage");
         };

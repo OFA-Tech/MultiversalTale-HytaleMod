@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseKind;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
@@ -194,6 +195,38 @@ public final class SkyRunner implements FeatureModule {
                     return next.isPresent() ? Optional.of(SkyModel.time(next.getAsDouble())) : Optional.empty();
                 }));
     }
+
+    /** What a player in this world can be told of its sky; empty where there are no sky events. */
+    synchronized Optional<Sight> sight(String world) {
+        return placeIn(world)
+                .flatMap(place -> day().flatMap(day -> model().flatMap(sky -> agenda().map(agenda -> new Sight(
+                        day,
+                        now(world),
+                        entries.events().all().stream()
+                                .filter(event -> event.places().contains(place))
+                                .sorted(SkyEvent.WINNER_FIRST)
+                                .map(event -> new Coming(
+                                        event,
+                                        agenda.next(place, event.id(), day)
+                                                .map(next -> OptionalDouble.of(next.start() - day))
+                                                .orElseGet(OptionalDouble::empty)))
+                                .toList(),
+                        place.equals(SkyEvent.MAIN_WORLD) ? sky.longestWait(EclipseKind.SOLAR) : OptionalDouble.empty(),
+                        place.equals(SkyEvent.MAIN_WORLD)
+                                ? sky.longestWait(EclipseKind.LUNAR)
+                                : OptionalDouble.empty())))));
+    }
+
+    /** @param days until it begins by itself; empty if it does not */
+    record Coming(SkyEvent event, OptionalDouble days) {}
+
+    /** @param day of the main world, and the longest waits in days */
+    record Sight(
+            double day,
+            Optional<SkyEventNow> now,
+            List<Coming> coming,
+            OptionalDouble solarWait,
+            OptionalDouble lunarWait) {}
 
     private void turn() {
         List<Runnable> then = new ArrayList<>();

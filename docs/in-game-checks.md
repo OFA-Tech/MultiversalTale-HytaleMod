@@ -403,3 +403,11 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A new place of ours (the Moon, on a server without it) still opens the first time.
 - [ ] A new place of another mod still opens the first time, and again after a restart.
 - [ ] An ordinary world with the world name of a mod's place still loads; `/places reload` says why the place is off.
+
+## Sky events
+
+- [ ] `/places sky` in the main world and on the Moon lists what runs, what comes and, in the main world, the longest waits.
+- [ ] `/places sky start solar_eclipse` at noon changes the weather; `stop` puts the old weather back.
+- [ ] The Places page fits the sky lines and buttons; the right side scrolls and the start buttons work.
+- [ ] With a weather set by `/weather set`, a sky event leaves it alone and admins are told.
+- [ ] Stop the server during an event and start again: the weather is as before the event.

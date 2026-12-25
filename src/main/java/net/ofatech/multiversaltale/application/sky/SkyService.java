@@ -14,7 +14,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
-/** shortcut: only new entries work, the questions about a world get their answers with the clocks of the worlds. */
+/** shortcut: no season answers yet; they come with the seasons step. */
 @AutoService(SkyApi.class)
 public final class SkyService implements SkyApi {
 

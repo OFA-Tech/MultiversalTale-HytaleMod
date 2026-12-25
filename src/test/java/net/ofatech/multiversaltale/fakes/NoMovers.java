@@ -7,7 +7,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 
 /** For tests where nobody travels. */
-public final class NoMovers implements Movers {
+public class NoMovers implements Movers {
 
     @Override
     public Optional<Spot> feet(PlayerId player) {

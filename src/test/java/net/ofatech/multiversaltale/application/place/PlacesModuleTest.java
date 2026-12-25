@@ -17,6 +17,8 @@ import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
+import net.ofatech.multiversaltale.application.sky.SkyPanel;
+import net.ofatech.multiversaltale.application.sky.SkyRunner;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -51,6 +53,8 @@ import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -151,6 +155,7 @@ class PlacesModuleTest {
                 scheduler,
                 log);
         Survivors survivors = new Survivors(turns::add, places, travel, data);
+        SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         module = new PlacesModule(
                 places,
                 worlds,
@@ -161,7 +166,21 @@ class PlacesModuleTest {
                 survivors,
                 calls,
                 drifting,
-                new SkyEntries(skyFiles, log, clock),
+                skies,
+                new SkyPanel(
+                        new SkyRunner(
+                                skies,
+                                places,
+                                name -> true,
+                                new FakeWorldClocks(),
+                                new FakeSkyWorlds("default"),
+                                messenger,
+                                (who, key) -> ENGLISH.getOrDefault(key, key),
+                                (who, node) -> rights.contains(node),
+                                events),
+                        hands,
+                        (who, key) -> ENGLISH.getOrDefault(key, key),
+                        (who, node) -> rights.contains(node)),
                 turns::add,
                 hands,
                 (who, node) -> rights.contains(node),
@@ -639,6 +658,28 @@ class PlacesModuleTest {
                 .contains("Gravity: 1.62 m/s2")
                 .contains("NASA")
                 .contains("does not endorse");
+    }
+
+    @Test
+    void theCommandRunsTheSkyOfTheWorld() {
+        assertThat(places("sky")).isEqualTo(ENGLISH.get("multiversaltale.sky.none"));
+        assertThat(places("sky start falling stars")).isEqualTo(ENGLISH.get("multiversaltale.sky.not_allowed"));
+        assertThat(places("sky dance")).isEqualTo(ENGLISH.get("multiversaltale.sky.usage"));
+
+        rights.add(SkyRunner.RUN);
+
+        assertThat(places("sky stop")).isEqualTo(ENGLISH.get("multiversaltale.sky.nothing"));
+    }
+
+    @Test
+    void thePageAnswersTheSkyButtons() {
+        PlacesScreen page = page();
+
+        page.act("sky:stop");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.not_allowed"));
+
+        page.act("sky:start:test:hand");
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.sky.not_allowed"));
     }
 
     @Test
