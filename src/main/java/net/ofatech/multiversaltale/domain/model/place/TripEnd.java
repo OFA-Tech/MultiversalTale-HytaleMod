@@ -22,5 +22,7 @@ public enum TripEnd {
     NO_SAFE_SPOT,
     NOT_SAVED,
     FAILED,
+    /** Another mod said no; see {@code PlaceEntering}. */
+    REFUSED,
     LEFT
 }

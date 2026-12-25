@@ -3,7 +3,10 @@ package net.ofatech.multiversaltale.application.event;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
@@ -12,9 +15,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -22,7 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
  * In-process event bus shared by our features and other mods. A listener runs on the publishing thread, except where
  * that thread must not be held up: then the events are told in order by one thread of their own.
  */
-public final class DomainEventBus implements MultiversalTaleEvents, EventPublisher {
+public final class DomainEventBus implements MultiversalTaleEvents, EventPublisher, EventAsker {
 
     private final Log log;
     private final Map<Class<?>, List<Consumer<Object>>> listeners = new ConcurrentHashMap<>();
@@ -32,6 +38,9 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
 
     private static final Duration STOP = Duration.ofSeconds(2);
 
+    private static final Duration ANSWER = Duration.ofSeconds(1);
+
+    private final Set<Consumer<Object>> complained = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean full = new AtomicBoolean();
     private volatile BooleanSupplier holdsUp = () -> false;
     private ThreadPoolExecutor news;
@@ -62,6 +71,45 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
             tell(event);
         }
         return event;
+    }
+
+    @Override
+    public <E extends DomainEvent> CompletableFuture<Optional<String>> ask(
+            Class<E> type, Supplier<E> event, Function<E, Optional<String>> answer) {
+        List<CompletableFuture<Optional<String>>> asked = listeners.entrySet().stream()
+                .filter(forType -> forType.getKey().isAssignableFrom(type))
+                .flatMap(forType -> forType.getValue().stream())
+                .map(listener -> ask(listener, event.get(), answer))
+                .toList();
+        return CompletableFuture.allOf(asked.toArray(CompletableFuture[]::new))
+                .thenApply(done -> asked.stream()
+                        .map(CompletableFuture::join)
+                        .flatMap(Optional::stream)
+                        .findFirst());
+    }
+
+    // shortcut: a listener that hangs for good keeps one parked virtual thread per question; stop asking it after a few
+    // if a server ever shows that.
+    private <E extends DomainEvent> CompletableFuture<Optional<String>> ask(
+            Consumer<Object> listener, E event, Function<E, Optional<String>> answer) {
+        return CompletableFuture.supplyAsync(
+                        () -> {
+                            listener.accept(event);
+                            return answer.apply(event);
+                        },
+                        work -> Thread.ofVirtual()
+                                .name("MultiversalTale question")
+                                .start(work))
+                .orTimeout(ANSWER.toMillis(), TimeUnit.MILLISECONDS)
+                .exceptionally(error -> {
+                    if (complained.add(listener)) {
+                        log.error(
+                                "A listener of " + event.getClass().getSimpleName()
+                                        + " threw or took over a second, so it was not heeded; this is said once",
+                                error);
+                    }
+                    return Optional.empty();
+                });
     }
 
     private synchronized void later(DomainEvent event) {

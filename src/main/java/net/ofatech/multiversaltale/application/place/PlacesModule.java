@@ -235,6 +235,12 @@ public final class PlacesModule implements FeatureModule {
     }
 
     private String words(PlayerId player, Optional<PlaceSheet> place, String key, TripEnd end) {
+        if (end == TripEnd.REFUSED) {
+            Optional<String> reason = travel.refusal(player).filter(given -> !given.isBlank());
+            if (reason.isPresent()) {
+                return reason.get();
+            }
+        }
         String words = text(player, key);
         if (place.isEmpty()) {
             return words;

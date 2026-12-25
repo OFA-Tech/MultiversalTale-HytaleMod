@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -99,7 +100,8 @@ class TravelTest {
                 (who, key) -> key,
                 clock,
                 scheduler,
-                new RecordingLog());
+                new RecordingLog(),
+                events);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
@@ -585,6 +587,63 @@ class TravelTest {
     /** As Hytale does: it picks a world, asks, and only then puts the player in one. */
     private void join(String picked) {
         ana.head = hands.rule.instead(player, picked).join().orElse(new Spot(picked, 0, 70, 0));
+    }
+
+    @Test
+    void anotherModCanRefuseATripBeforeThePlaceIsOpened() {
+        events.subscribe(PlaceEntering.class, event -> event.cancel("The gate is sealed"));
+
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.REFUSED);
+
+        assertThat(openings).isZero();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(store.saved).isEmpty();
+        assertThat(travel.refusal(player)).contains("The gate is sealed");
+        assertThat(travel.isTravelling(player)).isFalse();
+    }
+
+    @Test
+    void aBrokenListenerStopsNobodyAndAnotherStillSaysNo() {
+        events.subscribe(PlaceEntering.class, event -> {
+            throw new IllegalStateException("broken");
+        });
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        clock.now = clock.now.plusSeconds(6);
+        ana.head = HOME;
+
+        events.subscribe(PlaceEntering.class, event -> event.cancel(null));
+
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.REFUSED);
+        assertThat(travel.refusal(player)).contains("");
+    }
+
+    @Test
+    void aListenerThatHangsCancelsNothing() throws Exception {
+        var release = new java.util.concurrent.CountDownLatch(1);
+        events.subscribe(PlaceEntering.class, event -> {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            event.cancel("too late");
+        });
+        try {
+            assertThat(go("test:moon").get(5, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(TripEnd.ARRIVED);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void theWayBackIsNeverAskedAbout() {
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        clock.now = clock.now.plusSeconds(6);
+        events.subscribe(PlaceEntering.class, event -> event.cancel("no"));
+
+        assertThat(travel.back(player).join()).isEqualTo(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
     }
 
     private CompletableFuture<TripEnd> go(String place) {

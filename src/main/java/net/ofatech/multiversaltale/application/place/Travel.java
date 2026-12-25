@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -17,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -53,8 +55,10 @@ public final class Travel implements FeatureModule {
     private final Clock clock;
     private final Scheduler scheduler;
     private final Log log;
+    private final EventAsker entering;
 
     private final Map<PlayerId, Trip> trips = new ConcurrentHashMap<>();
+    private final Map<PlayerId, String> refusals = new ConcurrentHashMap<>();
     private final Map<PlayerId, Instant> arrivals = new ConcurrentHashMap<>();
 
     /** When players in a closed place were last sent back. */
@@ -77,7 +81,8 @@ public final class Travel implements FeatureModule {
             Translations translations,
             Clock clock,
             Scheduler scheduler,
-            Log log) {
+            Log log,
+            EventAsker entering) {
         this.places = places;
         this.worlds = worlds;
         this.points = points;
@@ -90,6 +95,7 @@ public final class Travel implements FeatureModule {
         this.clock = clock;
         this.scheduler = scheduler;
         this.log = log;
+        this.entering = entering;
     }
 
     @Override
@@ -103,6 +109,7 @@ public final class Travel implements FeatureModule {
                 finish(trip, TripEnd.LEFT);
             }
             arrivals.remove(player);
+            refusals.remove(player);
             sentBack.remove(player);
         });
     }
@@ -185,6 +192,11 @@ public final class Travel implements FeatureModule {
         return PERMISSION + "." + placeId.replace(':', '.');
     }
 
+    /** Why the last trip that ended {@code REFUSED} was refused; blank if the other mod gave no words. */
+    Optional<String> refusal(PlayerId player) {
+        return Optional.ofNullable(refusals.get(player));
+    }
+
     boolean isTravelling(PlayerId player) {
         return trips.containsKey(player);
     }
@@ -199,25 +211,45 @@ public final class Travel implements FeatureModule {
         }
         PlaceSheet place = found.get();
         Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
-        return begin(player, Why.ASKED, there, trip -> {
-            if (worlds.hadNoSafeSpot(place)) {
-                finish(trip, TripEnd.NO_SAFE_SPOT);
-                return;
+        return begin(
+                player,
+                Why.ASKED,
+                there,
+                trip -> entering.ask(
+                                PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
+                        .thenAccept(refused -> {
+                            if (refused.isPresent()) {
+                                refusals.put(player, refused.get());
+                                finish(trip, TripEnd.REFUSED);
+                            } else if (!trip.isOver()) {
+                                enter(trip, place);
+                            }
+                        })
+                        .exceptionally(error -> {
+                            log.error("A trip failed", error);
+                            finish(trip, TripEnd.FAILED);
+                            return null;
+                        }));
+    }
+
+    private void enter(Trip trip, PlaceSheet place) {
+        if (worlds.hadNoSafeSpot(place)) {
+            finish(trip, TripEnd.NO_SAFE_SPOT);
+            return;
+        }
+        CompletableFuture<Optional<Spot>> entrance = worlds.open(place).thenCompose(ready -> {
+            if (!ready) {
+                finish(trip, TripEnd.UNAVAILABLE);
+                return CompletableFuture.completedFuture(Optional.empty());
             }
-            CompletableFuture<Optional<Spot>> entrance = worlds.open(place).thenCompose(ready -> {
-                if (!ready) {
-                    finish(trip, TripEnd.UNAVAILABLE);
-                    return CompletableFuture.completedFuture(Optional.empty());
+            return movers.entrance(place.worldName(), !place.floating()).thenApply(spot -> {
+                if (spot.isEmpty()) {
+                    worlds.foundNoSafeSpot(place);
                 }
-                return movers.entrance(place.worldName(), !place.floating()).thenApply(spot -> {
-                    if (spot.isEmpty()) {
-                        worlds.foundNoSafeSpot(place);
-                    }
-                    return spot;
-                });
+                return spot;
             });
-            carry(trip, entrance, true);
         });
+        carry(trip, entrance, true);
     }
 
     /** Free, without a permission, and also from a place that is broken or gone. */

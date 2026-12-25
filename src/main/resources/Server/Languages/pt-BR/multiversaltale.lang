@@ -147,6 +147,7 @@ travel.not_allowed = Você ainda não pode viajar para outros lugares
 travel.already_there = Você já está lá
 travel.not_away = Você não está em um lugar de onde possa voltar
 travel.in_fight = Você não pode viajar durante uma luta
+travel.refused = Você não pode viajar para lá agora
 travel.stranded = Você não pode viajar enquanto está à deriva sem saída. Peça ajuda, sobreviva até poder usar /space return ou desista
 travel.already_travelling = Você já está a caminho
 travel.too_soon = Você acabou de chegar. Espere alguns segundos

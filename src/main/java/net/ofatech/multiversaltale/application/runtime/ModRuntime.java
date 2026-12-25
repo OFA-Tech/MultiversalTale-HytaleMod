@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
+import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
@@ -69,6 +70,7 @@ public final class ModRuntime {
         injector.bind(Capabilities.class, capabilities);
         bus = injector.get(DomainEventBus.class);
         injector.bind(EventPublisher.class, bus);
+        injector.bind(EventAsker.class, bus);
         injector.bind(MultiversalTaleEvents.class, bus);
         context = new ModuleContext(
                 capabilities, injector.get(CommandRegistrar.class), bus, injector.get(Scheduler.class), log);

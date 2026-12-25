@@ -44,6 +44,8 @@ public interface PlacesApi {
      * anyway if it comes 1 to 30 seconds later and the player has been more than 3 blocks from where they were asked,
      * and either came back or calls from there. How often you call makes no difference, so standing in a portal is never
      * an answer. The player can also answer with {@code /places go}.
+     *
+     * <p>Another mod can refuse the trip by cancelling {@code PlaceEntering}, which every way to a place asks first.
      */
     CompletableFuture<TripEnd> travel(PlayerId player, String placeId);
 

@@ -108,6 +108,19 @@ class PlacesModuleTest {
     private PlacesCommand command;
 
     @Test
+    void theReasonOfAnotherModIsWhatThePlayerReads() {
+        rights.add("ofatech.multiversaltale.travel");
+        events.subscribe(net.ofatech.multiversaltale.domain.event.PlaceEntering.class, event -> event.cancel("Sealed"));
+
+        settings.speed(Danger.AIR, 1);
+        module.travelFor(player, "multiversaltale:moon").join();
+        stepAwayAndBack();
+        module.travelFor(player, "multiversaltale:moon").join();
+
+        assertThat(messenger.sent.toString()).contains("Sealed");
+    }
+
+    @Test
     void onlyAnAdminIsToldWhyAZoneIsOff() {
         zones.start(AddonDangerTest.table(new HashMap<>(), net.ofatech.multiversaltale.domain.model.danger.Zone::id));
         zones.register(
@@ -194,7 +207,8 @@ class PlacesModuleTest {
                 (who, key) -> ENGLISH.getOrDefault(key, key),
                 clock,
                 scheduler,
-                log);
+                log,
+                events);
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         module = new PlacesModule(

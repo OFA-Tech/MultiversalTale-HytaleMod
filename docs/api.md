@@ -32,6 +32,7 @@ listeners must be safe for that.
 | `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our news thread |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
+| `PlaceEntering` (can be cancelled) | a player is about to travel to a place. See [Places](#places) | a thread of its own for each listener |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 
 `PlaceChanged` never comes if this mod is loaded after the server has started.
@@ -331,6 +332,14 @@ whose it is goes to no mod: your place is off, the world loads as it always did,
 
 `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
 same right as `/places reload`.
+
+`PlaceEntering` lets your mod keep a player out. It is asked before anything is opened, saved or moved, by every way to
+a place: the page, `/places go` and `travel()`. `cancel(reason)` refuses, and the player reads your reason, or a plain
+sentence of ours if it is blank. Write it in their language. Each listener gets an event of its own on a thread of its
+own, so go to the world's thread yourself to read the player. It has one second; one that is slower or throws refuses
+nothing, so do not rely on it as your only lock on something dangerous. Do not charge there: the trip can still fail.
+The way back is never asked about. A teleport request never enters a place, and an admin's `/tp` or ControlCore's
+Players screen does not ask.
 
 `travel(player, id)` takes a player to a place, for your block or item, and `goBack(player)` takes them home. Call both
 on the thread of the player's world. All checks of the Places page apply and cannot be switched off, and the player is
