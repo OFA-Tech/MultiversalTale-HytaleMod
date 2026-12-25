@@ -793,9 +793,7 @@ class PlaceFilesTest {
                     .as(name)
                     .isEqualTo(values);
         });
-        assertThat(known(shipped(loaded, "multiversaltale:callisto").radiation())
-                        .value())
-                .isEqualTo(0.1);
+        assertThat(shipped(loaded, "multiversaltale:callisto").radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(shipped(loaded, "multiversaltale:europa").radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(shipped(loaded, "multiversaltale:io").radiation()).isInstanceOf(Fact.Unknown.class);
     }

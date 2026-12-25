@@ -70,7 +70,7 @@ Moons and Ceres. Radius and GM from `https://ssd.jpl.nasa.gov/sats/phys_par/`, d
 | Io | Jupiter | 1821.5 | 1.80 | 421800 | 1.762732 | thin, sulfur dioxide | unknown | unknown |
 | Europa | Jupiter | 1560.8 | 1.31 | 671100 | 3.525463 | thin, oxygen | unknown | unknown |
 | Ganymede | Jupiter | 2631.2 | 1.43 | 1070400 | 7.155588 | thin, oxygen | 90 to 160 K by day | unknown |
-| Callisto | Jupiter | 2410.3 | 1.24 | 1882700 | 16.690440 | thin, carbon dioxide | unknown | 0.1 mSv/day |
+| Callisto | Jupiter | 2410.3 | 1.24 | 1882700 | 16.690440 | thin, carbon dioxide | unknown | unknown |
 | Enceladus | Saturn | 252.1 | 0.11 | 238400 | 1.370218 | unknown | about -201 C | unknown |
 | Titan | Saturn | 2574.8 | 1.35 | 1221900 | 15.945448 | about 1.6 times Earth's pressure; about 95% nitrogen, 5% methane | -179 C | unknown |
 | Titania | Uranus | 788.9 | 0.36 | 436298 | 8.705869 | unknown | unknown | unknown |
@@ -78,8 +78,8 @@ Moons and Ceres. Radius and GM from `https://ssd.jpl.nasa.gov/sats/phys_par/`, d
 | Ceres | Sun | 469.7 | 0.28 | 2.768 AU | 4.60 years; day 9.074 h | very thin | unknown | unknown |
 
 Sources for air and temperature: the `facts` pages under `science.nasa.gov` for Ganymede, Titan, Io, Europa, Callisto,
-Triton and Ceres; `https://science.nasa.gov/saturn/moons/enceladus/`. Callisto's radiation:
-`https://heliophysicsdata.gsfc.nasa.gov` (data set `callisto-orb-all`).
+Triton and Ceres; `https://science.nasa.gov/saturn/moons/enceladus/`. Callisto's radiation is unknown: the data set
+first named here (`callisto-orb-all`) is the moon's orbit and measured none (lead, 2026-12-25).
 
 For moons that always face their planet we would take the day as the orbit period, written as a `rule`.
 
@@ -128,7 +128,7 @@ body where a world today would teach the wrong thing. Facts only until there is 
 1. Fix the jump for the Moon and Mars (separate from this design, lead decides when).
 2. Facts-only sheets for every body above, with the small change that lets them show their values. No art, no worlds.
 3. **Titan.** The most different: thick air, cold that comes from the air, orange haze. Needs the temperature rule.
-4. **Europa** with Callisto. Ice ground, one set of textures for both, radiation as the difference.
+4. **Europa** with Callisto. Ice ground, one set of textures for both.
 5. **Mercury.** Almost the Moon's code and ground; strong heat by day.
 6. **Io.** Needs ground of its own and lava that is safe to stand next to.
 7. Then, only when wanted: Ganymede, Ceres, Enceladus, Triton, Pluto.

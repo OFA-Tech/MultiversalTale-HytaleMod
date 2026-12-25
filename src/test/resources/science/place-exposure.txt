@@ -1,4 +1,4 @@
-multiversaltale:callisto {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.640795378471233, multiversaltale:heat=0.0, multiversaltale:radiation=1.0E-4}
+multiversaltale:callisto {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.640795378471233, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:europa {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:io {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.640795378471233, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:mars {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=0.5678343949044585, multiversaltale:heat=0.0, multiversaltale:radiation=6.7E-4}

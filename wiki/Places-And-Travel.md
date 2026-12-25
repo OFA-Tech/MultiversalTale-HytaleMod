@@ -53,7 +53,6 @@ Admins and mods add places with a JSON file. See [For mod authors](For-Mod-Autho
 The numbers come from these pages of US government science agencies, mostly NASA and JPL. NASA does not endorse this
 mod.
 
-- https://heliophysicsdata.gsfc.nasa.gov (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html (read 2026-12-24)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html (read 2026-12-25)
