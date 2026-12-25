@@ -102,7 +102,8 @@ class SkyPanelTest {
     void thePartSaysWhatRunsAndWhatComes() {
         SkyPanel.Part part = panel.part(admin);
 
-        assertThat(part.lines().getFirst()).isEqualTo("Sky: nothing special now");
+        assertThat(part.lines().getFirst()).startsWith("Season: Spring, day 3, ");
+        assertThat(part.lines().get(1)).isEqualTo("Sky: nothing special now");
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Solar eclipse: days away: "));
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Lunar eclipse: days away: "));
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Falling stars: only by hand"));
@@ -132,7 +133,7 @@ class SkyPanelTest {
         panel.start(admin, "test:hand");
         at(2.51);
 
-        assertThat(panel.part(admin).lines().getFirst()).isEqualTo("Sky now: Falling stars");
+        assertThat(panel.part(admin).lines()).contains("Sky now: Falling stars");
         assertThat(panel.part(admin).buttons())
                 .extracting(button -> button.action() + " " + button.enabled())
                 .contains("sky:stop true");
@@ -171,9 +172,13 @@ class SkyPanelTest {
     }
 
     @Test
-    void switchedOffThereIsNoPart() {
+    void withEventsOffOnlyTheSeasonIsSaidAndWithBothOffNothing() {
         settings.skyEvents = false;
 
+        assertThat(panel.part(admin).lines()).singleElement().asString().startsWith("Season: Spring");
+        assertThat(panel.part(admin).buttons()).isEmpty();
+
+        settings.seasons = false;
         assertThat(panel.part(admin).lines()).isEmpty();
         assertThat(panel.part(admin).buttons()).isEmpty();
     }

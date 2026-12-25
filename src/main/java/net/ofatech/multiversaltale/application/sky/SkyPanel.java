@@ -34,7 +34,12 @@ public final class SkyPanel {
             "sky.unknown",
             "sky.nothing",
             "sky.not_allowed",
-            "sky.usage");
+            "sky.usage",
+            "sky.season",
+            "sky.season.begins",
+            "sky.season.faster",
+            "sky.season.slower",
+            "sky.season.same");
 
     private final SkyRunner runner;
     private final Movers movers;
@@ -58,17 +63,24 @@ public final class SkyPanel {
         }
         SkyRunner.Sight sight = found.get();
         List<String> lines = new ArrayList<>();
-        lines.add(sight.now()
-                .map(now -> text(player, "sky.running")
-                        .replace("{event}", name(player, now.event().name())))
-                .orElseGet(() -> text(player, "sky.quiet")));
+        sight.season()
+                .ifPresent(season -> lines.add(text(player, "sky.season")
+                        .replace("{season}", name(player, season.season().name()))
+                        .replace("{day}", String.valueOf(season.day()))
+                        .replace("{left}", String.valueOf(season.daysLeft()))));
+        if (sight.events()) {
+            lines.add(sight.now()
+                    .map(now -> text(player, "sky.running")
+                            .replace("{event}", name(player, now.event().name())))
+                    .orElseGet(() -> text(player, "sky.quiet")));
+        }
         for (SkyRunner.Coming coming : sight.coming()) {
             lines.add(line(player, coming, sight.day()));
         }
         sight.solarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.solar", days)));
         sight.lunarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.lunar", days)));
         List<PlacesView.Button> buttons = new ArrayList<>();
-        if (permissions.has(player, SkyRunner.RUN)) {
+        if (sight.events() && permissions.has(player, SkyRunner.RUN)) {
             for (SkyRunner.Coming coming : sight.coming()) {
                 buttons.add(new PlacesView.Button(
                         "sky:start:" + coming.event().id(),

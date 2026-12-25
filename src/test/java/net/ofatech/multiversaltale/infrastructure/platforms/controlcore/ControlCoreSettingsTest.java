@@ -48,6 +48,8 @@ class ControlCoreSettingsTest {
                         "multiversaltale:realism",
                         "multiversaltale:sky-events",
                         "multiversaltale:sky-notices",
+                        "multiversaltale:seasons",
+                        "multiversaltale:season-crops",
                         "multiversaltale:year-days",
                         "multiversaltale:moon-eclipses",
                         "multiversaltale:call-reach",

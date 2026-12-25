@@ -14,7 +14,6 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
-/** shortcut: no season answers yet; they come with the seasons step. */
 @AutoService(SkyApi.class)
 public final class SkyService implements SkyApi {
 
@@ -29,7 +28,7 @@ public final class SkyService implements SkyApi {
 
     @Override
     public Optional<SeasonNow> season(String world) {
-        return Optional.empty();
+        return runner.season(world);
     }
 
     @Override

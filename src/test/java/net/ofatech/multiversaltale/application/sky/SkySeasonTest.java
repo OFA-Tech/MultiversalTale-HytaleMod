@@ -1,0 +1,206 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.SeasonChanged;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
+import net.ofatech.multiversaltale.domain.model.sky.Season;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyTables;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class SkySeasonTest {
+
+    private static final String MAIN = "default";
+
+    private final PlayerId player = new PlayerId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+    private final RecordingLog log = new RecordingLog();
+    private final FakeClock clock = new FakeClock();
+    private final FakeWorldClocks clocks = new FakeWorldClocks();
+    private final FakeMessenger messenger = new FakeMessenger();
+    private final FakeScheduler scheduler = new FakeScheduler();
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final DomainEventBus events = new DomainEventBus(log);
+    private final FakeSkyWorlds worlds = new FakeSkyWorlds(MAIN);
+    private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
+    private final List<String> changes = new ArrayList<>();
+    private List<CalendarSeason> written = List.of();
+    private Places places;
+    private SkyRunner runner;
+
+    @TempDir
+    Path folder;
+
+    @BeforeEach
+    void setUp() {
+        entries.start(new FakeSkyTables());
+        entries.seasons()
+                .add(
+                        "multiversaltale",
+                        0,
+                        new SeasonSet(
+                                "multiversaltale:four_seasons",
+                                List.of(
+                                        season("spring", 1.5),
+                                        season("summer", 1),
+                                        season("autumn", 1),
+                                        season("winter", 0.5))));
+        places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, log).load());
+        events.subscribe(
+                SeasonChanged.class,
+                e -> changes.add(e.world() + " " + e.now().season().id()));
+        runner = new SkyRunner(
+                entries,
+                places,
+                world -> true,
+                clocks,
+                worlds,
+                messenger,
+                (who, key) -> key.endsWith("sky.season.begins") ? "{season} {days}" : key,
+                (who, permission) -> false,
+                events);
+        WrittenCalendar calendar = () -> written;
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                if (capability == PlaceSettings.class) {
+                    return Optional.of(capability.cast(settings));
+                }
+                return capability == WrittenCalendar.class ? Optional.of(capability.cast(calendar)) : Optional.empty();
+            }
+        };
+        runner.start(new ModuleContext(capabilities, null, events, scheduler, log));
+        clocks.times.put(MAIN, SkyModel.time(0.5));
+        clocks.main = SkyModel.time(0.5);
+        worlds.players.put(MAIN, List.of(player));
+        settings.yearDays = 8;
+    }
+
+    private static Season season(String id, double crops) {
+        return new Season(id, "test." + id, 1, crops);
+    }
+
+    private void at(double day) {
+        clocks.main = SkyModel.time(day);
+        scheduler.runAll();
+    }
+
+    private String moon() {
+        return places.get("multiversaltale:moon").orElseThrow().worldName();
+    }
+
+    @Test
+    void theMainWorldHasASeasonAndTheMoonNone() {
+        at(2.5);
+        clocks.times.put(moon(), SkyModel.time(2.5));
+
+        assertThat(runner.season(MAIN))
+                .contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1));
+        assertThat(runner.season(moon())).isEmpty();
+        assertThat(runner.season("some_other_world")).isEmpty();
+        assertThat(runner.growth(moon(), 0, 2)).isEqualTo(1);
+    }
+
+    @Test
+    void cropsGrowByTheSeasonsThatPassed() {
+        at(2.5);
+
+        assertThat(runner.growth(MAIN, 1.0, 3.0)).isCloseTo(1.25, within(1e-9));
+        assertThat(runner.growth(MAIN, 6.5, 6.5)).isCloseTo(0.5, within(1e-9));
+    }
+
+    @Test
+    void cropsFollowTheSeasonsOnlyWhileBothSwitchesAreOn() {
+        settings.seasonCrops = false;
+        at(6.5);
+        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.season(MAIN)).isPresent();
+
+        settings.seasonCrops = true;
+        settings.seasons = false;
+        at(6.5);
+        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+        assertThat(runner.season(MAIN)).isEmpty();
+    }
+
+    @Test
+    void withRealismOffThereIsNoSeason() {
+        settings.realism = Realism.OFF;
+        at(6.5);
+
+        assertThat(runner.season(MAIN)).isEmpty();
+        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+    }
+
+    @Test
+    void withNoSeasonSetCropsGrowAsInPlainHytale() {
+        entries.stop();
+        at(6.5);
+
+        assertThat(runner.season(MAIN)).isEmpty();
+        assertThat(runner.growth(MAIN, 6, 7)).isEqualTo(1);
+    }
+
+    @Test
+    void aWrittenCalendarWinsInTheMainWorld() {
+        written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(6.5);
+
+        assertThat(runner.season(MAIN).orElseThrow().season().name()).isEqualTo("Harvest");
+        assertThat(runner.growth(MAIN, 0, 10)).isCloseTo(0.75, within(1e-9));
+
+        written = List.of();
+        at(6.5);
+        assertThat(runner.season(MAIN).orElseThrow().season().id()).isEqualTo("winter");
+    }
+
+    @Test
+    void aNewSeasonIsToldOnce() {
+        at(1.5);
+        assertThat(changes).isEmpty();
+        assertThat(messenger.textsTo(player)).isEmpty();
+
+        at(2.1);
+        at(2.2);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
+        assertThat(messenger.textsTo(player)).containsExactly("test.summer 2 multiversaltale.sky.season.same");
+    }
+
+    @Test
+    void withNoticesOffTheSeasonStillChanges() {
+        settings.skyNotices = false;
+        at(1.5);
+        at(2.1);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
+        assertThat(messenger.textsTo(player)).isEmpty();
+    }
+}

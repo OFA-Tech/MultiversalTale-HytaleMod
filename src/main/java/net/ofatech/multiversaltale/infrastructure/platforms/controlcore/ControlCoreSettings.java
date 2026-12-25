@@ -31,6 +31,8 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<String> realism;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
+    private final Setting<Boolean> seasons;
+    private final Setting<Boolean> seasonCrops;
     private final Setting<Integer> yearDays;
     private final Setting<String> moonAndEclipses;
     private final Setting<Integer> callReach;
@@ -59,6 +61,18 @@ public final class ControlCoreSettings implements PlaceSettings {
         skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
                         .named(text("settings.sky_events", "Sky events"))
                         .describedAs(text("settings.sky_events.desc", "Eclipses and other events show in the sky."))
+                        .inCategory(category))
+                .value();
+        seasons = settings.register(SettingDefinition.server(MOD, "seasons", SettingType.bool(), true)
+                        .named(text("settings.seasons", "Seasons"))
+                        .describedAs(text("settings.seasons.desc", "The year has seasons."))
+                        .inCategory(category))
+                .value();
+        seasonCrops = settings.register(SettingDefinition.server(MOD, "season-crops", SettingType.bool(), true)
+                        .named(text("settings.season_crops", "Seasons: crops"))
+                        .describedAs(text(
+                                "settings.season_crops.desc",
+                                "Crops under the open sky grow faster in spring and slower in winter."))
                         .inCategory(category))
                 .value();
         skyNotices = settings.register(SettingDefinition.server(MOD, "sky-notices", SettingType.bool(), true)
@@ -208,6 +222,16 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean skyNotices() {
         return skyNotices.get();
+    }
+
+    @Override
+    public boolean seasons() {
+        return seasons.get();
+    }
+
+    @Override
+    public boolean seasonCrops() {
+        return seasonCrops.get();
     }
 
     @Override

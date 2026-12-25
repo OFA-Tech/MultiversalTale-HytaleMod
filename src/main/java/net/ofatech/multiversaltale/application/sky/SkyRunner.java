@@ -11,20 +11,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
+import net.ofatech.multiversaltale.domain.event.SeasonChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseKind;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonYear;
 import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
@@ -37,6 +45,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -54,6 +63,9 @@ public final class SkyRunner implements FeatureModule {
 
     /** Hytale's night, as a part of the day on each side of midnight. */
     private static final double HALF_NIGHT = 0.2;
+
+    private static final double SEASON_TILT = 10;
+    private static final String SEASONS = "multiversaltale:four_seasons";
 
     private static final Error NOT_ALLOWED = Error.forbidden("Sky.NotAllowed", "This player may not run sky events");
     private static final Error NO_SKY = Error.unavailable("Sky.Unavailable", "This world has no sky events now");
@@ -77,11 +89,15 @@ public final class SkyRunner implements FeatureModule {
     private final Map<String, String> ours = new ConcurrentHashMap<>();
 
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
+    private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
+    // Read by the crop rule on a world's thread, so it may not wait for our lock.
+    private final Map<String, SeasonYear> years = new ConcurrentHashMap<>();
+    private Optional<WrittenCalendar> calendar = Optional.empty();
     private MoonPhase drawn;
     private SkyModel model;
     private SkyRules rules;
     private Optional<EclipseLimits> limits = Optional.empty();
-    private PlaceSettings settings;
+    private volatile PlaceSettings settings;
     private Log log;
 
     public SkyRunner(
@@ -108,6 +124,7 @@ public final class SkyRunner implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         log = context.log();
+        calendar = context.capabilities().find(WrittenCalendar.class);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
             context.scheduler().schedule(SECOND, SECOND, this::turn);
@@ -118,6 +135,8 @@ public final class SkyRunner implements FeatureModule {
     public void shutdown() {
         synchronized (this) {
             skies.clear();
+            years.clear();
+            seasonSeen.clear();
             settings = null;
         }
         List.copyOf(ours.keySet()).forEach(world -> weather(world, Optional.empty(), () -> {}));
@@ -197,32 +216,144 @@ public final class SkyRunner implements FeatureModule {
     }
 
     /** What a player in this world can be told of its sky; empty where there are no sky events. */
-    synchronized Optional<Sight> sight(String world) {
-        return placeIn(world)
-                .flatMap(place -> day().flatMap(day -> model().flatMap(sky -> agenda().map(agenda -> new Sight(
-                        day,
-                        now(world),
-                        entries.events().all().stream()
-                                .filter(event -> event.places().contains(place))
-                                .sorted(SkyEvent.WINNER_FIRST)
-                                .map(event -> new Coming(
-                                        event,
-                                        agenda.next(place, event.id(), day)
-                                                .map(next -> OptionalDouble.of(next.start() - day))
-                                                .orElseGet(OptionalDouble::empty)))
-                                .toList(),
-                        place.equals(SkyEvent.MAIN_WORLD) ? sky.longestWait(EclipseKind.SOLAR) : OptionalDouble.empty(),
-                        place.equals(SkyEvent.MAIN_WORLD)
-                                ? sky.longestWait(EclipseKind.LUNAR)
-                                : OptionalDouble.empty())))));
+    public Optional<SeasonNow> season(String world) {
+        List<CalendarSeason> written = written();
+        synchronized (this) {
+            return day().flatMap(day -> year(world, written).map(year -> now(year, day)));
+        }
     }
 
-    /** @param days until it begins by itself; empty if it does not */
+    /**
+     * How much faster crops grew between two days of the sky's clock; 1 where no season counts. A {@code from} that is not
+     * before {@code to} asks for the season of {@code to}. Free of our lock and of other mods: growth asks this per block.
+     */
+    public double growth(String world, double from, double to) {
+        SeasonYear year = years.get(world);
+        PlaceSettings current = settings;
+        return year == null || current == null || !current.seasonCrops() ? 1 : year.crops(from, to);
+    }
+
+    private static SeasonNow now(SeasonYear year, double day) {
+        SeasonYear.Span span = year.at(day);
+        long today = (long) Math.floor(day);
+        return new SeasonNow(
+                year.set(), span.season(), (int) (today - span.start()) + 1, (int) (span.end() - today) - 1);
+    }
+
+    /** Asked outside our lock: another mod answers. */
+    private List<CalendarSeason> written() {
+        try {
+            return calendar.map(WrittenCalendar::seasons).orElse(List.of());
+        } catch (RuntimeException e) {
+            log.error("The calendar of another mod could not be read", e);
+            return List.of();
+        }
+    }
+
+    private Optional<SeasonYear> year(String world, List<CalendarSeason> written) {
+        if (settings == null || !settings.seasons() || settings.realism() == Realism.OFF) {
+            return Optional.empty();
+        }
+        return placeIn(world)
+                .flatMap(place -> places.body(place).flatMap(body -> {
+                    boolean main = place.equals(SkyEvent.MAIN_WORLD);
+                    boolean tilted = body.axisTilt() instanceof Fact.Known<Double> tilt && tilt.value() >= SEASON_TILT;
+                    String wanted = body.seasons().orElse(main || tilted ? SEASONS : null);
+                    Optional<SeasonSet> set = wanted == null
+                            ? Optional.empty()
+                            : entries.seasons().find(wanted);
+                    if (main && !written.isEmpty()) {
+                        return Optional.of(SeasonYear.written(written, set));
+                    }
+                    if (body.seasons().isPresent() && set.isEmpty() && unknown.add(wanted)) {
+                        log.warn("There are no seasons " + wanted + ", so " + place + " has none");
+                    }
+                    int days = settings.yearDays();
+                    return set.map(
+                            found -> SeasonYear.of(found, days == 0 ? OptionalInt.empty() : OptionalInt.of(days)));
+                }));
+    }
+
+    private void seasonTurn(String world, List<CalendarSeason> written, double day, List<Runnable> then) {
+        Optional<SeasonYear> year = year(world, written);
+        if (year.isEmpty()) {
+            years.remove(world);
+            seasonSeen.remove(world);
+            return;
+        }
+        years.put(world, year.get());
+        SeasonNow now = now(year.get(), day);
+        SeasonNow before = seasonSeen.put(world, now);
+        if (before == null || before.season().id().equals(now.season().id())) {
+            return;
+        }
+        then.add(() -> events.publish(new SeasonChanged(world, before, now)));
+        if (settings.skyNotices()) {
+            double crops = settings.seasonCrops() ? now.season().crops() : 1;
+            String effect = crops > 1 ? "faster" : crops < 1 ? "slower" : "same";
+            then.add(() -> tellSeason(world, now, effect));
+        }
+    }
+
+    private void tellSeason(String world, SeasonNow now, String effect) {
+        for (PlayerId player : worlds.players(world)) {
+            messenger.send(
+                    player,
+                    translations
+                                    .text(player, "multiversaltale.sky.season.begins")
+                                    .replace(
+                                            "{season}",
+                                            translations.text(
+                                                    player, now.season().name()))
+                                    .replace("{days}", String.valueOf(now.day() + now.daysLeft()))
+                            + " "
+                            + translations.text(player, "multiversaltale.sky.season." + effect));
+        }
+    }
+
+    Optional<Sight> sight(String world) {
+        List<CalendarSeason> written = written();
+        synchronized (this) {
+            return sight(world, written);
+        }
+    }
+
+    private Optional<Sight> sight(String world, List<CalendarSeason> written) {
+        Optional<SeasonNow> season = day().flatMap(day -> year(world, written).map(year -> now(year, day)));
+        boolean events = settings != null && settings.skyEvents();
+        if (!events && season.isEmpty()) {
+            return Optional.empty();
+        }
+        return placeIn(world)
+                .flatMap(place -> day().flatMap(day -> model().map(sky -> {
+                    SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(sky, List.of(), 0));
+                    boolean main = events && place.equals(SkyEvent.MAIN_WORLD);
+                    return new Sight(
+                            day,
+                            season,
+                            events,
+                            now(world),
+                            entries.events().all().stream()
+                                    .filter(event -> events && event.places().contains(place))
+                                    .sorted(SkyEvent.WINNER_FIRST)
+                                    .map(event -> new Coming(
+                                            event,
+                                            agenda.next(place, event.id(), day)
+                                                    .map(next -> OptionalDouble.of(next.start() - day))
+                                                    .orElseGet(OptionalDouble::empty)))
+                                    .toList(),
+                            main ? sky.longestWait(EclipseKind.SOLAR) : OptionalDouble.empty(),
+                            main ? sky.longestWait(EclipseKind.LUNAR) : OptionalDouble.empty());
+                })));
+    }
+
     record Coming(SkyEvent event, OptionalDouble days) {}
 
     /** @param day of the main world, and the longest waits in days */
     record Sight(
             double day,
+            Optional<SeasonNow> season,
+            boolean events,
             Optional<SkyEventNow> now,
             List<Coming> coming,
             OptionalDouble solarWait,
@@ -230,9 +361,10 @@ public final class SkyRunner implements FeatureModule {
 
     private void turn() {
         List<Runnable> then = new ArrayList<>();
+        List<CalendarSeason> written = written();
         synchronized (this) {
             if (settings != null) {
-                turn(then);
+                turn(written, then);
             }
         }
         // Weather, messages and other mods are all reached outside our lock.
@@ -245,12 +377,19 @@ public final class SkyRunner implements FeatureModule {
         });
     }
 
-    private void turn(List<Runnable> then) {
+    private void turn(List<CalendarSeason> written, List<Runnable> then) {
         Optional<Double> day = day();
         if (day.isEmpty()) {
             return;
         }
         moonTurn(day.get(), then);
+        List<String> open = new ArrayList<>();
+        worlds.main().ifPresent(open::add);
+        places.all().stream().map(PlaceSheet::worldName).filter(ownWorlds::made).forEach(open::add);
+        open.removeIf(world -> clocks.time(world).isEmpty());
+        open.forEach(world -> seasonTurn(world, written, day.get(), then));
+        years.keySet().retainAll(open);
+        seasonSeen.keySet().retainAll(open);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();
         entries.events().all().forEach(event -> ids.addAll(event.places()));

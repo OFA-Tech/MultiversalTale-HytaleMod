@@ -44,6 +44,9 @@
   admins' files in the folders `sky_events` and `seasons`, read again by `/places reload`, which also names what is wrong
   in them. `"enabled": false` switches an entry off. Our sky events change the weather of the worlds they are in, `/places sky` and the Places page say what runs and
   what comes, and admins start and stop events there (`ofatech.multiversaltale.sky.run`).
+- Seasons: the year has four, the Places page says which and for how long, and a new one is announced. Admins switch
+  them off with `multiversaltale:seasons`. A mod with its own calendar gives it to us as a `SeasonCalendar` and decides the
+  season of the main world. Crops do not follow yet. Not seen in game yet.
 - Dangers as an open list: other mods add their own through `dangers()`, and say how strong any danger is at a spot
   with `DangerSource`. Each new one gets a switch and a speed, off like ours. Not seen in game yet.
 - Days of their own length: a Moon day lasts one month of the main world, 4 real hours, and it is noon on the Moon when

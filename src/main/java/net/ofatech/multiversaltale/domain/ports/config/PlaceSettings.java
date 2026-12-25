@@ -24,6 +24,10 @@ public interface PlaceSettings {
 
     boolean skyNotices();
 
+    boolean seasons();
+
+    boolean seasonCrops();
+
     /** Zero for the real year, else a shorter one of 8 to 364 days. */
     int yearDays();
 

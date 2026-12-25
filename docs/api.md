@@ -10,7 +10,7 @@ API survives Hytale updates.
 | `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
-| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start` and `stop` answer; `season` comes back empty for now. `start` and `stop` need `ofatech.multiversaltale.sky.run` |
+| `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` |
 
 Events today: `SkyEventStarted` and `SkyEventEnded` (which says why), the translated game events `PlayerJoined` and `PlayerLeft`, and `RoomFilled`, `RoomOpened` and `RoomEmptied`
 for the room of one Air Maker.
@@ -22,6 +22,7 @@ We ask these through ControlCore's links. Without an answer everything works as 
 | Service | Question | If it fails |
 |---|---|---|
 | `AirTight` | Does this block hold air: yes, no, or by its shape? | Our list of leaking blocks and the shape decide |
+| `SeasonCalendar` | The seasons and days of a calendar somebody wrote for this server, for the main world. Offer it like `AirTight`; answer from memory, it is asked about once a second | Our own season sets and year |
 | `AirMaker` | Does your machine run, and how many blocks can it fill? | It counts as switched off, so a full room keeps its air for 5 minutes |
 | `CanMove` | Can this player still move by themselves in space? | No answer |
 | `GroupSource` | Who is in a group with this player? | No answer |
