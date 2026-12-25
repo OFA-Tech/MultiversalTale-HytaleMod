@@ -505,7 +505,7 @@ class PlacesModuleTest {
         ana.head = new Spot(here.world(), here.x() + 2.6, here.y(), here.z());
         seconds(1);
         ana.head = here;
-        seconds(2);
+        clock.now = clock.now.plusSeconds(2);
 
         assertThat(module.travelFor(player, MOON)).isCompletedWithValue(TripEnd.ASKED);
     }
