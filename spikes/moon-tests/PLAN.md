@@ -51,7 +51,7 @@ calculated one. Repeat every jump three times, holding the jump key.
 
 | # | Do | Expected | Pass |
 |---|---|---|---|
-| 1. Rules from numbers | Start the server, `rules` | Ours: jump 29.03, landing 51.67 / 61.51 / 76.27, day and night 7825 s each. Base speed and hitbox the same as normal | All as expected, and no "failed" or validation error in the log |
+| 1. Rules from numbers | Start the server, `rules` | Ours: jump 29.03, landing 51.67 / 61.51 / 76.27, day and night 7825 s each. Base speed and hitbox the same as normal | All as expected, and no "failed" or validation error in the log. The spike took 29.53 days; the mod follows the moon in the sky, 5 days by default, so there each half is 7200 s |
 | 2. Day length | In each world: `time --value=0.4`, wait at least 10 real minutes, `time`. See "During the two waits" | Progress grows by 0.0208 a minute normally and by 0.0046 in the test world. The log has the exact times | Within 5% |
 | 3. Jump and landing | Jump in the main world, `go`, jump there. Then `up --value=13` and walk off the edge, and the same with `up --value=60`. **Do not roll** | Normal: 2.2 blocks. Test world: 13.2 blocks. The jump and the 13-block fall land near 29, no damage. 60 blocks lands near 62 and costs about 46% of full health | 12 to 14 blocks, no damage from the jump and from 13 blocks, damage from 60 blocks with "rolled: false" |
 | 4a. Slow fall by mass | In the **main world**, with the normal jump: `mass` with 0.165, 0.5, 2 and 6, one jump each, `reset` between them | Probably only changes the top speed, not the pull | 2.2 to 2.7 times normal, no shaking |

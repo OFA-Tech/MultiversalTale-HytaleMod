@@ -1,6 +1,6 @@
 # Space stations
 
-Date: 2026-12-25. Status: **approved by the owner on 2026-12-25** with every recommendation under "Decisions for the owner". Being built. It builds on
+Date: 2026-12-25. Status: **approved by the owner on 2026-12-25** with every recommendation under "Decisions for the owner". Built, not yet tested in game. It builds on
 [places and the Moon](2026-12-24-places-and-moon-design.md), [open space](2026-12-24-open-space-design.md) and
 [rooms that hold air](2026-12-24-rooms-that-hold-air-design.md).
 

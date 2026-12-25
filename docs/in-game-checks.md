@@ -455,7 +455,7 @@ a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times c
 | D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
 | D16 | Stay passed out, then keep frostbite for 20 s | The dark screen, the frost and the slowness stay steady, without a flicker each second |
 
-Radiation has no check yet: no place has a radiation value that we may ship.
+Radiation has no check yet: only Mars has a radiation value, and its row comes with the new radiation design.
 
 Guesses behind Pressure, cold, heat and radiation:
 
