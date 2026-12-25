@@ -631,6 +631,12 @@ class PlaceFilesTest {
                 .anyMatch(reason -> reason.contains("gravity does not belong"));
     }
 
+    @Test
+    void anotherBodyThatIsNoPlaceIsNotTakenForTheMainWorld() {
+        assertThat(new PlaceFiles(Map.of("sun.json", SUN), folder, log).load().main())
+                .isEmpty();
+    }
+
     private static <T> T rule(Fact<T> fact) {
         Fact.Known<T> known = (Fact.Known<T>) fact;
         assertThat(known.gameRule()).as("a game rule").isTrue();
