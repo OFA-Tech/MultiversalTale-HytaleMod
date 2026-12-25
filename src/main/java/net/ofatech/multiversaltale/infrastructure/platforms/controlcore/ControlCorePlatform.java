@@ -41,7 +41,7 @@ public final class ControlCorePlatform implements ModPlatform {
                         binder.service(Players.class), binder.service(Translations.class)));
         binder.provide(OtherMovement.class, ControlCoreOtherMovement::connect);
         binder.provide(AirServices.class, ControlCoreAirServices::connect);
-        binder.provide(WrittenCalendar.class, ControlCoreWrittenCalendar::connect);
+        binder.provide(WrittenCalendar.class, () -> ControlCoreWrittenCalendar.connect(binder.service(Log.class)));
         binder.provide(SkyTables.class, ControlCoreSkyTables::connect);
         binder.provide(DangerTables.class, ControlCoreDangerTables::connect);
         binder.provide(DangerSources.class, () -> ControlCoreDangerSources.connect(binder.service(Log.class)));

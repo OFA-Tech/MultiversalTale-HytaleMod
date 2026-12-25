@@ -52,6 +52,10 @@ class SkySeasonTest {
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> changes = new ArrayList<>();
     private List<CalendarSeason> written = List.of();
+    private RuntimeException calendarBroken;
+    private boolean ownWorldsBroken;
+    private int asked;
+    private final FakeSkyTables tables = new FakeSkyTables();
     private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private Places places;
     private SkyRunner runner;
@@ -61,7 +65,7 @@ class SkySeasonTest {
 
     @BeforeEach
     void setUp() {
-        entries.start(new FakeSkyTables());
+        entries.start(tables);
         entries.seasons()
                 .add(
                         "multiversaltale",
@@ -80,14 +84,25 @@ class SkySeasonTest {
         runner = new SkyRunner(
                 entries,
                 places,
-                world -> true,
+                world -> {
+                    if (ownWorldsBroken) {
+                        throw new IllegalStateException("no list of worlds");
+                    }
+                    return true;
+                },
                 clocks,
                 worlds,
                 messenger,
                 (who, key) -> key.endsWith("sky.season.begins") ? "{season} {days}" : key,
                 (who, permission) -> false,
                 events);
-        WrittenCalendar calendar = () -> written;
+        WrittenCalendar calendar = () -> {
+            asked++;
+            if (calendarBroken != null) {
+                throw calendarBroken;
+            }
+            return written;
+        };
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -248,5 +263,97 @@ class SkySeasonTest {
 
         assertThat(changes).containsExactly(MAIN + " summer");
         assertThat(messenger.textsTo(player)).isEmpty();
+    }
+
+    @Test
+    void aCalendarThatFailsKeepsItsLastAnswerAndIsLoggedOnce() {
+        written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(6.5);
+        changes.clear();
+        calendarBroken = new IllegalStateException("broken");
+
+        at(6.6);
+        at(6.7);
+
+        assertThat(runner.season(MAIN).orElseThrow().season().name()).isEqualTo("Harvest");
+        assertThat(changes).isEmpty();
+        assertThat(log.lines).filteredOn(line -> line.contains("calendar")).hasSize(1);
+    }
+
+    @Test
+    void aCalendarThatAnswersNullIsAnError() {
+        written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(6.5);
+        written = null;
+
+        at(6.6);
+
+        assertThat(runner.season(MAIN).orElseThrow().season().name()).isEqualTo("Harvest");
+    }
+
+    @Test
+    void aCalendarTakenAwayFallsBackWithoutChat() {
+        written = List.of(new CalendarSeason("Harvest", 100));
+        at(2.1);
+        written = List.of();
+
+        at(2.2);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
+        assertThat(messenger.textsTo(player)).isEmpty();
+    }
+
+    @Test
+    void aJumpIntoTheMiddleOfASeasonIsNotToldAsItsBeginning() {
+        at(1.5);
+
+        at(3.5);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
+        assertThat(messenger.textsTo(player)).isEmpty();
+    }
+
+    @Test
+    void onRealTheSeasonsUseTheSameYearAsTheOrbit() {
+        settings.realism = Realism.REAL;
+
+        at(2.5);
+
+        assertThat(runner.season(MAIN).orElseThrow().season().id()).isEqualTo("spring");
+    }
+
+    @Test
+    void questionsUseTheCalendarAnswerOfTheLastTurn() {
+        written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(6.5);
+        int before = asked;
+        written = List.of();
+
+        assertThat(runner.season(MAIN).orElseThrow().season().name()).isEqualTo("Harvest");
+        runner.sight(MAIN);
+        runner.growth(MAIN, 1);
+
+        assertThat(asked).isEqualTo(before);
+    }
+
+    @Test
+    void workAlreadyQueuedRunsWhenAPartOfTheTurnThrows() {
+        at(1.5);
+        ownWorldsBroken = true;
+
+        at(2.1);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
+    }
+
+    @Test
+    void eventsThatCannotBeReadDoNotStopTheSeasons() {
+        at(1.5);
+        tables.broken = true;
+        clock.now = clock.now.plusSeconds(11);
+
+        at(2.1);
+
+        assertThat(changes).containsExactly(MAIN + " summer");
     }
 }

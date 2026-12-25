@@ -16,8 +16,13 @@ public final class FakeSkyTables implements SkyTables {
     private final Table<SkyEvent> events = new Table<>(SkyEvent::id);
     private final Table<SeasonSet> seasons = new Table<>(SeasonSet::id);
 
+    public boolean broken;
+
     @Override
     public EntryTable<SkyEvent> events() {
+        if (broken) {
+            throw new IllegalStateException("the table is broken");
+        }
         return events;
     }
 

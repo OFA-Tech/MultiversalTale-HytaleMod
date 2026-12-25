@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.model.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.LocalDate;
@@ -92,5 +93,52 @@ class SeasonYearTest {
     @Test
     void aLongGapIsSummedWithoutWalkingForEver() {
         assertThat(SeasonYear.of(FOUR, OptionalInt.of(8)).crops(0, 1e12)).isCloseTo(1, within(0.01));
+    }
+
+    /** The average the slow way, one day at a time. */
+    private static double byDays(SeasonYear calendar, double from, double to) {
+        double sum = 0;
+        for (double day = from; day < to; ) {
+            double next = Math.min(to, Math.floor(day) + 1);
+            sum += calendar.at(day).season().crops() * (next - day);
+            day = next;
+        }
+        return sum / (to - from);
+    }
+
+    @Test
+    void theAverageOverManyYearsIsThatOfEveryDay() {
+        List<SeasonYear> calendars = List.of(
+                byDate,
+                SeasonYear.of(FOUR, OptionalInt.of(9)),
+                SeasonYear.written(
+                        List.of(new CalendarSeason("spring", 3), new CalendarSeason("winter", 7)), Optional.of(FOUR)));
+        double[][] ranges = {
+            {0.25, 1000.75}, {-1500.5, 2.25}, {-3, -1}, {700_000.5, 704_000.5}, {364.5, 1461.5}, {-0.5, 0.5}
+        };
+        for (SeasonYear calendar : calendars) {
+            for (double[] range : ranges) {
+                assertThat(calendar.crops(range[0], range[1]))
+                        .isCloseTo(byDays(calendar, range[0], range[1]), within(1e-9));
+            }
+        }
+    }
+
+    @Test
+    void manyLongAbsencesAreCheapWithOneDaySeasons() {
+        SeasonYear calendar =
+                SeasonYear.written(List.of(new CalendarSeason("a", 1), new CalendarSeason("b", 1)), Optional.empty());
+
+        for (int i = 0; i < 300_000; i++) {
+            assertThat(calendar.crops(i, i + 1_000_000)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aCalendarWithoutASingleDayIsRefused() {
+        assertThatThrownBy(() -> SeasonYear.written(List.of(), Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CalendarSeason("a", 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CalendarSeason("a", -1)).isInstanceOf(IllegalArgumentException.class);
     }
 }

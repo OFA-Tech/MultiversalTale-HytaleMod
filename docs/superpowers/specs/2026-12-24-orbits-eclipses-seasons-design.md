@@ -314,7 +314,7 @@ running when the winner came, it ends with the reason "replaced".
 | Winter | 0.5 times | never zero, so nobody loses a harvest |
 
 - The four average 1, so a whole year grows as much as today.
-- This counts only under the open sky. A crop with a roof over it grows as always, so a greenhouse is the way through winter.
+- This counts only under the open sky. A crop with a roof over it grows as always, so a field under a solid roof is the way through winter.
   Winter lasts about 73 real hours, so the notice says this.
 - **A roof** is whatever keeps the rain off the crop, the same test Hytale uses to water crops: a block that is not see-through
   somewhere above it. **Glass is not a roof.** A field nobody was near is judged by the roof it has when the area loads.

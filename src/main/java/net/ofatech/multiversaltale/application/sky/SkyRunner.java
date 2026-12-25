@@ -94,6 +94,8 @@ public final class SkyRunner implements FeatureModule {
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
     private final Map<String, Optional<SeasonYear>> years = new ConcurrentHashMap<>();
     private Optional<WrittenCalendar> calendar = Optional.empty();
+    private volatile List<CalendarSeason> written;
+    private boolean calendarBroken;
     private Optional<Crops> crops = Optional.empty();
     private MoonPhase drawn;
     private volatile boolean stopped;
@@ -281,7 +283,7 @@ public final class SkyRunner implements FeatureModule {
 
     /** What a player in this world can be told of its sky; empty where there are no sky events. */
     public Optional<SeasonNow> season(String world) {
-        List<CalendarSeason> written = written();
+        List<CalendarSeason> written = lastWritten();
         synchronized (this) {
             return day().flatMap(day -> year(world, written).map(year -> now(year, day)));
         }
@@ -300,7 +302,7 @@ public final class SkyRunner implements FeatureModule {
         }
         Optional<SeasonYear> year = years.get(world);
         if (year == null) {
-            year = year(world, written());
+            year = year(world, lastWritten());
             years.putIfAbsent(world, year);
         }
         return year.map(found -> found.crops(today.get() - days, today.get())).orElse(1.0);
@@ -313,14 +315,27 @@ public final class SkyRunner implements FeatureModule {
                 year.set(), span.season(), (int) (today - span.start()) + 1, (int) (span.end() - today) - 1);
     }
 
-    /** Asked outside our lock: another mod answers. */
-    private List<CalendarSeason> written() {
+    /** The last turn's answer, so questions do not reach the other mod; asks only before the first turn. */
+    private List<CalendarSeason> lastWritten() {
+        List<CalendarSeason> answer = written;
+        return answer == null ? askWritten() : answer;
+    }
+
+    /** Asked outside our lock: another mod answers. A failure keeps what it said last. */
+    private List<CalendarSeason> askWritten() {
         try {
-            return calendar.map(WrittenCalendar::seasons).orElse(List.of());
+            written = calendar.isPresent() ? List.copyOf(calendar.get().seasons()) : List.of();
+            calendarBroken = false;
         } catch (RuntimeException e) {
-            log.error("The calendar of another mod could not be read", e);
-            return List.of();
+            if (!calendarBroken) {
+                calendarBroken = true;
+                log.error("The calendar of another mod could not be read", e);
+            }
+            if (written == null) {
+                written = List.of();
+            }
         }
+        return written;
     }
 
     private Optional<SeasonYear> year(String world, List<CalendarSeason> written) {
@@ -342,7 +357,8 @@ public final class SkyRunner implements FeatureModule {
                     if (body.seasons().isPresent() && set.isEmpty() && unknown.add(wanted)) {
                         log.warn("There are no seasons " + wanted + ", so " + place + " has none");
                     }
-                    int days = current.yearDays();
+                    // The real sky has Hytale's own year, whatever the setting for a shorter one says.
+                    int days = current.realism() == Realism.REAL ? 0 : current.yearDays();
                     return set.map(
                             found -> SeasonYear.of(found, days == 0 ? OptionalInt.empty() : OptionalInt.of(days)));
                 }));
@@ -361,7 +377,8 @@ public final class SkyRunner implements FeatureModule {
             return;
         }
         then.add(() -> events.publish(new SeasonChanged(world, before, now)));
-        if (settings.skyNotices()) {
+        // Not after a jump into its middle, or when another calendar or set took over.
+        if (settings.skyNotices() && now.day() == 1 && before.set().equals(now.set())) {
             double crops = settings.seasonCrops() ? now.season().crops() : 1;
             String effect = crops > 1 ? "faster" : crops < 1 ? "slower" : "same";
             then.add(() -> tellSeason(world, now, effect));
@@ -385,7 +402,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     Optional<Sight> sight(String world) {
-        List<CalendarSeason> written = written();
+        List<CalendarSeason> written = lastWritten();
         synchronized (this) {
             return sight(world, written);
         }
@@ -445,10 +462,11 @@ public final class SkyRunner implements FeatureModule {
 
     private void turn() {
         List<Runnable> then = new ArrayList<>();
-        List<CalendarSeason> written = written();
+        List<CalendarSeason> written = askWritten();
         synchronized (this) {
             if (settings != null) {
-                turn(written, then);
+                // What was queued is already counted as done, so it runs even if a later part fails.
+                guard("the worlds", () -> turn(written, then));
             }
         }
         // Weather, messages and other mods are all reached outside our lock.
@@ -466,10 +484,16 @@ public final class SkyRunner implements FeatureModule {
         if (day.isEmpty()) {
             return;
         }
-        moonTurn(day.get(), then);
+        guard("the moon", () -> moonTurn(day.get(), then));
         List<String> open = new ArrayList<>();
         worlds.main().ifPresent(open::add);
-        places.all().stream().map(PlaceSheet::worldName).filter(ownWorlds::made).forEach(open::add);
+        places.all().stream()
+                .map(PlaceSheet::worldName)
+                .forEach(name -> guard(name, () -> {
+                    if (ownWorlds.made(name)) {
+                        open.add(name);
+                    }
+                }));
         open.removeIf(world -> !open(world, false));
         open.forEach(world -> guard(world, () -> seasonTurn(world, written, day.get(), then)));
         years.keySet().retainAll(open);
