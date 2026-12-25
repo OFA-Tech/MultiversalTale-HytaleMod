@@ -122,6 +122,34 @@ class RescueModuleTest {
     }
 
     @Test
+    void theButtonsOfThePageAskTheLimitsAgainOnEveryPress() {
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ben.id(), "Ben"));
+        MenuModule menu = new MenuModule(null, null, rescue, players, (who, key) -> key, null);
+
+        assertThat(menu.help(ana.id(), ben.id(), true)).isEqualTo("multiversaltale.space.help.not_calling");
+        assertThat(menu.help(ana.id(), ben.id(), false)).isEqualTo("multiversaltale.space.help.shared");
+        ben.floating.position = new Vec(4.5, 0, 0);
+        ticks(1);
+        assertThat(menu.help(ana.id(), ben.id(), false)).isEqualTo("multiversaltale.space.help.too_far");
+        assertThat(menu.help(ana.id(), ben.id(), true)).isEqualTo("multiversaltale.space.help.too_far");
+        assertThat(menu.stopHelping(ana.id())).isEqualTo("multiversaltale.space.help.not_helping");
+    }
+
+    @Test
+    void someoneAtExactlyFourBlocksIsInReachAndJustBeyondIsNot() {
+        ben.floating.position = new Vec(4, 0, 0);
+        ticks(1);
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.SHARED);
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.NOT_CALLING);
+
+        ben.floating.position = new Vec(4.001, 0, 0);
+        ticks(1);
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.TOO_FAR);
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.TOO_FAR);
+    }
+
+    @Test
     void airIsOnlyEverGivenNeverTaken() {
         assertThat(rescue.shareAir(ben.id(), ana.id())).isEqualTo(Answer.NOTHING_TO_SHARE);
         second();
