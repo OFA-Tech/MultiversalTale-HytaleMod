@@ -58,6 +58,7 @@ class SkySeasonTest {
     private final FakeSkyTables tables = new FakeSkyTables();
     private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private Places places;
+    private final java.util.Map<String, String> more = new java.util.HashMap<>();
     private SkyRunner runner;
     private ModuleContext context;
     private double atFollow;
@@ -80,7 +81,11 @@ class SkySeasonTest {
                                         season("summer", 1),
                                         season("autumn", 1),
                                         season("winter", 0.5))));
-        places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, log).load());
+        places = Places.withoutOwners(() -> {
+            java.util.Map<String, String> sheets = new java.util.HashMap<>(PlaceFiles.shipped());
+            sheets.putAll(more);
+            return new PlaceFiles(sheets, folder, log).load();
+        });
         events.subscribe(
                 SeasonChanged.class,
                 e -> changes.add(e.world() + " " + e.now().season().id()));
@@ -174,16 +179,51 @@ class SkySeasonTest {
     }
 
     @Test
-    void aPlaceWhoseAxisIsTiltedHasSeasonsWithoutNamingThem() throws java.io.IOException {
+    void aTiltedPlaceOfOursHasNoSeasonsWithoutASet() throws java.io.IOException {
+        tiltTheMoon("");
+
+        at(3.5);
+
+        assertThat(runner.season(moon())).isEmpty();
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("multiversaltale:moon") && line.contains("seasons"))
+                .isEmpty();
+    }
+
+    @Test
+    void anotherModsTiltedPlaceWithoutASeasonSetIsNamedInTheLogOnce() throws java.io.IOException {
+        more.put(
+                "rock.json",
+                PlaceFiles.shipped()
+                        .get("moon.json")
+                        .replace("multiversaltale:moon", "test:rock")
+                        .replaceFirst(
+                                "\"axisTilt\"\\s*:\\s*\\{[^}]*}",
+                                "\"axisTilt\": { \"value\": 25, \"unit\": \"degrees\", \"source\": \"nssdc-moon\" }"));
+        places.reload();
+        assertThat(places.get("test:rock")).as(places.problems().toString()).isPresent();
+
+        at(2.5);
+        at(3.5);
+
+        assertThat(log.lines).filteredOn(line -> line.contains("test:rock")).hasSize(1);
+    }
+
+    @Test
+    void aPlaceThatNamesASeasonSetHasSeasons() throws java.io.IOException {
+        tiltTheMoon(", \"seasons\": \"multiversaltale:four_seasons\"");
+
+        assertThat(runner.season(moon())).isPresent();
+    }
+
+    private void tiltTheMoon(String more) throws java.io.IOException {
         java.nio.file.Files.writeString(
                 folder.resolve("moon.json"),
-                "{ \"axisTilt\": { \"value\": 25, \"unit\": \"degrees\", \"source\": \"nssdc-moon\" } }");
+                "{ \"axisTilt\": { \"value\": 25, \"unit\": \"degrees\", \"source\": \"nssdc-moon\" }" + more + " }");
         places.reload();
         at(2.5);
         clocks.times.put(moon(), SkyModel.time(2.5));
         at(2.5);
-
-        assertThat(runner.season(moon())).isPresent();
     }
 
     @Test

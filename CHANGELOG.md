@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Changed
+- Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;
+  the log names another mod's place that relied on it.
+- A place with 100 Pa to 6.3 kPa of air takes its heat and cold from `temperatureMax` and `temperatureMin`, not from the
+  sunlight.
 - What our timers tell (sky, day and night, weather, places) now reaches listeners on a thread of its own, so a listener
   of another mod that hangs no longer stops our timers.
 

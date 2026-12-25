@@ -79,6 +79,7 @@ public final class SkyRunner implements FeatureModule {
     /** Hytale's night, as a part of the day on each side of midnight. */
     private static final double HALF_NIGHT = 0.2;
 
+    // Such a tilt gave a place seasons without a set until 2026-12-25; whoever wrote such a sheet is told.
     private static final double SEASON_TILT = 10;
     private static final String SEASONS = "multiversaltale:four_seasons";
 
@@ -542,7 +543,11 @@ public final class SkyRunner implements FeatureModule {
                 .flatMap(place -> places.body(place).flatMap(body -> {
                     boolean main = place.equals(SkyEvent.MAIN_WORLD);
                     boolean tilted = body.axisTilt() instanceof Fact.Known<Double> tilt && tilt.value() >= SEASON_TILT;
-                    String wanted = body.seasons().orElse(main || tilted ? SEASONS : null);
+                    String wanted = body.seasons().orElse(main ? SEASONS : null);
+                    if (wanted == null && tilted && !place.startsWith("multiversaltale:") && unknown.add(place)) {
+                        log.warn(place + " has no seasons: a tilted axis no longer brings them. Add \"seasons\": \""
+                                + SEASONS + "\" to its sheet for ours");
+                    }
                     Optional<SeasonSet> set = wanted == null
                             ? Optional.empty()
                             : entries.seasons().find(wanted);

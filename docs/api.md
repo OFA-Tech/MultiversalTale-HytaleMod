@@ -191,6 +191,8 @@ ControlCore switches a link off after five failures in a row. A machine of your 
 file, see `AirMaker`.
 
 ## Crops and seasons
+Only the main world, and a place whose sheet names a set (`"seasons": "multiversaltale:four_seasons"` is ours), has
+seasons. A tilted `axisTilt` brings none by itself.
 
 Seasons change every block that lists Hytale's growth rule `LightLevel`: the crops, the tree saplings, the wild grass, the
 healing, mana and stamina plants, and the fishing trap. Berry bushes, mushrooms, cacti, lavender, sunflowers and tree sap

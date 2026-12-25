@@ -281,8 +281,9 @@ running when the winner came, it ends with the reason "replaced".
 
 - The year starts in spring, followed by summer, autumn and winter, a quarter of the year each. The main world counts as the
   northern half.
-- **A place has seasons if its sheet gives a tilt towards the Sun of 10 degrees or more** **[call]**, or names a set of seasons. The Moon
-  has none. Its sheet's 6.68 degrees are measured against its orbit around the Earth, so they are not used.
+- **The main world has seasons, and so does a place whose sheet names a set.** No other place does, whatever its tilt.
+  (Until 2026-12-25 a tilt of 10 degrees or more was enough; the log names another mod's place that relied on it.) A real
+  Mars year of 687 days is for later.
 - **Other normal worlds have none.** Only the main world stands for the Earth.
 - Hytale has no axis tilt, so days do not get longer or shorter.
 
@@ -480,7 +481,7 @@ All of them stay in one adapter, except O2 and O3, which are asset files. The ro
 - **Moon:** its noon is the full moon on Real and on Balanced, after a hundred months too; one correction, not many, after `/time`.
 - **Eclipses:** start, end, stop by an admin; a restart in the middle; a fixed weather before it; a weather changed during it; night
   skipped by sleeping; setting switched off in the middle; Off instead of Balanced.
-- **Seasons:** first and last day of each; a place with no tilt, an unknown tilt and one just below 10 degrees.
+- **Seasons:** first and last day of each; a tilted place without a set, and one that names a set.
 - **Crops:** each season under the sky and under a roof; the average over one change of season, over a whole year and over ten; the original rule is still asked; no crop ever stops; our rule replaced
   by another mod.
 - **HelixCore:** the Moon answers "none"; no HelixCore; an empty calendar; one with our names; one with others; HelixCore unloaded while running.
