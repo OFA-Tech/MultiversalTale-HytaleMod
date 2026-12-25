@@ -65,7 +65,12 @@ final class JsonFile {
     }
 
     private String moveAside() {
-        Path broken = file.resolveSibling(file.getFileName() + ".broken-" + System.currentTimeMillis());
+        String name = file.getFileName() + ".broken-" + System.currentTimeMillis();
+        Path broken = file.resolveSibling(name);
+        // Two files broken within one millisecond would otherwise ask for the same name.
+        for (int n = 2; Files.exists(broken); n++) {
+            broken = file.resolveSibling(name + "-" + n);
+        }
         try {
             Files.move(file, broken);
             return "moved it to " + broken + " and starting empty";

@@ -86,6 +86,18 @@ class JsonPlayerDataStoreTest {
     }
 
     @Test
+    void manyBrokenFilesInARowAreAllMovedAside() throws Exception {
+        Path file = folder.resolve("players.json");
+        for (int i = 0; i < 50; i++) {
+            Files.writeString(file, "[1]");
+
+            new JsonPlayerDataStore(file, new RecordingLog());
+
+            assertThat(file).doesNotExist();
+        }
+    }
+
+    @Test
     void startsEmptyWhenTheFileIsCorrupt() throws Exception {
         Path file = folder.resolve("players.json");
         Files.writeString(file, "{ not json");
