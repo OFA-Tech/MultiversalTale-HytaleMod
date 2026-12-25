@@ -10,14 +10,14 @@ import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 
 /** An empty world to build rooms in. */
-final class FakeBlocks implements AirBlocks {
+public final class FakeBlocks implements AirBlocks {
 
     private static final int TOP = 319;
 
     final Set<Area> notLoaded = new HashSet<>();
-    int shapesRead;
-    int countersRead;
-    int rules;
+    public int shapesRead;
+    public int countersRead;
+    public int rules;
     Runnable whenRead = () -> {};
 
     private final Map<Cell, BlockShape> shapes = new HashMap<>();
@@ -41,7 +41,7 @@ final class FakeBlocks implements AirBlocks {
     }
 
     /** Full walls around this free space. */
-    FakeBlocks room(Cell from, Cell to) {
+    public FakeBlocks room(Cell from, Cell to) {
         fill(
                 new Cell(from.x() - 1, from.y() - 1, from.z() - 1),
                 new Cell(to.x() + 1, to.y() + 1, to.z() + 1),

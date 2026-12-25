@@ -146,6 +146,17 @@ class ControlCoreSettingsTest {
     }
 
     @Test
+    void theStationLimitAndPriceAreWhatTheAdminSet() {
+        stored.put("multiversaltale:station-limit", 3);
+        stored.put("multiversaltale:station-iron", 7);
+        stored.put("multiversaltale:station-copper", 0);
+
+        assertThat(settings.stationLimit()).isEqualTo(3);
+        assertThat(settings.stationIron()).isEqualTo(7);
+        assertThat(settings.stationCopper()).isZero();
+    }
+
+    @Test
     void ourOwnMoonPicturesFollowTheSetting() {
         assertThat(settings.ownMoonPictures()).isFalse();
 

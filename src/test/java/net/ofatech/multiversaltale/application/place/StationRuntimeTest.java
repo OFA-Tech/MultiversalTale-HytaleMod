@@ -1,0 +1,122 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.api.MultiversalTaleApi;
+import net.ofatech.multiversaltale.application.runtime.ModRuntime;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.fakes.FakePlatform;
+import net.ofatech.multiversaltale.fakes.NoMovers;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** The station command, travel, start and API, through the whole mod. */
+class StationRuntimeTest {
+
+    private final FakePlatform platform = new FakePlatform();
+    private final StationsTest.Store store = new StationsTest.Store();
+    private final StationsTest.Claims claims = new StationsTest.Claims();
+    private final StationsTest.Deck deck = new StationsTest.Deck();
+    private final StationsTest.Wallet wallet = new StationsTest.Wallet();
+    private final List<Spot> moved = new ArrayList<>();
+    private ModRuntime runtime;
+
+    private PlayerId start() {
+        platform.stationStore = store;
+        platform.stationClaims = claims;
+        platform.stationDeck = deck;
+        platform.purse = wallet;
+        platform.sheets = () -> new PlaceCatalog(List.of(StationsTest.space()), List.of());
+        platform.movers = new NoMovers() {
+
+            @Override
+            public CompletableFuture<Optional<Spot>> near(Spot spot) {
+                return CompletableFuture.completedFuture(Optional.of(spot));
+            }
+
+            @Override
+            public CompletableFuture<Void> move(PlayerId player, Spot to) {
+                moved.add(to);
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        platform.mods.loaded.add("Test:Returns");
+        runtime = new ModRuntime(platform, StationRuntimeTest.class.getClassLoader());
+        runtime.setup();
+        runtime.start();
+        PlayerId ana = platform.players.join("Ana").id();
+        wallet.iron.put(ana, 40);
+        wallet.copper.put(ana, 20);
+        return ana;
+    }
+
+    @AfterEach
+    void stop() {
+        runtime.shutdown();
+    }
+
+    private void station(PlayerId player, String action) {
+        platform.commands.run("station", platform.players.find(player).orElseThrow(), Map.of("action", action));
+    }
+
+    @Test
+    void theCommandBuildsTravelsToAndRenamesAStation() {
+        PlayerId ana = start();
+
+        station(ana, "create Home");
+        Station made = store.all().getFirst();
+        assertThat(made.name()).isEqualTo("Home");
+        assertThat(MultiversalTaleApi.get().stations().list()).containsExactly(made);
+
+        station(ana, "go");
+        assertThat(moved).containsExactly(new Spot(StationsTest.space().worldName(), 1024.5, 121, 0.5));
+
+        station(ana, "rename Far Away");
+        assertThat(store.all().getFirst().name()).isEqualTo("Far Away");
+        station(ana, "close");
+        assertThat(store.all().getFirst().state()).isEqualTo(Station.State.OPEN);
+        station(ana, "close confirm");
+        assertThat(store.all().getFirst().state()).isEqualTo(Station.State.CLOSED);
+    }
+
+    @Test
+    void theCommandInvitesRemovesHandsOverAndLetsAMemberLeave() {
+        PlayerId ana = start();
+        PlayerId bo = platform.players.join("Bo").id();
+        station(ana, "create Home");
+
+        station(ana, "invite bo");
+        assertThat(store.all().getFirst().members()).containsExactly(bo);
+        station(ana, "remove Bo");
+        assertThat(store.all().getFirst().members()).isEmpty();
+
+        station(ana, "invite Bo");
+        station(bo, "leave Home");
+        assertThat(store.all().getFirst().members()).isEmpty();
+
+        station(ana, "invite Bo");
+        station(ana, "handover Bo");
+        assertThat(store.all().getFirst().owner()).isEqualTo(ana);
+        station(ana, "handover Bo confirm");
+        assertThat(store.all().getFirst().owner()).isEqualTo(bo);
+    }
+
+    @Test
+    void theServerStartingRemovesWhatACrashLeftHalfMade() {
+        PlayerId ana = start();
+        store.save(new Station("half", 0, "Home", ana, java.util.Set.of(), Station.State.MAKING, ""));
+
+        platform.connectedPublisher.publish(new ServerStarted());
+
+        assertThat(store.all()).isEmpty();
+    }
+}

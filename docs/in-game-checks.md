@@ -692,7 +692,7 @@ Join a world with the right to travel to Open Space, and carry 40 iron bars and 
 
 | # | Do | What should happen |
 |---|---|---|
-| ST1 | MultiversalTale page, **Space stations**, type a name, **Build a station** | The bars are taken and the station is built |
+| ST1 | Carry the price split between hotbar, storage and backpack. MultiversalTale page, **Space stations**, type a name, **Build a station** | The bars are taken, exactly the price, and the station is built |
 | ST2 | **Travel there** | You arrive on a 7x7 deck. Standing and walking work |
 | ST3 | Jump on the open deck | You float away, and the thrusters bring you back |
 | ST4 | Place and break a block; open ControlCore's map | Both work, and the claim shows on the map |

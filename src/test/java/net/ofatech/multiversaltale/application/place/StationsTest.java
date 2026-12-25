@@ -12,6 +12,9 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.StationClosed;
+import net.ofatech.multiversaltale.domain.event.StationCreated;
+import net.ofatech.multiversaltale.domain.event.StationTransferred;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -25,6 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +50,7 @@ class StationsTest {
     private boolean allowed = true;
     private boolean fighting;
     private boolean opens = true;
+    private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private Stations stations;
 
     @BeforeEach
@@ -67,7 +72,7 @@ class StationsTest {
                 worlds,
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
                 new RecordingLog(),
-                new DomainEventBus(new RecordingLog()));
+                events);
         stations.use(player -> fighting, settings);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -105,6 +110,82 @@ class StationsTest {
         assertThat(deck.placed).containsExactly(Stations.middle(SPACE.worldName(), 0));
         assertThat(wallet.iron).containsEntry(ana, 0);
         assertThat(wallet.copper).containsEntry(ana, 0);
+    }
+
+    @Test
+    void thePageAndTheCommandShowTheAdminsPrice() {
+        settings.stationIron = 7;
+        settings.stationCopper = 3;
+        StationModule module = new StationModule(
+                stations,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                (player, key) -> Lang.read("en-US").get(key),
+                null);
+
+        assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
+    }
+
+    @Test
+    void thePriceTheAdminSetIsWhatIsCharged() {
+        settings.stationIron = 7;
+        settings.stationCopper = 3;
+
+        made();
+
+        assertThat(wallet.iron).containsEntry(ana, 33);
+        assertThat(wallet.copper).containsEntry(ana, 17);
+    }
+
+    @Test
+    void otherModsSeeOpenStationsAsAListByPlaceAndByPlayer() {
+        Station station = made();
+        stations.invite(ana, station.id(), bo);
+        StationService api = new StationService(stations);
+        Station open = store.all().getFirst();
+        String world = SPACE.worldName();
+
+        assertThat(api.list()).containsExactly(open);
+        assertThat(api.of(ana)).containsExactly(open);
+        assertThat(api.of(bo)).containsExactly(open);
+        assertThat(api.of(cy)).isEmpty();
+        // Station 0 is at x 1024, z 0: chunks 31 to 33 and -1 to 1.
+        assertThat(api.at(new Spot(world, 992, 0, -32))).contains(open);
+        assertThat(api.at(new Spot(world, 1087.9, 300, 63.9))).contains(open);
+        assertThat(api.at(new Spot(world, 991.9, 120, 0))).isEmpty();
+        assertThat(api.at(new Spot(world, 1088, 120, 0))).isEmpty();
+        assertThat(api.at(new Spot(world, 1024, 120, -32.1))).isEmpty();
+        assertThat(api.at(new Spot(world, 1024, 120, 64))).isEmpty();
+        assertThat(api.at(new Spot("default", 1024, 120, 0))).isEmpty();
+
+        stations.close(ana, station.id());
+
+        assertThat(api.list()).isEmpty();
+        assertThat(api.of(ana)).isEmpty();
+        assertThat(api.at(new Spot(world, 1024, 120, 0))).isEmpty();
+    }
+
+    @Test
+    void otherModsAreToldOfAStationMadeHandedOverAndClosed() {
+        List<Object> heard = new ArrayList<>();
+        events.subscribe(StationCreated.class, heard::add);
+        events.subscribe(StationTransferred.class, heard::add);
+        events.subscribe(StationClosed.class, heard::add);
+
+        Station station = made();
+        stations.invite(ana, station.id(), bo);
+        stations.handOver(ana, station.id(), bo);
+        stations.close(bo, station.id());
+
+        assertThat(heard)
+                .containsExactly(
+                        new StationCreated(station.id(), ana),
+                        new StationTransferred(station.id(), bo),
+                        new StationClosed(station.id(), bo));
     }
 
     @Test
@@ -262,7 +343,7 @@ class StationsTest {
         assertThat(claims.kept).containsOnlyKeys(good.claim());
     }
 
-    private static PlaceSheet space() {
+    static PlaceSheet space() {
         Fact<Double> unknown = new Fact.Unknown<>("?");
         return new PlaceSheet(
                 "multiversaltale:open_space",
@@ -281,7 +362,7 @@ class StationsTest {
                 List.of());
     }
 
-    private static final class Store implements StationStore {
+    static final class Store implements StationStore {
         private final Map<String, Station> stations = new LinkedHashMap<>();
         private boolean readable = true;
         private int savesLeft = Integer.MAX_VALUE;
@@ -319,7 +400,7 @@ class StationsTest {
         }
     }
 
-    private static final class Claims implements StationClaims {
+    static final class Claims implements StationClaims {
         private final Map<String, String> made = new HashMap<>();
         private final Map<String, Station> kept = new HashMap<>();
         private boolean working = true;
@@ -361,7 +442,7 @@ class StationsTest {
         }
     }
 
-    private static final class Deck implements StationDeck {
+    static final class Deck implements StationDeck {
         private final List<Spot> placed = new ArrayList<>();
         private final List<Spot> removed = new ArrayList<>();
         private boolean places = true;
@@ -382,9 +463,9 @@ class StationsTest {
         }
     }
 
-    private static final class Wallet implements Purse {
-        private final Map<PlayerId, Integer> iron = new HashMap<>();
-        private final Map<PlayerId, Integer> copper = new HashMap<>();
+    static final class Wallet implements Purse {
+        final Map<PlayerId, Integer> iron = new HashMap<>();
+        final Map<PlayerId, Integer> copper = new HashMap<>();
         private boolean takes = true;
         private CompletableFuture<Boolean> later;
 

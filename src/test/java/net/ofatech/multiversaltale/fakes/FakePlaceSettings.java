@@ -43,6 +43,8 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int callReach = 512;
     public int callWait = 60;
     public boolean travelInFights;
+    public int stationIron = 40;
+    public int stationCopper = 20;
     public int survivorWait = 10;
     public int roomSize = 4096;
     public int roomReach = 64;
@@ -219,5 +221,15 @@ public final class FakePlaceSettings implements PlaceSettings {
     public Subscription onDangerChange(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
+    }
+
+    @Override
+    public int stationIron() {
+        return stationIron;
+    }
+
+    @Override
+    public int stationCopper() {
+        return stationCopper;
     }
 }

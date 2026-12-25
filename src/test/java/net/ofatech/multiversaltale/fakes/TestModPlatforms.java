@@ -39,6 +39,39 @@ public final class TestModPlatforms {
         }
     }
 
+    /** Keeps the way back, as ControlCore does. */
+    @AutoService(ModPlatform.class)
+    public static final class Returns implements ModPlatform {
+
+        @Override
+        public String modId() {
+            return "Test:Returns";
+        }
+
+        @Override
+        public void bind(CapabilityBinder binder) {
+            binder.provide(
+                    net.ofatech.multiversaltale.domain.ports.place.ReturnStore.class,
+                    () -> new net.ofatech.multiversaltale.domain.ports.place.ReturnStore() {
+                        @Override
+                        public java.util.Optional<net.ofatech.multiversaltale.domain.model.place.Spot> find(
+                                net.ofatech.multiversaltale.domain.model.PlayerId player) {
+                            return java.util.Optional.empty();
+                        }
+
+                        @Override
+                        public boolean save(
+                                net.ofatech.multiversaltale.domain.model.PlayerId player,
+                                net.ofatech.multiversaltale.domain.model.place.Spot point) {
+                            return true;
+                        }
+
+                        @Override
+                        public void erase(net.ofatech.multiversaltale.domain.model.PlayerId player) {}
+                    });
+        }
+    }
+
     /** As ControlCore does: gives the settings, which some modules wait for. */
     @AutoService(ModPlatform.class)
     public static final class Settings implements ModPlatform {
