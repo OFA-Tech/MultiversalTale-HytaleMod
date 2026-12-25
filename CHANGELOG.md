@@ -13,7 +13,7 @@
 ### Added
 - Mars: a world of its own with red ground and its own sky, real numbers with sources, and its two moons on the facts
   page. You travel there like to the Moon, by permission, until ships exist. Not seen in game yet.
-'s teleport requests cannot get around a place's travel permission, move a stranded player or act in a
+- ControlCore's teleport requests cannot get around a place's travel permission, move a stranded player or act in a
   closed place. Requests in the main world are not touched. Not seen in game yet.
 - Races and powers: another mod says how a player stands up to a danger (`DangerRating`), from immune to stronger, and
   hears how strong it is for the stronger. Not seen in game yet.
