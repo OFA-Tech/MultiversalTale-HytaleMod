@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.command.ArgType;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSpec;
 import net.ofatech.multiversaltale.domain.ports.command.Reply;
+import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.result.Result;
 
@@ -22,12 +23,22 @@ public final class SpaceCommand implements ModCommand {
     private final CallModule calls;
     private final PlacesModule places;
     private final Translations translations;
+    private final RescueModule rescue;
+    private final Players players;
 
-    public SpaceCommand(GiveUpModule givingUp, CallModule calls, PlacesModule places, Translations translations) {
+    public SpaceCommand(
+            GiveUpModule givingUp,
+            CallModule calls,
+            PlacesModule places,
+            Translations translations,
+            RescueModule rescue,
+            Players players) {
         this.givingUp = givingUp;
         this.calls = calls;
         this.places = places;
         this.translations = translations;
+        this.rescue = rescue;
+        this.players = players;
     }
 
     @Override
@@ -37,14 +48,16 @@ public final class SpaceCommand implements ModCommand {
                 .arg(
                         "action",
                         ArgType.GREEDY_STRING,
-                        "call, call group, call near, call auto on, call auto off, return, giveup")
+                        "call, call group, call near, call auto on, call auto off, help <player>, help <player> pull,"
+                                + " help stop, return, giveup")
                 .requirePlayer();
     }
 
     @Override
     public Result<Reply> execute(CommandContext context) {
         PlayerId player = context.sender().player().orElseThrow().id();
-        String action = context.string("action").strip().toLowerCase(Locale.ROOT);
+        String action =
+                context.string("action").strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
         if (action.equals("return")) {
             String answer = places.backAsSurvivor(player);
             return Result.success(answer.isEmpty() ? Reply.none() : Reply.of(answer));
@@ -57,9 +70,26 @@ public final class SpaceCommand implements ModCommand {
             case "call near" -> call(player, Optional.of(To.NEAR));
             case "call auto on" -> automatic(player, true);
             case "call auto off" -> automatic(player, false);
-            default -> "usage";
+            default -> action.startsWith("help ") ? help(player, action.split(" ")) : "usage";
         };
         return Result.success(Reply.of(translations.text(player, "multiversaltale.space." + text)));
+    }
+
+    private String help(PlayerId player, String[] words) {
+        if (words.length == 2 && words[1].equals("stop")) {
+            return answer(rescue.letGo(player));
+        }
+        boolean pull = words.length == 3 && words[2].equals("pull");
+        if (words.length != 2 && !pull) {
+            return "usage";
+        }
+        return players.findByName(words[1])
+                .map(other -> answer(pull ? rescue.pull(player, other.id()) : rescue.shareAir(player, other.id())))
+                .orElse("help.unknown");
+    }
+
+    private static String answer(RescueModule.Answer answer) {
+        return "help." + answer.name().toLowerCase(Locale.ROOT);
     }
 
     private String call(PlayerId player, Optional<To> to) {

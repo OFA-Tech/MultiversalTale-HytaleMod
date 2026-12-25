@@ -16,8 +16,12 @@ public final class FakePlayers implements Players {
 
     public PlayerInfo join(String name) {
         PlayerInfo player = new PlayerInfo(PlayerId.of(UUID.nameUUIDFromBytes(name.getBytes())), name);
-        online.put(player.id(), player);
+        join(player);
         return player;
+    }
+
+    public void join(PlayerInfo player) {
+        online.put(player.id(), player);
     }
 
     @Override

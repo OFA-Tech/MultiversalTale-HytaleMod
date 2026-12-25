@@ -87,6 +87,9 @@
 - The emergency call: `/space call` sends a floating player's place, position, speed and gas to their group or to everyone
   nearby, with a marker that follows them. Passing out calls the group, and only the group; `/space call auto off` stops
   that. Groups come from mods that offer `GroupSource`. Not seen in game yet.
+- Rescue: a floating player within 4 blocks of another can give them half of the difference between the two suits' air
+  with `/space help <player>`, or pull them along with `/space help <player> pull`, only if they called for help or
+  passed out. `/space help stop` lets go, from either side. Not seen in game yet.
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Other mods can add places with `places().register`. A world stays with the mod and id it was made for, so a mod
   added later never takes it over.

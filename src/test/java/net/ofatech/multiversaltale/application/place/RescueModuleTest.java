@@ -1,0 +1,282 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.place.RescueModule.Answer;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
+import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
+import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
+import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakePlayers;
+import net.ofatech.multiversaltale.fakes.NoZones;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class RescueModuleTest {
+
+    private final DomainEventBus events = new DomainEventBus(new RecordingLog());
+    private final List<Consumer<LivingBody>> turns = new ArrayList<>();
+    private final Someone ana = new Someone(0);
+    private final Someone ben = new Someone(3);
+    private Floating.Turn tick;
+    private CallModule calls;
+    private DriftModule drifting;
+    private RescueModule rescue;
+
+    /** A player floating in open space in a suit. */
+    private static final class Someone {
+        final FakeBody body;
+        final FakeFloatingBody floating;
+
+        Someone(double x) {
+            body = new FakeBody(new Spot("test_space", x, 0, 0));
+            floating = new FakeFloatingBody(body.player());
+            floating.position = new Vec(x, 0, 0);
+        }
+
+        PlayerId id() {
+            return body.player();
+        }
+
+        double gas() {
+            return body.suit.orElseThrow().gas();
+        }
+    }
+
+    @BeforeEach
+    void start() {
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+        DangerModule dangers = new DangerModule(
+                new PlaceExposure(places, SettledAir.of(places)),
+                turns::add,
+                new Dangers(new RecordingLog()),
+                NoZones.make(),
+                events);
+        drifting = new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
+        calls = new CallModule(
+                turns::add, places, drifting, dangers, new FakePlayerData(), new FakeClock(), source -> {});
+        rescue = new RescueModule(turns::add, drifting, calls, dangers);
+        Capabilities none = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                if (capability == PlaceSettings.class) {
+                    return Optional.of(capability.cast(new FakePlaceSettings()));
+                }
+                return capability == CallDisplay.class ? Optional.of(capability.cast(silent())) : Optional.empty();
+            }
+        };
+        ModuleContext context = new ModuleContext(none, null, events, null, new RecordingLog());
+        List.of(dangers, drifting, calls, rescue).forEach(module -> {
+            module.setup(context);
+            module.start(context);
+        });
+        ana.body.suit = Optional.of(Suit.basic(400));
+        ben.body.suit = Optional.of(Suit.basic(100));
+        ticks(1);
+        second();
+    }
+
+    @Test
+    void sharingAirMovesHalfOfTheDifference() {
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.SHARED);
+        second();
+        second();
+
+        assertThat(ana.gas()).isEqualTo(250);
+        assertThat(ben.gas()).isEqualTo(250);
+    }
+
+    @Test
+    void airIsOnlyEverGivenNeverTaken() {
+        assertThat(rescue.shareAir(ben.id(), ana.id())).isEqualTo(Answer.NOTHING_TO_SHARE);
+        second();
+
+        assertThat(ana.gas()).isEqualTo(400);
+        assertThat(ben.gas()).isEqualTo(100);
+    }
+
+    @Test
+    void airNeedsTwoSuitsAndARescuerCloseBy() {
+        ben.body.suit = Optional.empty();
+        second();
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.NO_SUIT);
+
+        ben.floating.position = new Vec(4.5, 0, 0);
+        ticks(1);
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.TOO_FAR);
+
+        assertThat(rescue.shareAir(ana.id(), ana.id())).isEqualTo(Answer.NOT_FLOATING);
+    }
+
+    @Test
+    void airNobodyCanTakeAnyMoreStaysWithTheGiver() {
+        rescue.shareAir(ana.id(), ben.id());
+        events.publish(new PlayerLeft(new PlayerInfo(ben.id(), "Ben")));
+        second();
+
+        assertThat(ana.gas()).isEqualTo(400);
+    }
+
+    @Test
+    void nobodyWhoIsAwakeAndHasNotCalledCanBePulled() {
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.NOT_CALLING);
+    }
+
+    @Test
+    void whoeverCalledIsPulledAlongUntilLetGoWhichEndsTheCall() {
+        call(ben);
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.PULLING);
+        drifting.steer(ana.id(), new Vec(-5, 0, 0));
+        ticks(150);
+
+        assertThat(ben.floating.position.x() - ana.floating.position.x()).isBetween(0.0, 4.0);
+        assertThat(ana.floating.position.x()).isLessThan(-20);
+
+        assertThat(rescue.letGo(ben.id())).isEqualTo(Answer.LET_GO);
+        assertThat(calls.calling(ben.id())).isFalse();
+        drifting.steer(ana.id(), new Vec(5, 0, 0));
+        double before = ben.floating.position.x();
+        ticks(30);
+
+        // What they had while pulled stays theirs; nothing steers them any more.
+        assertThat(ben.floating.position.x()).isLessThan(before);
+    }
+
+    @Test
+    void airIsNotHandedToSomeoneWhoDriftedOffMeanwhile() {
+        rescue.shareAir(ana.id(), ben.id());
+        ben.floating.position = new Vec(30, 0, 0);
+        ticks(1);
+        second();
+
+        assertThat(ana.gas()).isEqualTo(400);
+    }
+
+    @Test
+    void theGripIsLostWhenTheyGetFarApart() {
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+        ana.floating.position = new Vec(30, 0, 0);
+        ticks(2);
+
+        assertThat(rescue.letGo(ben.id())).isEqualTo(Answer.NOT_HELPING);
+    }
+
+    @Test
+    void aPlayerWhoLeavesIsNoLongerPulledOrPulling() {
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+
+        // No tick runs after this, which would end the pull by itself.
+        events.publish(new PlayerLeft(new PlayerInfo(ana.id(), "Ana")));
+
+        assertThat(rescue.letGo(ben.id())).isEqualTo(Answer.NOT_HELPING);
+    }
+
+    private static CallDisplay silent() {
+        return new CallDisplay() {
+            @Override
+            public void received(PlayerId player, EmergencyCall call) {}
+
+            @Override
+            public void calledForYou(PlayerId caller) {}
+        };
+    }
+
+    @Test
+    void theHelpCommandSharesPullsAndLetsGoByName() {
+        FakePlayers players = new FakePlayers();
+        PlayerInfo helper = new PlayerInfo(ana.id(), "Ana");
+        PlayerInfo lost = new PlayerInfo(ben.id(), "Ben");
+        players.join(helper);
+        players.join(lost);
+        SpaceCommand command = new SpaceCommand(null, calls, null, (who, key) -> key, rescue, players);
+
+        assertThat(run(command, helper, "help Ben")).endsWith("help.shared");
+        assertThat(run(command, helper, "help nobody")).endsWith("help.unknown");
+        assertThat(run(command, helper, "help Ben pull")).endsWith("help.not_calling");
+        call(ben);
+        assertThat(run(command, helper, "help  Ben  Pull")).endsWith("help.pulling");
+        assertThat(run(command, lost, "help stop")).endsWith("help.let_go");
+        assertThat(run(command, helper, "help")).endsWith("usage");
+    }
+
+    private static String run(SpaceCommand command, PlayerInfo sender, String action) {
+        CommandContext context = new CommandContext() {
+            @Override
+            public CommandSender sender() {
+                return CommandSender.of(sender);
+            }
+
+            @Override
+            public Optional<Object> arg(String name) {
+                return Optional.of(action);
+            }
+        };
+        return command.execute(context).value().text().orElseThrow();
+    }
+
+    private void call(Someone who) {
+        assertThat(calls.call(who.id(), Optional.of(CallModule.To.NEAR))).isEqualTo(CallModule.Answer.SENT);
+    }
+
+    /** One tick for both, moving each by the speed they were given. */
+    private void ticks(int count) {
+        for (int i = 0; i < count; i++) {
+            for (Someone who : List.of(ana, ben)) {
+                tick.take(who.floating, 1 / 30.0);
+                if (who.floating.moving != null) {
+                    who.floating.position = who.floating.position.plus(who.floating.moving.times(1 / 30.0));
+                }
+            }
+        }
+    }
+
+    private void second() {
+        turns.forEach(turn -> List.of(ana, ben).forEach(who -> turn.accept(who.body)));
+    }
+
+    private static PlaceSheet space() {
+        Fact<Double> unknown = new Fact.Unknown<>("");
+        return new PlaceSheet(
+                "test:space",
+                "test:space",
+                "none",
+                "sky",
+                unknown,
+                unknown,
+                new Fact.Unknown<>(""),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                true,
+                List.of());
+    }
+}

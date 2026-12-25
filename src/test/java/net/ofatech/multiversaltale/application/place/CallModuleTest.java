@@ -290,10 +290,16 @@ class CallModuleTest {
     }
 
     private String space(String action) {
-        SpaceCommand command = new SpaceCommand(null, calls, null, (player, key) -> {
-            assertThat(Lang.read("en-US")).containsKey(key);
-            return key;
-        });
+        SpaceCommand command = new SpaceCommand(
+                null,
+                calls,
+                null,
+                (player, key) -> {
+                    assertThat(Lang.read("en-US")).containsKey(key);
+                    return key;
+                },
+                null,
+                null);
         CommandContext context = new CommandContext() {
             @Override
             public CommandSender sender() {

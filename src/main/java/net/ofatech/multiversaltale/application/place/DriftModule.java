@@ -78,6 +78,14 @@ public final class DriftModule implements FeatureModule {
 
     private static final double ARRIVAL_SECONDS = 60;
 
+    /** How far behind a towed player follows, and how far behind the grip is lost. */
+    private static final double TOW_GAP = 2;
+
+    private static final double TOW_LOST = 8;
+
+    /** Who is pulled along by whom. */
+    private final Map<PlayerId, PlayerId> towed = new ConcurrentHashMap<>();
+
     private final Map<PlayerId, Arrival> arriving = new ConcurrentHashMap<>();
 
     private volatile Log log;
@@ -112,6 +120,7 @@ public final class DriftModule implements FeatureModule {
             shut.remove(player);
             told.remove(player);
             speeds.leave(player);
+            stopTowing(player);
         });
     }
 
@@ -137,6 +146,7 @@ public final class DriftModule implements FeatureModule {
         }
         if (!space || !body.canFloat()) {
             boolean flew = flights.remove(body.player()) != null;
+            towed.remove(body.player());
             if (flew) {
                 body.stop();
             }
@@ -178,9 +188,57 @@ public final class DriftModule implements FeatureModule {
                                 planet -> planet.position().equals(pull.centre()) && closed.contains(planet.place())))
                 .toList();
         now = now.pulled(Pull.total(pulls, position).times(seconds));
+        now = tow(body.player(), feet, now);
         flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
+    }
+
+    /** The player keeps up with whoever pulls them, until the grip is lost. */
+    private Course tow(PlayerId player, Spot at, Course now) {
+        PlayerId by = towed.get(player);
+        if (by == null) {
+            return now;
+        }
+        Flight them = flights.get(by);
+        Vec way = them == null || !them.at().world().equals(at.world())
+                ? null
+                : vec(them.at()).minus(vec(at));
+        if (way == null || way.length() > TOW_LOST) {
+            towed.remove(player, by);
+            return now;
+        }
+        double behind = way.length() - TOW_GAP;
+        Vec speed = them.course().speed();
+        if (behind > 0) {
+            speed = speed.plus(way.times(behind / way.length()));
+        }
+        return now.withSpeed(speed, vec(at));
+    }
+
+    void tow(PlayerId player, PlayerId by) {
+        towed.put(player, by);
+    }
+
+    /** @return who was being pulled and is not any more, whether they or the one pulling asked */
+    Set<PlayerId> stopTowing(PlayerId player) {
+        Set<PlayerId> freed = new HashSet<>();
+        towed.forEach((pulled, by) -> {
+            if ((pulled.equals(player) || by.equals(player)) && towed.remove(pulled, by)) {
+                freed.add(pulled);
+            }
+        });
+        return freed;
+    }
+
+    /** Whether two floating players are in one world and this close. */
+    boolean within(PlayerId one, PlayerId other, double reach) {
+        Flight a = flights.get(one);
+        Flight b = flights.get(other);
+        return a != null
+                && b != null
+                && a.at().world().equals(b.at().world())
+                && vec(a.at()).minus(vec(b.at())).length() <= reach;
     }
 
     /** @param near the closest they were to its centre since the last tick, in its radii */

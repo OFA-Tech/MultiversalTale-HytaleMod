@@ -131,6 +131,15 @@ public final class CallModule implements FeatureModule {
         return Answer.SENT;
     }
 
+    boolean calling(PlayerId player) {
+        return open.containsKey(player);
+    }
+
+    /** Their call ends, as they were brought along. */
+    void rescued(PlayerId player) {
+        open.remove(player);
+    }
+
     /** Whether passing out calls the player's group. It does until the player switches it off. */
     void automatic(PlayerId player, boolean on) {
         if (on) {
