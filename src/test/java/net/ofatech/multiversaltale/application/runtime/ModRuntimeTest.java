@@ -3,6 +3,9 @@ package net.ofatech.multiversaltale.application.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +19,9 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
+import net.ofatech.multiversaltale.domain.ports.command.ArgSpec;
 import net.ofatech.multiversaltale.domain.result.ErrorType;
+import net.ofatech.multiversaltale.fakes.FakeMenuPage;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.TestComponents;
 import net.ofatech.multiversaltale.fakes.TestModPlatforms;
@@ -85,6 +90,47 @@ class ModRuntimeTest {
         assertThat(empty.error().type()).isEqualTo(ErrorType.VALIDATION);
         assertThat(platform.commands.commands.get("test-wave").spec().permission())
                 .contains("wave");
+    }
+
+    /** Every command and each of its forms must say which screen does the same. */
+    @Test
+    void everyRegisteredCommandHasAScreen() throws IOException {
+        runtime.setup();
+        List<String> registered = new ArrayList<>();
+        platform.commands.commands.forEach((name, command) -> {
+            if (name.startsWith("test-")) {
+                return;
+            }
+            registered.add("/" + name);
+            // A second argument would be a way to use the command that this test cannot see.
+            String forms = command.spec().args().getFirst().description();
+            for (ArgSpec arg : command.spec().args().stream().skip(1).toList()) {
+                assertThat(forms).contains("--" + arg.name() + "=");
+            }
+            for (String form : forms.split(", ")) {
+                registered.add("/" + name + " " + form);
+            }
+        });
+
+        List<String> listed = Files.readAllLines(Path.of("docs/screens.md")).stream()
+                .filter(line -> line.startsWith("| `/"))
+                .map(line -> line.substring(3, line.indexOf('`', 3)).replace("\\|", "|"))
+                .toList();
+
+        assertThat(listed).containsExactlyInAnyOrderElementsOf(registered);
+    }
+
+    @Test
+    void theScreensAreInTheHubWhileTheModRuns() {
+        platform.mods.loaded.add(TestModPlatforms.SETTINGS);
+        runtime.setup();
+        runtime.start();
+        FakeMenuPage page = TestModPlatforms.Settings.menuPage;
+        assertThat(page.menu).isNotNull();
+
+        runtime.shutdown();
+
+        assertThat(page.menu).isNull();
     }
 
     @Test

@@ -748,13 +748,19 @@ public final class PlacesModule implements FeatureModule {
                             each.id().equals(chosenId)))
                     .toList();
             SkyPanel.Part skyNow = skyPanel.part(player);
+            // A greyed Go button cannot be pressed to hear why.
+            String said = note.isEmpty()
+                            && place.filter(each -> !travel.mayTravel(player, each.id()))
+                                    .isPresent()
+                    ? text(player, "travel.not_allowed")
+                    : note;
             return new PlacesView(
                     rows,
                     place.map(each -> details(player, each)),
                     skyNow.lines(),
                     Stream.concat(buttons(place.map(PlaceSheet::id), here).stream(), skyNow.buttons().stream())
                             .toList(),
-                    note,
+                    said,
                     text(player, "places.credit"),
                     survivorReturn(),
                     givingUp.stranded(player),

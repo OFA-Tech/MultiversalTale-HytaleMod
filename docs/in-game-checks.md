@@ -24,7 +24,7 @@ Where and who: a new server and the places' worlds; `ofatech.multiversaltale.tra
 
 - [ ] A new place of ours (the Moon, on a server without it) still opens the first time.
 - [ ] A new place of another mod still opens the first time, and again after a restart.
-- [ ] An ordinary world with the world name of a mod's place still loads; `/places reload` says why the place is off.
+- [ ] An ordinary world with the world name of a mod's place still loads; **Reload places** and the place's line say why the place is off.
 
 ### The places' worlds: Travel
 
@@ -109,11 +109,23 @@ Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
 
 ## 2. One player, in one go
 
+### The screens: nothing needs typing
+
+Do these first: every later row uses these screens. [screens.md](screens.md) lists the control for every command.
+
+- [ ] As a new player without any permission, press **Ctrl + F**, open **Mod Hub**: **MultiversalTale** is there.
+- [ ] Its **Places** button opens the Places page and its **Space** button the Space page, and neither is closed again at
+      once by the panel. No error in the log.
+- [ ] The buttons of the page read in your language (try Portuguese or Spanish).
+- [ ] As that player, open the Places page: **Go** is grey and the page says you may not travel yet. There is no
+      **Reload places** and no sky **Start** button.
+- [ ] With nobody else online, **Give air**, **Pull** and **Stop pulling** each answer in words.
+
 ### The places' worlds
 
 Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and access to the server's files.
 
-Travel with `/places`. Going needs the permission `ofatech.multiversaltale.travel`, which only admins have at first.
+Travel on the Places page. Going needs the permission `ofatech.multiversaltale.travel`, which only admins have at first.
 
 | # | Do | Expected |
 |---|---|---|
@@ -144,7 +156,7 @@ Hytale 0.8.3.
 | T6 | Cut the connection during the loading screen, then join again | You are in one of the two worlds. On the Moon, the way back still works |
 | T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
 | T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |
-| T11 | Stand on the Moon, move its sheet out of the places folder, and type `/places reload`. Repeat while floating, stranded, in open space | Within 1 s you are sent to where you left the ordinary world, and told that the place was closed |
+| T11 | Stand on the Moon, move its sheet out of the places folder, and press **Reload places** on the Places page. Repeat while floating, stranded, in open space | Within 1 s you are sent to where you left the ordinary world, and told that the place was closed |
 
 | Guess | Check | If it is wrong |
 |---|---|---|
@@ -163,7 +175,7 @@ Where and who: Moon and Mars; `ofatech.multiversaltale.travel` and `ofatech.mult
 
 Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 
-- [ ] `/places` lists Mars and says it is reached by permission until ships exist; its page shows every fact with a source
+- [ ] The Places page lists Mars and says it is reached by permission until ships exist; its page shows every fact with a source
 - [ ] Travel there with a suit: low hills of red sand over red sandstone, nothing growing, no creatures
 - [ ] The sky: hazy butterscotch by day, a smaller sun, a bluish dusk, dark with stars at night, no moon drawn
 - [ ] Jumps are about 5.7 blocks and a full jump hurts nobody; a day lasts about 49 minutes
@@ -215,7 +227,7 @@ Known limit: a time dilation set in the Moon's own world is not taken into accou
 
 Where and who: Moon (H16 main world); `ofatech.multiversaltale.travel`, Adventure mode, admin for the settings.
 
-Go to the Moon with `/places go moon`, which needs the travel permission. One player in Adventure mode, with
+Go to the Moon on the Places page (pick **Moon**, **Go**), which needs the travel permission. One player in Adventure mode, with
 `multiversaltale:air-danger` on, a suit, two Air Makers, stone, glass and a door. H11 also needs a second player who is not
 an admin.
 
@@ -266,8 +278,8 @@ Set `multiversaltale:survivor-wait` to 1 minute. One player in open space, with 
 | # | Do | Expected |
 |---|---|---|
 | R1 | Open the Places page at once | "Go back in 1 min" is greyed out. Once stranded, giving up is beside it, each with its cost, and nothing is cut off |
-| R2 | Log out after 30 s, wait 2 minutes, join, and type `/space return` | Refused: 1 minute more. It works about 30 s later, also while stranded |
-| R5 | Type `/space return` on the Moon and in the main world | Refused: only for players in space |
+| R2 | Log out after 30 s, wait 2 minutes, join, and press the return button on the Places page | Refused: 1 minute more. It works about 30 s later, also while stranded |
+| R5 | Open the Places page on the Moon and in the main world, without having given up or passed out | No return button is shown |
 
 After a crash the wait can be up to 5 minutes behind, because our player file is written that often.
 
@@ -294,16 +306,16 @@ the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's sou
 
 | # | Do | Expected |
 |---|---|---|
-| P1 | As an admin, type `/places` | A page with the places at the left, the chosen one's numbers and dangers at the right, the buttons and the NASA credit below. Nothing is cut off |
+| P1 | As an admin, open the Places page | A page with the places at the left, the chosen one's numbers and dangers at the right, the buttons and the NASA credit below. Nothing is cut off |
 | P2 | Repeat in Spanish and Brazilian Portuguese | Everything is in that language |
 | P3 | Choose the other place, then press Go | The first press names the dangers you are not protected from, if any are switched on. The next one travels, and the page closes on arrival |
-| P4 | As a player without the travel permission, open the page, and type `/places go moon` | Go is greyed out, and the command is refused with its reason |
+| P4 | As a player without the travel permission, open the page and pick the Moon | Go is greyed out, and the page says why |
 | P5 | On the Moon, as that player, press Go back | You return. No permission is needed |
 | P6 | Take the travel permission away while an admin has the page open, then press Go | Refused |
 | P8 | Float until stranded, open the page, drag the slider to its end, hold it for 1 s and let go. Then hold it for 3 s and let go | The first time it only says to hold for 3 s, and the slider goes back. The second time you die: "You gave up, lost in space" |
-| P9 | While floating, use both call buttons, and switch the automatic call off and on | As `/space call group`, `near` and `auto` |
-| P10 | Type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
-| P11 | Die, and type `/places` before respawning | The page does not open, and the respawn screen stays |
+| P9 | While floating, use both call buttons, and switch the automatic call off and on | The group or the players near are called, and the switch says on or off |
+| P10 | Optional, for those who use commands: type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
+| P11 | Die, and before respawning press **Ctrl + F** and try to open the Places page | The page does not open, and the respawn screen stays |
 | P12 | With a danger switched on and no suit, double-click Go | You stay, and the question stays. A click after 1 s travels |
 | P13 | While stranded, drag the slider to its end, move the mouse off the slider and let go there. Wait 6 s, then touch the slider briefly | If the game told us of the release, the slider goes back at once. If not, it goes back after 6 s with a message. The brief touch never gives up |
 | P14 | While stranded, drag the slider to its end and hold it for 10 s | After 6 s it goes back with a message, and you do not die |
@@ -421,7 +433,7 @@ lose healing for good. If only our turns stopped, it would last until the player
 
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
-Go there with `/places go open space`, which needs the travel permission. One player in Adventure mode with every danger off.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
 The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 
 | # | Do | Expected |
@@ -434,10 +446,10 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
 | F11 | Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
 | F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way |
-| F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. `/places back` returns you to where you left the main world |
+| F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. **Back** on the Places page returns you to where you left the main world |
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
 | F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
-| F17 | Land, type `/places go open_space`, and do not move | You float still: the old speed does not come back |
+| F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 
 Guesses behind Drifting:
 
@@ -457,7 +469,7 @@ works, so another way replaces only that class.
 
 Where and who: open space and main world; `ofatech.multiversaltale.travel`, Adventure mode.
 
-From S4 in open space. Go there with `/places go open space`, which needs the travel permission.
+From S4 in open space. Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission.
 One player in Adventure mode, with air and pressure on from S4.
 
 | # | Do | Expected |
@@ -495,15 +507,15 @@ in `src/main/resources/Server/Item/Items/MultiversalTale/`.
 
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
-Go there with `/places go open space`, which needs the travel permission.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission.
 One player in Adventure mode, floating without a suit, with the dangers off.
 
 | # | Do | Expected |
 |---|---|---|
-| G1 | Type `/space giveup` in the main world, then after floating for 5 s | Both times a message says it needs 10 s of floating with no way to move |
-| G2 | Float for 10 s more than 4 blocks from any block, type `/space giveup`, wait 5 s, then `/space giveup confirm` | Nothing happens until the second command. Then an ordinary death: "You gave up, lost in space", and the server's death rules decide what you keep |
+| G1 | Open the Places page in the main world, then after floating for 5 s | Neither time is there a give up slider |
+| G2 | Float for 10 s more than 4 blocks from any block, open the Places page, move the give up slider part of the way and wait 5 s, then move it to its end | Nothing happens until the slider is at its end. Then an ordinary death: "You gave up, lost in space", and the server's death rules decide what you keep |
 | G3 | The same within 4 blocks of a block, and with a suit that has gas | Refused |
-| G4 | Get hit by another player while stranded, then type it at once | Refused because of the fight. It works again after Hytale's combat delay |
+| G4 | Get hit by another player while stranded, then move the give up slider to its end at once | Refused because of the fight. It works again after Hytale's combat delay |
 
 Guesses behind Giving up:
 
@@ -517,9 +529,9 @@ Guesses behind Giving up:
 
 Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`.
 
-- [ ] `/places sky` in the main world and on the Moon lists what runs, what comes and, in the main world, the longest waits.
-- [ ] `/places sky start solar_eclipse` at noon changes the weather; `stop` puts the old weather back.
-- [ ] `/places sky start --event=multiversaltale:solar_eclipse` does the same: Hytale lets the `--event=` form through.
+- [ ] The Places page in the main world and on the Moon lists what runs, what comes and, in the main world, the longest waits.
+- [ ] The solar eclipse **Start** button on the Places page at noon changes the weather; **Stop** puts the old weather back.
+- [ ] Optional, for those who use commands: `/places sky start --event=multiversaltale:solar_eclipse` does the same: Hytale lets the `--event=` form through.
 - [ ] Look at this first, before anything counts on it: switch "Our own moon pictures" on at night in the main world.
       The moon changes to ours without a flicker or a disconnect, and a growing moon is lit on the right.
 - [ ] With it on, the moon you see has the phase the Places page names, also the next night and after reconnecting.
@@ -544,7 +556,7 @@ Where and who: main world; admin with `ofatech.multiversaltale.sky.run`.
 
 Where and who: main world, Moon and other places; admin with `ofatech.multiversaltale.sky.run`.
 
-- [ ] An aurora night in the main world (`/places sky start multiversaltale:aurora`) has green colours that read as an
+- [ ] An aurora night in the main world (its **Start** button on the Places page) has green colours that read as an
       aurora, and the moon keeps its phase.
 - [ ] A sheet with a storm on a place with air: the storm shows, rain or sand falls, and the weather is put back.
 - [ ] Switching `multiversaltale:weather-storm` off ends a running storm within a second.
@@ -554,13 +566,13 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
       marked spots can be seen and lightning with thunder strikes them; standing there takes a quarter of full health.
 - [ ] Under a solid roof or in a full room nothing hits; under glass it does.
 - [ ] A player in Creative mode is never hit.
-- [ ] Watch one sunrise and one sunset in the main world with `/places sky` open: "(no sunlight now)" at the solar
+- [ ] Watch one sunrise and one sunset in the main world with the Places page open: "(no sunlight now)" at the solar
       eclipse goes and comes when the light does (about 4:01 and 17:34), and on the Moon burning starts and stops with it.
       The log has no "sunlight cannot be read".
 - [ ] Stand under glass in a storm with hurting on: lightning still hits. Under a solid roof it does not.
 - [ ] Wear armour in a storm: a hit still takes a quarter of full health.
 - [ ] Sprint a fast mount and fall from high up in a storm: no second warning. Teleport far away: the warning comes again.
-- [ ] Add `multiversaltale:meteors` to the Moon's sheet, `/places reload`: the black sky stays; a mark and a falling streak
+- [ ] Add `multiversaltale:meteors` to the Moon's sheet, press **Reload places**: the black sky stays; a mark and a falling streak
       appear far off, and 5 seconds later an explosion with a sound. Both are seen from 64 blocks.
 - [ ] With hurting on: a warning, a full minute, and standing on the mark takes a quarter of health; under a roof it does not.
 - [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.
@@ -594,13 +606,13 @@ Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts
 Where and who: main world and places; admin.
 
 Put a file like the example of docs/api.md in the folder `zones`, with `multiversaltale:radiation` as the danger,
-switch that danger on and run `/places reload`.
+switch that danger on and press **Reload places**.
 
 - [ ] Inside the box the meter rises and on leaving it drains; the hint shows once on entering, also in the main world.
-- [ ] Changing the box in the file and `/places reload` while standing in it applies within a second.
+- [ ] Changing the box in the file and **Reload places** pressed while standing in it applies within a second.
 - [ ] Measure, with a slow connection too, how long joining takes until the player's first turn (the first warning or
   meter change). Above 10 seconds another mod's hurting weather can hit a newcomer before their warning.
-- [ ] With `"until"` and no mod that answers, stand in it: nothing happens and `/places reload` says why; a player without that
+- [ ] With `"until"` and no mod that answers, stand in it: nothing happens and **Reload places** and the place's line say why; a player without that
       right is told nothing about zones.
 - [ ] Die in a zone: nothing for 60 seconds after the respawn.
 - [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.
@@ -612,7 +624,7 @@ Where and who: open space; `ofatech.multiversaltale.travel`.
 
 | # | Do | Expected |
 |---|---|---|
-| S1 | Float in a suit and type `/space` | A page with your meters, gas, speed and distance, with no error in the log |
+| S1 | Float in a suit, press **Ctrl + F**, open Mod Hub, MultiversalTale, **Space** | A page with your meters, gas, speed and distance, with no error in the log |
 | S2 | Leave it open for 20 s while drifting | The numbers change once a second |
 | S3 | Close it, open it again, then close it with Escape | It opens and closes each time |
 
@@ -731,7 +743,7 @@ Hytale 0.8.3.
 
 Where and who: Moon (H16 main world); `ofatech.multiversaltale.travel`, Adventure mode, admin for the settings.
 
-Go to the Moon with `/places go moon`, which needs the travel permission. One player in Adventure mode, with
+Go to the Moon on the Places page (pick **Moon**, **Go**), which needs the travel permission. One player in Adventure mode, with
 `multiversaltale:air-danger` on, a suit, two Air Makers, stone, glass and a door. H11 also needs a second player who is not
 an admin.
 
@@ -743,7 +755,7 @@ an admin.
 
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
-Go there with `/places go open space`, which needs the travel permission. One player in Adventure mode with every danger off.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
 The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 
 | # | Do | Expected |
@@ -763,13 +775,13 @@ Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts
 
 Where and who: open space; `ofatech.multiversaltale.travel` for both.
 
-Go there with `/places go open space`, which needs the travel permission.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission.
 Two players in open space, one of them floating. C3 also needs a mod that
 offers our service `GroupSource`, as HelixCore does.
 
 | # | Do | Expected |
 |---|---|---|
-| C1 | The floating player types `/space call near`, with the other within 512 blocks | The other sees a message at the side and in the chat with name, place, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
+| C1 | The floating player presses the call-near button on the Places page, with the other within 512 blocks | The other sees a message at the side and in the chat with name, place, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
 | C2 | Go on floating for a minute, then land on a block | The marker follows, then goes away within a few seconds |
 | C4 | Pass out without a group | Nobody is called |
 | C5 | Call twice within a minute | The second is refused |
@@ -787,10 +799,10 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 
 | # | Do | Expected |
 |---|---|---|
-| H1 | With different gas, within 4 blocks, the one with more types `/space help <other>` | Within 2 s both gauges show the middle of the two |
-| H2 | The other types `/space call near`, then you type `/space help <other> pull` and push with your suit | They follow about 2 blocks behind, without jerking |
-| H3 | Either of you types `/space help stop` | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player typed it |
-| H4 | Type `/space help <other> pull` for someone who has not called | Refused |
+| H1 | With different gas, within 4 blocks, the one with more picks the other on the MultiversalTale page in Mod Hub and presses **Give air** | Within 2 s both gauges show the middle of the two |
+| H2 | The other presses the call-near button, then you press **Pull** and push with your suit | They follow about 2 blocks behind, without jerking |
+| H3 | Either of you presses **Stop pulling** | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player pressed it |
+| H4 | Press **Pull** for someone who has not called | Refused |
 
 ## 5. With another mod, a test mod or a broken file
 
@@ -798,7 +810,7 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 
 Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and access to the server's files.
 
-Travel with `/places`. Going needs the permission `ofatech.multiversaltale.travel`, which only admins have at first.
+Travel on the Places page. Going needs the permission `ofatech.multiversaltale.travel`, which only admins have at first.
 
 | # | Do | Expected |
 |---|---|---|
@@ -851,7 +863,7 @@ player in Adventure mode, and `multiversaltale:air-danger`, which is off at firs
 
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
-Go there with `/places go open space`, which needs the travel permission. One player in Adventure mode with every danger off.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
 The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 
 | # | Do | Expected |
@@ -862,7 +874,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
-Go there with `/places go open space`, which needs the travel permission.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission.
 One player in Adventure mode, floating without a suit, with the dangers off.
 
 | # | Do | Expected |
@@ -899,10 +911,10 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
 Where and who: main world and places; admin.
 
 Put a file like the example of docs/api.md in the folder `zones`, with `multiversaltale:radiation` as the danger,
-switch that danger on and run `/places reload`.
+switch that danger on and press **Reload places**.
 
 - [ ] With HelixCore: give a zone `"until":"check_flag"`, stand in it, set the flag with HelixCore: the meter stops within 2
-      seconds. Switch the link with HelixCore off on the links screen: the zone does nothing and `/places reload` says why.
+      seconds. Switch the link with HelixCore off on the links screen: the zone does nothing and **Reload places** and the place's line say why.
       Start without HelixCore: the mod loads and nothing about it is in the log.
 - [ ] With TechnicalCore: a solar panel on Mars at noon gives 43% of what it gives on the Moon at noon; one in the main
       world dims while a solar eclipse runs and recovers after it; switch the link with TechnicalCore off: full again.
@@ -910,15 +922,15 @@ switch that danger on and run `/places reload`.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
-- [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
+- [ ] With a mod that rates you immune to cold, open a place's details on the page: cold says
       "(immune)" and is still listed.
 - [ ] Both load orders: HelixCore is not in our manifest, so start once with HelixCore loaded before MultiversalTale and
       once after it (the server log names the order). Both times the link is on and a flag ends a zone.
 - [ ] With a test mod that registers an armour item as a suit (cold only, 120 gas): on the Moon it keeps the cold out and
       gives no air; with air cover too, it gives breath until its bar is empty; without the test mod it protects nothing
       and the bar is as it was.
-- [ ] With a test mod that cancels `PlaceEntering` with a reason: the page button, `/places go` and a portal block show the
-      reason, the place's world is not opened, and `/places back` from another place still works.
+- [ ] With a test mod that cancels `PlaceEntering` with a reason: the page button and a portal block show the
+      reason, the place's world is not opened, and **Back** from another place still works.
 - [ ] With a HelixCore that lacks the calendar or the flags, as its `main` does today: the links screen shows the link as
       failed, with the reason, and the log has `Link multiversaltale:helixcore could not start` with a
       `NoSuchMethodError` or `NoClassDefFoundError`. Test everything else with HelixCore's `feat/several-groups` build.
@@ -927,7 +939,7 @@ switch that danger on and run `/places reload`.
 
 Where and who: open space; `ofatech.multiversaltale.travel` for both.
 
-Go there with `/places go open space`, which needs the travel permission.
+Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission.
 Two players in open space, one of them floating. C3 also needs a mod that
 offers our service `GroupSource`, as HelixCore does.
 
@@ -944,7 +956,7 @@ These need a small test mod that adds a place and calls `travel` from a block.
 | # | Do | Expect |
 |---|---|---|
 | M1 | Add a place from a mod, travel there, stop, remove the mod, start | The world stays closed, nothing of it is lost |
-| M2 | Add a second mod with the same id that sorts first, start | The first mod keeps its world; `/places reload` says why the other is off |
+| M2 | Add a second mod with the same id that sorts first, start | The first mod keeps its world; **Reload places** and the place's line say why the other is off |
 | M3 | Stand in a block that calls `travel` every tick, without a suit, towards the Moon | One question, repeated at most every 5 seconds, and no trip |
 | M4 | Step off the block and on again within 30 seconds | You travel |
 | M5 | Give a player only `ofatech.multiversaltale.travel.<mod>.<name>` | That place opens for them and the Moon does not |

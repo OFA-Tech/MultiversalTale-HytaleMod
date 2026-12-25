@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.Groups;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
+import net.ofatech.multiversaltale.domain.ports.game.MenuPage;
 import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
@@ -56,6 +57,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(AirServices.class, ControlCoreAirServices::connect);
         binder.provide(WrittenCalendar.class, () -> ControlCoreWrittenCalendar.connect(binder.service(Log.class)));
         binder.provide(SkyTables.class, ControlCoreSkyTables::connect);
+        binder.provide(MenuPage.class, ControlCoreMenu::connect);
         binder.provide(DangerTables.class, ControlCoreDangerTables::connect);
         binder.provide(DangerRatings.class, () -> ControlCoreDangerRatings.connect(binder.service(Log.class)));
         binder.provide(DangerSources.class, () -> ControlCoreDangerSources.connect(binder.service(Log.class)));

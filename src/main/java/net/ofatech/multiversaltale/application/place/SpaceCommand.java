@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.application.component.ModCommand;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
@@ -26,6 +27,7 @@ public final class SpaceCommand implements ModCommand {
     private final RescueModule rescue;
     private final Players players;
     private final SpaceModule space;
+    private final Map<String, Verb> verbs;
 
     public SpaceCommand(
             GiveUpModule givingUp,
@@ -42,17 +44,18 @@ public final class SpaceCommand implements ModCommand {
         this.rescue = rescue;
         this.players = players;
         this.space = space;
+        this.verbs = Verb.table(
+                Verb.of(this::call, "call", "call group", "call near", "call auto on", "call auto off"),
+                Verb.of(this::help, "help <player>", "help <player> pull", "help stop"),
+                Verb.of(this::goBack, "return"),
+                Verb.of(this::giveUp, "giveup", "giveup confirm"));
     }
 
     @Override
     public CommandSpec spec() {
         return CommandSpec.named("space")
                 .description("Ways out when you are lost in space")
-                .optionalArg(
-                        "action",
-                        ArgType.GREEDY_STRING,
-                        "call, call group, call near, call auto on, call auto off, help <player>, help <player> pull,"
-                                + " help stop, return, giveup")
+                .optionalArg("action", ArgType.GREEDY_STRING, Verb.forms(verbs))
                 .requirePlayer();
     }
 
@@ -69,34 +72,58 @@ public final class SpaceCommand implements ModCommand {
             space.open(player);
             return Result.success(Reply.none());
         }
-        if (action.equals("return")) {
-            String answer = places.backAsSurvivor(player);
-            return Result.success(answer.isEmpty() ? Reply.none() : Reply.of(answer));
-        }
-        String text = switch (action) {
-            case "giveup" -> giveUp(givingUp.ask(player), "asks");
-            case "giveup confirm" -> giveUp(givingUp.confirm(player), "done");
-            case "call" -> call(player, Optional.empty());
-            case "call group" -> call(player, Optional.of(To.GROUP));
-            case "call near" -> call(player, Optional.of(To.NEAR));
-            case "call auto on" -> automatic(player, true);
-            case "call auto off" -> automatic(player, false);
-            default -> action.startsWith("help ") ? help(player, action.split(" ")) : "usage";
-        };
-        return Result.success(Reply.of(translations.text(player, "multiversaltale.space." + text)));
+        String[] parts = action.split(" ", 2);
+        Verb verb = verbs.get(parts[0]);
+        String text = verb == null ? said(player, "usage") : verb.run().apply(player, parts.length > 1 ? parts[1] : "");
+        return Result.success(text.isEmpty() ? Reply.none() : Reply.of(text));
     }
 
-    private String help(PlayerId player, String[] words) {
-        if (words.length == 2 && words[1].equals("stop")) {
-            return answer(rescue.letGo(player));
+    private String call(PlayerId player, String rest) {
+        return said(
+                player,
+                switch (rest) {
+                    case "" -> call(player, Optional.empty());
+                    case "group" -> call(player, Optional.of(To.GROUP));
+                    case "near" -> call(player, Optional.of(To.NEAR));
+                    case "auto on" -> automatic(player, true);
+                    case "auto off" -> automatic(player, false);
+                    default -> "usage";
+                });
+    }
+
+    private String help(PlayerId player, String rest) {
+        String[] words = rest.split(" ");
+        if (rest.equals("stop")) {
+            return said(player, answer(rescue.letGo(player)));
         }
-        boolean pull = words.length == 3 && words[2].equals("pull");
-        if (words.length != 2 && !pull) {
-            return "usage";
+        boolean pull = words.length == 2 && words[1].equals("pull");
+        if (rest.isEmpty() || words.length != 1 && !pull) {
+            return said(player, "usage");
         }
-        return players.findByName(words[1])
-                .map(other -> answer(pull ? rescue.pull(player, other.id()) : rescue.shareAir(player, other.id())))
-                .orElse("help.unknown");
+        return said(
+                player,
+                players.findByName(words[0])
+                        .map(other ->
+                                answer(pull ? rescue.pull(player, other.id()) : rescue.shareAir(player, other.id())))
+                        .orElse("help.unknown"));
+    }
+
+    private String goBack(PlayerId player, String rest) {
+        return rest.isEmpty() ? places.backAsSurvivor(player) : said(player, "usage");
+    }
+
+    private String giveUp(PlayerId player, String rest) {
+        return said(
+                player,
+                switch (rest) {
+                    case "" -> giveUp(givingUp.ask(player), "asks");
+                    case "confirm" -> giveUp(givingUp.confirm(player), "done");
+                    default -> "usage";
+                });
+    }
+
+    private String said(PlayerId player, String key) {
+        return translations.text(player, "multiversaltale.space." + key);
     }
 
     private static String answer(RescueModule.Answer answer) {

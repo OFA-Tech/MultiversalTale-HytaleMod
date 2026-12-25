@@ -7,6 +7,8 @@ A Hytale framework for worlds, planets and space. Built on
 unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 
+Nobody has to type a command: **Ctrl + F** (ControlCore's key), Mod Hub, **MultiversalTale** ([every control](docs/screens.md)).
+
 Starting or stopping a sky event by hand shows in ControlCore's History with who did it.
 `/places sky` says what the sky does where you stand, with the moon's phase; admins add `start EVENT` or `stop`. Notices come one game hour before an event; after a restart inside that hour there is none.
 

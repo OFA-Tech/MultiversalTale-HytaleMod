@@ -385,6 +385,13 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aPlayerWhoMayNotTravelReadsWhyGoIsGrey() {
+        rights.clear();
+
+        assertThat(page().view().note()).isEqualTo(ENGLISH.get("multiversaltale.travel.not_allowed"));
+    }
+
+    @Test
     void anUnknownActionDoesNothing() {
         PlacesScreen page = page();
         PlacesView before = page.view();

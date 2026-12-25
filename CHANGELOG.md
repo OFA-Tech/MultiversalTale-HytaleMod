@@ -11,6 +11,9 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- Everything our commands do can be done without typing: **Ctrl + F**, Mod Hub, **MultiversalTale** opens the Places and
+  Space pages and helps a floating player nearby. [docs/screens.md](docs/screens.md) lists the control for each command.
+  Not seen in game yet.
 - "Our own moon pictures", a setting that is off until an admin switches it on: eight moons of our own, the true phase,
   and a month of 29 days (9 with "More eclipses") on Balanced. Not seen in game yet.
 - Danger meters and drift speed are kept over a server restart. Not seen in game yet.

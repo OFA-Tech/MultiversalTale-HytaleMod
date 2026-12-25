@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.fakes;
 
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.MenuPage;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
@@ -45,6 +46,8 @@ public final class TestModPlatforms {
         /** What was handed out last, so that a test can look into it. */
         public static FakeSkyTables tables;
 
+        public static FakeMenuPage menuPage;
+
         @Override
         public String modId() {
             return SETTINGS;
@@ -54,6 +57,8 @@ public final class TestModPlatforms {
         public void bind(CapabilityBinder binder) {
             binder.provide(PlaceSettings.class, FakePlaceSettings::new);
             tables = null;
+            menuPage = new FakeMenuPage();
+            binder.provide(MenuPage.class, () -> menuPage);
             binder.provide(SkyTables.class, () -> tables = new FakeSkyTables());
         }
     }
