@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SkyModel {
 
     /** How far {@link #nextEclipse} looks, in days. */
-    public static final int HORIZON = 4000;
+    public static final int HORIZON = 8000;
 
     private static final long FIRST_DAY = LocalDate.of(1, 1, 1).toEpochDay();
     private static final double SECONDS_PER_DAY = 86_400;
@@ -113,9 +113,19 @@ public final class SkyModel {
         double along = (day - now.middle())
                 / (now.end() - now.middle())
                 * Math.sqrt(known.solar() * known.solar() - away * away);
+        return covered(known, Math.hypot(away, along));
+    }
+
+    /** The share an eclipse right on the line hides, {@code part} of the way from its start (0) to its end (1). */
+    public double centralSunCovered(double part) {
+        return limits.map(known -> covered(known, Math.abs(2 * part - 1) * known.solar()))
+                .orElse(0.0);
+    }
+
+    private static double covered(EclipseLimits known, double fromLine) {
         // The limit is where the two discs first touch for that place, so the rest of it is what standing there gains.
         double gained = known.solar() - known.sun() - known.moon();
-        return overlap(known.sun(), known.moon(), Math.max(0, Math.hypot(away, along) - gained));
+        return overlap(known.sun(), known.moon(), Math.max(0, fromLine - gained));
     }
 
     /** Share of the first disc under the second, their middles this far apart. */

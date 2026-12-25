@@ -24,7 +24,8 @@
   world. Its own link switch for admins. Not seen in game
   yet.
 - With TechnicalCore, its solar panels follow the sun of each place (Mars gives 0.43 of Earth's), and dim in a solar
-  eclipse. Its own link switch for admins. Not seen in game yet.
+  eclipse, one started by hand too. Its own link switch for admins. Not seen in game yet.
+- Fixed: with a shortened year, the next eclipse was not shown when it was more than 4,000 days away.
 - Zones: a danger in one part of a place, from a file in the folder `zones` or from another mod (`zones().register`),
   with an optional end that another mod answers (`ProgressSource`) and a hint on entering. See docs/api.md. Not seen in
   game yet.

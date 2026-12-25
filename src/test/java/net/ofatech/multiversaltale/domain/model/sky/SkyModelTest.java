@@ -410,6 +410,20 @@ class SkyModelTest {
     }
 
     @Test
+    void aShortYearThatHasEclipsesAlwaysShowsTheNextOne() {
+        for (EclipseRate rate : ratesOf(Month.FIVE)) {
+            for (int year = 8; year <= 364; year++) {
+                SkyModel short_ = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(year), rate), LIMITS);
+                for (EclipseKind kind : EclipseKind.values()) {
+                    assertThat(short_.longestWait(kind).orElse(0))
+                            .as("%s %s, a year of %d days", rate, kind, year)
+                            .isLessThanOrEqualTo(SkyModel.HORIZON);
+                }
+            }
+        }
+    }
+
+    @Test
     void aLunarEclipseSaysWhetherTheWholeMoonIsDark() {
         assertThat(eclipses(model(Month.REAL, EclipseRate.REAL), EclipseKind.LUNAR, FOUR_HUNDRED_YEARS).stream()
                                 .filter(Eclipse::total)

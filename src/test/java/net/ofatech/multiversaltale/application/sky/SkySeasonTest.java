@@ -66,6 +66,7 @@ class SkySeasonTest {
     private SkyRunner runner;
     private ModuleContext context;
     private double atFollow;
+    private boolean mayRun;
     private ToDoubleFunction<String> sunStrength;
     private Optional<net.ofatech.multiversaltale.domain.ports.place.SkyTables> offered = Optional.empty();
 
@@ -107,7 +108,7 @@ class SkySeasonTest {
                 worlds,
                 messenger,
                 (who, key) -> key.endsWith("sky.season.begins") ? "{season} {days}" : key,
-                (who, permission) -> false,
+                (who, permission) -> mayRun,
                 events,
                 crops);
         SunOffers sun = strength -> {
@@ -220,6 +221,37 @@ class SkySeasonTest {
 
     private String world(String place) {
         return places.get(place).orElseThrow().worldName();
+    }
+
+    @Test
+    void anEclipseStartedByHandDimsOverItsOwnLength() {
+        mayRun = true;
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:eclipse", "test", SkyMoment.SOLAR_ECLIPSE)
+                                .weather("MT_Test")
+                                .minutes(144)
+                                .build());
+        // No real eclipse is near the first day.
+        at(1);
+        assertThat(runner.start(player, MAIN, "test:eclipse").isSuccess()).isTrue();
+        ToDoubleFunction<String> sun = sunStrength;
+
+        at(1);
+        assertThat(sun.applyAsDouble(MAIN)).isCloseTo(1, within(0.001));
+        at(1.01);
+        double early = sun.applyAsDouble(MAIN);
+        at(1.05);
+        double middle = sun.applyAsDouble(MAIN);
+        // The Moon looks a little smaller than the Sun, so a central eclipse leaves a ring.
+        assertThat(middle).isBetween(0.001, 0.1);
+        assertThat(early).isBetween(middle + 0.1, 0.9);
+        at(1.0999);
+        assertThat(sun.applyAsDouble(MAIN)).isCloseTo(1, within(0.01));
+        at(1.11);
+        assertThat(sun.applyAsDouble(MAIN)).isEqualTo(1);
     }
 
     @Test

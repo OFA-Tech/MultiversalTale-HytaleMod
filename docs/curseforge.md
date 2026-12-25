@@ -17,7 +17,8 @@
 
 - **A data sheet for every place:** gravity, air, temperature, density, day length and sky.
 - **Travel between worlds** with a reliable way back.
-- **Orbits that matter:** eclipses and seasons follow where the planets and moons are.
+- **Orbits that matter:** eclipses and seasons follow where the planets and moons are. With TechnicalCore, solar
+  panels follow the sun of each place; in open space they stop at that world's night.
 - **Sky events** such as meteor showers, which admins can trigger or switch off.
 - **Realms and a ghost layer** that shares a world with the living.
 - **Ships**, when TechnicalCore is installed.

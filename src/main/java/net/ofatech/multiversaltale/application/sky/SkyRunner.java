@@ -825,16 +825,19 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private void dim(String world, Sky sky, double day) {
-        boolean eclipsed = sky.place.equals(SkyEvent.MAIN_WORLD)
-                && sky.stage
-                        .shown()
-                        .filter(shown -> shown.event().when() == SkyMoment.SOLAR_ECLIPSE)
-                        .isPresent();
-        if (eclipsed) {
-            dimmed.put(world, 1 - model.sunCovered(day));
-        } else {
-            dimmed.remove(world);
-        }
+        sky.stage
+                .shown()
+                .filter(shown ->
+                        sky.place.equals(SkyEvent.MAIN_WORLD) && shown.event().when() == SkyMoment.SOLAR_ECLIPSE)
+                .ifPresentOrElse(shown -> dimmed.put(world, 1 - sunCovered(shown, day)), () -> dimmed.remove(world));
+    }
+
+    /** One started by hand has no orbit behind it, so it runs as a central one over its own length. */
+    private double sunCovered(SkyStage.Shown shown, double day) {
+        double start = shown.occurrence().start();
+        return shown.byHand()
+                ? model.centralSunCovered((day - start) / (shown.occurrence().end() - start))
+                : model.sunCovered(day);
     }
 
     /** How strong the sun is in a world, Earth being 1. Any thread may ask, so it only reads. */

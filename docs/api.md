@@ -208,6 +208,17 @@ from a parent.
 With `multiversaltale:season-crops` or `multiversaltale:seasons` off our rule stays in place and answers 1, so crops grow
 by Hytale's own number. The rule itself goes when the mod is shut down.
 
+## Eclipses and the length of the year
+
+For admins. With the defaults (Balanced, a year of 365 days, "Moon and eclipses" on real, a game day of 48 minutes) a
+solar and a lunar eclipse each come about every 146 hours of the world's clock, never more than 149 hours apart; the
+first ones after about 63 and 65 hours. With "more", about every 12 hours.
+
+A shorter year on real can lock the 5-day month of Hytale's moon against the orbit. A year of 8 days never has a solar
+eclipse, and one of 10 or 14 days never a lunar one. Some lengths wait thousands of days: 10, 15, 20 or 30 days for a
+solar one, and 15, 20, 25, 30, 40, 50 or 60 for a lunar one, up to 7,320 days (about 5,900 hours). The Places page shows
+the longest wait for the length that is set. With "more", the length of the year makes no difference.
+
 ## Dangers
 `dangers().register(modId, priority, danger)` adds a danger with its own meter, warnings and harm. Ids are
 `modId:name` in lower case and never change once released. Titles and texts are translation keys or plain text.
@@ -332,7 +343,9 @@ switch this link off with the others.
 
 With TechnicalCore there, its solar panels follow our places: the sun is as strong as the place's sheet says next to
 Earth's 1,361 W/m2 (1 where the sheet does not know), and while our solar eclipse runs in the main world it is what the
-Moon leaves of the Sun. Worlds that are not ours count as Earth. It has its own link switch.
+Moon leaves of the Sun. An eclipse started by hand has no orbit behind it, so it runs as a central one over its own
+length. Worlds that are not ours count as Earth. It has its own link switch. Open space has a day and night of its own,
+so solar panels there give full power by its day and stop at its night.
 
 ## Places
 
