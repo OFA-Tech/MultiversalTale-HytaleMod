@@ -72,6 +72,13 @@ public final class SkyList<T> {
         added.forEach(one -> one.enter(shared));
     }
 
+    /** Takes the entries out of the table again and keeps them for the next one. */
+    synchronized void leave() {
+        added.forEach(Added::leave);
+        table = null;
+        kept = null;
+    }
+
     public synchronized void stop() {
         added.forEach(Added::leave);
         added.clear();

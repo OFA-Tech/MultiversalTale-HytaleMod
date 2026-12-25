@@ -17,6 +17,7 @@ public final class FakeSkyTables implements SkyTables {
     private final Table<SeasonSet> seasons = new Table<>(SeasonSet::id);
 
     public boolean broken;
+    public boolean seasonsFailOnce;
 
     @Override
     public EntryTable<SkyEvent> events() {
@@ -28,6 +29,10 @@ public final class FakeSkyTables implements SkyTables {
 
     @Override
     public EntryTable<SeasonSet> seasons() {
+        if (seasonsFailOnce) {
+            seasonsFailOnce = false;
+            throw new IllegalStateException("the season table is broken");
+        }
         return seasons;
     }
 

@@ -984,4 +984,12 @@ class SkyRunnerTest {
 
         assertThat(worlds.forced).containsEntry("test_one", own);
     }
+
+    @Test
+    void noWorldGrowsAndShowsAsAnUnknownOne() {
+        assertThat(runner.growth(null, 2))
+                .isEqualTo(runner.growth("nowhere", 2))
+                .isEqualTo(1);
+        assertThat(runner.shownKind(null)).isEmpty();
+    }
 }

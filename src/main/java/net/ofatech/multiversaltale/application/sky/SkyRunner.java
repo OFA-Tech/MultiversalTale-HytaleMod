@@ -159,11 +159,11 @@ public final class SkyRunner implements FeatureModule {
         stopped = false;
         calendar = context.capabilities().find(WrittenCalendar.class);
         history = context.capabilities().find(SkyHistory.class);
-        // Before growth can ask: it only ever reads the last answer.
         // The other sky module may start after us, and the seasons are read right below.
         guard(
                 "the sky lists",
                 () -> context.capabilities().find(SkyTables.class).ifPresent(entries::start));
+        // Before growth can ask: it only ever reads the last answer.
         askWritten();
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
@@ -336,6 +336,9 @@ public final class SkyRunner implements FeatureModule {
 
     /** The kind of our weather a world shows right now; empty while anything else covers it. Any thread may ask. */
     Optional<String> shownKind(String world) {
+        if (world == null) {
+            return Optional.empty();
+        }
         Mine mine = ours.get(world);
         WeatherNow now = seen.get(world);
         return mine != null && now != null && now.weather().equals(Optional.of(mine.weather()))
@@ -421,7 +424,7 @@ public final class SkyRunner implements FeatureModule {
     public double growth(String world, double days) {
         PlaceSettings current = settings;
         Optional<Double> today = day();
-        if (current == null || !current.seasonCrops() || !(days >= 0) || today.isEmpty()) {
+        if (world == null || current == null || !current.seasonCrops() || !(days >= 0) || today.isEmpty()) {
             return 1;
         }
         Optional<SeasonYear> year = years.get(world);

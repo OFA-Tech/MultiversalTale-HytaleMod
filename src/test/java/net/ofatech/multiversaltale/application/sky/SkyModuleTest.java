@@ -310,4 +310,22 @@ class SkyModuleTest {
             return entries.values();
         }
     }
+
+    @Test
+    void aFailedHandOverLeavesNothingBehindAndCanBeTriedAgain() {
+        net.ofatech.multiversaltale.fakes.FakeSkyTables shared = new net.ofatech.multiversaltale.fakes.FakeSkyTables();
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:a", "test:a", SkyMoment.NIGHT).build());
+        shared.seasonsFailOnce = true;
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> entries.start(shared))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(shared.events().all()).isEmpty();
+
+        entries.start(shared);
+        assertThat(shared.events().all()).extracting(SkyEvent::id).contains("test:a");
+    }
 }

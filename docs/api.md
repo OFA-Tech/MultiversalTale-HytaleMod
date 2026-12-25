@@ -62,7 +62,8 @@ blocks from a player and crash 5 seconds later, hurting within 4 blocks under th
 no block changes. A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
-room protects. Nobody is hit in their first minute in a storm, nor in the minute after a long teleport.
+room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport: 25 blocks or more within a second, falling left out
+(a server that is late allows more).
 A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. A place sheet asks for weather with `planetWeather`:
 

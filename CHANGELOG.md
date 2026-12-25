@@ -13,7 +13,7 @@
   Not seen in game yet.
 - Lightning: with `multiversaltale:weather-hurts-players` on (off by default), a storm marks spots near players and
   strikes them 3 seconds later for a quarter of full health, which armour does not lower. A roof (not glass) or a full room protects. Nobody is hit
-  in their first minute in a storm, and they are warned. Not seen in game yet.
+  in their first minute in a storm, and they are warned; a teleport starts that warning again. Not seen in game yet.
 - Other mods can read gravity, air and day length of the main world too, marked as game rules.
 - Place sheets: one file per place, where every value has a unit and a source or is marked unknown. A wrong file turns
   off only its own place. A field we do not know is kept and named in the log and by `/places reload`, and the place

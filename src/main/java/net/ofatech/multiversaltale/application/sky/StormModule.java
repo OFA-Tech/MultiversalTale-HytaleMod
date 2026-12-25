@@ -44,7 +44,7 @@ public final class StormModule implements FeatureModule {
     /** The chance of a new spot per second and player, at a sheet's strength 1. */
     private static final double CHANCE = 1.0 / 20;
 
-    /** Blocks sideways and up in a second that nobody moves; more is a teleport. The fastest mount sprints about 13. */
+    /** This many blocks or more in a second, the fall left out, is a teleport. The fastest mount sprints about 13. */
     private static final double JUMP = 25;
 
     private static final double HARM = 0.25;
@@ -231,9 +231,10 @@ public final class StormModule implements FeatureModule {
     /** Falling never counts, however fast. */
     private static boolean jumped(Stay stay, Spot head, Instant now) {
         double seconds = Math.max(1, Duration.between(stay.seen, now).toMillis() / 1000.0);
-        double way =
-                Math.hypot(head.x() - stay.head.x(), head.z() - stay.head.z()) + Math.max(0, head.y() - stay.head.y());
-        return way > JUMP * seconds;
+        double dx = head.x() - stay.head.x();
+        double dy = Math.max(0, head.y() - stay.head.y());
+        double dz = head.z() - stay.head.z();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) >= JUMP * seconds;
     }
 
     private double strength(String world, String kind) {

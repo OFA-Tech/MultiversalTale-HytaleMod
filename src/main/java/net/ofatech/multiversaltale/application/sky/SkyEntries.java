@@ -38,8 +38,15 @@ public final class SkyEntries {
             return;
         }
         read();
-        events.start(tables.events());
-        seasons.start(tables.seasons());
+        try {
+            events.start(tables.events());
+            seasons.start(tables.seasons());
+        } catch (Throwable e) {
+            // The other module tries again, from nothing.
+            events.leave();
+            seasons.leave();
+            throw e;
+        }
         started = true;
     }
 

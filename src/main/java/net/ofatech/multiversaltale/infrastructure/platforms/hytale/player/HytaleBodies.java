@@ -81,11 +81,12 @@ public final class HytaleBodies implements Bodies {
 
     private final Failures failures = new Failures();
     private final Log log;
-    private final Set<String> missing = ConcurrentHashMap.newKeySet();
+    private final Shipped shipped;
 
     public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, Log log) {
         this.log = log;
         this.registry = registry;
+        shipped = new Shipped(name -> ParticleSystem.getAssetMap().getAsset(name) != null, log);
     }
 
     @Override
@@ -135,10 +136,22 @@ public final class HytaleBodies implements Bodies {
                 @Nonnull ArchetypeChunk<EntityStore> chunk,
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
-            HytaleBody body = new HytaleBody(index, chunk, store, commands);
+            // Read before anything that can fail: it is what the failures below are kept under.
+            PlayerRef ref = chunk.getComponent(index, PlayerRef.getComponentType());
+            String who = ref == null ? "?" : String.valueOf(ref.getUuid());
+            HytaleBody body;
+            try {
+                body = new HytaleBody(index, chunk, store, commands);
+                failures.worked("body " + who);
+            } catch (Throwable e) {
+                if (failures.news("body " + who, e)) {
+                    log.error("A player's turn failed", e);
+                }
+                return;
+            }
             // Each by itself: a fault of one, maybe another mod's, does not cost the others their turn.
             for (int i = 0; i < turns.size(); i++) {
-                String what = "turn " + i + " " + body.player().value();
+                String what = "turn " + i + " " + who;
                 try {
                     turns.get(i).accept(body);
                     failures.worked(what);
@@ -303,16 +316,14 @@ public final class HytaleBodies implements Bodies {
             var position = new Vector3d(at.x(), at.y(), at.z());
             switch (sign) {
                 case MARK -> {
-                    if (!shipped("Dungeon_Goblin_Hazard_Quadrant_Warning")) {
+                    if (!shipped.all("Dungeon_Goblin_Hazard_Quadrant_Warning")) {
                         return false;
                     }
                     ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
                 }
                 case METEOR -> {
                     // All three or nothing: a crash must have been seen coming, and be seen.
-                    if (!shipped("Dungeon_Goblin_Hazard_Quadrant_Warning")
-                            || !shipped("MT_Meteor_Streak")
-                            || !shipped("Explosion_Big")) {
+                    if (!shipped.all("Dungeon_Goblin_Hazard_Quadrant_Warning", "MT_Meteor_Streak", "Explosion_Big")) {
                         return false;
                     }
                     ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
@@ -328,16 +339,6 @@ public final class HytaleBodies implements Bodies {
                 }
             }
             return true;
-        }
-
-        private boolean shipped(String particles) {
-            if (ParticleSystem.getAssetMap().getAsset(particles) != null) {
-                return true;
-            }
-            if (missing.add(particles)) {
-                log.warn("There is no particle " + particles + " here, so nothing falls that would need it");
-            }
-            return false;
         }
 
         private void sound(String name, Vector3d position) {

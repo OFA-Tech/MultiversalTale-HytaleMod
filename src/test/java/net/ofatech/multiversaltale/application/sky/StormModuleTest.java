@@ -477,4 +477,14 @@ class StormModuleTest {
 
         assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
     }
+
+    @ParameterizedTest
+    @CsvSource({"25, 0, true", "24.9, 0, false", "0, 25, true", "20, 15, true", "18, 12, false", "18, -300, false"})
+    void aTeleportIsAWayOf25BlocksOrMoreInASecondWithoutTheFall(double aside, double up, boolean again) {
+        seconds(2);
+        move(aside, up);
+        seconds(1);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(again ? 2 : 1);
+    }
 }
