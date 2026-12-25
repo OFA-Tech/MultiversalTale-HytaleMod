@@ -13,6 +13,9 @@ Starting or stopping a sky event by hand shows in ControlCore's History with who
 Crops under the open sky follow the seasons: faster in spring, half as fast in winter, and as always under a solid roof
 (glass lets the rain test through, so it is not one). Tree saplings and the fishing trap follow them too; berry bushes,
 mushrooms, cacti, lavender, sunflowers and tree sap do not.
+
+With `multiversaltale:weather-hurts-players` on (off by default), storms strike marked spots with lightning. A hit takes
+a quarter of full health, which armour does not lower; a solid roof or a full room protects. Not seen in game yet.
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.27.0** or newer on the server
 
