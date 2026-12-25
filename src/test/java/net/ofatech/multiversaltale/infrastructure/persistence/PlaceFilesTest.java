@@ -20,7 +20,9 @@ import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
@@ -414,6 +416,24 @@ class PlaceFilesTest {
                 assertThat(here.strength(Danger.COLD) > 0.9).as(id).isEqualTo(!inSun);
             }
         }
+    }
+
+    @Test
+    void onlyTheShippedMoonHasMeteorsAboutOnceAMoonDay() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.places())
+                .filteredOn(place -> !place.planetWeather().isEmpty())
+                .extracting(PlaceSheet::id)
+                .containsExactly("multiversaltale:moon");
+        PlaceSheet moon = shipped(loaded, "multiversaltale:moon");
+        // A Moon day on Balanced, the default, is 5.43 of the days the sky counts.
+        double moonDay = PlaceRules.of(moon.gravity(), moon.dayLength(), Realism.BALANCED)
+                .dayScale();
+        assertThat(moon.planetWeather())
+                .singleElement()
+                .isEqualTo(new PlanetWeather(PlanetWeather.METEORS, 5.43, 60, 1, Optional.empty()));
+        assertThat(moonDay).isCloseTo(5.43, within(0.01));
     }
 
     @Test

@@ -2,6 +2,7 @@
   "id": "multiversaltale:moon",
   "name": "multiversaltale.places.moon.name",
   "world": { "terrain": "MT_Moon", "weather": "MT_Moon_Sky" },
+  "planetWeather": [ { "kind": "multiversaltale:meteors", "everyDays": 5.43, "minutes": 60, "strength": 1 } ],
   "gravity": { "value": 1.62, "unit": "m/s2", "source": "nssdc-moon" },
   "pressure": { "value": 3e-10, "unit": "Pa", "source": "nssdc-moon", "note": "night value" },
   "air": { "unknown": "The source gives no shares and calls the mix poorly known" },

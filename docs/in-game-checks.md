@@ -572,7 +572,10 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
 - [ ] Stand under glass in a storm with hurting on: lightning still hits. Under a solid roof it does not.
 - [ ] Wear armour in a storm: a hit still takes a quarter of full health.
 - [ ] Sprint a fast mount and fall from high up in a storm: no second warning. Teleport far away: the warning comes again.
-- [ ] Add `multiversaltale:meteors` to the Moon's sheet, press **Reload places**: the black sky stays; a mark and a falling streak
+- [ ] On the Moon as shipped, nothing switched on: within a Moon day (about 4 real hours on Balanced) a shower comes by
+      itself, or press its **Start** button on the Places page. Streaks and explosions show, no warning appears, standing
+      on a mark takes no health and no block changes.
+- [ ] During a shower on the Moon the black sky stays; a mark and a falling streak
       appear far off, and 5 seconds later an explosion with a sound. Both are seen from 64 blocks.
 - [ ] With hurting on: a warning, a full minute, and standing on the mark takes a quarter of health; under a roof it does not.
 - [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.

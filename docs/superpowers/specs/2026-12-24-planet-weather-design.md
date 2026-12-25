@@ -176,9 +176,9 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
 - Finding them: 8 random spots a step, only the top of each (the height and the block above it), so at most 16 block
   reads and 8 height reads a second in a world, and nothing under a roof.
 
-## Which place gets which weather? (proposal for the owner, 2026-12-25, not approved)
+## Which place gets which weather? (Moon meteors and a Mars with none approved by the owner, 2026-12-25)
 
-Today no shipped place and no main-world file asks for any of these four. "Yes" means we would ship the entry; harm
+The Moon sheet ships with meteors; no other shipped place or main-world file asks for any of these four. "Yes" means we would ship the entry; harm
 and block damage stay off until an admin turns them on. The reasons are general planetary science, not looked up again
 for this table; how often is a game choice, not a measurement.
 
@@ -190,9 +190,11 @@ for this table; how often is a game choice, not a measurement.
 | Open space | no: no air | no: a crash needs ground | no: no air | no: no air |
 | Phobos, Deimos, Sun | no world to stand in | no world | no world | no world |
 
-So the one proposed change is meteors on the Moon: `{ "kind": "multiversaltale:meteors", "everyDays": 1, "minutes": 60,
-"strength": 1 }`. A Moon day lasts 4.3 real hours on Balanced; that `everyDays` counts that long day is not yet seen in
-game. For an admin who adds Mars weather: dust storm `everyDays` 10, tornado 20.
+Built: `{ "kind": "multiversaltale:meteors", "everyDays": 5.43, "minutes": 60, "strength": 1 }` on the Moon.
+The proposal said `everyDays` 1; that was wrong, because `everyDays` counts the main world's days of 48 minutes, not
+the Moon's. A Moon day on Balanced is 5.43 of them (4.3 real hours), so the showers come about once a Moon day there.
+They keep that pace under Real (a Moon day of 23.6 hours, so about 6 showers in one) and Off (about one in 5 days).
+Nobody is hurt and no block breaks unless an admin switches that on. For an admin who adds Mars weather: dust storm `everyDays` 10, tornado 20.
 
 ## Tests before code
 
