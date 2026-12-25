@@ -61,6 +61,7 @@ mod.
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html (read 2026-12-24)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html (read 2026-12-25)
+- https://science.nasa.gov/photojournal/nighttime-temperatures-on-southern-io/ (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html (read 2026-12-24)
