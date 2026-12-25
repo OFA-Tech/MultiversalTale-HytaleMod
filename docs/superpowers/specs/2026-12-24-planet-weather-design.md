@@ -176,6 +176,24 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
 - Finding them: 8 random spots a step, only the top of each (the height and the block above it), so at most 16 block
   reads and 8 height reads a second in a world, and nothing under a roof.
 
+## Which place gets which weather? (proposal for the owner, 2026-12-25, not approved)
+
+Today no shipped place and no main-world file asks for any of these four. "Yes" means we would ship the entry; harm
+and block damage stay off until an admin turns them on. The reasons are general planetary science, not looked up again
+for this table; how often is a game choice, not a measurement.
+
+| Place | Storm | Meteors | Tornado | Dust storm |
+|---|---|---|---|---|
+| Earth (main world) | no: Hytale already brings its own rain and storms; only aurora is approved here | no: our air burns up almost all of them | no: real, but only aurora is approved here | no: a desert event that Hytale's own weather covers |
+| Moon | no: no air | **yes, about once a game day**: no air, so every meteoroid reaches the ground | no: no air | no: no air to carry dust |
+| Mars | no: none at the start (approved); no rain falls | no: none at the start; thin air lets more through than on Earth | no: none at the start; dust devils are real and an admin can add one | no: none at the start; its best-known weather, an admin can add it |
+| Open space | no: no air | no: a crash needs ground | no: no air | no: no air |
+| Phobos, Deimos, Sun | no world to stand in | no world | no world | no world |
+
+So the one proposed change is meteors on the Moon: `{ "kind": "multiversaltale:meteors", "everyDays": 1, "minutes": 60,
+"strength": 1 }`. A Moon day lasts 4.3 real hours on Balanced; that `everyDays` counts that long day is not yet seen in
+game. For an admin who adds Mars weather: dust storm `everyDays` 10, tornado 20.
+
 ## Tests before code
 
 Air rule per kind and sheet; bad sheet values; `ANY_TIME` same result after restart; clash with an eclipse and with a
