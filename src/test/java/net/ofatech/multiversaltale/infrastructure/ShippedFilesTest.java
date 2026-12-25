@@ -26,7 +26,8 @@ class ShippedFilesTest {
 
         assertThat(translated).containsOnlyKeys(english.keySet());
         english.forEach((key, text) -> {
-            if (!key.equals("multiversaltale.mod_name")) {
+            // Deimos is called so in Spanish and Portuguese too.
+            if (!key.equals("multiversaltale.mod_name") && !key.equals("multiversaltale.places.deimos.name")) {
                 assertThat(translated.get(key)).as(key).isNotBlank().isNotEqualTo(text);
             }
         });

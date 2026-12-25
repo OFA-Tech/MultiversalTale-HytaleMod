@@ -45,7 +45,7 @@ With only the sheet, the ground and the names:
 - Its own lasting world, travel, the way back, its own permission (`ofatech.multiversaltale.travel.multiversaltale.mars`),
   the facts page with sources, and the admin's override file.
 - No air and no pressure: 636 Pa is below the 6.3 kPa where body water boils. The suit and air rooms work as on the Moon.
-- Jumps about 5.8 blocks instead of 2.2, and landing limits moved to match. Falling looks normal, as on the Moon.
+- Jumps about 5.7 blocks instead of 2.2, and landing limits moved to match. Falling looks normal, as on the Moon.
 - A day of about 48.7 real minutes on Balanced (49.3 on Real).
 - The moons listed for the world (page and API), from their orbits.
 

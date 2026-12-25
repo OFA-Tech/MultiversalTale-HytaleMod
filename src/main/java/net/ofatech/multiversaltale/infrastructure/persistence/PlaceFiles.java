@@ -35,10 +35,15 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 public final class PlaceFiles implements PlaceSource {
 
     /** The sums for eclipses take these two orbits for granted. */
-    private static final Map<String, String> CIRCLES =
-            Map.of("multiversaltale:earth", "multiversaltale:sun", "multiversaltale:moon", "multiversaltale:earth");
+    private static final Map<String, String> CIRCLES = Map.of(
+            "multiversaltale:earth", "multiversaltale:sun",
+            "multiversaltale:moon", "multiversaltale:earth",
+            "multiversaltale:mars", "multiversaltale:sun",
+            "multiversaltale:phobos", "multiversaltale:mars",
+            "multiversaltale:deimos", "multiversaltale:mars");
 
-    private static final List<String> SHIPPED = List.of("sun.json", "earth.json", "moon.json", "open_space.json");
+    private static final List<String> SHIPPED = List.of(
+            "sun.json", "earth.json", "moon.json", "mars.json", "phobos.json", "deimos.json", "open_space.json");
 
     private final Map<String, String> shipped;
     private final Path folder;

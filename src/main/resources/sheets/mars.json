@@ -1,0 +1,26 @@
+{
+  "id": "multiversaltale:mars",
+  "name": "multiversaltale.places.mars.name",
+  "world": { "terrain": "MT_Mars", "weather": "MT_Mars_Sky" },
+  "gravity": { "value": 3.73, "unit": "m/s2", "source": "nssdc-mars", "note": "mean" },
+  "pressure": { "value": 636, "unit": "Pa", "source": "nssdc-mars", "note": "mean radius; 400 to 870 Pa over the seasons" },
+  "air": { "shares": { "CO2": 0.951, "N2": 0.0259, "Ar": 0.0194, "O2": 0.0016, "CO": 0.0006 }, "source": "nssdc-mars", "note": "by volume" },
+  "airDensity": { "value": 0.016, "unit": "kg/m3", "source": "nssdc-mars", "note": "plus or minus 0.006" },
+  "temperatureMin": { "value": 184, "unit": "K", "source": "nssdc-mars", "note": "one site, Viking 1" },
+  "temperatureMax": { "value": 242, "unit": "K", "source": "nssdc-mars", "note": "one site, Viking 1" },
+  "sunlight": { "value": 586.2, "unit": "W/m2", "source": "nssdc-mars" },
+  "dayLength": { "value": 1.0275, "unit": "earth days", "source": "nssdc-mars", "note": "24.6597 hours" },
+  "radiation": { "value": 0.67, "unit": "mSv/day", "source": "jpl-rad", "note": "Gale Crater, August 2012 to June 2013, no large solar storm" },
+  "radius": { "value": 3396.2, "unit": "km", "source": "nssdc-mars", "note": "equator" },
+  "axisTilt": { "value": 25.19, "unit": "degrees", "source": "nssdc-mars" },
+  "orbit": {
+    "around": "multiversaltale:sun",
+    "distance": { "value": 227956000, "unit": "km", "source": "nssdc-mars", "note": "half the length of the orbit" },
+    "period": { "value": 686.98, "unit": "earth days", "source": "nssdc-mars" },
+    "tilt": { "value": 1.848, "unit": "degrees", "source": "nssdc-mars" }
+  },
+  "sources": {
+    "nssdc-mars": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html", "checked": "2026-12-25" },
+    "jpl-rad": { "url": "https://www.jpl.nasa.gov/news/nasa-curiosity-first-mars-age-measurement-and-human-exploration-help", "checked": "2026-12-25" }
+  }
+}

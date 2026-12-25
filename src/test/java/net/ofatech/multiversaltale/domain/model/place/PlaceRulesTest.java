@@ -51,6 +51,17 @@ class PlaceRulesTest {
     }
 
     @Test
+    void marsJumpsAndDaysFollowItsGravityAndDay() {
+        for (Realism realism : new Realism[] {Realism.BALANCED, Realism.REAL}) {
+            PlaceRules mars = PlaceRules.of(known(3.73), known(1.0275), realism);
+            double speed = JUMP * mars.speedScale();
+
+            assertThat(speed * speed / (2 * PULL)).isCloseTo(5.72, within(0.05));
+            assertThat(DAY_SECONDS * mars.dayScale() / 60).isBetween(48.0, 50.0);
+        }
+    }
+
+    @Test
     void offKeepsHytalesOwnNumbers() {
         assertThat(PlaceRules.of(MOON_GRAVITY, MOON_DAY, Realism.OFF)).isEqualTo(new PlaceRules(1, 1));
     }

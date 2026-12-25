@@ -416,6 +416,41 @@ class PlaceFilesTest {
     }
 
     @Test
+    void theShippedMarsHasASourceForEveryNumberAndItsTwoMoons() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems()).isEmpty();
+        PlaceSheet mars = shipped(loaded, "multiversaltale:mars");
+        assertThat(facts(mars).toList()).allSatisfy(fact -> {
+            assertThat(fact).isInstanceOf(Fact.Known.class);
+            assertThat(((Fact.Known<?>) fact).source()).isPresent();
+        });
+        assertThat(known(mars.gravity()).value()).isEqualTo(3.73);
+        assertThat(known(mars.pressure()).value()).isEqualTo(636);
+        assertThat(known(mars.radiation()).value()).isEqualTo(0.67);
+        assertThat(known(mars.dayLength()).value()).isEqualTo(1.0275);
+        assertThat(loaded.sky())
+                .filteredOn(body -> body.orbit()
+                        .map(orbit -> orbit.around().equals("multiversaltale:mars") && orbit.facesParent())
+                        .orElse(false))
+                .extracting(SkyBody::id)
+                .containsExactlyInAnyOrder("multiversaltale:phobos", "multiversaltale:deimos");
+    }
+
+    @Test
+    void marsCirclesOnlyTheSunAndItsMoonsOnlyMars() throws IOException {
+        for (String name : List.of("mars", "phobos", "deimos")) {
+            admin(name + ".json", "{ \"orbit\": { \"around\": \"multiversaltale:earth\" } }");
+        }
+
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems())
+                .hasSize(3)
+                .allSatisfy(problem -> assertThat(problem.reason()).contains("orbit.around must be"));
+    }
+
+    @Test
     void theShippedMoonHasASourceForEveryNumber() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 
@@ -612,7 +647,8 @@ class PlaceFilesTest {
         assertThat(moon.axisTilt()).isInstanceOf(Fact.Unknown.class);
         assertThat(loaded.places())
                 .extracting(PlaceSheet::id)
-                .containsExactlyInAnyOrder("multiversaltale:moon", "multiversaltale:open_space");
+                .containsExactlyInAnyOrder(
+                        "multiversaltale:moon", "multiversaltale:mars", "multiversaltale:open_space");
     }
 
     @Test

@@ -1,0 +1,75 @@
+{
+  "Name": "MT_Mars",
+  "Terrain": {
+    "Type": "DAOTerrain",
+    "Density": {
+      "Type": "Sum",
+      "Inputs": [
+        {
+          "Type": "CurveMapper",
+          "Curve": {
+            "Type": "Manual",
+            "Points": [
+              { "In": -40, "Out": 1 },
+              { "In": 40, "Out": -1 }
+            ]
+          },
+          "Inputs": [{ "Type": "BaseHeight", "BaseHeightName": "Base", "Distance": true }]
+        },
+        {
+          "Type": "Normalizer",
+          "FromMin": -1,
+          "FromMax": 1,
+          "ToMin": -0.45,
+          "ToMax": 0.45,
+          "Inputs": [
+            {
+              "Type": "SimplexNoise2D",
+              "Lacunarity": 2,
+              "Persistence": 0.4,
+              "Scale": 160,
+              "Octaves": 3,
+              "Seed": "MT_Mars_Hills"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "MaterialProvider": {
+    "Type": "Solidity",
+    "Solid": {
+      "Type": "Queue",
+      "Queue": [
+        {
+          "Type": "SimpleHorizontal",
+          "TopY": 1,
+          "BottomY": 0,
+          "Material": { "Type": "Constant", "Material": { "Solid": "Rock_Bedrock" } }
+        },
+        {
+          "Type": "SpaceAndDepth",
+          "LayerContext": "DEPTH_INTO_FLOOR",
+          "MaxExpectedDepth": 4,
+          "Layers": [
+            {
+              "Type": "ConstantThickness",
+              "Thickness": 1,
+              "Material": { "Type": "Constant", "Material": { "Solid": "Soil_Gravel_Sand_Red" } }
+            },
+            {
+              "Type": "ConstantThickness",
+              "Thickness": 3,
+              "Material": { "Type": "Constant", "Material": { "Solid": "Rock_Sandstone_Red" } }
+            }
+          ]
+        },
+        { "Type": "Constant", "Material": { "Solid": "Rock_Stone" } }
+      ]
+    },
+    "Empty": { "Type": "Constant", "Material": { "Solid": "Empty" } }
+  },
+  "Props": [],
+  "EnvironmentProvider": { "Type": "Constant", "Environment": "Env_Void" },
+  "TintProvider": { "Type": "Constant", "Color": "#b5643c" }
+}

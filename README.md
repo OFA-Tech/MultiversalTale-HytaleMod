@@ -3,7 +3,7 @@
 A Hytale framework for worlds, planets and space. Built on
 [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its architecture.
 
-**Status: early development.** The Moon, open space, travel, the space suit and rooms that hold air are built and covered by
+**Status: early development.** The Moon, Mars, open space, travel, the space suit and rooms that hold air are built and covered by
 unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 
@@ -82,6 +82,8 @@ Release. Versions below 1.0.0 are marked as pre-releases.
 
 ## Sources
 
+Numbers for Mars, Phobos and Deimos: NASA, the [Mars fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html)
+(NSSDCA), and its radiation from [JPL](https://www.jpl.nasa.gov/news/nasa-curiosity-first-mars-age-measurement-and-human-exploration-help).
 Numbers for the Sun, the Earth and the Moon: NASA, the fact sheets for the [Sun](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html),
 the [Earth](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) and the [Moon](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) (NSSDCA).
 Numbers for open space: NASA, the Moon Fact Sheet, [Spacesuit Basics](https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/)

@@ -519,6 +519,16 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Unclaimed plain stone and soil that a player placed, also smooth stone from a furnace, breaks in a crater: the
   switch's text says so in all three languages.
 
+## Mars
+Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
+
+- [ ] `/places` lists Mars and says it is reached by permission until ships exist; its page shows every fact with a source
+- [ ] Travel there with a suit: low hills of red sand over red sandstone, nothing growing, no creatures
+- [ ] The sky: hazy butterscotch by day, a smaller sun, a bluish dusk, dark with stars at night, no moon drawn
+- [ ] Jumps are about 5.7 blocks and a full jump hurts nobody; a day lasts about 49 minutes
+- [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
+- [ ] From the Moon to Mars and then back: you return to where you first left the main world
+
 ## Zones
 
 Put a file like the example of docs/api.md in the folder `zones`, with `multiversaltale:radiation` as the danger,

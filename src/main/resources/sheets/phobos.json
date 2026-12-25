@@ -1,0 +1,17 @@
+{
+  "id": "multiversaltale:phobos",
+  "name": "multiversaltale.places.phobos.name",
+  "place": false,
+  "radius": { "value": 11.2, "unit": "km", "source": "nssdc-mars", "note": "mean of the three axes, our working" },
+  "axisTilt": { "unknown": "The source gives none" },
+  "orbit": {
+    "around": "multiversaltale:mars",
+    "distance": { "value": 9378, "unit": "km", "source": "nssdc-mars", "note": "from the centre of Mars" },
+    "period": { "value": 0.31891, "unit": "earth days", "source": "nssdc-mars" },
+    "tilt": { "value": 1.08, "unit": "degrees", "source": "nssdc-mars" },
+    "facesParent": true
+  },
+  "sources": {
+    "nssdc-mars": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html", "checked": "2026-12-25" }
+  }
+}
