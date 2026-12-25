@@ -94,4 +94,36 @@ class FailuresTest {
             seconds += 60;
         }
     }
+
+    @Test
+    void tenThousandDifferentFailuresAreNotAllKept() {
+        RecordingLog log = new RecordingLog();
+        for (int i = 0; i < 10_000; i++) {
+            failures.report(log, "world " + name(i), "A turn failed", new IllegalStateException("no " + name(i)));
+        }
+
+        assertThat(failures.remembered()).isLessThanOrEqualTo(3000);
+    }
+
+    @Test
+    void anOldFailureThatGoesOnIsNoNewsAmongManyOthers() {
+        assertThat(failures.news("old", new IllegalStateException("boom"))).isTrue();
+        for (int i = 0; i < 10_000; i++) {
+            failures.news("world " + name(i), new IllegalStateException("x"));
+            if (i % 100 == 0) {
+                seconds += 60;
+                assertThat(failures.news("old", new IllegalStateException("boom")))
+                        .as("after %s others", i)
+                        .isFalse();
+            }
+        }
+    }
+
+    /** Letters only: numbers make no difference between two messages. */
+    private static String name(int number) {
+        return Integer.toString(number)
+                .chars()
+                .mapToObj(digit -> "" + (char) (digit - '0' + 'a'))
+                .reduce("", String::concat);
+    }
 }

@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.fakes;
 
 import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModCommand;
 import net.ofatech.multiversaltale.application.component.ModEventHandler;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.ports.command.ArgType;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
@@ -41,6 +43,43 @@ public final class TestComponents {
             return name.isBlank()
                     ? Result.failure(Error.validation("Wave.EmptyTarget", "Tell me who to wave at."))
                     : Result.success(Reply.of("You waved at " + name + "."));
+        }
+    }
+
+    /** A module of another kind of mistake: its name can throw. Off unless a test turns it on. */
+    @AutoService(FeatureModule.class)
+    public static final class OddModule implements FeatureModule {
+
+        public static boolean enabled;
+        public static java.lang.Error nameThrows;
+        public static boolean started;
+
+        public OddModule() {}
+
+        @Override
+        public String name() {
+            if (nameThrows != null) {
+                throw nameThrows;
+            }
+            return "odd";
+        }
+
+        @Override
+        public boolean isEnabled(ModuleContext context) {
+            return enabled;
+        }
+
+        @Override
+        public void setup(ModuleContext context) {}
+
+        @Override
+        public void start(ModuleContext context) {
+            started = true;
+        }
+
+        @Override
+        public void shutdown() {
+            started = false;
         }
     }
 

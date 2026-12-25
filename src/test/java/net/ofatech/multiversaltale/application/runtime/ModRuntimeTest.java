@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.result.ErrorType;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
+import net.ofatech.multiversaltale.fakes.TestComponents;
 import net.ofatech.multiversaltale.fakes.TestModPlatforms;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -296,5 +297,34 @@ class ModRuntimeTest {
         // The fake runs the bare task; the real scheduler logs it there and keeps the task.
         assertThatThrownBy(platform.scheduler::runAll).isSameAs(error);
         platform.playerData.flushThrows = null;
+    }
+
+    @Test
+    void aModuleWhoseNameThrowsIsStillStartedAndShutDown() {
+        TestComponents.OddModule.enabled = true;
+        try {
+            runtime.setup();
+            TestComponents.OddModule.nameThrows = new AssertionError("name");
+
+            runtime.start();
+            assertThat(TestComponents.OddModule.started).isTrue();
+            runtime.shutdown();
+
+            assertThat(TestComponents.OddModule.started).isFalse();
+        } finally {
+            TestComponents.OddModule.enabled = false;
+            TestComponents.OddModule.nameThrows = null;
+        }
+    }
+
+    @Test
+    void aSecondBrokenMachineDoesNotReplaceTheFirst() {
+        OutOfMemoryError first = new OutOfMemoryError("first");
+        InternalError second = new InternalError("second");
+        startedWithAReleaseThatThrows(second);
+        platform.scheduler.cancelThrows = first;
+
+        assertThatThrownBy(runtime::shutdown).isSameAs(first);
+        assertThat(first.getSuppressed()).containsExactly(second);
     }
 }

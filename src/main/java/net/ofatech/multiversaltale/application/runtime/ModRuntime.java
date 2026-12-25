@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
@@ -44,7 +45,7 @@ public final class ModRuntime {
     private volatile Thread cleaner;
 
     private Error putOff;
-    private boolean started;
+    private final AtomicBoolean started = new AtomicBoolean();
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
     private final List<ScheduledTask> scheduled = new ArrayList<>();
@@ -99,17 +100,16 @@ public final class ModRuntime {
     }
 
     public void start() {
-        if (started) {
+        if (!started.compareAndSet(false, true)) {
             log.warn("Already started; this call does nothing");
             return;
         }
-        started = true;
         ModLookup mods = injector.get(ModLookup.class);
         for (Class<? extends ModPlatform> type : index.providers(ModPlatform.class)) {
             bindModPlatform(type, mods);
         }
         for (FeatureModule module : modules) {
-            guarded("start module " + module.name(), () -> module.start(context));
+            guarded("start " + label(module), () -> module.start(context));
         }
         Scheduler scheduler = context.scheduler();
         for (Class<? extends ModTask> type : index.providers(ModTask.class)) {
@@ -142,7 +142,7 @@ public final class ModRuntime {
         scheduled.clear();
         shutdownTasks.forEach(task -> guarded("run task " + task.getClass().getSimpleName(), task::run));
         shutdownTasks.clear();
-        reversed(modules).forEach(module -> guarded("shut down module " + module.name(), module::shutdown));
+        reversed(modules).forEach(module -> guarded("shut down " + label(module), module::shutdown));
         modules.clear();
         reversed(releaseActions).forEach(action -> guarded("release a mod platform", action));
         releaseActions.clear();
@@ -215,11 +215,21 @@ public final class ModRuntime {
                 throw e;
             }
             log.error("Failed to " + action, e);
-            putOff = e;
+            // The first one is what went wrong; a later one goes with it.
+            if (putOff == null) {
+                putOff = e;
+            } else if (putOff != e) {
+                putOff.addSuppressed(e);
+            }
         } catch (RuntimeException | Error e) {
             // Also what another mod's code throws, so that the other modules still get their turn.
             log.error("Failed to " + action, e);
         }
+    }
+
+    /** Without asking the module: what it answers is its code, and runs inside the guard or not at all. */
+    private static String label(FeatureModule module) {
+        return "module " + module.getClass().getSimpleName();
     }
 
     @SuppressWarnings("unchecked")

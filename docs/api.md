@@ -81,7 +81,11 @@ blocks, 8 a tick, through ControlCore's guarded change: claims (unless an admin 
 other mods' guards and blocks with content are respected. A block is natural by its id, so plain stone and soil in a build can break too, also
 smooth stone from a furnace and soil from a farming bench, unless the land is claimed; and `controlcore:nature-changes-blocks` turns it off. At its
 floor lie 1 to 3 blocks of ore, at most one crash with ore per real hour and 12 per UTC calendar day for the whole server (so up to 24 can fall within 24 hours around midnight), none
-for meteors started by hand. A crater that cannot go on is dropped.
+for meteors started by hand. The day is counted on the server's real clock, so a clock set forward a day allows a new
+day of ore. A crater that cannot go on is dropped.
+
+The strike of a weather kind added by another mod runs on the world's thread after the game's tick, never inside it, so
+it may change blocks there through `blockChanges()`.
 
 A place sheet asks for weather with `planetWeather`:
 

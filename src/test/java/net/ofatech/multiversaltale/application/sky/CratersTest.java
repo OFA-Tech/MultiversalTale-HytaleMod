@@ -2,6 +2,9 @@ package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -128,30 +131,18 @@ class CratersTest {
         ground = "Plant_Leaves_Oak";
     }
 
+    /** Every id of Hytale 0.8.3 that may be taken, and near ones that may not. */
     @ParameterizedTest
-    @CsvSource({
-        "Plant_Leaves_Oak, true",
-        "Plant_Grass_Lush_Short, true",
-        "Plant_Bush_Green, true",
-        "Plant_Bush_Berry_Red, false",
-        "Plant_Crop_Wheat_Block, false",
-        "Plant_Sapling_Oak, false",
-        "Plant_Seeds_Wheat, false",
-        "Soil_Dirt, false",
-        "Soil_Dirt_Tilled, false",
-        "Soil_Leaves, false",
-        "Soil_Grass, false",
-        "Rock_Stone, false",
-        "Wood_Oak_Trunk, false",
-        "Furniture_Village_Chest_Small, false",
-        "Empty, false"
-    })
-    void aTornadoTakesOnlyLeavesAndWildPlants(String block, boolean taken) {
+    @CsvSource({"hytale-wild-plants.txt, true", "hytale-near-plants.txt, false"})
+    void aTornadoTakesOnlyLeavesAndWildPlants(String list, boolean taken) throws IOException {
         leaves();
-        ground = block;
+        for (String block : Files.readAllLines(Path.of("src/test/resources", list))) {
+            ground = block;
+            removed.clear();
 
-        assertThat(strip(4) > 0).isEqualTo(taken);
-        assertThat(removed.isEmpty()).isEqualTo(!taken);
+            assertThat(strip(4) > 0).as(block).isEqualTo(taken);
+            assertThat(removed.isEmpty()).as(block).isEqualTo(!taken);
+        }
         assertThat(placed).isEmpty();
         assertThat(counted).isEmpty();
     }
@@ -248,7 +239,7 @@ class CratersTest {
 
         strip(4);
         strip(4);
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(50);
 
         assertThat(log.lines)
@@ -266,7 +257,7 @@ class CratersTest {
 
     @Test
     void atMostThirtyBlocksAndEightATick() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         assertThat(removed).isEmpty();
 
         ticks(1);
@@ -278,7 +269,7 @@ class CratersTest {
     @Test
     void workThatHasNotRunIsNotHandedOverAgain() {
         worlds.queued = true;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
 
         ticks(5);
         worlds.run();
@@ -289,7 +280,7 @@ class CratersTest {
     @Test
     void offByDefaultNothingBreaks() {
         settings.weatherBreaksBlocks = false;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(asked).isZero();
@@ -297,7 +288,7 @@ class CratersTest {
 
     @Test
     void theSwitchIsReadAsEachBlockChanges() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         settings.weatherBreaksBlocks = false;
         ticks(5);
@@ -310,7 +301,7 @@ class CratersTest {
     @Test
     void whatPeopleBuildWithIsLeftAlone() {
         ground = "Rock_Stone_Brick";
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(asked).isZero();
@@ -320,7 +311,7 @@ class CratersTest {
 
     @Test
     void oneToThreeOreOnTheFloorCountedBeforeItIsPlaced() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(placed).containsExactly("Ore_Iron_Stone");
@@ -330,11 +321,11 @@ class CratersTest {
     @Test
     void noOreWithoutBudgetOrForACrashStartedByHand() {
         oreLeft = false;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
         oreLeft = true;
         byHand = true;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(removed).hasSize(54);
@@ -345,7 +336,7 @@ class CratersTest {
     @Test
     void aRefusedBlockIsLeftAndTheRestWaitsASecond() {
         refused = Crater.blocks(CRASH).getFirst();
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
 
         ticks(1);
         ticks(9);
@@ -359,7 +350,7 @@ class CratersTest {
     @Test
     void aRefusedFloorGivesNoOre() {
         refused = Crater.blocks(CRASH).getLast();
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(40);
 
         assertThat(placed).isEmpty();
@@ -369,7 +360,7 @@ class CratersTest {
     @Test
     void fiveRefusalsAtTheStartGiveTheCraterUp() {
         answer = NatureBlocks.Changed.REFUSED;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(400);
 
         assertThat(asked).isEqualTo(5);
@@ -377,7 +368,7 @@ class CratersTest {
 
     @Test
     void refusalsAfterSomethingBrokeDoNotGiveTheCraterUp() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         answer = NatureBlocks.Changed.REFUSED;
         ticks(400);
@@ -388,7 +379,7 @@ class CratersTest {
     @Test
     void aBusyTickIsTriedAgain() {
         answer = NatureBlocks.Changed.BUSY;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(3);
         answer = NatureBlocks.Changed.DONE;
         ticks(20);
@@ -398,7 +389,7 @@ class CratersTest {
 
     @Test
     void anUnloadedAreaDropsTheCraterForGood() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         loaded = false;
         ticks(1);
@@ -412,7 +403,7 @@ class CratersTest {
     void aRefusalForUnloadedOrTurnedOffDropsTheCraterToo() {
         for (NatureBlocks.Changed gone : List.of(NatureBlocks.Changed.NOT_LOADED, NatureBlocks.Changed.OFF)) {
             answer = gone;
-            craters.hit(CRASH);
+            worlds.tick(() -> craters.hit(CRASH));
             ticks(2);
             answer = NatureBlocks.Changed.DONE;
             ticks(20);
@@ -424,7 +415,7 @@ class CratersTest {
     @Test
     void aClosedWorldDropsTheCraterAlsoWhenItOpensAgain() {
         worlds.queued = true;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         worlds.openings.put("default", 2L);
         ticks(1);
@@ -438,7 +429,7 @@ class CratersTest {
     @Test
     void aCrashWhileCratersAreOffLeavesNothingLater() {
         settings.weatherBreaksBlocks = false;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         settings.weatherBreaksBlocks = true;
         ticks(20);
 
@@ -447,14 +438,14 @@ class CratersTest {
 
     @Test
     void aWorldThatIsGoneOrNewBeforeTheFirstTickIsNotDug() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         worlds.open.clear();
         ticks(1);
         worlds.open.add("default");
         ticks(5);
         assertThat(asked).isZero();
 
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         worlds.openings.put("default", 2L);
         ticks(5);
         assertThat(asked).isZero();
@@ -463,11 +454,11 @@ class CratersTest {
     @Test
     void aStoppingServerDropsTheCrater() {
         worlds.queued = true;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         craters.stop();
         worlds.run();
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(5);
 
         assertThat(removed).isEmpty();
@@ -475,7 +466,7 @@ class CratersTest {
 
     @Test
     void theOreIsCountedBeforeAnythingIsHandedToTheWorld() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(4);
         assertThat(removed).hasSize(27);
         worlds.queued = true;
@@ -489,7 +480,7 @@ class CratersTest {
     @Test
     void theSwitchGoingOffInsideAStepStopsItAtThatBlock() {
         onRemove = () -> settings.weatherBreaksBlocks = false;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(5);
 
         assertThat(removed).hasSize(1);
@@ -498,7 +489,7 @@ class CratersTest {
     @Test
     void theSwitchGoingOffBetweenTheCountAndTheOrePlacesNone() {
         onCount = () -> settings.weatherBreaksBlocks = false;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(counted).hasSize(1);
@@ -507,7 +498,7 @@ class CratersTest {
 
     @Test
     void theSwitchOffWhenTheDiggingEndsCountsNothing() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(4);
         settings.weatherBreaksBlocks = false;
         ticks(5);
@@ -523,7 +514,7 @@ class CratersTest {
         for (int i = 0; i < count; i++) {
             rolls.add(kindRoll);
         }
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(placed).hasSize(count).containsOnly(kind);
@@ -533,7 +524,7 @@ class CratersTest {
     @Test
     void atMostFourCratersWaitInAWorld() {
         for (int i = 0; i < 6; i++) {
-            craters.hit(CRASH);
+            worlds.tick(() -> craters.hit(CRASH));
         }
         ticks(60);
 
@@ -544,13 +535,13 @@ class CratersTest {
     void aCraterThatThrowsKeepsNoOtherWorldWaiting() {
         worlds.open.add("aaa");
         throwsIn = "aaa";
-        craters.hit(new Spot("aaa", 10.4, 65, 10.4));
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(new Spot("aaa", 10.4, 65, 10.4)));
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
         assertThat(removed).hasSize(27);
 
         throwsIn = "";
-        craters.hit(new Spot("aaa", 10.4, 65, 10.4));
+        worlds.tick(() -> craters.hit(new Spot("aaa", 10.4, 65, 10.4)));
         ticks(20);
         assertThat(removed).hasSize(54);
     }
@@ -558,8 +549,8 @@ class CratersTest {
     @Test
     void tenSecondsOfNothingButBusyGivesTheCraterUp() {
         answer = NatureBlocks.Changed.BUSY;
-        craters.hit(CRASH);
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(99);
         assertThat(asked).isEqualTo(99);
         ticks(2);
@@ -572,7 +563,7 @@ class CratersTest {
     @Test
     void aChangeThatWorksStartsTheBusyCountAgain() {
         answer = NatureBlocks.Changed.BUSY;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(80);
         answer = NatureBlocks.Changed.DONE;
         ticks(1);
@@ -587,7 +578,7 @@ class CratersTest {
     @Test
     void aSecondStartForgetsTheCratersOfTheFirst() {
         worlds.queued = true;
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(1);
         craters.start(context);
         worlds.run();
@@ -600,10 +591,10 @@ class CratersTest {
     @Test
     void cratersOfAnEarlierStartTakeNoWaitingPlace() {
         for (int i = 0; i < 4; i++) {
-            craters.hit(CRASH);
+            worlds.tick(() -> craters.hit(CRASH));
         }
         craters.start(context);
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         ticks(20);
 
         assertThat(removed).hasSize(27);
@@ -611,7 +602,7 @@ class CratersTest {
 
     @Test
     void nothingIsKeptForAWorldThatIsGone() {
-        craters.hit(CRASH);
+        worlds.tick(() -> craters.hit(CRASH));
         worlds.open.clear();
         ticks(2);
 

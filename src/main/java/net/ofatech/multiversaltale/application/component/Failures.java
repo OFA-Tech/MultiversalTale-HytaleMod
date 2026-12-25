@@ -1,8 +1,9 @@
 package net.ofatech.multiversaltale.application.component;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
@@ -20,9 +21,12 @@ public final class Failures {
     /** Players' turns are one task, whoever's they are. */
     private static final Pattern PLAYER = Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}");
 
-    private final Map<String, String> last = new ConcurrentHashMap<>();
-    private final Map<String, Long> told = new ConcurrentHashMap<>();
-    private final Set<String> inFull = ConcurrentHashMap.newKeySet();
+    /** More than any healthy server has at once; world names and messages are in the keys. */
+    private static final int KEPT = 1000;
+
+    private final Map<String, String> last = recent();
+    private final Map<String, Long> told = recent();
+    private final Set<String> inFull = Collections.newSetFromMap(recent());
 
     private final LongSupplier nanos;
 
@@ -90,6 +94,20 @@ public final class Failures {
     /** A message with a tick, a place or an object's hash in it is the same failure every time. */
     private static String same(String kind) {
         return kind.replaceAll("@\\p{XDigit}{4,}\\b", "@").replaceAll("\\d+", "");
+    }
+
+    /** Keeps what was seen lately, so that a failure that goes on stays known however many others there are. */
+    private static <V> Map<String, V> recent() {
+        return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, V> eldest) {
+                return size() > KEPT;
+            }
+        });
+    }
+
+    int remembered() {
+        return last.size() + told.size() + inFull.size();
     }
 
     /** Drops what is kept about one player. */
