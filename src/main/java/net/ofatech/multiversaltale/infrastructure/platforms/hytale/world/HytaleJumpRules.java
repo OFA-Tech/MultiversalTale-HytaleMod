@@ -23,6 +23,9 @@ final class HytaleJumpRules implements HytaleJumps.Game {
     private final Log log;
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
+    /** Guarded by this, with every write of a world's rules. */
+    private boolean left;
+
     HytaleJumpRules(Log log) {
         this.log = log;
     }
@@ -68,20 +71,23 @@ final class HytaleJumpRules implements HytaleJumps.Game {
         }
         world.execute(() -> {
             try {
-                String now = world.getWorldConfig().getGameplayConfig();
-                if (now.equals(id) && !changed) {
-                    return;
-                }
-                if (!now.equals(id)) {
-                    // Rules somebody else gave this world stay.
-                    if (!now.equals(HYTALES)) {
-                        if (warned.add(name)) {
-                            log.warn("The world " + name + " has the rules " + now + ", so its jump is left as it is");
-                        }
+                synchronized (this) {
+                    String now = world.getWorldConfig().getGameplayConfig();
+                    if (left || now.equals(id) && !changed) {
                         return;
                     }
-                    world.getWorldConfig().setGameplayConfig(id);
-                    world.getWorldConfig().markChanged();
+                    if (!now.equals(id)) {
+                        // Rules somebody else gave this world stay.
+                        if (!now.equals(HYTALES)) {
+                            if (warned.add(name)) {
+                                log.warn("The world " + name + " has the rules " + now
+                                        + ", so its jump is left as it is");
+                            }
+                            return;
+                        }
+                        world.getWorldConfig().setGameplayConfig(id);
+                        world.getWorldConfig().markChanged();
+                    }
                 }
                 world.getPlayerRefs().forEach(this::tell);
                 told.run();
@@ -89,6 +95,25 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 log.error("The jump of " + name + " could not be set", e);
             }
         });
+    }
+
+    @Override
+    public void leave(String name, String id) {
+        World world = Universe.get().getWorld(name);
+        synchronized (this) {
+            left = true;
+            if (world == null || !world.getWorldConfig().getGameplayConfig().equals(id)) {
+                return;
+            }
+            world.getWorldConfig().setGameplayConfig(HYTALES);
+            world.getWorldConfig().markChanged();
+        }
+        try {
+            // For those who stay, when only the mod stops.
+            world.execute(() -> world.getPlayerRefs().forEach(this::tell));
+        } catch (RuntimeException e) {
+            log.warn("The players of " + name + " keep its jump until they change world");
+        }
     }
 
     /**

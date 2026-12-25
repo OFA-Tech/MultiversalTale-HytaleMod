@@ -5,4 +5,7 @@ public interface WorldJumps {
 
     /** @param speedScale of Hytale's jump speed and of its landing speeds, always both; 1 for Hytale's own */
     void set(String world, double speedScale);
+
+    /** No saved world keeps anything of ours: called when the server or the mod stops. Nothing is set after it. */
+    void release();
 }

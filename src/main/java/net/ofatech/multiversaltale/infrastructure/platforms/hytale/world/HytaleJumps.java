@@ -4,7 +4,6 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +41,9 @@ public final class HytaleJumps implements WorldJumps {
          * @param told run once they have
          */
         void use(String world, String id, boolean changed, Runnable told);
+
+        /** Takes {@code id} out of the world again, if it has it. No {@link #use} changes a world after this. */
+        void leave(String world, String id);
     }
 
     private final Game game;
@@ -49,7 +51,8 @@ public final class HytaleJumps implements WorldJumps {
     private final Executor aside;
     private final Set<String> refused = new HashSet<>();
     private final Set<String> broken = new HashSet<>();
-    private final Map<String, Numbers> loaded = new HashMap<>();
+    private final Map<String, Numbers> loaded = new ConcurrentHashMap<>();
+    private volatile boolean released;
     private final Map<String, Numbers> told = new ConcurrentHashMap<>();
 
     public HytaleJumps(Log log) {
@@ -114,7 +117,17 @@ public final class HytaleJumps implements WorldJumps {
         aside.execute(() -> apply(world, speedScale));
     }
 
+    /** Not synchronized: the lock is held while assets load, and the caller may be a world's thread. */
+    @Override
+    public void release() {
+        released = true;
+        loaded.keySet().forEach(world -> game.leave(world, PREFIX + world));
+    }
+
     private synchronized void apply(String world, double speedScale) {
+        if (released) {
+            return;
+        }
         try {
             Numbers wanted = ready(world, speedScale);
             if (wanted != null) {

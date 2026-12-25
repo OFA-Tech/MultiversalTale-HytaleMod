@@ -123,6 +123,20 @@ class HytaleJumpsTest {
         assertThat(HytaleJumps.kept(3, 0, 23.6f)).isEqualTo(23.6f);
     }
 
+    /** Hytale does not load a saved world that names rules it does not know, so ours must not stay in the save. */
+    @Test
+    void noWorldIsLeftNamingOurRules() {
+        jumps.preload(List.of("test_mars"));
+        jumps.set(MOON, 2);
+
+        jumps.release();
+
+        assertThat(game.left).containsExactlyInAnyOrder("test_mars MT_Jumps_test_mars", MOON + " MT_Jumps_" + MOON);
+        game.used.clear();
+        jumps.set(MOON, 3);
+        assertThat(game.used).isEmpty();
+    }
+
     private static JsonObject json(String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
@@ -133,6 +147,7 @@ class HytaleJumpsTest {
         private final List<String> rules = new ArrayList<>();
         private final List<String> used = new ArrayList<>();
         private final List<Boolean> news = new ArrayList<>();
+        private final List<String> left = new ArrayList<>();
         private boolean loads = true;
         private boolean closing;
 
@@ -146,6 +161,11 @@ class HytaleJumpsTest {
             movement.add(movementJson);
             rules.add(rulesJson);
             return loads;
+        }
+
+        @Override
+        public void leave(String world, String id) {
+            left.add(world + " " + id);
         }
 
         @Override

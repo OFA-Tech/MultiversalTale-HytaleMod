@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 
 import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
+import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.Universe;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
@@ -123,6 +124,9 @@ public final class HytalePlatform implements Platform {
         // After the asset packs, and before Hytale reads the saved worlds, which name these rules.
         plugin.getEventRegistry()
                 .register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, event -> rules.run());
+        // Before the worlds are saved for the last time: the next start may be without this mod.
+        plugin.getEventRegistry()
+                .register(ShutdownEvent.DISCONNECT_PLAYERS, ShutdownEvent.class, event -> jumps.release());
         if (HytaleServer.get().isBooted()) {
             jumps.preloadAside(rules);
         }

@@ -136,6 +136,7 @@ class ClockModuleTest {
     void afterTheStopAnOpenedWorldIsLeftAlone() {
         start();
         module.shutdown();
+        assertThat(jumps.released).isTrue();
 
         worlds.open(places.all().stream()
                 .filter(place -> place.worldName().equals(MOON))
