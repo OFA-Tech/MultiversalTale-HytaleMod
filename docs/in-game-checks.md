@@ -531,6 +531,7 @@ switch that danger on and run `/places reload`.
 - [ ] With HelixCore: give a zone `"until":"check_flag"`, stand in it, set the flag with HelixCore: the meter stops within 2
       seconds. Switch the link with HelixCore off on the links screen: the zone does nothing and `/places reload` says why.
       Start without HelixCore, and with an older HelixCore: the mod loads and nothing about it is in the log.
+- [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] Die in a zone: nothing for 60 seconds after the respawn.
 - [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.
 - [ ] Two overlapping boxes of one danger fill faster than one.

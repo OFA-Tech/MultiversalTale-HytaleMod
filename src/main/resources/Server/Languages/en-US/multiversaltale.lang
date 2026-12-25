@@ -280,4 +280,4 @@ settings.weather_added.desc = Added by the mod {mod}. What it really does to pla
 sky.added.danger = {event}: this weather is dangerous here. You have one minute to take cover.
 sky.soon_added = {event} begins in one game hour. It is dangerous: take cover.
 links.helixcore = Link with HelixCore
-links.helixcore.desc = A zone ends when HelixCore has set the flag its "until" names.
+links.helixcore.desc = A zone ends when HelixCore has set the flag its "until" names, and HelixCore's calendar decides the season in the main world.

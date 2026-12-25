@@ -9,7 +9,8 @@
 ### Added
 - Races and powers: another mod says how a player stands up to a danger (`DangerRating`), from immune to stronger, and
   hears how strong it is for the stronger. Not seen in game yet.
-- With HelixCore, a zone's `until` is answered by HelixCore's flags. Its own link switch for admins. Not seen in game
+- With HelixCore, a zone's `until` is answered by HelixCore's flags, and its calendar decides the season of the main
+  world. Its own link switch for admins. Not seen in game
   yet.
 - Zones: a danger in one part of a place, from a file in the folder `zones` or from another mod (`zones().register`),
   with an optional end that another mod answers (`ProgressSource`) and a hint on entering. See docs/api.md. Not seen in

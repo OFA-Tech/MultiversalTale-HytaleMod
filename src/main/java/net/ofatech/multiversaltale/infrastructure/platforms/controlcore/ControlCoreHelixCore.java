@@ -9,6 +9,8 @@ import net.ofatech.controlcore.api.LinkContext;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.api.ProgressSource;
+import net.ofatech.multiversaltale.api.SeasonCalendar;
+import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -28,11 +30,20 @@ final class ControlCoreHelixCore {
                     Text.key("multiversaltale.links.helixcore", "Link with HelixCore"),
                     Text.key(
                             "multiversaltale.links.helixcore.desc",
-                            "A zone ends when HelixCore has set the flag its \"until\" names."),
+                            "A zone ends when HelixCore has set the flag its \"until\" names, and HelixCore's calendar decides the season in the main world."),
                     List.of(new Link.Needs("OFATech:HelixCore", "")),
                     context -> start(context, log)));
             return link::close;
         };
+    }
+
+    private static List<CalendarSeason> seasons(Log log) {
+        try {
+            return HelixCoreCalls.seasons();
+        } catch (LinkageError e) {
+            // An older HelixCore with no calendar; the link starts once, so this is not asked often.
+            return List.of();
+        }
     }
 
     private static void start(LinkContext link, Log log) {
@@ -43,7 +54,8 @@ final class ControlCoreHelixCore {
         });
         // Only this lambda's body names HelixCore, through a class of its own.
         link.offer(
-                ProgressSource.class, 0, new FlagCopy(name -> HelixCoreFlags.has(name), aside, System::nanoTime, log));
+                ProgressSource.class, 0, new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log));
+        link.offer(SeasonCalendar.class, 0, () -> seasons(log));
         link.onStop(aside::shutdownNow);
     }
 }

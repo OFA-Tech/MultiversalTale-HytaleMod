@@ -297,7 +297,8 @@ their world, at most once a second, so answer from memory. A source that throws 
 is not asked again until its mod is loaded again or the server restarts.
 
 With HelixCore there, MultiversalTale itself answers `until` with HelixCore's flags: `"until": "mymod_hydra_dead"` ends
-a zone once that flag is set. Admins can switch this link off with the others.
+a zone once that flag is set. A HelixCore calendar with seasons also decides the season in the main world. Admins can
+switch this link off with the others.
 
 ## Places
 

@@ -45,7 +45,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule onlyOneClassNamesHelixCore = noClasses()
             .that()
-            .doNotHaveSimpleName("HelixCoreFlags")
+            .doNotHaveSimpleName("HelixCoreCalls")
             .should()
             .dependOnClassesThat()
             .resideInAPackage("net.ofatech.helixcore..");

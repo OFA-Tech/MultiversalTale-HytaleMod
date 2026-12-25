@@ -280,4 +280,4 @@ settings.weather_added.desc = Añadido por el mod {mod}. No se puede comprobar l
 sky.added.danger = {event}: este clima es peligroso aquí. Tienes un minuto para ponerte a cubierto.
 sky.soon_added = {event} empieza en una hora del juego. Es peligroso: ponte a cubierto.
 links.helixcore = Vínculo con HelixCore
-links.helixcore.desc = Una zona termina cuando HelixCore ha activado la marca que nombra su "until".
+links.helixcore.desc = Una zona termina cuando HelixCore ha activado la marca que nombra su "until", y el calendario de HelixCore decide la estación del mundo principal.

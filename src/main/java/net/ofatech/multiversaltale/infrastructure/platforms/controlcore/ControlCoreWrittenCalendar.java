@@ -33,10 +33,15 @@ final class ControlCoreWrittenCalendar implements WrittenCalendar {
 
     /** @throws IllegalStateException if the calendar in use could not be read, which is not the same as none */
     @Override
-    public synchronized List<CalendarSeason> seasons() {
+    public List<CalendarSeason> seasons() {
         // Copied inside the question: null or a null season counts against that mod's link.
         Answers<Written> answers = links.askAll(
                 SeasonCalendar.class, each -> new Written(each.getClass().getName(), List.copyOf(each.seasons())));
+        return choose(answers);
+    }
+
+    /** Locked apart from the asking, so no lock of ours is held while another mod answers. */
+    private synchronized List<CalendarSeason> choose(Answers<Written> answers) {
         List<Written> written = answers.values().stream()
                 .filter(each -> !each.seasons().isEmpty())
                 .toList();
