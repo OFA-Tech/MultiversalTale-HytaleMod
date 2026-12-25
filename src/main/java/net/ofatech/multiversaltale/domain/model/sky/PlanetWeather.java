@@ -37,10 +37,14 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
         if (METEORS.equals(kind)) {
             return Optional.empty();
         }
-        boolean air = pressure instanceof Fact.Known<Double> known && known.value() >= THINNEST_AIR;
-        return air
+        return hasAir(pressure)
                 ? Optional.empty()
                 : Optional.of(kind + " needs air of " + (int) THINNEST_AIR + " Pa or more, and a known pressure");
+    }
+
+    /** Whether there is air enough for weather that needs it. */
+    public static boolean hasAir(Fact<Double> pressure) {
+        return pressure instanceof Fact.Known<Double> known && known.value() >= THINNEST_AIR;
     }
 
     /** Whether this kind can hurt, once an admin lets weather do that. */
@@ -57,17 +61,32 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
         if (problem(kind, place.pressure()).isPresent()) {
             return Optional.empty();
         }
-        return Optional.of(new SkyEvent(
-                kind + "_" + place.worldName(),
+        return Optional.of(event(
+                place,
                 "multiversaltale.sky." + kind.substring(kind.indexOf(':') + 1),
+                weather.or(() -> Optional.ofNullable(WEATHERS.get(kind))),
+                RANKS.get(kind)));
+    }
+
+    /** The same for a kind another mod added. */
+    public Optional<SkyEvent> event(PlaceSheet place, WeatherKind added) {
+        if (added.needsAir() && !hasAir(place.pressure())) {
+            return Optional.empty();
+        }
+        return Optional.of(event(place, added.title(), weather.or(added::weather), RANKS.get(STORM)));
+    }
+
+    private SkyEvent event(PlaceSheet place, String name, Optional<String> shown, int rank) {
+        return new SkyEvent(
+                kind + "_" + place.worldName(),
+                name,
                 SkyMoment.ANY_TIME,
                 1 / everyDays,
                 Set.of(place.id()),
                 minutes,
-                weather.or(() -> Optional.ofNullable(WEATHERS.get(kind)))
-                        .or(() -> Optional.ofNullable(place.weather())),
-                RANKS.get(kind),
+                shown.or(() -> Optional.ofNullable(place.weather())),
+                rank,
                 true,
-                Optional.of(kind)));
+                Optional.of(kind));
     }
 }

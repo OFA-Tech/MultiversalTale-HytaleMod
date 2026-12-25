@@ -24,12 +24,15 @@ import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.event.WeatherStruck;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
+import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
@@ -60,6 +63,10 @@ class StormModuleTest {
     private double chance = 0;
     private boolean fullRoom;
     private Places places;
+    private final WeatherKinds kinds = new WeatherKinds(new RecordingLog(), () -> this.nanos);
+    private long nanos;
+    private FakeSkyWorlds worlds;
+    private boolean modRuns = true;
     private StormModule module;
     private ModuleContext context;
     private int looks;
@@ -86,7 +93,7 @@ class StormModuleTest {
     void start() {
         settings.weatherHurts = true;
         places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
-        FakeSkyWorlds worlds = new FakeSkyWorlds("Home");
+        worlds = new FakeSkyWorlds("Home");
         worlds.open.add("default");
         Craters craters =
                 new Craters(world -> false, worlds, block -> Optional.of(standing), now -> false, clock, () -> 0);
@@ -102,7 +109,21 @@ class StormModuleTest {
                 clock,
                 turns::add,
                 craters,
-                this::random);
+                this::random,
+                kinds,
+                worlds,
+                events::publish,
+                new ModLookup() {
+                    @Override
+                    public boolean isLoaded(String modId) {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean runs(Object code) {
+                        return modRuns;
+                    }
+                });
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> type) {
@@ -964,5 +985,246 @@ class StormModuleTest {
 
     private static double flat(Spot one, Spot other) {
         return Math.hypot(one.x() - other.x(), one.z() - other.z());
+    }
+
+    private final List<Spot> struckByMod = new ArrayList<>();
+    private Runnable onStrike = () -> {};
+
+    private WeatherKind.Builder hail() {
+        return WeatherKind.builder("mymod:hail", "Hail", (world, spot) -> {
+            struckByMod.add(spot);
+            onStrike.run();
+        });
+    }
+
+    private Subscription showing(WeatherKind.Builder kind) {
+        Subscription added = kinds.add("mymod", 0, kind.build());
+        shown = Optional.of("mymod:hail");
+        return added;
+    }
+
+    @Test
+    void aHarmlessKindStrikesAtOnceEvenWithOurSwitchesOff() {
+        settings.weatherHurts = false;
+        showing(hail());
+
+        seconds(1);
+
+        assertThat(struckByMod).containsExactly(new Spot("default", 0, 68.4, 0));
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @Test
+    void aHurtingKindWarnsAndWaitsAMinute() {
+        showing(hail().hurtsPlayers());
+
+        seconds(60);
+        assertThat(struckByMod).isEmpty();
+        assertThat(messenger.textsTo(body.player())).containsExactly("multiversaltale.sky.added.danger");
+
+        seconds(1);
+        assertThat(struckByMod).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, false, false, true",
+        "false, true, true, false",
+        "true, true, true, false",
+        "true, true, false, true"
+    })
+    void aKindIsOnlyCalledWhileItsSwitchesAreOn(boolean hurts, boolean breaks, boolean hurtOn, boolean breakOn) {
+        settings.weatherHurts = hurtOn;
+        settings.weatherBreaksBlocks = breakOn;
+        WeatherKind.Builder kind = hail();
+        if (hurts) {
+            kind.hurtsPlayers();
+        }
+        if (breaks) {
+            kind.breaksBlocks();
+        }
+        showing(kind);
+
+        seconds(90);
+
+        assertThat(struckByMod).isEmpty();
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @Test
+    void aBreakingKindIsCalledWithItsSwitchOn() {
+        settings.weatherBreaksBlocks = true;
+        showing(hail().breaksBlocks());
+
+        seconds(1);
+
+        assertThat(struckByMod).hasSize(1);
+    }
+
+    @Test
+    void theSwitchesAreReadAgainRightBeforeTheCall() {
+        worlds.queued = true;
+        settings.weatherBreaksBlocks = true;
+        showing(hail().breaksBlocks());
+        seconds(1);
+
+        settings.weatherBreaksBlocks = false;
+        worlds.run();
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void aKindsOwnSwitchStopsIt() {
+        settings.offKinds.add("mymod:hail");
+        showing(hail());
+
+        seconds(5);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, false", "false, true"})
+    void aKindThatHurtsOrBreaksNeverStrikesInTheMainWorld(boolean hurts, boolean breaks) {
+        worlds.main = "default";
+        settings.weatherBreaksBlocks = true;
+        WeatherKind.Builder kind = hail();
+        if (hurts) {
+            kind.hurtsPlayers();
+        }
+        if (breaks) {
+            kind.breaksBlocks();
+        }
+        showing(kind);
+
+        seconds(90);
+
+        assertThat(struckByMod).isEmpty();
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @Test
+    void aHurtingKindStartsTheMinuteAgainAfterATeleport() {
+        showing(hail().hurtsPlayers());
+        seconds(61);
+        struckByMod.clear();
+
+        body.teleported = OptionalLong.of(5);
+        seconds(60);
+
+        assertThat(struckByMod).isEmpty();
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @Test
+    void noStrikeIsAimedNearSomebodyStillInsideTheirMinute() {
+        showing(hail().hurtsPlayers());
+        seconds(61);
+        struckByMod.clear();
+        FakeBody newcomer = new FakeBody(new Spot("default", 8, 70, 0));
+
+        for (int i = 0; i < 60; i++) {
+            clock.now = clock.now.plusSeconds(1);
+            draws = 0;
+            chance = 1;
+            turns.forEach(turn -> turn.accept(newcomer));
+            draws = 0;
+            chance = 0;
+            turns.forEach(turn -> turn.accept(body));
+        }
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void theDeadAndTheProtectedAreNotAimedAt() {
+        showing(hail().hurtsPlayers());
+        body.canBeHurt = false;
+
+        seconds(90);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void aKindThatThrowsFiveTimesInARowIsSwitchedOffAlone() {
+        onStrike = () -> {
+            throw new AssertionError("broken");
+        };
+        showing(hail());
+
+        seconds(9);
+
+        assertThat(struckByMod).hasSize(5);
+        assertThat(kinds.off("mymod:hail")).isTrue();
+        assertThat(kinds.find("mymod:hail")).isPresent();
+    }
+
+    @Test
+    void aSlowKindIsSwitchedOffAndAFastCallInBetweenStartsTheCountAgain() {
+        long[] take = {11_000_000};
+        onStrike = () -> nanos += take[0];
+        showing(hail());
+
+        seconds(4);
+        take[0] = 10_000_000;
+        seconds(1);
+        take[0] = 11_000_000;
+        seconds(4);
+        assertThat(kinds.off("mymod:hail")).isFalse();
+        seconds(3);
+
+        assertThat(struckByMod).hasSize(10);
+    }
+
+    @Test
+    void theKindOfAnUnloadedModGoesAway() {
+        showing(hail());
+        modRuns = false;
+
+        scheduler.runAll();
+
+        assertThat(kinds.find("mymod:hail")).isEmpty();
+    }
+
+    @Test
+    void aStrikeOfAKindAndOfOursIsPublishedByTheSweep() {
+        List<WeatherStruck> published = new ArrayList<>();
+        events.subscribe(WeatherStruck.class, published::add);
+        showing(hail());
+        seconds(1);
+        assertThat(published).isEmpty();
+        scheduler.runAll();
+        assertThat(published).extracting(WeatherStruck::kind).containsExactly("mymod:hail");
+
+        published.clear();
+        shown = Optional.of(PlanetWeather.STORM);
+        seconds(65);
+        scheduler.runAll();
+
+        assertThat(published).isNotEmpty().allMatch(one -> one.kind().equals(PlanetWeather.STORM));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"other:hail, mymod", "multiversaltale:hail, multiversaltale", "mymod:Hail, mymod", "mymod, mymod"})
+    void aModCanOnlyAddKindsUnderItsOwnId(String id, String modId) {
+        assertThatThrownBy(() -> kinds.add(
+                        modId,
+                        0,
+                        WeatherKind.builder(id, "x", (world, spot) -> {}).build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aModReadsAndRemovesItsOwnKinds() {
+        Subscription added = showing(hail());
+        assertThat(kinds.of("mymod")).extracting(WeatherKind::id).containsExactly("mymod:hail");
+        assertThat(kinds.of("other")).isEmpty();
+
+        added.close();
+
+        assertThat(kinds.of("mymod")).isEmpty();
+        assertThat(kinds.find("mymod:hail")).isEmpty();
     }
 }

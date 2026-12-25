@@ -16,10 +16,12 @@ public final class SkyEntries {
     private final SkyFiles files;
     private final SkyList<SkyEvent> events;
     private final SkyList<SeasonSet> seasons;
+    private final WeatherKinds kinds;
     private boolean started;
 
     public SkyEntries(SkyFiles files, Log log, Clock clock) {
         this.files = files;
+        kinds = new WeatherKinds(log, System::nanoTime);
         events = new SkyList<>(SkyEvent::id, log, clock);
         seasons = new SkyList<>(SeasonSet::id, log, clock);
     }
@@ -30,6 +32,10 @@ public final class SkyEntries {
 
     SkyList<SeasonSet> seasons() {
         return seasons;
+    }
+
+    WeatherKinds kinds() {
+        return kinds;
     }
 
     /** Whichever module of the sky starts first hands the tables over; the other one's call does nothing. */
@@ -50,7 +56,15 @@ public final class SkyEntries {
         started = true;
     }
 
-    void serverStarted() {
+    private boolean modsAdded;
+
+    /** Whether all mods have had their chance to add their entries. */
+    boolean serverStarted() {
+        return modsAdded;
+    }
+
+    void allModsStarted() {
+        modsAdded = true;
         events.serverStarted();
         seasons.serverStarted();
     }
@@ -59,6 +73,7 @@ public final class SkyEntries {
         started = false;
         events.stop();
         seasons.stop();
+        kinds.stop();
     }
 
     private void read() {
@@ -70,7 +85,7 @@ public final class SkyEntries {
     public List<PlaceCatalog.Problem> reload() {
         read();
         // An admin asks, so the server runs, also if this mod was loaded after its start.
-        serverStarted();
+        allModsStarted();
         return Stream.of(files.problems(), events.judge(), seasons.judge())
                 .flatMap(List::stream)
                 .toList();

@@ -81,6 +81,29 @@ public final class HytaleSkyWorlds implements SkyWorlds {
         }
     }
 
+    @Override
+    public void run(String name, Runnable work) {
+        World world = Universe.get().getWorld(name);
+        if (world == null || !world.isAlive()) {
+            return;
+        }
+        String what = name + " run";
+        try {
+            world.execute(() -> {
+                try {
+                    if (world.getEntityStore().getStore() != null) {
+                        work.run();
+                        failures.worked(what);
+                    }
+                } catch (Throwable e) {
+                    failed(what, name, e);
+                }
+            });
+        } catch (Throwable e) {
+            failed(what, name, e);
+        }
+    }
+
     private void failed(String what, String name, Throwable e) {
         failures.report(log, what, "The weather of " + name + " could not be read or set", e);
     }

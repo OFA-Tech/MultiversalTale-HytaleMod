@@ -25,6 +25,9 @@ public interface SkyWorlds {
     /** Runs the work on the world's own thread, if the world is open. */
     void weather(String world, Consumer<Weather> work);
 
+    /** Runs the work on the world's own thread after what it is doing now, if the world is open. */
+    void run(String world, Runnable work);
+
     /** The one weather a whole world can be held to. */
     interface Weather {
 

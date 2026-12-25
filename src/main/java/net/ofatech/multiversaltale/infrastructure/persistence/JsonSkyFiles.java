@@ -113,8 +113,11 @@ public final class JsonSkyFiles implements SkyFiles {
         Optional<Integer> rank = given(entry, "rank", value -> whole(value, "rank"));
         Optional<Boolean> warn = given(entry, "warn", value -> PlaceSheetReader.flag(entry, "warn", "warn", true));
         Optional<String> kind = given(entry, "kind", value -> PlaceSheetReader.text(entry, "kind", "kind"));
-        kind.ifPresent(
-                wanted -> PlaceSheetReader.check(PlanetWeather.known(wanted), "there is no weather kind " + wanted));
+        kind.ifPresent(wanted -> PlaceSheetReader.check(
+                // Another mod's kind is added after the files are read.
+                PlanetWeather.known(wanted)
+                        || wanted.matches("[a-z0-9_]+:[a-z0-9_]+") && !wanted.startsWith("multiversaltale:"),
+                "there is no weather kind " + wanted));
         if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
             return before -> null;
         }

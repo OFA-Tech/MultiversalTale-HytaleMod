@@ -50,7 +50,7 @@ public final class SkyModule implements FeatureModule {
     public void setup(ModuleContext context) {
         EVENTS.forEach(event -> entries.events().add(MOD, 0, event));
         entries.seasons().add(MOD, 0, SEASONS);
-        booted = context.events().subscribe(ServerStarted.class, event -> entries.serverStarted());
+        booted = context.events().subscribe(ServerStarted.class, event -> entries.allModsStarted());
     }
 
     @Override

@@ -4,4 +4,9 @@ public interface ModLookup {
 
     /** Whether the mod {@code "Group:Name"} is installed and not failed or disabled. */
     boolean isLoaded(String modId);
+
+    /** Whether the mod this object's code came from is still loaded. */
+    default boolean runs(Object code) {
+        return true;
+    }
 }

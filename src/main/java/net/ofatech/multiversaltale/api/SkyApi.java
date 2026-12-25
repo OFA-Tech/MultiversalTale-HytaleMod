@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.api;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -10,6 +11,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
@@ -61,6 +63,27 @@ public interface SkyApi {
      * @return close it to take the event out again
      */
     Subscription addEvent(String modId, int priority, SkyEvent event);
+
+    /**
+     * Adds a kind of weather. A place has it if its sheet names its id in {@code planetWeather}. While its sky shows and a
+     * player is there, {@link WeatherKind.Strike#strike} is called on the world's thread, about once in 20 seconds per player
+     * at strength 1, on the ground within 8 blocks of them.
+     *
+     * <p>A kind that says it hurts is called only while the admin's "Weather hurts players" is on, one that says it breaks
+     * blocks only while "Weather breaks blocks" is on, and neither ever in the main world. Before a hurting kind strikes near a
+     * player, that player is warned and has 60 seconds. <b>What your code really does cannot be checked</b>: say truthfully
+     * what the kind does, leave creative and protected players alone, and change blocks only through ControlCore's
+     * {@code blockChanges()}.
+     *
+     * <p>Five calls in a row that throw or take over 10 ms switch the kind off until a restart. It goes away with your mod.
+     *
+     * @param modId your mod's id; the kind's id must start with it and a colon
+     * @return close it to take the kind out again
+     */
+    Subscription addWeatherKind(String modId, int priority, WeatherKind kind);
+
+    /** The kinds this mod added. */
+    List<WeatherKind> weatherKinds(String modId);
 
     /**
      * Adds a set of seasons, with the same rule for two mods as {@link #addEvent}. A place uses it if its sheet names it.

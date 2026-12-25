@@ -22,16 +22,22 @@ import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.event.WeatherStruck;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
+import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Lightning, meteors and tornados: seen before they hit, with roofs, full rooms and time to get away. */
 @AutoService(FeatureModule.class)
@@ -39,6 +45,9 @@ public final class StormModule implements FeatureModule {
 
     /** How long a player is warned before anything can hit them, also after arriving or a death. */
     private static final Duration WARNED = Duration.ofSeconds(60);
+
+    /** How far from a player another mod's kind is aimed, and how near to one who waits it never is. */
+    private static final double AIMED_WITHIN = 8;
 
     private static final Duration BETWEEN_HITS = Duration.ofSeconds(5);
     /** A player not seen for this long was away. */
@@ -115,6 +124,13 @@ public final class StormModule implements FeatureModule {
     private final Bodies bodies;
     private final Craters craters;
     private final DoubleSupplier random;
+    private final WeatherKinds kinds;
+    private final SkyWorlds worlds;
+    private final EventPublisher events;
+    private final ModLookup mods;
+
+    /** Told by the sweep: listeners are other mods' code. */
+    private final Queue<WeatherStruck> struck = new ConcurrentLinkedQueue<>();
 
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
     /** By world name. */
@@ -124,6 +140,7 @@ public final class StormModule implements FeatureModule {
     private final Map<String, Column> columns = new ConcurrentHashMap<>();
 
     private PlaceSettings settings;
+    private Log log;
     private Subscription left = () -> {};
     private Subscription joined = () -> {};
     private ScheduledTask sweeping = () -> {};
@@ -138,7 +155,11 @@ public final class StormModule implements FeatureModule {
             Translations translations,
             Clock clock,
             Bodies bodies,
-            Craters craters) {
+            Craters craters,
+            SkyEntries entries,
+            SkyWorlds worlds,
+            EventPublisher events,
+            ModLookup mods) {
         this(
                 sky::shownKind,
                 places,
@@ -148,7 +169,11 @@ public final class StormModule implements FeatureModule {
                 clock,
                 bodies,
                 craters,
-                () -> ThreadLocalRandom.current().nextDouble());
+                () -> ThreadLocalRandom.current().nextDouble(),
+                entries.kinds(),
+                worlds,
+                events,
+                mods);
     }
 
     StormModule(
@@ -160,7 +185,15 @@ public final class StormModule implements FeatureModule {
             Clock clock,
             Bodies bodies,
             Craters craters,
-            DoubleSupplier random) {
+            DoubleSupplier random,
+            WeatherKinds kinds,
+            SkyWorlds worlds,
+            EventPublisher events,
+            ModLookup mods) {
+        this.kinds = kinds;
+        this.worlds = worlds;
+        this.events = events;
+        this.mods = mods;
         this.bodies = bodies;
         this.craters = craters;
         this.shown = shown;
@@ -176,6 +209,7 @@ public final class StormModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
+            log = context.log();
             craters.start(context);
             stopListening();
             int ours = ++run;
@@ -207,6 +241,7 @@ public final class StormModule implements FeatureModule {
         run++;
         stopListening();
         craters.stop();
+        struck.clear();
         stays.clear();
         strikes.clear();
         columns.clear();
@@ -221,6 +256,16 @@ public final class StormModule implements FeatureModule {
     private void sweep() {
         Instant now = clock.now();
         stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
+        // Here and not on a world's thread: asking Hytale for its plugins there can freeze with an unload.
+        try {
+            kinds.prune(mods::runs);
+            for (WeatherStruck one = struck.poll(); one != null; one = struck.poll()) {
+                events.publish(one);
+            }
+        } catch (Throwable e) {
+            // A repeating task that throws does not run again.
+            log.error("The weather of other mods could not be looked after", e);
+        }
     }
 
     private void turn(LivingBody body) {
@@ -228,6 +273,12 @@ public final class StormModule implements FeatureModule {
         String world = head.world();
         PlayerId player = body.player();
         String kind = shown.apply(world).orElse("");
+        Optional<WeatherKind> added = kinds.find(kind);
+        if (added.isPresent()) {
+            columns.remove(world);
+            turn(body, head, added.get());
+            return;
+        }
         Hazard hazard = HAZARDS.get(kind);
         boolean tornado = kind.equals(PlanetWeather.TORNADO);
         if (!tornado) {
@@ -244,18 +295,8 @@ public final class StormModule implements FeatureModule {
             return;
         }
         Instant now = clock.now();
-        OptionalLong teleported = body.lastTeleport();
-        Stay stay = stays.get(player);
-        if (stay == null
-                || !stay.world.equals(world)
-                || stay.hazard != hazard
-                || now.isAfter(stay.seen.plus(AWAY))
-                || teleported.isPresent() && !teleported.equals(stay.teleported)) {
-            stay = new Stay(world, hazard);
-            stays.put(player, stay);
-        }
-        stay.seen = now;
-        stay.teleported = teleported;
+        Stay stay = stay(body, world, kind, now);
+        stay.waiting = null;
         if (!harm) {
             stay.warned = null;
         } else if (stay.warned == null) {
@@ -281,7 +322,9 @@ public final class StormModule implements FeatureModule {
                 if (!body.frozen()) {
                     body.slow();
                 }
-                strike(body, stay, hazard, now);
+                if (strike(body, stay, hazard, now)) {
+                    struck.add(new WeatherStruck(world, kind, column.at));
+                }
             }
             return;
         }
@@ -294,6 +337,7 @@ public final class StormModule implements FeatureModule {
             }
             if (strike.judged.size() == 1) {
                 body.show(hazard.struck, strike.at);
+                struck.add(new WeatherStruck(world, kind, strike.at));
                 if (hazard.struck == LivingBody.Sign.CRASH) {
                     craters.hit(strike.at);
                 }
@@ -328,16 +372,110 @@ public final class StormModule implements FeatureModule {
         }
     }
 
+    /** The player's time under this weather, begun anew after a break, another place or a teleport. */
+    private Stay stay(LivingBody body, String world, String kind, Instant now) {
+        PlayerId player = body.player();
+        OptionalLong teleported = body.lastTeleport();
+        Stay stay = stays.get(player);
+        if (stay == null
+                || !stay.world.equals(world)
+                || !stay.kind.equals(kind)
+                || now.isAfter(stay.seen.plus(AWAY))
+                || teleported.isPresent() && !teleported.equals(stay.teleported)) {
+            stay = new Stay(world, kind);
+            stays.put(player, stay);
+        }
+        stay.seen = now;
+        stay.teleported = teleported;
+        return stay;
+    }
+
+    /** A kind of another mod: we decide when and where, its own code does the rest. */
+    private void turn(LivingBody body, Spot head, WeatherKind kind) {
+        PlayerId player = body.player();
+        String world = head.world();
+        boolean harm = kind.hurts() && !body.dead() && body.canBeHurt();
+        if (!callable(kind, world) || kind.hurts() && !harm) {
+            stays.remove(player);
+            return;
+        }
+        Instant now = clock.now();
+        Stay stay = stay(body, world, kind.id(), now);
+        stay.waiting = null;
+        if (harm) {
+            if (stay.warned == null) {
+                messenger.send(
+                        player,
+                        translations
+                                .text(player, "multiversaltale.sky.added.danger")
+                                .replace("{event}", translations.text(player, kind.title())));
+                stay.warned = now;
+            }
+            boolean inRoom = keptOut.test(player, head);
+            if (now.isBefore(stay.warned.plus(WARNED))) {
+                stay.waiting = head;
+                return;
+            }
+            if (inRoom) {
+                return;
+            }
+        }
+        if (random.getAsDouble() >= CHANCE * strength(world, kind.id())) {
+            return;
+        }
+        double x = head.x() + (random.getAsDouble() * 2 - 1) * AIMED_WITHIN;
+        double z = head.z() + (random.getAsDouble() * 2 - 1) * AIMED_WITHIN;
+        OptionalDouble ground = body.ground(x, z);
+        if (ground.isPresent()) {
+            Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
+            int ours = run;
+            // Queued: a game's turn over its players is no place for another mod to change them.
+            worlds.run(world, () -> call(ours, kind, at));
+        }
+    }
+
+    /** Whether the switches and the place let this kind strike at all, asked anew each time. */
+    private boolean callable(WeatherKind kind, String world) {
+        boolean harmful = kind.hurts() || kind.breaksBlocks();
+        return kinds.allowed(kind, settings)
+                && !(harmful && worlds.main().filter(world::equals).isPresent());
+    }
+
+    private void call(int ours, WeatherKind kind, Spot at) {
+        String world = at.world();
+        if (ours != run
+                || !shown.apply(world).equals(Optional.of(kind.id()))
+                || kinds.find(kind.id()).orElse(null) != kind
+                || !callable(kind, world)
+                || kind.hurts() && somebodyWaits(at)) {
+            return;
+        }
+        if (kinds.call(kind, () -> kind.strike().strike(world, at))) {
+            struck.add(new WeatherStruck(world, kind.id(), at));
+        }
+    }
+
+    /** Whether a player near this spot is still inside their first minute. */
+    private boolean somebodyWaits(Spot at) {
+        return stays.values().stream()
+                .map(stay -> stay.waiting)
+                .anyMatch(waiting -> waiting != null
+                        && waiting.world().equals(at.world())
+                        && Math.hypot(waiting.x() - at.x(), waiting.z() - at.z()) <= AIMED_WITHIN);
+    }
+
     private static boolean near(Spot head, Spot at, Hazard hazard) {
         return Math.hypot(head.x() - at.x(), head.z() - at.z()) <= hazard.reach
                 && Math.abs(head.y() - at.y()) <= hazard.reach + 1;
     }
 
-    private static void strike(LivingBody body, Stay stay, Hazard hazard, Instant now) {
-        if (!now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
-            stay.hit = now;
-            body.strike(hazard.death, HARM);
+    private static boolean strike(LivingBody body, Stay stay, Hazard hazard, Instant now) {
+        if (now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
+            return false;
         }
+        stay.hit = now;
+        body.strike(hazard.death, HARM);
+        return true;
     }
 
     /** Brings the world's column up to now; null while there is none to be seen. */
@@ -436,8 +574,11 @@ public final class StormModule implements FeatureModule {
     private static final class Stay {
 
         private final String world;
-        private final Hazard hazard;
+        private final String kind;
         private volatile Instant seen;
+        /** Where they are while another mod's kind may not be aimed at them yet; read by other worlds' work. */
+        private volatile Spot waiting;
+
         private OptionalLong teleported = OptionalLong.empty();
         /** Since when this player can be hurt, and so knows of the danger; null while they cannot. */
         private Instant warned;
@@ -445,9 +586,9 @@ public final class StormModule implements FeatureModule {
         private Instant hit = Instant.EPOCH;
         private Instant next = Instant.EPOCH;
 
-        private Stay(String world, Hazard hazard) {
+        private Stay(String world, String kind) {
             this.world = world;
-            this.hazard = hazard;
+            this.kind = kind;
         }
     }
 

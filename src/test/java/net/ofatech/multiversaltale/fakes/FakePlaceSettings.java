@@ -80,6 +80,13 @@ public final class FakePlaceSettings implements PlaceSettings {
         return skyEvents;
     }
 
+    public final List<String> offeredKinds = new ArrayList<>();
+
+    @Override
+    public void offerKind(String modId, net.ofatech.multiversaltale.domain.model.sky.WeatherKind kind) {
+        offeredKinds.add(modId + " " + kind.id());
+    }
+
     @Override
     public boolean weatherKind(String kind) {
         return !offKinds.contains(kind);

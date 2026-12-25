@@ -108,7 +108,9 @@ public final class PlaceFiles implements PlaceSource {
             entries.put(name, entry);
             entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
             entry.place()
-                    .ifPresent(place -> place.planetWeather()
+                    .ifPresent(place -> place.planetWeather().stream()
+                            // Another mod's kind is not there yet when the sheets are read.
+                            .filter(weather -> weather.kind().startsWith("multiversaltale:"))
                             .forEach(weather -> PlanetWeather.problem(weather.kind(), place.pressure())
                                     .ifPresent(why -> report(problems, name, why + ", so it does nothing"))));
         });

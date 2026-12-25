@@ -84,6 +84,15 @@ public final class FakeSkyWorlds implements SkyWorlds {
     }
 
     @Override
+    public void run(String world, Runnable work) {
+        if (queued) {
+            queue.add(work);
+        } else {
+            work.run();
+        }
+    }
+
+    @Override
     public void weather(String world, Consumer<Weather> work) {
         if (broken.contains(world)) {
             throw new IllegalStateException("closing " + world);

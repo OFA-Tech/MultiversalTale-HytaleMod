@@ -1060,4 +1060,58 @@ class SkyRunnerTest {
         assertThat(scheduler.entries.stream().filter(entry -> !entry.cancelled).count())
                 .isEqualTo(running - 1);
     }
+
+    private static net.ofatech.multiversaltale.domain.model.sky.WeatherKind.Builder hail() {
+        return net.ofatech.multiversaltale.domain.model.sky.WeatherKind.builder(
+                        "mymod:hail", "Hail", (world, spot) -> {})
+                .weather(WEATHER);
+    }
+
+    @Test
+    void aSheetCanAskForAKindAModAddedAndItsEventEndsWhenTheKindGoes() {
+        Subscription added = entries.kinds().add("mymod", 0, hail().build());
+        asks(airy("test:one", 600, daily("mymod:hail")));
+        runner.stop(admin, MAIN);
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        at(2.5);
+        assertThat(runner.start(admin, "test_one", "mymod:hail_test_one").isSuccess())
+                .isTrue();
+        at(2.51);
+        assertThat(said).contains("+mymod:hail_test_one by hand");
+
+        added.close();
+        at(2.52);
+
+        assertThat(said).anyMatch(line -> line.startsWith("-mymod:hail_test_one"));
+    }
+
+    @Test
+    void aSheetThatAsksForAKindNobodyAddedKeepsWorkingAndIsLoggedOnce() {
+        asks(airy("test:one", 600, daily("mymod:nothing"), daily(PlanetWeather.STORM)));
+        entries.allModsStarted();
+
+        at(2.5);
+        at(2.51);
+
+        assertThat(log.lines).filteredOn(line -> line.contains("mymod:nothing")).hasSize(1);
+    }
+
+    @Test
+    void aKindWithItsOwnSwitchGetsItFromTheSettings() {
+        entries.kinds().add("mymod", 0, hail().build());
+
+        assertThat(settings.offeredKinds).containsExactly("mymod mymod:hail");
+    }
+
+    @Test
+    void anAddedKindThatCanHurtIsDangerousOnlyWhileItsSwitchesAreOn() {
+        entries.kinds().add("mymod", 0, hail().hurtsPlayers().breaksBlocks().build());
+        assertThat(entries.kinds().dangerous("mymod:hail", settings)).isFalse();
+        settings.weatherHurts = true;
+        assertThat(entries.kinds().dangerous("mymod:hail", settings)).isFalse();
+        settings.weatherBreaksBlocks = true;
+        assertThat(entries.kinds().dangerous("mymod:hail", settings)).isTrue();
+        settings.offKinds.add("mymod:hail");
+        assertThat(entries.kinds().dangerous("mymod:hail", settings)).isFalse();
+    }
 }

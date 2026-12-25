@@ -47,6 +47,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.sky.SkyStage;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -108,6 +109,7 @@ public final class SkyRunner implements FeatureModule {
     private final Queue<WorldWeatherChanged> changes = new ConcurrentLinkedQueue<>();
 
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
+    private final Set<String> missing = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
     private volatile Optional<SeasonYear> mainYear = Optional.empty();
@@ -173,6 +175,7 @@ public final class SkyRunner implements FeatureModule {
         askWritten();
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
+            entries.kinds().offer(found::offerKind);
             synchronized (this) {
                 guard("the seasons", () -> years(written));
                 guard("the crop switch", () -> seasonCrops = found.seasonCrops());
@@ -283,20 +286,44 @@ public final class SkyRunner implements FeatureModule {
                 .forEach(place -> place.planetWeather()
                         .forEach(weather -> guard(
                                 "weather " + weather.kind() + " " + place.id(),
-                                () -> weather.event(place).ifPresent(all::add))));
+                                () -> event(weather, place).ifPresent(all::add))));
         return all.stream().flatMap(event -> fitting(event).stream()).toList();
     }
 
+    private Optional<SkyEvent> event(PlanetWeather weather, PlaceSheet place) {
+        if (PlanetWeather.known(weather.kind())) {
+            return weather.event(place);
+        }
+        Optional<WeatherKind> added = entries.kinds().find(weather.kind());
+        if (added.isEmpty()) {
+            missing(weather.kind());
+        }
+        return added.flatMap(kind -> weather.event(place, kind));
+    }
+
+    /** Said once all mods have added theirs, and once per kind. */
+    private void missing(String kind) {
+        if (entries.serverStarted() && missing.add(kind)) {
+            log.warn("No mod added the weather kind " + kind + ", so what asks for it does not happen");
+        }
+    }
+
     private Optional<SkyEvent> fitting(SkyEvent event) {
-        Optional<String> kind = event.kind().filter(PlanetWeather::known);
+        Optional<String> kind = event.kind();
         PlaceSettings current = settings;
         if (kind.isEmpty() || current == null) {
             return Optional.of(event);
         }
+        Optional<WeatherKind> added = entries.kinds().find(kind.get());
+        if (added.isEmpty() && !PlanetWeather.known(kind.get())) {
+            missing(kind.get());
+            return Optional.empty();
+        }
         Set<String> there = event.places().stream()
                 .filter(place -> (place.equals(SkyEvent.MAIN_WORLD) ? places.main() : places.get(place))
-                        .filter(sheet -> PlanetWeather.problem(kind.get(), sheet.pressure())
-                                .isEmpty())
+                        .filter(sheet -> added.map(one -> !one.needsAir() || PlanetWeather.hasAir(sheet.pressure()))
+                                .orElseGet(() -> PlanetWeather.problem(kind.get(), sheet.pressure())
+                                        .isEmpty()))
                         .isPresent())
                 .collect(Collectors.toSet());
         if (!current.weatherKind(kind.get()) || there.isEmpty()) {
@@ -790,7 +817,9 @@ public final class SkyRunner implements FeatureModule {
             }
             if (hurts(event)) {
                 // Whoever can be hurt is told, whatever their switch for notices says.
-                tell(worlds.players(world), "sky.soon_danger", event);
+                // A roof need not help against another mod's kind.
+                boolean ours = event.kind().filter(PlanetWeather::known).isPresent();
+                tell(worlds.players(world), ours ? "sky.soon_danger" : "sky.soon_added", event);
             } else {
                 tell(world, "sky.soon", event);
             }
@@ -811,8 +840,11 @@ public final class SkyRunner implements FeatureModule {
     private boolean hurts(SkyEvent event) {
         PlaceSettings current = settings;
         return current != null
-                && current.weatherHurts()
-                && event.kind().filter(PlanetWeather::hurts).isPresent();
+                && event.kind()
+                        .filter(kind -> PlanetWeather.hurts(kind)
+                                ? current.weatherHurts()
+                                : entries.kinds().dangerous(kind, current))
+                        .isPresent();
     }
 
     private void tell(Collection<PlayerId> players, String key, SkyEvent event) {

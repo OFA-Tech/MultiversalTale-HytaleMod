@@ -29,6 +29,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final SettingsApi registry;
     private final Text category;
 
+    private final Map<String, Setting<Boolean>> kinds = new ConcurrentHashMap<>();
     private final Setting<String> realism;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
@@ -78,8 +79,9 @@ public final class ControlCoreSettings implements PlaceSettings {
         weatherHurts = settings.register(SettingDefinition.server(
                                 MOD, "weather-hurts-players", SettingType.bool(), false)
                         .named(text("settings.weather_hurts", "Weather hurts players"))
-                        .describedAs(
-                                text("settings.weather_hurts.desc", "Lightning, meteors and tornados can hit players."))
+                        .describedAs(text(
+                                "settings.weather_hurts.desc",
+                                "Lightning, meteors and tornados can hit players, and so can weather other mods add."))
                         .inCategory(category))
                 .value();
         weatherBreaks = settings.register(
@@ -268,8 +270,31 @@ public final class ControlCoreSettings implements PlaceSettings {
             case PlanetWeather.AURORA -> auroras.get();
             case PlanetWeather.METEORS -> meteors.get();
             case PlanetWeather.TORNADO -> tornados.get();
-            default -> true;
+            default -> {
+                Setting<Boolean> added = kinds.get(kind);
+                yield added == null || added.get();
+            }
         };
+    }
+
+    @Override
+    public synchronized void offerKind(String modId, net.ofatech.multiversaltale.domain.model.sky.WeatherKind kind) {
+        if (kinds.containsKey(kind.id())) {
+            return;
+        }
+        String name = kind.id().substring(kind.id().indexOf(':') + 1);
+        kinds.put(
+                kind.id(),
+                registry.register(SettingDefinition.server(
+                                        MOD, "weather-" + kind.id().replace(':', '.'), SettingType.bool(), true)
+                                .named(text("settings.weather_added", "Weather: {name} (mod {mod})")
+                                        .with("name", name, "mod", modId))
+                                .describedAs(text(
+                                                "settings.weather_added.desc",
+                                                "Added by the mod {mod}. What it really does to players and blocks cannot be checked.")
+                                        .with("mod", modId))
+                                .inCategory(category))
+                        .value());
     }
 
     @Override

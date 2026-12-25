@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.sky;
 
 import com.google.auto.service.AutoService;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.domain.event.Subscription;
@@ -12,6 +13,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.result.Result;
 
@@ -70,6 +72,16 @@ public final class SkyService implements SkyApi {
     @Override
     public Subscription addEvent(String modId, int priority, SkyEvent event) {
         return entries.events().add(modId, priority, event);
+    }
+
+    @Override
+    public Subscription addWeatherKind(String modId, int priority, WeatherKind kind) {
+        return entries.kinds().add(modId, priority, kind);
+    }
+
+    @Override
+    public List<WeatherKind> weatherKinds(String modId) {
+        return entries.kinds().of(modId);
     }
 
     @Override
