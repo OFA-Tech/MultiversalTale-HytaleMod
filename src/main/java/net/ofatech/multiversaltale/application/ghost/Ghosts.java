@@ -32,6 +32,7 @@ public final class Ghosts {
     private final PlayerKeep keep;
     private final Consumer<PlayerId> left;
     private final Predicate<UUID> playersCreature;
+    private final Predicate<PlayerId> refused;
     private final Map<PlayerId, Optional<State>> states = new ConcurrentHashMap<>();
 
     public Ghosts(
@@ -39,7 +40,9 @@ public final class Ghosts {
             BiPredicate<PlayerId, Spot> mayUse,
             PlayerKeep keep,
             Consumer<PlayerId> left,
-            Predicate<UUID> playersCreature) {
+            Predicate<UUID> playersCreature,
+            Predicate<PlayerId> refused) {
+        this.refused = refused;
         this.left = left;
         this.playersCreature = playersCreature;
         this.rules = rules;
@@ -52,7 +55,7 @@ public final class Ghosts {
         if (!rules.get().on() || death.byPlayer() || !mayUse.test(death.player(), death.at())) {
             return false;
         }
-        return death.creature() == null || !playersCreature.test(death.creature());
+        return (death.creature() == null || !playersCreature.test(death.creature())) && !refused.test(death.player());
     }
 
     /** The game has the player in ghost mode now. */

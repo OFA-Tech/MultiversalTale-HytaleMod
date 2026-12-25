@@ -149,6 +149,7 @@ class TravelTest {
                     @Override
                     public void release() {}
                 },
+                events,
                 events);
         travel = new Travel(
                 places,
@@ -177,6 +178,12 @@ class TravelTest {
                 scheduler,
                 new RecordingLog(),
                 new EventAsker() {
+                    @Override
+                    public <E extends DomainEvent> boolean cancelledNow(
+                            Class<E> type, Supplier<E> event, Predicate<E> cancelled) {
+                        return false;
+                    }
+
                     @Override
                     public <E extends DomainEvent> CompletableFuture<Optional<String>> ask(
                             Class<E> type, Supplier<E> event, Function<E, Optional<String>> reason) {

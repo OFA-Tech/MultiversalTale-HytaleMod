@@ -5,9 +5,11 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.GhostEntering;
 import net.ofatech.multiversaltale.domain.event.GhostLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
@@ -22,8 +24,10 @@ public final class GhostModule implements FeatureModule {
     private Ghosts ghosts;
 
     private final EventPublisher events;
+    private final EventAsker entering;
 
-    public GhostModule(GhostBodies bodies, EventPublisher events) {
+    public GhostModule(GhostBodies bodies, EventPublisher events, EventAsker entering) {
+        this.entering = entering;
         this.events = events;
         this.bodies = bodies;
     }
@@ -45,7 +49,9 @@ public final class GhostModule implements FeatureModule {
                 context.capabilities()
                         .find(HelixCoreOffers.class)
                         .<Predicate<UUID>>map(offers -> offers::answeredFor)
-                        .orElse(body -> false));
+                        .orElse(body -> false),
+                player -> entering.cancelledNow(
+                        GhostEntering.class, () -> new GhostEntering(player), GhostEntering::cancelled));
         bodies.onDeath(ghosts::mayBecome, ghosts::became);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);

@@ -37,6 +37,7 @@ listeners must be safe for that.
 | `Drifting`, `EmergencyCalled` | a player starts to float; a call for help was heard by somebody | our news thread |
 | `Rescued` | another player gave air to, or took hold of, one who was calling or passed out. Once per helper for each trouble: it starts with a call or passing out and is over when the player is neither. They can end their call and call again after the admin's call wait, which is new trouble; so is any passing out. After a server restart it is told once more | our news thread |
 | `PassedOut`, `GaveUp` | a player passes out from a danger (again after joining or a restart, if still out); a lost player dies by their own choice | our news thread |
+| `GhostEntering` | a player who died is about to stay as a ghost; `cancel()` leaves them an ordinary death. Answer at once and never block: the death waits for you. A listener that throws cancels nothing and is logged once for its mod | the world's thread |
 | `GhostLeft` | a ghost is one no more: it came back to life, its time was up or ghosts were switched off | our news thread |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 

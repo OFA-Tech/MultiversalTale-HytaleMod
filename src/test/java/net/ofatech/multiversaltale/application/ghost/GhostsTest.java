@@ -20,10 +20,15 @@ class GhostsTest {
     private final FakePlayerKeep keep = new FakePlayerKeep();
     private Ghosts.Rules rules = new Ghosts.Rules(true, 32, 10);
     private boolean claimed;
+    private boolean refusedByAMod;
+    private final java.util.List<PlayerId> asked = new java.util.ArrayList<>();
     private final java.util.Set<UUID> creatures = new java.util.HashSet<>();
     private final List<PlayerId> left = new ArrayList<>();
     private final Ghosts ghosts =
-            new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add, creatures::contains);
+            new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add, creatures::contains, who -> {
+                asked.add(who);
+                return refusedByAMod;
+            });
 
     private static final class Body implements Ghost {
         final PlayerId player;
@@ -70,6 +75,20 @@ class GhostsTest {
         assertThat(ghosts.isGhost(player)).isFalse();
         assertThat(keep.kept).isEmpty();
         assertThat(left).isEmpty();
+    }
+
+    @Test
+    void anotherModCanRefuseAGhostAndIsAskedOnlyWhenThereWouldBeOne() {
+        claimed = true;
+        die();
+        assertThat(asked).isEmpty();
+
+        claimed = false;
+        refusedByAMod = true;
+        assertThat(die()).isFalse();
+        assertThat(asked).containsExactly(player);
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(keep.kept).isEmpty();
     }
 
     @Test
@@ -189,7 +208,7 @@ class GhostsTest {
         for (int second = 0; second < 40; second++) {
             ghosts.turn(body);
         }
-        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains);
+        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains, who -> false);
         assertThat(after.isGhost(player)).isTrue();
         Body again = new Body(player);
         again.at = new Spot("moon", 40, 100, 0);

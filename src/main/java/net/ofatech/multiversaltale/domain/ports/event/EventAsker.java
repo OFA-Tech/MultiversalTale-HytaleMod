@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.domain.ports.event;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 
@@ -16,4 +17,11 @@ public interface EventAsker {
      */
     <E extends DomainEvent> CompletableFuture<Optional<String>> ask(
             Class<E> type, Supplier<E> event, Function<E, Optional<String>> answer);
+
+    /**
+     * Asks on the calling thread, for a decision that cannot wait: each listener gets an event of its own.
+     *
+     * @return whether any of them cancelled it
+     */
+    <E extends DomainEvent> boolean cancelledNow(Class<E> type, Supplier<E> event, Predicate<E> cancelled);
 }

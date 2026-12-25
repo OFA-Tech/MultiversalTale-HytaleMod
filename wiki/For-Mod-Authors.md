@@ -32,7 +32,7 @@ MultiversalTaleApi.find().ifPresent(api -> api.events().subscribe(PlayerJoined.c
 
 ## Events
 
-`DangerEnded`, `DangerStarted`, `DayStarted`, `Drifting`, `EmergencyCalled`, `GaveUp`, `GhostLeft`, `MoonPhaseChanged`, `NightStarted`, `PassedOut`, `PlaceChanged`, `PlaceEntered`, `PlaceEntering`, `PlaceLeft`, `PlayerJoined`, `PlayerLeft`, `Rescued`, `RoomEmptied`, `RoomFilled`, `RoomOpened`, `SeasonChanged`, `SkyEventEnded`, `SkyEventStarted`, `StationClosed`, `StationCreated`, `StationTransferred`, `WeatherStruck`, `WorldWeatherChanged`
+`DangerEnded`, `DangerStarted`, `DayStarted`, `Drifting`, `EmergencyCalled`, `GaveUp`, `GhostEntering`, `GhostLeft`, `MoonPhaseChanged`, `NightStarted`, `PassedOut`, `PlaceChanged`, `PlaceEntered`, `PlaceEntering`, `PlaceLeft`, `PlayerJoined`, `PlayerLeft`, `Rescued`, `RoomEmptied`, `RoomFilled`, `RoomOpened`, `SeasonChanged`, `SkyEventEnded`, `SkyEventStarted`, `StationClosed`, `StationCreated`, `StationTransferred`, `WeatherStruck`, `WorldWeatherChanged`
 
 ## What your mod can offer
 

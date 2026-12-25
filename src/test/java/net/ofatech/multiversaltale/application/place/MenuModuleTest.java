@@ -15,7 +15,7 @@ class MenuModuleTest {
     private final FakePlayers players = new FakePlayers();
     private final PlayerInfo ana = players.join("Ana");
     private final MenuModule menu = new MenuModule(
-            null, null, null, players, (player, key) -> Lang.read("en-US").get(key), new GhostModule(null, null));
+            null, null, null, players, (player, key) -> Lang.read("en-US").get(key), new GhostModule(null, null, null));
 
     @Test
     void theListHasEveryoneElseByName() {
