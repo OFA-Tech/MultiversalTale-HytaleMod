@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.sky;
 
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.sciencecore.domain.science.Calculations;
 
 /**
  * How far the Moon may be from the line through Sun and Earth, in degrees.
@@ -39,6 +40,8 @@ public record EclipseLimits(double solar, double lunar, double total, double til
 
     /** Half the width something has in the sky, in degrees. */
     private static double seen(double radius, double distance) {
-        return Math.toDegrees(Math.asin(radius / distance));
+        return radius <= distance
+                ? Math.toDegrees(Calculations.get().light().apparentRadius(radius, distance))
+                : Double.NaN;
     }
 }
