@@ -57,6 +57,8 @@ public final class StormModule implements FeatureModule {
     private static final Duration AWAY = Duration.ofMillis(2500);
     /** From the mark to the strike of another mod's kind that hurts. */
     private static final Duration MARKED = Duration.ofSeconds(3);
+    /** How long somebody listed in a world but without a turn holds strikes back: dead or loading may get none. */
+    private static final Duration UNSEEN = Duration.ofSeconds(10);
     /** Strikes not yet told of; more are not kept. */
     private static final int UNTOLD = 1000;
 
@@ -143,6 +145,9 @@ public final class StormModule implements FeatureModule {
     private final Queue<WeatherStruck> struck = new LinkedBlockingQueue<>(UNTOLD);
     /** Where each player's last turn was, whether or not anything can happen to them. */
     private final Map<PlayerId, Looked> looked = new ConcurrentHashMap<>();
+
+    /** Players without a turn, since when a strike first found them listed in that world. */
+    private final Map<PlayerId, Looked> listed = new ConcurrentHashMap<>();
 
     private final Failures failures = new Failures();
     private Scheduler scheduler;
@@ -248,6 +253,7 @@ public final class StormModule implements FeatureModule {
     private void forget(PlayerId player) {
         stays.remove(player);
         looked.remove(player);
+        listed.remove(player);
     }
 
     int kept() {
@@ -262,6 +268,7 @@ public final class StormModule implements FeatureModule {
         struck.clear();
         stays.clear();
         looked.clear();
+        listed.clear();
         strikes.clear();
         columns.clear();
     }
@@ -297,6 +304,7 @@ public final class StormModule implements FeatureModule {
         String world = head.world();
         PlayerId player = body.player();
         looked.put(player, new Looked(world, clock.now()));
+        listed.remove(player);
         String kind = shown.apply(world).orElse("");
         Optional<WeatherKind> added = kinds.find(kind);
         if (added.isPresent()) {
@@ -493,9 +501,21 @@ public final class StormModule implements FeatureModule {
     /** Somebody who came and has had no turn yet may stand anywhere, in their first minute. */
     private boolean somebodyUnseen(String world) {
         Instant now = clock.now();
-        return worlds.players(world).stream()
-                .map(looked::get)
-                .anyMatch(one -> one == null || !one.world.equals(world) || now.isAfter(one.at.plus(AWAY)));
+        // All are asked, so that each one's time starts at once.
+        return !worlds.players(world).stream()
+                .filter(player -> holds(player, world, now))
+                .toList()
+                .isEmpty();
+    }
+
+    private boolean holds(PlayerId player, String world, Instant now) {
+        Looked turn = looked.get(player);
+        if (turn != null && turn.world.equals(world) && !now.isAfter(turn.at.plus(AWAY))) {
+            return false;
+        }
+        Looked first = listed.compute(
+                player, (id, was) -> was != null && was.world.equals(world) ? was : new Looked(world, now));
+        return now.isBefore(first.at.plus(UNSEEN));
     }
 
     /** Whether a player near this spot is still inside their first minute. */

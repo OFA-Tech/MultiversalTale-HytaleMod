@@ -29,7 +29,6 @@ import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.event.WeatherStruck;
-import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
@@ -1523,17 +1522,33 @@ class StormModuleTest {
         assertThat(struckByMod).isEmpty();
     }
 
-    @Test
-    void aHurtingStrikeIsDroppedWhileSomebodyThereHasNotBeenLookedAt() {
+    @ParameterizedTest
+    @CsvSource({"turn", "connection"})
+    void somebodyWithoutATurnHoldsHurtingStrikesBackForTenSecondsOnly(String again) {
         showing(hail().hurtsPlayers());
-        PlayerId arriving = new FakeBody(body.head).player();
-        worlds.players.put("default", List.of(body.player(), arriving));
+        seconds(65);
+        FakeBody ghost = new FakeBody(body.head);
+        ghost.canBeHurt = false;
+        worlds.players.put("default", List.of(body.player(), ghost.player()));
+        seconds(1);
+        struckByMod.clear();
 
-        seconds(90);
+        seconds(8);
         assertThat(struckByMod).isEmpty();
+        seconds(6);
+        assertThat(struckByMod).isNotEmpty();
 
-        worlds.players.put("default", List.of(body.player()));
+        if (again.equals("turn")) {
+            seconds(1, ghost);
+            seconds(4);
+        } else {
+            events.publish(new PlayerJoined(new PlayerInfo(ghost.player(), "Bo")));
+        }
+        seconds(3);
+        struckByMod.clear();
         seconds(4);
+        assertThat(struckByMod).isEmpty();
+        seconds(12);
         assertThat(struckByMod).isNotEmpty();
     }
 

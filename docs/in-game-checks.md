@@ -472,6 +472,8 @@ Our folder and owner file are now written before Hytale makes a new world.
       players, and the panel has a switch named with the mod's id, in all three languages.
 - [ ] A hurting test kind: nothing is called with "Weather hurts players" off; with it on, the warning, a full minute, then
       a mark on the ground and the call 3 seconds later. Never in the main world.
+- [ ] Who is listed in a world without getting turns (dead, spectating, loading)? Such a player holds a hurting test
+      kind back for 10 seconds, no longer.
 - [ ] A test kind that changes a block in `strike` through `blockChanges()` succeeds (not `WrongThread`), and only with
       "Weather breaks blocks" on; a claim is respected.
 - [ ] A test kind that throws every time: a few log lines, then it is off until the mod is loaded again; storms still work.

@@ -140,7 +140,9 @@ A place has it when its sheet asks for it, like ours:
   aimed at, but you must still leave them alone: a spot can be near them.
 - A hurting kind gets the mark on the ground first, and `strike` is called 3 seconds later with that spot. Where the
   mark cannot be shown, or the sky has ended, the world was closed or the server restarted in between, it is not called.
-  It is also dropped while somebody in that world has only just arrived. A teleport within a world in the last second
+  It is also dropped while somebody in that world has only just arrived: a player
+  listed there who has had no turn holds strikes back for 10 seconds, then no longer counts (one who is dead, spectating
+  or loading may get no turn). A teleport within a world in the last second
   before a strike can be missed.
 - A call that throws is logged, at most once a minute. Five calls in a row that throw or take over 10 ms switch your kind
   off until your mod is loaded again or the server restarts, and only your kind: its sky and all other weather go on.
