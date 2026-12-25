@@ -63,6 +63,7 @@ public final class Travel implements FeatureModule {
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
     private Subscription goneOffline = () -> {};
+    private Subscription teleports = () -> {};
 
     public Travel(
             Places places,
@@ -110,11 +111,15 @@ public final class Travel implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(Combat.class).ifPresent(found -> combat = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities()
+                .find(TeleportRequests.class)
+                .ifPresent(found -> teleports = found.guard(this::mayTeleport));
     }
 
     @Override
     public void shutdown() {
         goneOffline.close();
+        teleports.close();
         trips.values().forEach(trip -> finish(trip, TripEnd.FAILED));
     }
 
@@ -159,6 +164,19 @@ public final class Travel implements FeatureModule {
     /** Travel to every place, or only to this one. */
     boolean mayTravel(PlayerId player, String placeId) {
         return permissions.has(player, PERMISSION) || permissions.has(player, permissionFor(placeId));
+    }
+
+    /** Another mod moves nobody between worlds; if it did, the answer is no, since only a trip saves the way back. */
+    private boolean mayTeleport(PlayerId player, String from, String to) {
+        if (!points.atPlace(to)) {
+            return true;
+        }
+        Optional<PlaceSheet> place = places.in(to);
+        return from.equals(to)
+                && place.isPresent()
+                && mayTravel(player, place.get().id())
+                && !isTravelling(player)
+                && !givingUp.stranded(player);
     }
 
     static String permissionFor(String placeId) {

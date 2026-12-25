@@ -326,7 +326,10 @@ same right as `/places reload`.
 
 `travel(player, id)` takes a player to a place, for your block or item, and `goBack(player)` takes them home. Call both
 on the thread of the player's world. All checks of the Places page apply and cannot be switched off, and the player is
-told the reason in the chat. It needs `ofatech.multiversaltale.travel`, or for one place
+told the reason in the chat. ControlCore's teleport requests are held to our rules inside a place: whoever would be moved
+needs the permission for that place, and is not stranded, on a trip or in a closed place. They are told only that it
+could not be done. A request never enters a place from another world, and one in any other world is not ours to refuse.
+It needs `ofatech.multiversaltale.travel`, or for one place
 `ofatech.multiversaltale.travel.<mod>.<name>`, which nobody has by default. An answer of `ASKED` means the player was
 told which of our dangers they are not protected from. A call takes them anyway if it comes 1 to 30 seconds later and
 the player has been more than 3 blocks from where they were asked, and either came back or calls from there. How often

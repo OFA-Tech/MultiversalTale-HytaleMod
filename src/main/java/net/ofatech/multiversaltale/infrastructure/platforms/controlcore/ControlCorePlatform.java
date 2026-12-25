@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.application.place.TeleportRequests;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
@@ -39,6 +40,7 @@ public final class ControlCorePlatform implements ModPlatform {
     public void bind(CapabilityBinder binder) {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
         binder.provide(Combat.class, ControlCoreCombat::connect);
+        binder.provide(TeleportRequests.class, ControlCoreTeleportRequests::connect);
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));

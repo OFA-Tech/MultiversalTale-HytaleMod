@@ -7,6 +7,8 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- ControlCore's teleport requests cannot get around a place's travel permission, move a stranded player or act in a
+  closed place. Requests in the main world are not touched. Not seen in game yet.
 - Races and powers: another mod says how a player stands up to a danger (`DangerRating`), from immune to stronger, and
   hears how strong it is for the stronger. Not seen in game yet.
 - With HelixCore, a zone's `until` is answered by HelixCore's flags, and its calendar decides the season of the main

@@ -120,6 +120,8 @@ Hytale 0.8.3.
 | T4 | Leave, have someone fill that spot with blocks, return | You arrive beside it or above it, never inside a block |
 | T5 | Leave from the air while flying, return | You arrive on the ground below, without damage |
 | T6 | Cut the connection during the loading screen, then join again | You are in one of the two worlds. On the Moon, the way back still works |
+| T12 | On the Moon with two players, take one's travel permission away and let them accept a ControlCore teleport request there; then give it back. Repeat between the ordinary worlds without the permission | Refused, then works. In the ordinary world it always works |
+| T13 | Stranded in open space, ask a friend there for a teleport to them | Refused |
 | T7 | Die while the Moon is still opening | You are not moved, and respawn as usual |
 | T8 | Log out on the Moon, stop the server, move the Moon's world folder away, start, join | You join where you left the ordinary world, not at the main world's spawn |
 | T9 | Stand on the Moon while an admin removes its world | You land where you left the ordinary world |

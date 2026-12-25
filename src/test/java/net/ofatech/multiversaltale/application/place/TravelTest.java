@@ -60,6 +60,8 @@ class TravelTest {
     private boolean fighting;
     private Floating.Turn tick;
     private Travel travel;
+    private TeleportRequests.Rule teleports;
+    private boolean guarding;
     private final FakeMessenger messenger = new FakeMessenger();
     private List<PlaceSheet> sheets = List.of(place("test:moon", false), place("test:space", true));
     private Places places;
@@ -102,6 +104,11 @@ class TravelTest {
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
         offered.put(Combat.class, (Combat) who -> fighting);
+        offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
+            teleports = rule;
+            guarding = true;
+            return () -> guarding = false;
+        });
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -493,6 +500,71 @@ class TravelTest {
         ana.head = MAIN;
         second();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    private boolean teleport(String from, String to) {
+        return teleports.mayTravel(player, from, to);
+    }
+
+    @Test
+    void aTeleportRequestNeedsThePermissionOfThePlaceAsItIsNow() {
+        assertThat(teleport("test_moon", "test_moon")).isTrue();
+        assertThat(teleport("test_space", "test_space")).isTrue();
+
+        allowed = false;
+
+        assertThat(teleport("test_moon", "test_moon")).isFalse();
+    }
+
+    @Test
+    void aTeleportRequestNeverEntersAPlaceFromAnotherWorld() {
+        assertThat(teleport("default", "test_moon")).isFalse();
+        assertThat(teleport("test_space", "test_moon")).isFalse();
+    }
+
+    @Test
+    void aTeleportRequestToAWorldThatIsNoPlaceIsNeverOurBusiness() {
+        allowed = false;
+
+        assertThat(teleport("default", "default")).isTrue();
+        assertThat(teleport("test_moon", "default")).isTrue();
+    }
+
+    @Test
+    void noTeleportRequestInAClosedPlace() {
+        close("test:moon");
+
+        assertThat(teleport("test_moon", "test_moon")).isFalse();
+    }
+
+    @Test
+    void noTeleportRequestWhileATripIsUnderWay() {
+        opening = new CompletableFuture<>();
+        go("test:space");
+
+        assertThat(teleport("test_moon", "test_moon")).isFalse();
+    }
+
+    @Test
+    void aTeleportRequestDoesNotRescueTheStranded() {
+        go("test:space");
+        nextMinute();
+        tick.take(new FakeFloatingBody(player), 1 / 30.0);
+        for (int i = 0; i < 10; i++) {
+            second();
+        }
+
+        assertThat(teleport("test_space", "test_space")).isFalse();
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void theTeleportGuardGoesWithTheMod() {
+        assertThat(guarding).isTrue();
+
+        travel.shutdown();
+
+        assertThat(guarding).isFalse();
     }
 
     private void close(String place) {
