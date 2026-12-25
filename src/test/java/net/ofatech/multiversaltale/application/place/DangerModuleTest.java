@@ -394,8 +394,14 @@ class DangerModuleTest {
     @Test
     void aLeaveWhileATurnIsTellingSendsTheEndAfterTheStart() {
         List<String> said = said();
+        settings.speed(Danger.AIR, 2);
         List<String> meanwhile = new ArrayList<>();
+        boolean[] first = {true};
         events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> {
+            if (!first[0]) {
+                return;
+            }
+            first[0] = false;
             elsewhere(this::left);
             meanwhile.addAll(said);
         });
@@ -403,7 +409,8 @@ class DangerModuleTest {
         seconds(1);
 
         assertThat(meanwhile).containsExactly("+");
-        assertThat(said).containsExactly("+", "-");
+        assertThat(said).containsExactly("+", "+", "-", "-");
+        assertThat(body.breath).isZero();
         assertThat(module.now(body.player())).isEmpty();
     }
 

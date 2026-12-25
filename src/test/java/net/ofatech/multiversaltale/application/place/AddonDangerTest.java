@@ -398,4 +398,19 @@ class AddonDangerTest {
         registry.speed(faulty, TOXIN);
         assertThat(log.lines).hasSize(3);
     }
+
+    @Test
+    void aBadAnswerIsLoggedAgainAfterAGoodOne() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.add(Double.NaN);
+        start();
+        seconds(2);
+        answers.set(0, 0.5);
+        seconds(1);
+        answers.set(0, Double.NaN);
+        seconds(2);
+
+        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(2);
+    }
 }

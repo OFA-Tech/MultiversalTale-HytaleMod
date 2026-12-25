@@ -279,8 +279,13 @@ class WorldsTest {
     @Test
     void aClockThatCannotBeReadGivesUnknownInsteadOfThrowing() {
         clocks.unreadable = MOON;
+        RecordingLog log = new RecordingLog();
+        WorldsService service = new WorldsService(places, world -> ours, clocks, worlds, null, log);
 
+        service.at(MOON);
         WorldDetails moon = service.at(MOON);
+
+        assertThat(log.lines).hasSize(1);
 
         assertThat(moon.time()).isEmpty();
         assertThat(moon.gravity()).isEqualTo(known(1.62));
