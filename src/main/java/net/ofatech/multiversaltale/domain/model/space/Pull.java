@@ -7,6 +7,7 @@ import java.util.function.Function;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.sciencecore.domain.science.Calculations;
 
 /**
  * A planet or moon that is open to the player.
@@ -50,10 +51,15 @@ public record Pull(Vec centre, double radius, double surface) {
     /** Weaker with the square of the distance outside, and in a straight line down to nothing inside. */
     public Vec at(Vec spot) {
         Vec down = centre.minus(spot);
-        double radii = down.length() / radius;
+        double distance = down.length();
+        double radii = distance / radius;
         if (radii > REACH) {
             return Vec.ZERO;
         }
-        return down.withLength(radii < 1 ? surface * radii : surface / (radii * radii));
+        // Inside a body the pull falls to nothing at its centre: our rule, not a law ScienceCore has.
+        return down.withLength(
+                radii >= 1 && surface > 0
+                        ? Calculations.get().gravity().atDistance(surface, radius, distance)
+                        : surface * Math.min(radii, 1));
     }
 }
