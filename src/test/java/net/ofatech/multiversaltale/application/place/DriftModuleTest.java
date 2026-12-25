@@ -519,6 +519,18 @@ class DriftModuleTest {
     }
 
     @Test
+    void thereIsWeightInsideARoomWithAir() {
+        module.weightWhere(spot -> spot.x() < 0);
+        body.position = new Vec(-1, 0, 0);
+        ticks(1);
+        assertThat(module.drift(body.player())).isEmpty();
+
+        body.position = new Vec(1, 0, 0);
+        ticks(1);
+        assertThat(module.drift(body.player())).isPresent();
+    }
+
+    @Test
     void steeringOnlyWorksWhileFloating() {
         module.steer(body.player(), new Vec(1, 0, 0));
         assertThat(module.drift(body.player())).isEmpty();

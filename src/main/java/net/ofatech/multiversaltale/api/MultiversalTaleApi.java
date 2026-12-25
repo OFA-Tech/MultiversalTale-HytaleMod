@@ -49,4 +49,6 @@ public interface MultiversalTaleApi {
     WorldsApi worlds();
 
     SpaceApi space();
+
+    StationsApi stations();
 }

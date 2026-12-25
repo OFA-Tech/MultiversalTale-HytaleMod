@@ -35,6 +35,9 @@ each gets its own switch there.
 | Emergency call: wait | `multiversaltale:call-wait` | 60 | Seconds, 5 to 3600 |
 | Travel during a fight | `multiversaltale:travel-in-fights` | off |  |
 | Survivor's return: wait | `multiversaltale:survivor-wait` | 10 | Minutes, 1 to 1440 |
+| Space station: how many each | `multiversaltale:station-limit` | 1 | 1 to 10 |
+| Space station: iron bars | `multiversaltale:station-iron` | 40 | 0 to 999 |
+| Space station: copper bars | `multiversaltale:station-copper` | 20 | 0 to 999 |
 | Rooms: size | `multiversaltale:room-size` | 4096 | Blocks of air, 64 to 32768 |
 | Rooms: distance | `multiversaltale:room-reach` | 64 | Blocks from the Air Maker, 8 to 127 |
 | Rooms: search speed | `multiversaltale:room-speed` | 2000 | Blocks per world and tick, 100 to 20000 |

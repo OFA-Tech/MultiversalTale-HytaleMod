@@ -294,7 +294,16 @@ public final class Travel implements FeatureModule {
         return go(player, placeId, Why.LANDED);
     }
 
+    /** To a spot of its own inside a place, such as a station. The place's permission is asked. */
+    CompletableFuture<TripEnd> goNear(PlayerId player, String placeId, Spot spot) {
+        return go(player, placeId, Why.ASKED, spot);
+    }
+
     private CompletableFuture<TripEnd> go(PlayerId player, String placeId, Why why) {
+        return go(player, placeId, why, null);
+    }
+
+    private CompletableFuture<TripEnd> go(PlayerId player, String placeId, Why why, Spot near) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
             return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
@@ -306,6 +315,7 @@ public final class Travel implements FeatureModule {
         Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
         return begin(player, why, there, trip -> {
             trip.to = placeId;
+            trip.near = near;
             entering.ask(PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
                     .thenAccept(refused -> answered(trip, refused))
                     .exceptionally(error -> {
@@ -353,6 +363,9 @@ public final class Travel implements FeatureModule {
             if (!ready) {
                 finish(trip, TripEnd.UNAVAILABLE);
                 return CompletableFuture.completedFuture(Optional.empty());
+            }
+            if (trip.near != null) {
+                return movers.near(trip.near);
             }
             if (place.floating() && !place.bodies().isEmpty()) {
                 Optional<Spot> clear = arrival(place);
@@ -547,6 +560,8 @@ public final class Travel implements FeatureModule {
         private boolean over;
         /** The place an outward trip goes to. */
         private String to;
+
+        private Spot near;
 
         private Trip(PlayerId player, Why why) {
             this.player = player;

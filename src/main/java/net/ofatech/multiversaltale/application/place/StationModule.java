@@ -1,0 +1,188 @@
+package net.ofatech.multiversaltale.application.place;
+
+import com.google.auto.service.AutoService;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.room.Rooms;
+import net.ofatech.multiversaltale.domain.event.ServerStarted;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.RoomAir;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Players;
+import net.ofatech.multiversaltale.domain.ports.game.StationMenu;
+import net.ofatech.multiversaltale.domain.ports.game.StationPage;
+import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.result.Result;
+
+/** Connects the stations to travel, to weight in their rooms and to the page. */
+@AutoService(FeatureModule.class)
+public final class StationModule implements FeatureModule, StationMenu {
+
+    private final Stations stations;
+    private final Travel travel;
+    private final PlacesModule places;
+    private final Places sheets;
+    private final DriftModule drifting;
+    private final Rooms rooms;
+    private final Players players;
+    private final Translations translations;
+    private final Messenger messenger;
+
+    private Subscription shown = () -> {};
+    private Subscription booted = () -> {};
+
+    public StationModule(
+            Stations stations,
+            Travel travel,
+            PlacesModule places,
+            Places sheets,
+            DriftModule drifting,
+            Rooms rooms,
+            Players players,
+            Translations translations,
+            Messenger messenger) {
+        this.stations = stations;
+        this.travel = travel;
+        this.places = places;
+        this.sheets = sheets;
+        this.drifting = drifting;
+        this.rooms = rooms;
+        this.players = players;
+        this.translations = translations;
+        this.messenger = messenger;
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
+        stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));
+        drifting.weightWhere(spot -> rooms.around(spot) == RoomAir.FULL);
+        booted = context.events().subscribe(ServerStarted.class, event -> stations.recover());
+        context.capabilities().find(StationPage.class).ifPresent(page -> shown = page.show(this));
+    }
+
+    @Override
+    public void shutdown() {
+        shown.close();
+        booted.close();
+    }
+
+    @Override
+    public List<Station> stations(PlayerId viewer) {
+        return stations.all().stream()
+                .filter(station -> station.has(viewer) || stations.manages(viewer, station))
+                .toList();
+    }
+
+    @Override
+    public boolean manages(PlayerId viewer, Station station) {
+        return stations.manages(viewer, station);
+    }
+
+    @Override
+    public String nameOf(PlayerId player) {
+        return players.find(player)
+                .map(PlayerInfo::name)
+                .or(() -> stations.nameOf(player))
+                .orElseGet(() -> player.value().toString().substring(0, 8));
+    }
+
+    @Override
+    public List<PlayerInfo> others(PlayerId viewer) {
+        return players.online().stream()
+                .filter(other -> !other.id().equals(viewer))
+                .sorted(Comparator.comparing(PlayerInfo::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    @Override
+    public String price(PlayerId viewer) {
+        return text(viewer, "cost")
+                .replace("{iron}", String.valueOf(stations.iron()))
+                .replace("{copper}", String.valueOf(stations.copper()));
+    }
+
+    /** The answer also reaches the chat when it comes later than the click. */
+    @Override
+    public CompletableFuture<String> create(PlayerId player, String name) {
+        players.find(player).ifPresent(found -> stations.remember(player, found.name()));
+        CompletableFuture<String> answer =
+                stations.create(player, name).thenApply(result -> said(player, result, "created"));
+        if (answer.isDone()) {
+            return answer;
+        }
+        answer.thenAccept(words -> messenger.send(player, words));
+        return CompletableFuture.completedFuture(text(player, "building"));
+    }
+
+    @Override
+    public CompletableFuture<String> go(PlayerId player, String station) {
+        Optional<Station> found = stations.all().stream()
+                .filter(one -> one.id().equals(station) && (one.has(player) || stations.manages(player, one)))
+                .findFirst();
+        Optional<Spot> arrival = found.flatMap(stations::arrival);
+        if (arrival.isEmpty()) {
+            return CompletableFuture.completedFuture(text(player, "unknown"));
+        }
+        places.reported(
+                player, sheets.get(Stations.OPEN_SPACE), travel.goNear(player, Stations.OPEN_SPACE, arrival.get()));
+        return CompletableFuture.completedFuture("");
+    }
+
+    @Override
+    public String rename(PlayerId player, String station, String name) {
+        return said(player, stations.rename(player, station, name), "renamed");
+    }
+
+    @Override
+    public String invite(PlayerId player, String station, PlayerId other) {
+        Optional<PlayerInfo> online = Optional.ofNullable(other).flatMap(players::find);
+        if (online.isEmpty()) {
+            return text(player, "nobody");
+        }
+        stations.remember(other, online.get().name());
+        return said(player, stations.invite(player, station, other), "invited");
+    }
+
+    @Override
+    public String remove(PlayerId player, String station, PlayerId member) {
+        return member == null
+                ? text(player, "nobody")
+                : said(player, stations.remove(player, station, member), "removed");
+    }
+
+    @Override
+    public String handOver(PlayerId player, String station, PlayerId member) {
+        return member == null
+                ? text(player, "nobody")
+                : said(player, stations.handOver(player, station, member), "handed");
+    }
+
+    @Override
+    public String close(PlayerId player, String station) {
+        return said(player, stations.close(player, station), "closed");
+    }
+
+    String text(PlayerId player, String key) {
+        return translations.text(player, "multiversaltale.station." + key);
+    }
+
+    private String said(PlayerId player, Result<?> result, String done) {
+        return text(
+                player,
+                result.isSuccess()
+                        ? done
+                        : result.error().code().replace("Station.", "").toLowerCase(Locale.ROOT));
+    }
+}

@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons ([Sky events of your mod](#sky-events-of-your-mod)). `forecast(world, days)` lists what is due. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
@@ -500,3 +500,8 @@ artifact id is `mod_id` in lower case.
 
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which publishes to GitHub Packages and
 attaches the mod jar to a GitHub Release (see "Releasing" in the README).
+
+## Stations
+
+`stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed.
+The events `StationCreated`, `StationTransferred` and `StationClosed` are told on the news thread.

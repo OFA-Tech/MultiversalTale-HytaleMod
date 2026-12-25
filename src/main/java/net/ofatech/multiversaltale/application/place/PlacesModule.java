@@ -205,8 +205,7 @@ public final class PlacesModule implements FeatureModule {
         return reported(player, Optional.empty(), travel.back(player));
     }
 
-    private CompletableFuture<TripEnd> reported(
-            PlayerId player, Optional<PlaceSheet> place, CompletableFuture<TripEnd> trip) {
+    CompletableFuture<TripEnd> reported(PlayerId player, Optional<PlaceSheet> place, CompletableFuture<TripEnd> trip) {
         if (!trip.isDone()) {
             tellOnce(player, text(player, "travel.waiting"));
         }

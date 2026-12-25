@@ -2,9 +2,14 @@ package net.ofatech.multiversaltale.fakes;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
@@ -20,13 +25,17 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
+import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
+import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
+import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldIds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
@@ -92,6 +101,80 @@ public final class FakePlatform implements Platform {
                 });
         binder.bind(PlacesDisplay.class, (player, screen) -> {});
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
+        binder.bind(Purse.class, new Purse() {
+            @Override
+            public CompletableFuture<Boolean> has(PlayerId player, int ironBars, int copperBars) {
+                return CompletableFuture.completedFuture(false);
+            }
+
+            @Override
+            public CompletableFuture<Boolean> take(PlayerId player, int ironBars, int copperBars) {
+                return CompletableFuture.completedFuture(false);
+            }
+        });
+        binder.bind(StationDeck.class, new StationDeck() {
+            @Override
+            public CompletableFuture<Boolean> place(Spot middle) {
+                return CompletableFuture.completedFuture(false);
+            }
+
+            @Override
+            public CompletableFuture<Void> remove(Spot middle) {
+                return CompletableFuture.completedFuture(null);
+            }
+        });
+        binder.bind(StationStore.class, new StationStore() {
+            @Override
+            public List<Station> all() {
+                return List.of();
+            }
+
+            @Override
+            public OptionalInt takeSpot() {
+                return OptionalInt.empty();
+            }
+
+            @Override
+            public boolean save(Station station) {
+                return false;
+            }
+
+            @Override
+            public boolean remove(String id) {
+                return false;
+            }
+
+            @Override
+            public boolean readable() {
+                return true;
+            }
+        });
+        binder.bind(StationClaims.class, new StationClaims() {
+            @Override
+            public boolean working() {
+                return false;
+            }
+
+            @Override
+            public Optional<String> create(String name, String world, int blockX, int blockZ) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> find(String name, String world, int blockX, int blockZ) {
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean keep(Station station) {
+                return false;
+            }
+
+            @Override
+            public boolean release(String claimId) {
+                return false;
+            }
+        });
         binder.bind(OwnWorlds.class, world -> false);
         binder.bind(WorldIds.class, new FakeWorldIds());
         binder.bind(WorldOwners.class, WorldOwners.NONE);

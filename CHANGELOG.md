@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
 - Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;
   the log names another mod's place that relied on it.
 - A place with 100 Pa to 6.3 kPa of air takes its heat and cold from `temperatureMax` and `temperatureMin`, not from the

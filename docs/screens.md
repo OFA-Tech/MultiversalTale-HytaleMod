@@ -26,3 +26,17 @@ The commands stay for those who prefer them. A test fails when a command or one 
 | `/space return` | Places | the return button, shown after you gave up or passed out |
 | `/space giveup` | Places | the give up slider, shown when you are stranded |
 | `/space giveup confirm` | Places | hold the give up slider at its end |
+| `/station` | Space stations | the price line and the **Station** list |
+| `/station create <name>` | Space stations | **Name** field, then **Build a station** |
+| `/station go` | Space stations | **Travel there** |
+| `/station go <name>` | Space stations | pick it in the **Station** list, then **Travel there** |
+| `/station rename <name>` | Space stations | **Name** field, then **Rename to the name above** |
+| `/station invite <player>` | Space stations | pick the player, then **Invite** |
+| `/station remove <player>` | Space stations | pick the member, then **Remove member** |
+| `/station leave <name>` | Space stations | pick the station, then **Leave** |
+| `/station handover <player>` | Space stations | pick the member, then **Make owner** |
+| `/station handover <player> confirm` | Space stations | press **Make owner** again |
+| `/station close` | Space stations | **Close station** |
+| `/station close confirm` | Space stations | press **Close station** again |
+
+The Space stations page opens with the **Space stations** button on the MultiversalTale page.

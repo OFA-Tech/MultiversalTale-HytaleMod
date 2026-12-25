@@ -656,6 +656,21 @@ Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
 - [ ] With weather block damage on, walk more than 96 blocks away just after a meteor hits: no crater is dug, also not
       when you come back.
 
+### Space stations
+
+Join a world with the right to travel to Open Space, and carry 40 iron bars and 20 copper bars.
+
+| # | Do | What should happen |
+|---|---|---|
+| ST1 | MultiversalTale page, **Space stations**, type a name, **Build a station** | The bars are taken and the station is built |
+| ST2 | **Travel there** | You arrive on a 7x7 deck. Standing and walking work |
+| ST3 | Jump on the open deck | You float away, and the thrusters bring you back |
+| ST4 | Place and break a block; open ControlCore's map | Both work, and the claim shows on the map |
+| ST5 | Close a room with an Air Maker and jump inside; walk out of its door | You fall back inside; the change at the door does not jolt |
+| ST6 | Make a hole in the room's wall | The room says it is open |
+| ST7 | Press **Close station**, then again, then **Travel there** | It leaves the list; the blocks and claim stay, and you cannot build |
+| ST8 | Build a new one with fewer bars than the price | Nothing is taken and nothing is built |
+
 ## 3. One player, with a restart
 
 ### The places' worlds
@@ -738,6 +753,12 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 
 - [ ] Stop the server during an event and start again: the weather is as before the event.
 - [ ] Kill the server process during an event and start again: the weather is not the event's.
+
+### Space stations kept
+
+| # | Do | What should happen |
+|---|---|---|
+| ST9 | Build a station, place a block on it, restart, **Travel there** | The station, its block and its claim are still there |
 
 ### Saved meters and drift
 

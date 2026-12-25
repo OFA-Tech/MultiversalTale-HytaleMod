@@ -29,6 +29,18 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/space return` | Goes back after surviving long enough |
 | `/space giveup` | Asks to die when you cannot move |
 | `/space giveup confirm` | Confirms it |
+| `/station` | Lists your stations and the price |
+| `/station create <name>` | Buys and builds your station |
+| `/station go` | Travels to your station |
+| `/station go <name>` | Travels to a station you belong to |
+| `/station rename <name>` | Renames your station |
+| `/station invite <player>` | Adds a member |
+| `/station remove <player>` | Removes a member |
+| `/station leave <name>` | Leaves a station |
+| `/station handover <player>` | Asks before making a member the owner |
+| `/station handover <player> confirm` | Makes them the owner |
+| `/station close` | Asks before closing your station |
+| `/station close confirm` | Closes it. The blocks and the claim stay |
 
 ## Permissions
 

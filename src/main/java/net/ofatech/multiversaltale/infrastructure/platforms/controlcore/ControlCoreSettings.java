@@ -53,6 +53,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
+    private final Setting<Integer> stationLimit;
+    private final Setting<Integer> stationIron;
+    private final Setting<Integer> stationCopper;
     private final Setting<Integer> survivorWait;
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
@@ -176,6 +179,22 @@ public final class ControlCoreSettings implements PlaceSettings {
                                         text(
                                                 "settings.survivor_wait.desc",
                                                 "Minutes a player has to survive in space before they may go back without losing anything."))
+                                .inCategory(category))
+                .value();
+        stationLimit = settings.register(SettingDefinition.server(MOD, "station-limit", SettingType.integer(1, 10), 1)
+                        .named(text("settings.station_limit", "Space station: how many each"))
+                        .describedAs(text("settings.station_limit.desc", "How many space stations a player may own."))
+                        .inCategory(category))
+                .value();
+        stationIron = settings.register(SettingDefinition.server(MOD, "station-iron", SettingType.integer(0, 999), 40)
+                        .named(text("settings.station_iron", "Space station: iron bars"))
+                        .describedAs(text("settings.station_iron.desc", "Iron bars a space station costs."))
+                        .inCategory(category))
+                .value();
+        stationCopper = settings.register(
+                        SettingDefinition.server(MOD, "station-copper", SettingType.integer(0, 999), 20)
+                                .named(text("settings.station_copper", "Space station: copper bars"))
+                                .describedAs(text("settings.station_copper.desc", "Copper bars a space station costs."))
                                 .inCategory(category))
                 .value();
         roomSize = settings.register(SettingDefinition.server(MOD, "room-size", SettingType.integer(64, 32_768), 4096)
@@ -439,6 +458,21 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public List<String> leakyBlocks() {
         return leakyBlocks.get();
+    }
+
+    @Override
+    public int stationLimit() {
+        return stationLimit.get();
+    }
+
+    @Override
+    public int stationIron() {
+        return stationIron.get();
+    }
+
+    @Override
+    public int stationCopper() {
+        return stationCopper.get();
     }
 
     @Override

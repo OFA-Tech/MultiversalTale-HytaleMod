@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -65,7 +66,8 @@ class StationsTest {
                 places,
                 worlds,
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
-                new RecordingLog());
+                new RecordingLog(),
+                new DomainEventBus(new RecordingLog()));
         stations.use(player -> fighting, settings);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -386,7 +388,11 @@ class StationsTest {
         private CompletableFuture<Boolean> later;
 
         @Override
-        public boolean has(PlayerId player, int ironBars, int copperBars) {
+        public CompletableFuture<Boolean> has(PlayerId player, int ironBars, int copperBars) {
+            return CompletableFuture.completedFuture(carries(player, ironBars, copperBars));
+        }
+
+        private boolean carries(PlayerId player, int ironBars, int copperBars) {
             return iron.getOrDefault(player, 0) >= ironBars && copper.getOrDefault(player, 0) >= copperBars;
         }
 
@@ -395,7 +401,7 @@ class StationsTest {
             if (later != null) {
                 return later;
             }
-            if (!takes || !has(player, ironBars, copperBars)) {
+            if (!takes || !carries(player, ironBars, copperBars)) {
                 return CompletableFuture.completedFuture(false);
             }
             iron.merge(player, -ironBars, Integer::sum);

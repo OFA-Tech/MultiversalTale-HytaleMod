@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.application.place;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -7,12 +8,16 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.multiversaltale.domain.event.StationClosed;
+import net.ofatech.multiversaltale.domain.event.StationCreated;
+import net.ofatech.multiversaltale.domain.event.StationTransferred;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
@@ -40,6 +45,7 @@ public final class Stations {
     private final PlaceWorlds worlds;
     private final Permissions permissions;
     private final Log log;
+    private final EventPublisher events;
     private final Set<PlayerId> making = ConcurrentHashMap.newKeySet();
 
     private volatile Combat combat = player -> false;
@@ -53,7 +59,8 @@ public final class Stations {
             Places places,
             PlaceWorlds worlds,
             Permissions permissions,
-            Log log) {
+            Log log,
+            EventPublisher events) {
         this.store = store;
         this.claims = claims;
         this.deck = deck;
@@ -62,6 +69,7 @@ public final class Stations {
         this.worlds = worlds;
         this.permissions = permissions;
         this.log = log;
+        this.events = events;
     }
 
     void use(Combat fights, PlaceSettings chosen) {
@@ -69,8 +77,66 @@ public final class Stations {
         settings = chosen;
     }
 
+    /** The open stations, oldest first. */
+    public synchronized List<Station> all() {
+        return store.all().stream()
+                .filter(station -> station.state() == Station.State.OPEN)
+                .sorted(Comparator.comparingInt(Station::spot))
+                .toList();
+    }
+
+    /** The open station whose claim covers this spot. */
+    public Optional<Station> at(Spot spot) {
+        String world = places.get(OPEN_SPACE).map(PlaceSheet::worldName).orElse(null);
+        return !spot.world().equals(world)
+                ? Optional.empty()
+                : all().stream()
+                        .filter(station -> near(spot.x(), StationGrid.x(station.spot()))
+                                && near(spot.z(), StationGrid.z(station.spot())))
+                        .findFirst();
+    }
+
+    /** Within the 3 by 3 chunks of 32 blocks around the deck. */
+    private static boolean near(double block, int middle) {
+        return Math.abs(Math.floorDiv((int) Math.floor(block), 32) - Math.floorDiv(middle, 32)) <= 1;
+    }
+
+    /** Where to arrive: on top of the deck. Empty while open space is not there. */
+    Optional<Spot> arrival(Station station) {
+        return places.get(OPEN_SPACE)
+                .map(space -> middle(space.worldName(), station.spot()))
+                .map(deckAt -> new Spot(deckAt.world(), deckAt.x() + 0.5, deckAt.y() + 1, deckAt.z() + 0.5));
+    }
+
     static Spot middle(String world, int spot) {
         return new Spot(world, StationGrid.x(spot), DECK_Y, StationGrid.z(spot));
+    }
+
+    private int limit() {
+        PlaceSettings now = settings;
+        return now == null ? 1 : now.stationLimit();
+    }
+
+    int iron() {
+        PlaceSettings now = settings;
+        return now == null ? 40 : now.stationIron();
+    }
+
+    int copper() {
+        PlaceSettings now = settings;
+        return now == null ? 20 : now.stationCopper();
+    }
+
+    boolean manages(PlayerId player, Station station) {
+        return station.owner().equals(player) || permissions.has(player, ADMIN);
+    }
+
+    void remember(PlayerId player, String name) {
+        store.remember(player, name);
+    }
+
+    Optional<String> nameOf(PlayerId player) {
+        return store.name(player);
     }
 
     /** The stations this player owns that count against their limit. */
@@ -107,7 +173,7 @@ public final class Stations {
         if (!Travel.mayTravel(permissions, player, OPEN_SPACE)) {
             return done(no("NotAllowed", "You may not travel to open space"));
         }
-        if (combat.fighting(player) && !now.travelInFights()) {
+        if (combat.fighting(player) && (now == null || !now.travelInFights())) {
             return done(no("InFight", "Not during a fight"));
         }
         if (!store.readable()) {
@@ -119,19 +185,19 @@ public final class Stations {
         if (!validName(name)) {
             return done(no("BadName", "A name has 1 to 32 letters"));
         }
-        if (owned(player).size() >= now.stationLimit()) {
+        if (owned(player).size() >= limit()) {
             return done(no("Limit", "You have as many stations as you can have"));
         }
-        int iron = now.stationIron();
-        int copper = now.stationCopper();
-        if (!purse.has(player, iron, copper)) {
-            return done(no("Price", "You do not carry the price"));
-        }
+        int iron = iron();
+        int copper = copper();
         PlaceSheet place = space.get();
-        return worlds.open(place)
-                .thenCompose(ready -> ready
-                        ? build(player, name, place.worldName(), iron, copper)
-                        : done(no("Unavailable", "Open space cannot open")));
+        return purse.has(player, iron, copper)
+                .thenCompose(carried -> carried
+                        ? worlds.open(place)
+                                .thenCompose(ready -> ready
+                                        ? build(player, name, place.worldName(), iron, copper)
+                                        : done(no("Unavailable", "Open space cannot open")))
+                        : done(no("Price", "You do not carry the price")));
     }
 
     private CompletableFuture<Result<Station>> build(PlayerId player, String name, String world, int iron, int copper) {
@@ -177,6 +243,7 @@ public final class Stations {
                                     + ", which could not be saved as finished; give the price back by hand");
                             return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
                         }
+                        events.announce(new StationCreated(open.id(), player));
                         return done(Result.success(open));
                     });
                 })
@@ -262,19 +329,27 @@ public final class Stations {
     }
 
     synchronized Result<Station> handOver(PlayerId actor, String id, PlayerId who) {
-        return change(actor, id, station -> {
+        Result<Station> handed = change(actor, id, station -> {
             if (!station.members().contains(who)) {
                 return no("NotMember", "Invite them first");
             }
-            return owned(who).size() >= settings.stationLimit()
+            return owned(who).size() >= limit()
                     ? no("Limit", "They have as many stations as they can have")
                     : Result.success(station.handedTo(who));
         });
+        if (handed.isSuccess()) {
+            events.announce(new StationTransferred(id, who));
+        }
+        return handed;
     }
 
     /** No block and no item is touched, and the land stays claimed. */
     synchronized Result<Station> close(PlayerId actor, String id) {
-        return change(actor, id, station -> Result.success(station.withState(Station.State.CLOSED)));
+        Result<Station> closed = change(actor, id, station -> Result.success(station.withState(Station.State.CLOSED)));
+        if (closed.isSuccess()) {
+            events.announce(new StationClosed(id, closed.value().owner()));
+        }
+        return closed;
     }
 
     private interface Change {

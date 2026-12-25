@@ -18,6 +18,8 @@ import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
 import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
+import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
+import net.ofatech.multiversaltale.domain.ports.game.StationPage;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -58,6 +60,8 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(WrittenCalendar.class, () -> ControlCoreWrittenCalendar.connect(binder.service(Log.class)));
         binder.provide(SkyTables.class, ControlCoreSkyTables::connect);
         binder.provide(MenuPage.class, ControlCoreMenu::connect);
+        binder.provide(StationPage.class, ControlCoreStations::connect);
+        binder.provide(StationClaims.class, () -> ControlCoreStationClaims.connect(binder.service(Log.class)));
         binder.provide(DangerTables.class, ControlCoreDangerTables::connect);
         binder.provide(DangerRatings.class, () -> ControlCoreDangerRatings.connect(binder.service(Log.class)));
         binder.provide(DangerSources.class, () -> ControlCoreDangerSources.connect(binder.service(Log.class)));

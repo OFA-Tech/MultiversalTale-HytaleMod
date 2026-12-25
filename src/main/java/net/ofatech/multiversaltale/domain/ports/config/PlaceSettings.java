@@ -76,16 +76,17 @@ public interface PlaceSettings {
     /** Whether players may travel to places and back while they are in a fight. */
     boolean travelInFights();
 
+    /** How many stations a player may own at once. */
+    default int stationLimit() {
+        return 1;
+    }
+
     default int stationIron() {
         return 40;
     }
 
     default int stationCopper() {
         return 20;
-    }
-
-    default int stationLimit() {
-        return 1;
     }
 
     /** Blocks of air a basic machine can fill. */

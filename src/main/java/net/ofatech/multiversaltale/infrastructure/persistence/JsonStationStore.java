@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +37,7 @@ public final class JsonStationStore implements StationStore {
     /** Records we cannot read, written back as they were. */
     private final List<JsonElement> damaged = new ArrayList<>();
 
+    private final Map<String, String> names = new LinkedHashMap<>();
     private int nextSpot;
     private final boolean readable;
 
@@ -55,6 +57,12 @@ public final class JsonStationStore implements StationStore {
                 throw new IllegalStateException("made by a newer version of the mod");
             }
             nextSpot = saved.get("nextSpot").getAsInt();
+            if (saved.has("names")) {
+                saved.getAsJsonObject("names")
+                        .entrySet()
+                        .forEach(entry ->
+                                names.put(entry.getKey(), entry.getValue().getAsString()));
+            }
             for (JsonElement record : saved.getAsJsonArray("stations")) {
                 try {
                     Station station = read(record.getAsJsonObject());
@@ -135,6 +143,18 @@ public final class JsonStationStore implements StationStore {
         return false;
     }
 
+    @Override
+    public synchronized void remember(PlayerId player, String name) {
+        if (!name.equals(names.put(player.value().toString(), name))) {
+            write();
+        }
+    }
+
+    @Override
+    public synchronized Optional<String> name(PlayerId player) {
+        return Optional.ofNullable(names.get(player.value().toString()));
+    }
+
     private boolean write() {
         if (!readable) {
             return false;
@@ -158,6 +178,9 @@ public final class JsonStationStore implements StationStore {
         saved.addProperty("version", VERSION);
         saved.addProperty("nextSpot", nextSpot);
         saved.add("stations", records);
+        JsonObject known = new JsonObject();
+        names.forEach(known::addProperty);
+        saved.add("names", known);
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path next = file.resolveSibling("stations.json.tmp");
