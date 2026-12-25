@@ -1,0 +1,85 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.ofatech.controlcore.api.PlayerDataApi;
+import net.ofatech.controlcore.api.Save;
+import net.ofatech.controlcore.api.SavesApi;
+import net.ofatech.controlcore.domain.result.Result;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class ControlCorePlayerKeepTest {
+
+    private final PlayerId player = PlayerId.of(UUID.randomUUID());
+    private final Map<String, String> data = new HashMap<>();
+    private final RecordingLog log = new RecordingLog();
+    private final ControlCorePlayerKeep keep = new ControlCorePlayerKeep(
+            fake(SavesApi.class, (method, arguments) -> value((String) arguments[2])),
+            fake(PlayerDataApi.class, (method, arguments) -> switch (method) {
+                case "get" -> Optional.ofNullable(data.get((String) arguments[2]));
+                case "put" -> {
+                    data.put((String) arguments[2], (String) arguments[3]);
+                    yield null;
+                }
+                default -> {
+                    data.remove((String) arguments[2]);
+                    yield null;
+                }
+            }),
+            log);
+
+    @Test
+    void readsBackWhatItWroteAndErasesWithAnEmptyMap() {
+        keep.write(player, "meters", Map.of("a:b", 0.5));
+        assertThat(keep.read(player, "meters")).containsExactly(Map.entry("a:b", 0.5));
+
+        keep.write(player, "meters", Map.of());
+
+        assertThat(data).isEmpty();
+    }
+
+    @Test
+    void whatCannotBeReadIsKeptAsideAndNeverWrittenOver() {
+        for (String bad : new String[] {"[1]", "{\"x\":\"far\"}", "{\"x\":null}"}) {
+            data.put("drift", bad);
+            assertThat(keep.read(player, "drift")).isEmpty();
+        }
+        keep.write(player, "drift", Map.of("x", 1.0));
+
+        assertThat(data)
+                .containsEntry("drift_damaged", "[1]")
+                .containsEntry("drift_damaged_2", "{\"x\":\"far\"}")
+                .containsEntry("drift_damaged_3", "{\"x\":null}")
+                .containsEntry("drift", "{\"x\":1.0}");
+        assertThat(log.contains("WARN The saved drift")).isTrue();
+    }
+
+    private Save value(String key) {
+        return fake(Save.class, (method, arguments) -> switch (method) {
+            case "read" -> Optional.ofNullable(data.get(key));
+            case "write" -> {
+                data.put(key, (String) arguments[0]);
+                yield Result.success();
+            }
+            default -> Result.success();
+        });
+    }
+
+    private interface Answer {
+        Object to(String method, Object[] arguments);
+    }
+
+    private static <T> T fake(Class<T> api, Answer answer) {
+        return api.cast(Proxy.newProxyInstance(
+                api.getClassLoader(),
+                new Class<?>[] {api},
+                (proxy, method, arguments) -> answer.to(method.getName(), arguments)));
+    }
+}

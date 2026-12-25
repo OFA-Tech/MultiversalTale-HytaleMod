@@ -37,6 +37,7 @@ import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -64,11 +65,11 @@ public final class DangerModule implements FeatureModule {
     private Subscription booted = () -> {};
     private Subscription helixCore = () -> {};
 
-    /**
-     * Kept while a player is offline, so logging out neither heals nor harms.
-     * shortcut: a restart empties them, save them once ControlCore 0.23 is required.
-     */
-    private final Map<PlayerId, Meters> meters = new ConcurrentHashMap<>();
+    /** Kept while a player is offline and over a restart, so neither heals nor harms. */
+    private final Kept<Meters> meters;
+
+    /** A danger id always has a colon, so this cannot be one. */
+    private static final String PASSED_OUT = "passedOut";
 
     private final Map<PlayerId, Map<Danger, Stage>> shown = new ConcurrentHashMap<>();
     private volatile PlaceSettings settings;
@@ -105,6 +106,28 @@ public final class DangerModule implements FeatureModule {
         this.exposure = exposure;
         this.bodies = bodies;
         this.registry = registry;
+        this.meters = new Kept<>("meters", Meters.EMPTY, DangerModule::numbers, this::meters, nanos);
+    }
+
+    private static Map<String, Double> numbers(Meters meters) {
+        Map<String, Double> numbers = new HashMap<>();
+        meters.levels().forEach((danger, level) -> numbers.put(danger.id(), level));
+        if (meters.passedOut()) {
+            numbers.put(PASSED_OUT, 1.0);
+        }
+        return numbers;
+    }
+
+    /** A danger that no mod brings any more is left out. */
+    private Meters meters(Map<String, Double> numbers) {
+        Map<Danger, Double> levels = new HashMap<>();
+        for (Danger danger : registry.all()) {
+            Double level = numbers.get(danger.id());
+            if (level != null) {
+                levels.put(danger, Math.clamp(level, 0, 1));
+            }
+        }
+        return levels.isEmpty() ? Meters.EMPTY : new Meters(levels, numbers.containsKey(PASSED_OUT));
     }
 
     @Override
@@ -123,6 +146,7 @@ public final class DangerModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(DangerWarnings.class).ifPresent(found -> warnings = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(PlayerKeep.class).ifPresent(meters::store);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
         context.capabilities().find(DangerSources.class).ifPresent(registry::sources);
         context.capabilities().find(ProgressSources.class).ifPresent(zones::sources);
@@ -183,6 +207,7 @@ public final class DangerModule implements FeatureModule {
         bodies.forget(player);
         Watched state = watched.computeIfAbsent(player, unused -> new Watched());
         latest.remove(player);
+        meters.flushNow(player);
         synchronized (state) {
             state.left = true;
             state.owesEnd = true;
@@ -236,7 +261,7 @@ public final class DangerModule implements FeatureModule {
     }
 
     boolean passedOut(PlayerId player) {
-        return meters.getOrDefault(player, Meters.EMPTY).passedOut();
+        return meters.get(player).passedOut();
     }
 
     private void turn(LivingBody body) {
@@ -279,7 +304,7 @@ public final class DangerModule implements FeatureModule {
             zones.forget(body.player());
             return;
         }
-        Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
+        Meters.Step step = meters.get(body.player()).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
         // Before the events, so that a listener who asks gets the new answer.
         remember(body.player(), dangers, step.meters(), factors);
@@ -388,11 +413,8 @@ public final class DangerModule implements FeatureModule {
 
     private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir) {
         PlayerId player = body.player();
-        if (next.equals(Meters.EMPTY)) {
-            meters.remove(player);
-        } else {
-            meters.put(player, next);
-        }
+        meters.put(player, next);
+        meters.flush(player);
         body.suffer(afflictions(dangers, next));
 
         Map<Danger, Stage> stages = new HashMap<>();

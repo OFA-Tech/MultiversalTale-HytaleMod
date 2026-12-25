@@ -22,6 +22,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
@@ -45,6 +46,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
+        binder.provide(PlayerKeep.class, () -> ControlCorePlayerKeep.connect(binder.service(Log.class)));
         binder.provide(
                 CallDisplay.class,
                 () -> ControlCoreCallDisplay.connect(

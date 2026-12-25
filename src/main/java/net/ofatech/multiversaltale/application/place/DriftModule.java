@@ -6,6 +6,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -14,6 +16,7 @@ import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
+import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 
 /** Players keep their speed where a place lets nothing fall. */
 @AutoService(FeatureModule.class)
@@ -22,10 +25,17 @@ public final class DriftModule implements FeatureModule {
     private final Places places;
     private final Floating floating;
 
-    /**
-     * Kept while a player is offline, so logging out does not stop them.
-     * shortcut: a restart empties it, save it once ControlCore 0.23 is required.
-     */
+    /** The speed only, over a restart; the course is checked anew from where they stand. */
+    private final Kept<Vec> speeds = new Kept<>(
+            "drift",
+            Vec.ZERO,
+            speed -> speed.equals(Vec.ZERO) ? Map.of() : Map.of("x", speed.x(), "y", speed.y(), "z", speed.z()),
+            found -> new Vec(found.getOrDefault("x", 0.0), found.getOrDefault("y", 0.0), found.getOrDefault("z", 0.0)),
+            System::nanoTime);
+
+    private Subscription leaving = () -> {};
+
+    /** Kept while a player is offline, so logging out does not stop them. */
     private final Map<PlayerId, Flight> flights = new ConcurrentHashMap<>();
 
     /** Where players in a floating place last stood. */
@@ -36,9 +46,27 @@ public final class DriftModule implements FeatureModule {
         this.floating = floating;
     }
 
+    void keepIn(PlayerKeep store) {
+        speeds.store(store);
+    }
+
     @Override
     public void setup(ModuleContext context) {
         floating.everyTick(this::turn);
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(PlayerKeep.class).ifPresent(this::keepIn);
+        leaving = context.events()
+                .subscribe(
+                        PlayerLeft.class,
+                        event -> speeds.flushNow(event.player().id()));
+    }
+
+    @Override
+    public void shutdown() {
+        leaving.close();
     }
 
     private void turn(FloatingBody body, double seconds) {
@@ -50,19 +78,28 @@ public final class DriftModule implements FeatureModule {
             footholds.put(body.player(), feet);
         }
         if (!space || !body.canFloat()) {
-            if (flights.remove(body.player()) != null) {
+            boolean flew = flights.remove(body.player()) != null;
+            if (flew) {
                 body.stop();
+            }
+            // Not on canFloat alone: a player who just rejoined may not float yet, and keeps their speed.
+            if (flew || !space) {
+                speeds.put(body.player(), Vec.ZERO);
             }
             return;
         }
         Vec position = vec(feet);
         Flight before = flights.get(body.player());
         Course now = before == null
-                ? new Course(body.ownSpeed(), position)
+                ? new Course(
+                        speeds.get(body.player()).equals(Vec.ZERO) ? body.ownSpeed() : speeds.get(body.player()),
+                        position)
                 : before.course().after(position, seconds);
         now = now.withSpeed(body.withHits(now.speed()), position);
         flights.put(body.player(), new Flight(now, feet));
         body.move(now.speed());
+        speeds.put(body.player(), now.speed());
+        speeds.flush(body.player());
     }
 
     /** Empty while the player is not floating. */

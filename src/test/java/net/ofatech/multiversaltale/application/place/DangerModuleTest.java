@@ -27,6 +27,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,44 @@ class DangerModuleTest {
         assertThat(body.afflictions).isEmpty();
         assertThat(warnings).isEmpty();
         assertThat(body.looksAtTheSun).isZero();
+    }
+
+    @Test
+    void aRestartKeepsTheMeters() {
+        settings.speed(Danger.PRESSURE, 1);
+        FakePlayerKeep store = new FakePlayerKeep();
+        keep = store;
+        start(settings);
+        seconds(20);
+
+        DangerModule again = new DangerModule(
+                new PlaceExposure(places, SettledAir.of(places)),
+                everySecond -> turn = everySecond,
+                new Dangers(new RecordingLog()),
+                NoZones.make(),
+                events,
+                () -> nanos);
+        start(again, settings);
+        body.harm.clear();
+        seconds(1);
+
+        assertThat(body.harm).containsKey(Danger.PRESSURE);
+        assertThat(body.afflictions).containsExactly(Affliction.PASSED_OUT);
+    }
+
+    @Test
+    void dyingErasesWhatWasKept() {
+        settings.speed(Danger.PRESSURE, 1);
+        FakePlayerKeep store = new FakePlayerKeep();
+        keep = store;
+        start(settings);
+        seconds(5);
+        assertThat(store.kept).isNotEmpty();
+
+        body.dead = true;
+        seconds(1);
+
+        assertThat(store.kept).isEmpty();
     }
 
     @Test
@@ -234,7 +273,17 @@ class DangerModuleTest {
         }
     }
 
+    private FakePlayerKeep keep;
+
     private void start(FakePlaceSettings found) {
+        start(module, found);
+    }
+
+    private void start(DangerModule module, FakePlaceSettings found) {
+        Map<Class<?>, Object> kept = new HashMap<>();
+        if (keep != null) {
+            kept.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
+        }
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(DangerWarnings.class, (DangerWarnings) (player, danger, stage) -> {
             if (warningsFail) {
@@ -251,7 +300,8 @@ class DangerModuleTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
-                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+                return Optional.ofNullable(offered.getOrDefault(capability, kept.get(capability)))
+                        .map(capability::cast);
             }
         };
         ModuleContext context = new ModuleContext(capabilities, null, events, null, new RecordingLog());

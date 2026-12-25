@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
 import org.junit.jupiter.api.Test;
 
 class DriftModuleTest {
@@ -19,10 +20,11 @@ class DriftModuleTest {
 
     private final FakeFloatingBody body = new FakeFloatingBody(PlayerId.of(UUID.randomUUID()));
     private final DriftModule module;
+    private final Places places;
     private Floating.Turn turn;
 
     DriftModuleTest() {
-        Places places = Places.withoutOwners(
+        places = Places.withoutOwners(
                 () -> new PlaceCatalog(List.of(place("test:space", true), place("test:moon", false)), List.of()));
         module = new DriftModule(places, everyTick -> turn = everyTick);
         module.setup(null);
@@ -35,6 +37,44 @@ class DriftModuleTest {
         ticks(90);
 
         assertThat(body.moving).isEqualTo(new Vec(3, 1, 0));
+    }
+
+    @Test
+    void aRestartKeepsTheDriftSpeed() {
+        FakePlayerKeep store = new FakePlayerKeep();
+        restart(store);
+        body.ownSpeed = new Vec(3, 1, 0);
+        ticks(1);
+
+        restart(store);
+        body.ownSpeed = Vec.ZERO;
+        ticks(1);
+
+        assertThat(body.moving).isEqualTo(new Vec(3, 1, 0));
+    }
+
+    @Test
+    void aSpeedThatEndedDoesNotComeBackAfterARestart() {
+        FakePlayerKeep store = new FakePlayerKeep();
+        restart(store);
+        body.ownSpeed = new Vec(3, 1, 0);
+        ticks(1);
+        body.canFloat = false;
+        ticks(1);
+
+        restart(store);
+        body.canFloat = true;
+        body.ownSpeed = Vec.ZERO;
+        ticks(1);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
+    /** A new module on the same disk. */
+    private void restart(FakePlayerKeep store) {
+        DriftModule next = new DriftModule(places, everyTick -> turn = everyTick);
+        next.setup(null);
+        next.keepIn(store);
     }
 
     @Test
