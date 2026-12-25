@@ -17,6 +17,9 @@ mushrooms, cacti, lavender, sunflowers and tree sap do not.
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.27.0** or newer on the server
 
+With `multiversaltale:weather-breaks-blocks` on (off by default), meteors leave small craters with a little ore; claims
+are respected.
+
 With `multiversaltale:weather-hurts-players` on (off by default), storms strike marked spots with lightning and meteors crash onto marked spots. A hit takes
 a quarter of full health, which armour does not lower; a solid roof or a full room protects. Not seen in game yet. Each hit wears one piece of armour.
 Meteors land 24 to 64 blocks from a player and hurt within 4, so they are mostly for show.

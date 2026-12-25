@@ -11,6 +11,9 @@
 - Meteors: a sheet can ask for `multiversaltale:meteors`. Streaks fall under the place's own sky and hurt only with the
   same switch as lightning; no block changes. Storms and auroras now also cover a place's own sky, which hid them before.
   Not seen in game yet.
+- Craters: with `multiversaltale:weather-breaks-blocks` on (off by default), a meteor leaves a small crater in natural
+  blocks with a little ore, never in a claim unless an admin allowed it. Limits keep the ore from being farmed. Not seen
+  in game yet.
 - Lightning: with `multiversaltale:weather-hurts-players` on (off by default), a storm marks spots near players and
   strikes them 3 seconds later for a quarter of full health, which armour does not lower. A roof (not glass) or a full room protects. Nobody is hit
   in their first minute in a storm, and they are warned; a teleport starts that warning again. Not seen in game yet.

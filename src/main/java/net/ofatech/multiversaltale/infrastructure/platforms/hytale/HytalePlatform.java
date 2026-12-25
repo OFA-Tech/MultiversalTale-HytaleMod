@@ -5,6 +5,7 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
+import net.ofatech.multiversaltale.domain.ports.game.BlockNames;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
@@ -21,6 +22,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
+import net.ofatech.multiversaltale.domain.ports.place.OreBudget;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
@@ -32,6 +34,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonOreBudget;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonPlayerDataStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
 import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
@@ -52,6 +55,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleThrusters;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleTranslations;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.room.HytaleAirMakers;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleBlockNames;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleCrops;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleScheduler;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleSkyWorlds;
@@ -115,6 +119,8 @@ public final class HytalePlatform implements Platform {
                 PlaceSource.class,
                 new PlaceFiles(PlaceFiles.shipped(), plugin.getDataDirectory().resolve("places"), log));
         binder.bind(SkyFiles.class, new JsonSkyFiles(plugin.getDataDirectory(), log));
+        binder.bind(OreBudget.class, new JsonOreBudget(plugin.getDataDirectory(), log));
+        binder.bind(BlockNames.class, new HytaleBlockNames());
     }
 
     @Override

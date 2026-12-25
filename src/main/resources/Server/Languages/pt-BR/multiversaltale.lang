@@ -267,3 +267,5 @@ death.lightning = Você foi atingido por um raio!
 death.meteor = Você foi atingido por um meteoro!
 settings.weather_hurts = O clima fere os jogadores
 settings.weather_hurts.desc = Raios e meteoros podem atingir jogadores.
+settings.weather_breaks = O clima quebra blocos
+settings.weather_breaks.desc = Meteoros deixam pequenas crateras com um pouco de minério.

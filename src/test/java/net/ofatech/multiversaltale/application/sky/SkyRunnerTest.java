@@ -292,6 +292,33 @@ class SkyRunnerTest {
     }
 
     @Test
+    void aCrashKnowsThatItsMeteorsWereStartedByHand() {
+        asks(airy("test:one", 0, new PlanetWeather(PlanetWeather.METEORS, 1, 2 * 1440, 1, Optional.empty())));
+        worlds.open.add("test_one");
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:hand", "test:hand", SkyMoment.NEVER)
+                                .minutes(600)
+                                .places("test:one")
+                                .kind(PlanetWeather.METEORS)
+                                .weather(WEATHER)
+                                .build());
+        at(2.5);
+        assertThat(runner.startedByHand("test_one")).isFalse();
+
+        assertThat(runner.start(admin, "test_one", "test:hand").isSuccess()).isTrue();
+        at(2.51);
+        assertThat(runner.startedByHand("test_one")).isTrue();
+
+        assertThat(runner.stop(admin, "test_one").isSuccess()).isTrue();
+        at(2.52);
+        assertThat(runner.startedByHand("test_one")).isFalse();
+    }
+
+    @Test
     void whatAPlayerStartsOrStopsIsRecordedAndNothingElse() {
         night("test:a", WEATHER);
         entries.events()

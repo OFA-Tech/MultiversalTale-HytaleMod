@@ -477,3 +477,8 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] In a storm with hurting on, each of these brings the warning once more, and only once: `/tp`, a warp, a ControlCore
       teleport request, a teleporter block, a respawn. Walking, a mount, a glider and a launch pad do not. Note what
       waking up in a bed does.
+- [ ] With `multiversaltale:weather-breaks-blocks` on: a crash leaves a bowl 5 across and 3 deep with ore at the bottom,
+      no dropped items, no errors. A second crash within the hour has no ore.
+- [ ] A crash in a claim changes nothing; across a claim border only the unclaimed side breaks.
+- [ ] A crash on a chest, planks, farmland or a path leaves them. Note what happens to a chest standing above the crater.
+- [ ] With `controlcore:nature-changes-blocks` off no crater appears.

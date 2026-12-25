@@ -29,6 +29,8 @@ public interface PlaceSettings {
     /** Off unless an admin says so; off means no damage and no warning of danger. */
     boolean weatherHurts();
 
+    boolean weatherBreaksBlocks();
+
     boolean skyNotices();
 
     /** The player's own choice. */

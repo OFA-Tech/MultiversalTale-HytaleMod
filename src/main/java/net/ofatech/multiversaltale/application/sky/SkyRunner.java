@@ -198,7 +198,7 @@ public final class SkyRunner implements FeatureModule {
             seasonCrops = false;
         }
         // Also worlds where ours is not set yet: what is queued there now may still run before this.
-        worlds.forEach(world -> guard("end " + world, () -> weather(world, Optional.empty(), () -> {})));
+        worlds.forEach(world -> guard("end " + world, () -> weather(world, Optional.empty(), false, () -> {})));
     }
 
     public Result<Void> start(PlayerId player, String world, String event) {
@@ -349,6 +349,11 @@ public final class SkyRunner implements FeatureModule {
         return mine != null && now != null && now.weather().equals(Optional.of(mine.weather()))
                 ? mine.kind()
                 : Optional.empty();
+    }
+
+    boolean startedByHand(String world) {
+        Mine mine = world == null ? null : ours.get(world);
+        return mine != null && mine.byHand();
     }
 
     /** When the event starts next in this world by itself. */
@@ -736,7 +741,8 @@ public final class SkyRunner implements FeatureModule {
                     .ifPresent(ended -> then.add(() -> events.publish(
                             new SkyEventEnded(world, ended.shown().event(), ended.why()))));
             Optional<SkyEvent> next = change.started().map(SkyStage.Shown::event);
-            then.add(() -> weather(world, next, () -> tell(world, "sky.hidden", next.orElseThrow())));
+            boolean byHand = change.started().map(SkyStage.Shown::byHand).orElse(false);
+            then.add(() -> weather(world, next, byHand, () -> tell(world, "sky.hidden", next.orElseThrow())));
             change.started()
                     .ifPresent(shown ->
                             then.add(() -> events.publish(new SkyEventStarted(world, shown.event(), shown.byHand()))));
@@ -828,7 +834,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     /** Takes our weather back and shows the wanted one, never touching one that somebody else set. */
-    private void weather(String world, Optional<SkyEvent> event, Runnable hidden) {
+    private void weather(String world, Optional<SkyEvent> event, boolean byHand, Runnable hidden) {
         Optional<String> wanted = event.flatMap(SkyEvent::weather);
         worlds.weather(world, weather -> {
             Mine mine = ours.remove(world);
@@ -849,7 +855,8 @@ public final class SkyRunner implements FeatureModule {
                             new Mine(
                                     id,
                                     event.orElseThrow().id(),
-                                    event.orElseThrow().kind()));
+                                    event.orElseThrow().kind(),
+                                    byHand));
                 }
             });
         });
@@ -915,7 +922,7 @@ public final class SkyRunner implements FeatureModule {
         return places.in(world).filter(place -> ownWorlds.made(world)).map(PlaceSheet::id);
     }
 
-    private record Mine(String weather, String event, Optional<String> kind) {}
+    private record Mine(String weather, String event, Optional<String> kind, boolean byHand) {}
 
     private static final class Sky {
 

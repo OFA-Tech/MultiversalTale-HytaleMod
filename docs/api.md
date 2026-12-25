@@ -60,14 +60,20 @@ once a second.
 
 A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
 blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
-no block changes. A storm can also strike
+it changes no block unless craters are on (below). A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
 room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport, as the server records it (not how far somebody moved). A mod that sets a
 player's position directly, without Hytale's teleport, does not restart that minute.
 A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event with a `kind`, from a file, an
 entry or a mod's code, must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
-there. A place sheet asks for weather with `planetWeather`:
+there. With `multiversaltale:weather-breaks-blocks` on (off by default) a meteor leaves a crater of at most 30 natural
+blocks, 8 a tick, through ControlCore's guarded change: claims (unless an admin set `controlcore:nature-in-claims`),
+other mods' guards and blocks with content are respected, and `controlcore:nature-changes-blocks` turns it off. At its
+floor lie 1 to 3 blocks of ore, at most one crash with ore per real hour and 12 a day (UTC) for the whole server, none
+for meteors started by hand. A crater that cannot go on is dropped.
+
+A place sheet asks for weather with `planetWeather`:
 
 ```json
 "planetWeather": [ { "kind": "multiversaltale:storm", "everyDays": 20, "minutes": 60, "weather": "Zone2_Sand_Storm" } ]

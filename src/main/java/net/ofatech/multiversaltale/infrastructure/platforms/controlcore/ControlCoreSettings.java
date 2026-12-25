@@ -36,6 +36,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> auroras;
     private final Setting<Boolean> meteors;
     private final Setting<Boolean> weatherHurts;
+    private final Setting<Boolean> weatherBreaks;
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
     private final Setting<Boolean> seasonCrops;
@@ -76,6 +77,13 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 MOD, "weather-hurts-players", SettingType.bool(), false)
                         .named(text("settings.weather_hurts", "Weather hurts players"))
                         .describedAs(text("settings.weather_hurts.desc", "Lightning and meteors can hit players."))
+                        .inCategory(category))
+                .value();
+        weatherBreaks = settings.register(SettingDefinition.server(
+                                MOD, "weather-breaks-blocks", SettingType.bool(), false)
+                        .named(text("settings.weather_breaks", "Weather breaks blocks"))
+                        .describedAs(
+                                text("settings.weather_breaks.desc", "Meteors leave small craters with a little ore."))
                         .inCategory(category))
                 .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
@@ -261,6 +269,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean weatherHurts() {
         return weatherHurts.get();
+    }
+
+    @Override
+    public boolean weatherBreaksBlocks() {
+        return weatherBreaks.get();
     }
 
     @Override

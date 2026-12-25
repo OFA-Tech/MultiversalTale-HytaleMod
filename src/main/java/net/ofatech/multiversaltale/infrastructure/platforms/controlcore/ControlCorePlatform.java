@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.Groups;
+import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
@@ -34,6 +35,7 @@ public final class ControlCorePlatform implements ModPlatform {
     public void bind(CapabilityBinder binder) {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
         binder.provide(Combat.class, ControlCoreCombat::connect);
+        binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
         binder.provide(

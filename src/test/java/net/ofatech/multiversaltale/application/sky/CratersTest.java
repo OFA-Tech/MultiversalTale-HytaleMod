@@ -1,0 +1,262 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.sky.Crater;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class CratersTest {
+
+    private static final Spot CRASH = new Spot("default", 10.4, 65, 10.4);
+
+    private final FakeClock clock = new FakeClock();
+    private final FakeSkyWorlds worlds = new FakeSkyWorlds();
+    private final FakeScheduler scheduler = new FakeScheduler();
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final List<Spot> removed = new ArrayList<>();
+    private final List<String> placed = new ArrayList<>();
+    private final List<Instant> counted = new ArrayList<>();
+    private String ground = "Soil_Dirt";
+    private boolean loaded = true;
+    private boolean oreLeft = true;
+    private boolean byHand;
+    private NatureBlocks.Changed answer = NatureBlocks.Changed.DONE;
+    private Spot refused;
+    private int asked;
+    private Craters craters;
+
+    private final NatureBlocks blocks = new NatureBlocks() {
+        @Override
+        public Changed remove(Spot block) {
+            asked++;
+            if (block.equals(refused)) {
+                return Changed.REFUSED;
+            }
+            if (answer == Changed.DONE) {
+                removed.add(block);
+            }
+            return answer;
+        }
+
+        @Override
+        public Changed place(Spot block, String id) {
+            assertThat(counted).as("counted before placing").isNotEmpty();
+            placed.add(id);
+            return answer;
+        }
+    };
+
+    @BeforeEach
+    void start() {
+        worlds.open.add("default");
+        settings.weatherBreaksBlocks = true;
+        craters = new Craters(
+                world -> byHand,
+                worlds,
+                block -> loaded ? Optional.of(ground) : Optional.empty(),
+                now -> {
+                    if (oreLeft) {
+                        counted.add(now);
+                    }
+                    return oreLeft;
+                },
+                clock,
+                () -> 0);
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> type) {
+                Object found = type == PlaceSettings.class ? settings : type == NatureBlocks.class ? blocks : null;
+                return Optional.ofNullable(found).map(type::cast);
+            }
+        };
+        craters.start(new ModuleContext(
+                capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, new RecordingLog()));
+    }
+
+    private void ticks(int count) {
+        for (int i = 0; i < count; i++) {
+            clock.now = clock.now.plusMillis(100);
+            scheduler.runAll();
+        }
+    }
+
+    @Test
+    void atMostThirtyBlocksAndEightATick() {
+        craters.hit(CRASH);
+        assertThat(removed).isEmpty();
+
+        ticks(1);
+        assertThat(removed).hasSize(8);
+        ticks(20);
+        assertThat(removed).hasSize(27).containsExactlyElementsOf(Crater.blocks(CRASH));
+    }
+
+    @Test
+    void workThatHasNotRunIsNotHandedOverAgain() {
+        worlds.queued = true;
+        craters.hit(CRASH);
+
+        ticks(5);
+        worlds.run();
+
+        assertThat(removed).hasSize(8);
+    }
+
+    @Test
+    void offByDefaultNothingBreaks() {
+        settings.weatherBreaksBlocks = false;
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(asked).isZero();
+    }
+
+    @Test
+    void theSwitchIsReadAsEachBlockChanges() {
+        craters.hit(CRASH);
+        ticks(1);
+        settings.weatherBreaksBlocks = false;
+        ticks(5);
+        settings.weatherBreaksBlocks = true;
+        ticks(5);
+
+        assertThat(removed).hasSize(8);
+    }
+
+    @Test
+    void whatPeopleBuildWithIsLeftAlone() {
+        ground = "Rock_Stone_Brick";
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(asked).isZero();
+        assertThat(placed).isEmpty();
+        assertThat(counted).isEmpty();
+    }
+
+    @Test
+    void oneToThreeOreOnTheFloorCountedBeforeItIsPlaced() {
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(placed).containsExactly("Ore_Iron_Stone");
+        assertThat(counted).hasSize(1);
+    }
+
+    @Test
+    void noOreWithoutBudgetOrForACrashStartedByHand() {
+        oreLeft = false;
+        craters.hit(CRASH);
+        ticks(20);
+        oreLeft = true;
+        byHand = true;
+        craters.hit(CRASH);
+        ticks(20);
+
+        assertThat(removed).hasSize(54);
+        assertThat(placed).isEmpty();
+        assertThat(counted).isEmpty();
+    }
+
+    @Test
+    void aRefusedBlockIsLeftAndTheRestWaitsASecond() {
+        refused = Crater.blocks(CRASH).getFirst();
+        craters.hit(CRASH);
+
+        ticks(1);
+        ticks(9);
+        assertThat(asked).isEqualTo(1);
+        ticks(20);
+
+        assertThat(removed).hasSize(26).doesNotContain(refused);
+        assertThat(placed).hasSize(1);
+    }
+
+    @Test
+    void aRefusedFloorGivesNoOre() {
+        refused = Crater.blocks(CRASH).getLast();
+        craters.hit(CRASH);
+        ticks(40);
+
+        assertThat(placed).isEmpty();
+        assertThat(counted).isEmpty();
+    }
+
+    @Test
+    void aBusyTickIsTriedAgain() {
+        answer = NatureBlocks.Changed.BUSY;
+        craters.hit(CRASH);
+        ticks(3);
+        answer = NatureBlocks.Changed.DONE;
+        ticks(20);
+
+        assertThat(removed).hasSize(27);
+    }
+
+    @Test
+    void anUnloadedAreaDropsTheCraterForGood() {
+        craters.hit(CRASH);
+        ticks(1);
+        loaded = false;
+        ticks(1);
+        loaded = true;
+        ticks(20);
+
+        assertThat(removed).hasSize(8);
+    }
+
+    @Test
+    void aRefusalForUnloadedOrTurnedOffDropsTheCraterToo() {
+        for (NatureBlocks.Changed gone : List.of(NatureBlocks.Changed.NOT_LOADED, NatureBlocks.Changed.OFF)) {
+            answer = gone;
+            craters.hit(CRASH);
+            ticks(2);
+            answer = NatureBlocks.Changed.DONE;
+            ticks(20);
+        }
+
+        assertThat(removed).isEmpty();
+    }
+
+    @Test
+    void aClosedWorldDropsTheCraterAlsoWhenItOpensAgain() {
+        worlds.queued = true;
+        craters.hit(CRASH);
+        ticks(1);
+        worlds.openings.put("default", 2L);
+        ticks(1);
+        worlds.queued = false;
+        ticks(20);
+
+        assertThat(removed).isEmpty();
+    }
+
+    @Test
+    void aStoppingServerDropsTheCrater() {
+        worlds.queued = true;
+        craters.hit(CRASH);
+        ticks(1);
+        craters.stop();
+        worlds.run();
+        craters.hit(CRASH);
+        ticks(5);
+
+        assertThat(removed).isEmpty();
+    }
+}

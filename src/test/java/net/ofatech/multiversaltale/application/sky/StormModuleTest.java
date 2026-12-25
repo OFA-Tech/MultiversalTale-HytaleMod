@@ -20,12 +20,14 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +55,19 @@ class StormModuleTest {
     private ModuleContext context;
     private int looks;
     private final FakeScheduler scheduler = new FakeScheduler();
+    private final List<Spot> broken = new ArrayList<>();
+    private final NatureBlocks blocks = new NatureBlocks() {
+        @Override
+        public Changed remove(Spot block) {
+            broken.add(block);
+            return Changed.DONE;
+        }
+
+        @Override
+        public Changed place(Spot block, String id) {
+            return Changed.DONE;
+        }
+    };
 
     @TempDir
     private Path folder;
@@ -61,6 +76,10 @@ class StormModuleTest {
     void start() {
         settings.weatherHurts = true;
         places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
+        FakeSkyWorlds worlds = new FakeSkyWorlds();
+        worlds.open.add("default");
+        Craters craters =
+                new Craters(world -> false, worlds, block -> Optional.of("Soil_Dirt"), now -> false, clock, () -> 0);
         module = new StormModule(
                 world -> {
                     looks++;
@@ -72,11 +91,12 @@ class StormModuleTest {
                 (player, key) -> key,
                 clock,
                 turns::add,
+                craters,
                 this::random);
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> type) {
-                Object found = type == PlaceSettings.class ? settings : null;
+                Object found = type == PlaceSettings.class ? settings : type == NatureBlocks.class ? blocks : null;
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
@@ -107,6 +127,40 @@ class StormModuleTest {
     private void move(double x, double y) {
         Spot head = body.head;
         body.head = new Spot(head.world(), head.x() + x, head.y() + y, head.z());
+    }
+
+    @Test
+    void aMeteorLeavesACraterWhereItCrashed() {
+        settings.weatherBreaksBlocks = true;
+        shown = Optional.of(PlanetWeather.METEORS);
+
+        seconds(67);
+        scheduler.runAll();
+
+        assertThat(broken).hasSize(8);
+    }
+
+    @Test
+    void lightningLeavesNoCrater() {
+        settings.weatherBreaksBlocks = true;
+
+        seconds(80);
+        scheduler.runAll();
+
+        assertThat(body.shown).contains(LivingBody.Sign.STRIKE);
+        assertThat(broken).isEmpty();
+    }
+
+    @Test
+    void nothingIsDugAfterShutdown() {
+        settings.weatherBreaksBlocks = true;
+        shown = Optional.of(PlanetWeather.METEORS);
+        seconds(67);
+
+        module.shutdown();
+        scheduler.runAll();
+
+        assertThat(broken).isEmpty();
     }
 
     @Test

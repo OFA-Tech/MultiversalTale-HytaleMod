@@ -84,6 +84,7 @@ public final class StormModule implements FeatureModule {
     private final Translations translations;
     private final Clock clock;
     private final Bodies bodies;
+    private final Craters craters;
     private final DoubleSupplier random;
 
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
@@ -103,7 +104,8 @@ public final class StormModule implements FeatureModule {
             Messenger messenger,
             Translations translations,
             Clock clock,
-            Bodies bodies) {
+            Bodies bodies,
+            Craters craters) {
         this(
                 sky::shownKind,
                 places,
@@ -112,6 +114,7 @@ public final class StormModule implements FeatureModule {
                 translations,
                 clock,
                 bodies,
+                craters,
                 () -> ThreadLocalRandom.current().nextDouble());
     }
 
@@ -123,8 +126,10 @@ public final class StormModule implements FeatureModule {
             Translations translations,
             Clock clock,
             Bodies bodies,
+            Craters craters,
             DoubleSupplier random) {
         this.bodies = bodies;
+        this.craters = craters;
         this.shown = shown;
         this.places = places;
         this.keptOut = keptOut;
@@ -138,6 +143,7 @@ public final class StormModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
+            craters.start(context);
             int ours = ++run;
             bodies.everySecond(body -> {
                 if (ours == run) {
@@ -162,6 +168,7 @@ public final class StormModule implements FeatureModule {
         run++;
         sweeping.cancel();
         left.close();
+        craters.stop();
         stays.clear();
         strikes.clear();
     }
@@ -221,6 +228,9 @@ public final class StormModule implements FeatureModule {
             }
             if (strike.judged.size() == 1) {
                 body.show(hazard.struck, strike.at);
+                if (hazard.struck == LivingBody.Sign.CRASH) {
+                    craters.hit(strike.at);
+                }
             }
             boolean near = Math.hypot(head.x() - strike.at.x(), head.z() - strike.at.z()) <= hazard.reach
                     && Math.abs(head.y() - strike.at.y()) <= hazard.reach + 1;

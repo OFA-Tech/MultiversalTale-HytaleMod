@@ -52,6 +52,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:weather-aurora",
                         "multiversaltale:weather-meteors",
                         "multiversaltale:weather-hurts-players",
+                        "multiversaltale:weather-breaks-blocks",
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
                         "multiversaltale:seasons",
@@ -119,6 +120,10 @@ class ControlCoreSettingsTest {
         assertThat(settings.weatherHurts()).isFalse();
         stored.put("multiversaltale:weather-hurts-players", true);
         assertThat(settings.weatherHurts()).isTrue();
+
+        assertThat(settings.weatherBreaksBlocks()).isFalse();
+        stored.put("multiversaltale:weather-breaks-blocks", true);
+        assertThat(settings.weatherBreaksBlocks()).isTrue();
     }
 
     @Test
