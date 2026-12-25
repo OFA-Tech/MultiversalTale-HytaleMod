@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,20 +15,26 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Stage;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
+import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
@@ -61,6 +68,12 @@ class ZonesTest {
     private Consumer<LivingBody> turn;
     private long nanos;
     private Zones zones;
+    private final Map<String, net.ofatech.multiversaltale.domain.model.danger.Zone> shared = new HashMap<>();
+    private final Map<Danger, Stage> warned = new HashMap<>();
+    private Runnable onAsked = () -> {};
+    private boolean tableBroken;
+    private double elsewhere;
+    private Duration settle = Duration.ZERO;
 
     @Test
     void aZoneActsInItsBoxAndOnItsEdgeButNotBeyond() {
@@ -141,7 +154,6 @@ class ZonesTest {
         zones.register("mymod", 0, zone("mymod:swamp", ""));
 
         assertThat(filling(OUT)).isTrue();
-        seconds(20);
         assertThat(filling(IN)).isFalse();
     }
 
@@ -300,6 +312,224 @@ class ZonesTest {
         assertThat(messenger.textsTo(body.player())).hasSize(2);
     }
 
+    @Test
+    void aReasonStaysOverAReloadUntilTheZoneChanges() throws IOException {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ",\"until\":\"boss\""));
+        zones.register("mymod", 0, biomeZone().replace("mymod:swamp", "mymod:marsh"));
+        seconds(1);
+
+        zones.reload();
+        assertThat(zones.problems())
+                .extracting(PlaceCatalog.Problem::file)
+                .containsExactlyInAnyOrder("zone mymod:marsh", "zone mymod:swamp");
+
+        file("{\"id\":\"mymod:swamp\",\"until\":null}");
+        Files.writeString(
+                folder.resolve("zones").resolve("marsh.json"),
+                "{\"id\":\"mymod:marsh\",\"area\":{\"from\":[0,0,0],\"to\":[10,10,10]}}");
+        zones.reload();
+        assertThat(zones.problems()).isEmpty();
+    }
+
+    @Test
+    void oneNameIsAskedOncePerPlayerAndTurnAndSoIsTheSuit() {
+        start();
+        for (String id : List.of("mymod:a", "mymod:b", "mymod:c")) {
+            zones.register("mymod", 0, zone(id, ",\"until\":\"boss\",\"hint\":\"kill.it\""));
+        }
+        progress.put("boss", false);
+
+        seconds(1);
+
+        assertThat(asked).containsExactly("boss");
+        assertThat(body.suitsAsked).isEqualTo(1);
+    }
+
+    @Test
+    void aZoneTakenOutOfTheSharedTableBehindOurBackStopsWithinASecond() {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ""));
+        assertThat(filling(IN)).isTrue();
+
+        shared.clear();
+
+        assertThat(filling(IN)).isFalse();
+    }
+
+    @Test
+    void afterCreativeOrEveryDangerOffTheHintComesAgain() {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ",\"hint\":\"kill.it\""));
+        seconds(1);
+        body.canBeHurt = false;
+        seconds(10);
+        assertThat(level()).isZero();
+        body.canBeHurt = true;
+        seconds(1);
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+
+        settings.speed(Danger.RADIATION, 0);
+        Danger.OURS.forEach(danger -> settings.speed(danger, 0));
+        seconds(10);
+        settings.speed(Danger.RADIATION, 1);
+        seconds(1);
+        assertThat(messenger.textsTo(body.player())).hasSize(3);
+    }
+
+    @Test
+    void aLeaveWhileTheZonesAreReadKeepsNothingOfThatVisit() {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ",\"until\":\"boss\",\"hint\":\"kill.it\""));
+        progress.put("boss", false);
+        PlayerInfo ana = new PlayerInfo(body.player(), "Ana");
+        onAsked = () -> events.publish(new PlayerLeft(ana));
+        seconds(1);
+        onAsked = () -> {};
+        int before = messenger.textsTo(body.player()).size();
+
+        events.publish(new PlayerJoined(ana));
+        seconds(1);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(before + 1);
+    }
+
+    @Test
+    void aBrokenTableStopsTheZonesButNoOtherDanger() {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ""));
+        tableBroken = true;
+        elsewhere = 1;
+
+        assertThat(filling(IN)).isTrue();
+    }
+
+    @Test
+    void aBlankBiomeNameIsNone() {
+        start();
+        zones.register("mymod", 0, biomeZone());
+        body.biome = "  ";
+
+        assertThat(filling(IN)).isFalse();
+        assertThat(zones.problems()).extracting(PlaceCatalog.Problem::reason).anyMatch(why -> why.contains("biome"));
+    }
+
+    @Test
+    void problemsAreTheOnesOfTheLastReload() throws IOException {
+        start();
+        file("not json");
+        assertThat(zones.problems()).isEmpty();
+
+        zones.reload();
+        assertThat(zones.problems()).hasSize(1);
+    }
+
+    @Test
+    void theCornersMayBeGivenInAnyOrderAndBeNegative() {
+        start();
+        zones.register(
+                "mymod", 0, zone("mymod:swamp", "").replace("[0,0,0],\"to\":[10,10,10]", "[4,2,-3],\"to\":[-5,-8,-9]"));
+
+        assertThat(filling(new Spot("test_space", -5, -8, -9))).isTrue();
+        assertThat(filling(new Spot("test_space", 4.9, 2.9, -2.1))).isTrue();
+        assertThat(filling(new Spot("test_space", -5.1, 0, -5))).isFalse();
+        assertThat(filling(new Spot("test_space", 0, 0, -2))).isFalse();
+    }
+
+    @Test
+    void aRefusalNamesItsFieldAlsoForNumbersThatAreNoNumbers() {
+        start();
+        for (String number : List.of("NaN", "1e999")) {
+            assertThatThrownBy(() -> zones.register(
+                            "mymod", 0, zone("mymod:a", "").replace("\"strength\":1", "\"strength\":" + number)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("strength");
+            assertThatThrownBy(() ->
+                            zones.register("mymod", 0, zone("mymod:a", "").replace("[0,0,0]", "[" + number + ",0,0]")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("area.from");
+        }
+    }
+
+    @Test
+    void aZoneAndASourceAboveOneFillNoFasterThanOne() {
+        start();
+        elsewhere = 5;
+        seconds(2);
+        double one = level();
+        seconds(1);
+        double step = level() - one;
+
+        zones.register("mymod", 0, zone("mymod:swamp", ""));
+        double before = level();
+        seconds(1);
+
+        assertThat(level() - before).isCloseTo(step, org.assertj.core.api.Assertions.within(1e-9));
+    }
+
+    @Test
+    void theEndOfAZoneStopsItsDangersEffectsAndLeavesTheOthers() {
+        start();
+        settings.speed(Danger.COLD, 1);
+        Subscription radiation = zones.register("mymod", 0, zone("mymod:rad", ""));
+        zones.register("mymod", 0, zone("mymod:cold", "").replace("radiation", "cold"));
+        seconds(700);
+        assertThat(body.afflictions).contains(Affliction.SLOWED, Affliction.NOT_HEALING);
+
+        radiation.close();
+        seconds(1);
+
+        assertThat(body.afflictions).contains(Affliction.SLOWED).doesNotContain(Affliction.NOT_HEALING);
+        assertThat(warned.get(Danger.RADIATION)).isNotEqualTo(Stage.HARM);
+        assertThat(warned.get(Danger.COLD)).isEqualTo(Stage.HARM);
+    }
+
+    @Test
+    void aKeptOutPlayerGetsNothingFromAZoneOfADangerThatRoomsStop() {
+        settle = Duration.ofHours(1);
+        start();
+        settings.speed(Danger.COLD, 1);
+        zones.register("mymod", 0, zone("mymod:cold", ",\"hint\":\"kill.it\"").replace("radiation", "cold"));
+        seconds(5);
+
+        assertThat(module.now(body.player())).doesNotContainKey(Danger.COLD.id());
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @Test
+    void aSuitThatCoversHalfLetsTheZoneFillHalfAsFast() {
+        start();
+        zones.register("mymod", 0, zone("mymod:swamp", ",\"hint\":\"kill.it\""));
+        seconds(2);
+        double one = level();
+        seconds(1);
+        double bare = level() - one;
+
+        body.suit = Optional.of(new Suit(Map.of(Danger.RADIATION, 0.5), 600));
+        double before = level();
+        seconds(1);
+
+        assertThat(level() - before).isCloseTo(bare / 2, org.assertj.core.api.Assertions.within(1e-9));
+        assertThat(messenger.textsTo(body.player())).hasSize(1);
+    }
+
+    @Test
+    void aSourceThatFailsOrNoLongerAnswersLeavesTheOtherZonesWorking() {
+        start();
+        zones.register("mymod", 0, zone("mymod:throws", ",\"until\":\"bad\""));
+        zones.register("mymod", 0, zone("mymod:silent", ",\"until\":\"slow\""));
+        zones.register("mymod", 0, zone("mymod:works", ",\"until\":\"boss\""));
+        progress.put("boss", false);
+        onAsked = () -> {
+            if (asked.getLast().equals("bad")) {
+                throw new AssertionError("broken mod");
+            }
+        };
+
+        assertThat(filling(IN)).isTrue();
+        assertThat(zones.problems()).extracting(PlaceCatalog.Problem::file).containsExactly("zone mymod:silent");
+    }
+
     /** Nothing harmful by itself, so only the zones fill the meter. */
     private static PlaceSheet space() {
         Fact<Double> unknown = new Fact.Unknown<>("?");
@@ -375,7 +605,7 @@ class ZonesTest {
                 new FakeSkyWorlds());
         places.reload();
         module = new DangerModule(
-                new PlaceExposure(places, SettledAir.of(places)),
+                new PlaceExposure(places, new PlaceAir(places, new Rooms(places, clock), new Arrivals(clock, settle))),
                 everySecond -> turn = everySecond,
                 registry,
                 zones,
@@ -384,12 +614,34 @@ class ZonesTest {
         settings.speed(Danger.RADIATION, 1);
         ProgressSources sources = (name, player) -> {
             asked.add(name);
+            onAsked.run();
             return Optional.ofNullable(progress.get(name));
         };
-        Map<Class<?>, Object> offered =
-                Map.of(PlaceSettings.class, settings, ProgressSources.class, sources, ZoneTables.class, (ZoneTables)
-                        () -> AddonDangerTest.table(
-                                new HashMap<>(), net.ofatech.multiversaltale.domain.model.danger.Zone::id));
+        var table = AddonDangerTest.table(shared, net.ofatech.multiversaltale.domain.model.danger.Zone::id);
+        ZoneTables tables = () -> new EntryTable<>() {
+            @Override
+            public Subscription put(
+                    String modId, int priority, net.ofatech.multiversaltale.domain.model.danger.Zone entry) {
+                return table.put(modId, priority, entry);
+            }
+
+            @Override
+            public java.util.Collection<net.ofatech.multiversaltale.domain.model.danger.Zone> all() {
+                if (tableBroken) {
+                    throw new IllegalStateException("broken table");
+                }
+                return table.all();
+            }
+        };
+        DangerSources others = (danger, player, spot) ->
+                elsewhere > 0 && danger.equals(Danger.RADIATION.id()) ? List.of(elsewhere) : List.of();
+        DangerWarnings warnings = (player, danger, stage) -> warned.put(danger, stage);
+        Map<Class<?>, Object> offered = Map.of(
+                PlaceSettings.class, settings,
+                ProgressSources.class, sources,
+                ZoneTables.class, tables,
+                DangerSources.class, others,
+                DangerWarnings.class, warnings);
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {

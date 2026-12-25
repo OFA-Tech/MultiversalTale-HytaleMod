@@ -31,24 +31,31 @@ public final class SkyList<T> {
     private static final Duration KEPT = Duration.ofSeconds(10);
 
     private final Optional<Clock> clock;
+    private final Duration keptFor;
     private boolean serverStarted;
     private List<T> kept;
     private Instant keptAt;
 
     /** Every read builds the list anew. */
     public SkyList(Function<T, String> id, Log log) {
-        this(id, log, Optional.empty());
+        this(id, log, Optional.empty(), KEPT);
     }
 
     /** A read is kept for 10 seconds; our own changes show at once. */
     public SkyList(Function<T, String> id, Log log, Clock clock) {
-        this(id, log, Optional.of(clock));
+        this(id, log, Optional.of(clock), KEPT);
     }
 
-    private SkyList(Function<T, String> id, Log log, Optional<Clock> clock) {
+    /** A read is kept this long; our own changes show at once. */
+    public SkyList(Function<T, String> id, Log log, Clock clock, Duration keptFor) {
+        this(id, log, Optional.of(clock), keptFor);
+    }
+
+    private SkyList(Function<T, String> id, Log log, Optional<Clock> clock, Duration keptFor) {
         this.id = id;
         this.log = log;
         this.clock = clock;
+        this.keptFor = keptFor;
     }
 
     /** Entries added before {@link #start} are kept until then. */
@@ -126,7 +133,7 @@ public final class SkyList<T> {
         }
         Instant now = clock.get().now();
         // Others can change the shared table without telling us, so what was read does not stay for long.
-        if (kept == null || !now.isBefore(keptAt.plus(KEPT))) {
+        if (kept == null || !now.isBefore(keptAt.plus(keptFor))) {
             kept = changed((file, reason) -> {});
             keptAt = now;
         }

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -22,7 +23,6 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Zone;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
-import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
@@ -52,14 +52,18 @@ public final class Zones implements ZonesApi {
     private final SkyList<Zone> added;
     private final Failures failures = new Failures();
 
-    /** What only shows while players are in a zone: zone id to why it does nothing. */
-    private final Map<String, String> found = new ConcurrentHashMap<>();
+    /** What only shows while players are in a zone: why it does nothing, by zone id. Stale once the zone changed. */
+    private final Map<String, Off> found = new ConcurrentHashMap<>();
 
     private final Set<String> logged = ConcurrentHashMap.newKeySet();
     private final Map<PlayerId, Set<String>> inside = new ConcurrentHashMap<>();
     private final Map<PlayerId, Map<String, Instant>> said = new ConcurrentHashMap<>();
     private volatile ProgressSources progress = (name, player) -> Optional.empty();
     private volatile boolean modsAdded;
+    private volatile boolean failed;
+    private volatile List<PlaceCatalog.Problem> unread = List.of();
+
+    private record Off(Zone zone, String reason) {}
 
     public Zones(
             Log log,
@@ -78,7 +82,8 @@ public final class Zones implements ZonesApi {
         this.translations = translations;
         this.messenger = messenger;
         this.worlds = worlds;
-        added = new SkyList<>(Zone::id, log, clock);
+        // Another mod can take its entry out of the shared table without us, and a zone hurts.
+        added = new SkyList<>(Zone::id, log, clock, Duration.ofSeconds(1));
     }
 
     @Override
@@ -92,7 +97,7 @@ public final class Zones implements ZonesApi {
     }
 
     void start(EntryTable<Zone> shared) {
-        added.change(files.zones());
+        read();
         added.start(shared);
     }
 
@@ -110,12 +115,16 @@ public final class Zones implements ZonesApi {
 
     /** Reads the admins' files again and says what is wrong. */
     List<PlaceCatalog.Problem> reload() {
-        added.change(files.zones());
-        found.clear();
+        read();
         logged.clear();
         // An admin asks, so the server runs, also if this mod was loaded after its start.
         allModsStarted();
         return problems();
+    }
+
+    private void read() {
+        added.change(files.zones());
+        unread = files.zoneProblems();
     }
 
     void stop() {
@@ -139,17 +148,22 @@ public final class Zones implements ZonesApi {
 
     @Override
     public List<PlaceCatalog.Problem> problems() {
-        List<PlaceCatalog.Problem> problems = new ArrayList<>(files.zoneProblems());
+        List<PlaceCatalog.Problem> problems = new ArrayList<>(unread);
         problems.addAll(added.judge());
         if (!modsAdded) {
             return problems;
         }
         Set<String> known = dangers.all().stream().map(Danger::id).collect(Collectors.toSet());
-        for (Zone zone : added.all()) {
+        List<Zone> zones = added.all();
+        found.values().removeIf(off -> !zones.contains(off.zone()));
+        for (Zone zone : zones) {
+            Off off = found.get(zone.id());
             String reason = !SkyEvent.MAIN_WORLD.equals(zone.place())
                             && places.get(zone.place()).isEmpty()
                     ? "there is no place " + zone.place()
-                    : known.contains(zone.danger()) ? found.get(zone.id()) : "there is no danger " + zone.danger();
+                    : !known.contains(zone.danger())
+                            ? "there is no danger " + zone.danger()
+                            : off == null ? null : off.reason();
             if (reason != null) {
                 problems.add(new PlaceCatalog.Problem("zone " + zone.id(), reason));
             }
@@ -166,17 +180,38 @@ public final class Zones implements ZonesApi {
         Map<String, Double> strengths = new HashMap<>();
         Set<String> now = new HashSet<>();
         Set<String> before = inside.getOrDefault(player, Set.of());
-        for (Zone zone : added.all()) {
+        List<Zone> zones;
+        Set<String> here = new HashSet<>();
+        try {
+            zones = added.all();
+            places.in(spot.world()).ifPresent(place -> here.add(place.id()));
+            if (worlds.main().map(spot.world()::equals).orElse(false)) {
+                here.add(SkyEvent.MAIN_WORLD);
+            }
+        } catch (Throwable e) {
+            failures.report(log, "zones", "The zones cannot be read", e);
+            return strengths;
+        }
+        Map<String, Optional<Boolean>> answers = new HashMap<>();
+        Function<String, Optional<Boolean>> ask =
+                name -> answers.computeIfAbsent(name, unused -> progress.reached(name, player));
+        for (Zone zone : zones) {
+            if (!here.contains(zone.place())) {
+                continue;
+            }
             try {
-                if (isIn(zone, spot, biome) && counts.test(zone.danger()) && !reached(zone, player)) {
+                if (isIn(zone, spot, biome) && counts.test(zone.danger()) && !reached(zone, ask)) {
                     now.add(zone.id());
                     strengths.merge(zone.danger(), zone.strength(), (one, two) -> Math.min(1, one + two));
                     if (!before.contains(zone.id())) {
                         hint(player, zone);
                     }
                 }
-                failures.worked(zone.id() + " " + player.value());
+                if (failed) {
+                    failures.worked(zone.id() + " " + player.value());
+                }
             } catch (Throwable e) {
+                failed = true;
                 failures.report(log, zone.id() + " " + player.value(), "The zone " + zone.id() + " failed", e);
             }
         }
@@ -185,40 +220,40 @@ public final class Zones implements ZonesApi {
     }
 
     private boolean isIn(Zone zone, Spot spot, Supplier<Optional<String>> biome) {
-        Optional<String> world = SkyEvent.MAIN_WORLD.equals(zone.place())
-                ? worlds.main()
-                : places.get(zone.place()).map(PlaceSheet::worldName);
-        if (!world.map(spot.world()::equals).orElse(false)) {
-            return false;
-        }
         if (zone.box().isPresent()) {
             return zone.box().get().contains(spot.x(), spot.y(), spot.z());
         }
-        Optional<String> here = biome.get();
+        Optional<String> here = biome.get().filter(name -> !name.isBlank());
         if (here.isEmpty()) {
             off(zone, "Hytale tells no biome in this world, so a zone of biomes cannot act there; use from and to");
             return false;
         }
-        found.remove(zone.id());
+        on(zone);
         return zone.biomes().contains(here.get());
     }
 
     /** True also when nobody can answer: the zone could otherwise never be opened. */
-    private boolean reached(Zone zone, PlayerId player) {
+    private boolean reached(Zone zone, Function<String, Optional<Boolean>> ask) {
         if (zone.until().isEmpty()) {
             return false;
         }
-        Optional<Boolean> answer = progress.reached(zone.until().get(), player);
+        Optional<Boolean> answer = ask.apply(zone.until().get());
         if (answer.isEmpty()) {
             off(zone, "nobody answers whether " + zone.until().get() + " is reached");
             return true;
         }
-        found.remove(zone.id());
+        on(zone);
         return answer.get();
     }
 
+    private void on(Zone zone) {
+        if (!found.isEmpty()) {
+            found.remove(zone.id());
+        }
+    }
+
     private void off(Zone zone, String reason) {
-        found.put(zone.id(), reason);
+        found.put(zone.id(), new Off(zone, reason));
         logOnce("zone " + zone.id() + " does nothing: " + reason);
     }
 

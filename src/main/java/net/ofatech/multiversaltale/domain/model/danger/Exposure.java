@@ -101,12 +101,14 @@ public record Exposure(Map<Danger, Double> strengths) {
         for (Danger danger : all(Set.of())) {
             factors.put(
                     danger,
-                    strength(danger)
-                            * ratings.apply(danger).factor
-                            * (1 - suit.cover(danger))
-                            * adminSpeed.applyAsDouble(danger));
+                    strength(danger) * takes(ratings.apply(danger), suit, danger, adminSpeed.applyAsDouble(danger)));
         }
         return factors;
+    }
+
+    /** How much of a danger's strength reaches a player; 0 means it can do nothing to them. */
+    public static double takes(Rating rating, Suit suit, Danger danger, double adminSpeed) {
+        return rating.factor * (1 - suit.cover(danger)) * adminSpeed;
     }
 
     /** Ours and every other one that is here. */

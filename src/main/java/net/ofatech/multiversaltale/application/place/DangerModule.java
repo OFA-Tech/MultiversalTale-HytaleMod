@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
@@ -21,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
+import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.danger.Meters;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Stage;
@@ -44,6 +46,8 @@ public final class DangerModule implements FeatureModule {
     private static final double HYTALE_BREATH = 0.06;
 
     private static final String MOD = "multiversaltale";
+
+    private static final Function<Danger, Rating> RATINGS = danger -> Rating.NORMAL;
 
     private static final long KEPT = java.time.Duration.ofMinutes(1).toNanos();
 
@@ -265,6 +269,8 @@ public final class DangerModule implements FeatureModule {
         List<Danger> dangers = registry.all();
         Map<Danger, Double> factors = factors(dangers, body, now);
         if (state.owesEnd()) {
+            // The zones may have noted this player again after the leave had cleared them.
+            zones.forget(body.player());
             return;
         }
         Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
@@ -296,14 +302,16 @@ public final class DangerModule implements FeatureModule {
     private Map<Danger, Double> factors(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         boolean allOff = dangers.stream().allMatch(danger -> registry.speed(now, danger) == 0);
         if (allOff || !body.canBeHurt()) {
+            zones.left(body.player());
             return Map.of();
         }
+        Suit suit = body.suit().orElse(Suit.NONE);
         return exposure.of(body)
-                .plus(fromOtherMods(dangers, body, now))
-                .factors(danger -> Rating.NORMAL, body.suit().orElse(Suit.NONE), danger -> registry.speed(now, danger));
+                .plus(fromOtherMods(dangers, body, suit, now))
+                .factors(RATINGS, suit, danger -> registry.speed(now, danger));
     }
 
-    private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, PlaceSettings now) {
+    private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, Suit suit, PlaceSettings now) {
         Spot head = body.head();
         boolean keptOut = exposure.keptOut(body.player(), head);
         Predicate<Danger> counts = danger -> registry.speed(now, danger) > 0 && !(keptOut && danger.stoppedByRooms());
@@ -316,7 +324,12 @@ public final class DangerModule implements FeatureModule {
                         id -> dangers.stream()
                                 .anyMatch(danger -> danger.id().equals(id)
                                         && counts.test(danger)
-                                        && body.suit().orElse(Suit.NONE).cover(danger) < 1));
+                                        && Exposure.takes(
+                                                        RATINGS.apply(danger),
+                                                        suit,
+                                                        danger,
+                                                        registry.speed(now, danger))
+                                                > 0));
         Map<Danger, Double> added = new HashMap<>();
         for (Danger danger : dangers) {
             if (counts.test(danger)) {

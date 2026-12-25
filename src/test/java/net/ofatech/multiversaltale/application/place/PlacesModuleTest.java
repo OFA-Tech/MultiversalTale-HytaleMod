@@ -118,6 +118,19 @@ class PlacesModuleTest {
     }
 
     @Test
+    void reloadSaysThatABiomeZoneFoundNoBiome() {
+        zones.start(AddonDangerTest.table(new HashMap<>(), net.ofatech.multiversaltale.domain.model.danger.Zone::id));
+        zones.register(
+                "mymod",
+                0,
+                "{\"id\":\"mymod:marsh\",\"place\":\"multiversaltale:earth\",\"area\":{\"biomes\":[\"Swamp\"]},"
+                        + "\"danger\":\"multiversaltale:radiation\",\"strength\":1}");
+        zones.at(player, HOME, Optional::empty, danger -> true);
+
+        assertThat(module.reload(player)).contains("mymod:marsh").contains("no biome");
+    }
+
+    @Test
     void reloadNamesTheSkyFilesThatAreNotRead() {
         skyFiles.problems = List.of(new PlaceCatalog.Problem("sky_events/a.json", "not readable"));
 

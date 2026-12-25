@@ -16,6 +16,9 @@ public interface ZonesApi {
      */
     Subscription register(String modId, int priority, String zone);
 
-    /** Why zones or files are off, as far as this is known now. */
+    /**
+     * Why zones or files are off, as far as this is known now. Files are as they were at the start or the last
+     * {@code /places reload}; a missing biome or answer is only found once a player is in the zone.
+     */
     List<PlaceCatalog.Problem> problems();
 }

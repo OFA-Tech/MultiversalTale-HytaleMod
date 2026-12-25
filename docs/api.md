@@ -245,7 +245,7 @@ still decides: off means no harm.
 
 Admins draw zones as files ending in `.json` in the folder `zones` of our plugin data, then `/places reload`. A file
 with the id of a mod's zone changes it. Mods call `zones().register(modId, priority, json)` and close what they get back
-to take the zone out. Two mods with one id have one winner: the higher priority, then the mod that comes first in the
+to take the zone out, also when your mod shuts down: nothing does that for you. Two mods with one id have one winner: the higher priority, then the mod that comes first in the
 alphabet.
 
 - `area` is a box of two corners, both inside, or `{ "biomes": ["Name"] }`. Hytale tells a player's biome only in worlds
@@ -253,12 +253,24 @@ alphabet.
 - `strength` is above 0 and at most 1. **Zones of one danger that overlap add up**, together with `DangerSource`, to 1
   at most.
 - `until` and `hint` are optional. A mod answers `until` with `ProgressSource`; one yes is enough. If nobody answers,
-  the zone does nothing. A source that throws or takes over 10 ms five times in a row is not asked again until its mod
-  is loaded again or the server restarts.
+  the zone does nothing.
 - A zone taken out or reached stops filling within a second and the meter drains as after walking out.
 - After a respawn, zones do nothing for 60 seconds.
 - `multiversaltale:air` cannot be a zone's danger. A zone with an unknown place or danger is off; `/places reload` says
-  why to those who may use it.
+  why to those who may use it. A missing biome or answer shows there once a player has been in the zone.
+
+A mod offers `ProgressSource` as a link, like `AirTight`. Return empty for a name that is not yours:
+
+```java
+context.offer(ProgressSource.class, 0, (player, name) ->
+        name.equals("mymod_hydra_dead") ? Optional.of(hydraDead.contains(player)) : Optional.empty());
+```
+
+It is asked on the thread of the player's world, at most once a second for each player and name, and only while the
+player is in such a zone and its danger can do something to them: not in creative, not protected, not dead, not in the
+60 seconds after a respawn, not with the danger off or fully covered. That world waits for the answer, so answer from
+memory; a call that never returns holds the world. A source that throws or takes over 10 ms five calls in a row is not
+asked again until its mod is loaded again or the server restarts.
 
 ## Places
 

@@ -524,7 +524,7 @@ switch that danger on and run `/places reload`.
 
 - [ ] Inside the box the meter rises and on leaving it drains; the hint shows once on entering, also in the main world.
 - [ ] Changing the box in the file and `/places reload` while standing in it applies within a second.
-- [ ] With `"until"` and no mod that answers, nothing happens and `/places reload` says why; a player without that
+- [ ] With `"until"` and no mod that answers, stand in it: nothing happens and `/places reload` says why; a player without that
       right is told nothing about zones.
 - [ ] Die in a zone: nothing for 60 seconds after the respawn.
 - [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.

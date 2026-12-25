@@ -47,6 +47,7 @@ public final class FakeBody implements LivingBody {
 
     public Optional<Suit> suit = Optional.empty();
     public int gasWrites;
+    public int suitsAsked;
     public int askedAgain;
     private final PlayerId player = PlayerId.of(UUID.randomUUID());
 
@@ -169,6 +170,7 @@ public final class FakeBody implements LivingBody {
 
     @Override
     public Optional<Suit> suit() {
+        suitsAsked++;
         return suit;
     }
 
