@@ -46,6 +46,7 @@ class AddonDangerTest {
     private final List<Double> answers = new ArrayList<>();
     private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
     private final Dangers registry = new Dangers(log);
+    private final DomainEventBus events = new DomainEventBus(log);
     private Consumer<LivingBody> turn;
     private final DangerModule module = new DangerModule(
             new PlaceExposure(
@@ -56,8 +57,7 @@ class AddonDangerTest {
                             new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
             everySecond -> turn = everySecond,
             registry,
-            new net.ofatech.multiversaltale.application.event.DomainEventBus(
-                    new net.ofatech.multiversaltale.fakes.RecordingLog()));
+            events);
 
     @Test
     void anAddonsDangerHarmsAsStrongAsItsSourcesSay() {
@@ -123,12 +123,15 @@ class AddonDangerTest {
         start();
         seconds(600);
         warnings.clear();
+        List<String> ended = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerEnded.class, e -> ended.add(e.danger()));
 
         added.close();
         body.harm.clear();
         seconds(1);
 
         assertThat(warnings).containsExactly("mymod:toxin NONE");
+        assertThat(ended).containsExactly("mymod:toxin");
         assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
         assertThat(body.harm).isEmpty();
     }
