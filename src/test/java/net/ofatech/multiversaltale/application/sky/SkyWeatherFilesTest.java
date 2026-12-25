@@ -2,21 +2,23 @@ package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import org.bson.BsonDocument;
-import org.bson.BsonValue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SkyWeatherFilesTest {
 
-    private static BsonDocument weather(String id) throws IOException {
+    private static JsonObject weather(String id) throws IOException {
         String path = "/Server/Weathers/MultiversalTale/" + id + ".json";
         try (var file = SkyWeatherFilesTest.class.getResourceAsStream(path)) {
             assertThat(file).as(path).isNotNull();
-            return BsonDocument.parse(new String(file.readAllBytes(), StandardCharsets.UTF_8));
+            return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
         }
     }
 
@@ -29,12 +31,11 @@ class SkyWeatherFilesTest {
     /** Hytale picks the picture by the night, so only five of the same give a full moon in any night. */
     @Test
     void theRedMoonIsFullInEveryNight() throws IOException {
-        var moons = weather("MT_Lunar_Eclipse").getArray("Moons");
+        var moons = weather("MT_Lunar_Eclipse").getAsJsonArray("Moons");
 
-        assertThat(moons).hasSize(5);
-        assertThat(moons.stream()
-                        .map(BsonValue::asDocument)
-                        .map(moon -> moon.getString("Texture").getValue()))
-                .containsOnly("Sky/MoonCycle/Moon_Full.png");
+        assertThat(moons.size()).isEqualTo(5);
+        for (var moon : moons) {
+            assertThat(moon.getAsJsonObject().get("Texture").getAsString()).isEqualTo("Sky/MoonCycle/Moon_Full.png");
+        }
     }
 }
