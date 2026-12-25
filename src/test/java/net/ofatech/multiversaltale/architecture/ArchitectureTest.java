@@ -118,7 +118,7 @@ class ArchitectureTest {
             .resideInAPackage(APPLICATION)
             .should()
             .onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", API, DOMAIN, APPLICATION, "com.google.auto.service..");
+            .resideInAnyPackage("java..", API, DOMAIN, SCIENCE, APPLICATION, "com.google.auto.service..");
 
     @ArchTest
     static final ArchRule systemAndPersistenceDependOnlyOnDomain = classes()

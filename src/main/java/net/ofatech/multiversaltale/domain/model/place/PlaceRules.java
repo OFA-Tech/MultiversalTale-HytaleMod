@@ -1,5 +1,7 @@
 package net.ofatech.multiversaltale.domain.model.place;
 
+import net.ofatech.sciencecore.domain.science.Constants;
+
 /**
  * What a place changes in Hytale's own numbers.
  *
@@ -8,7 +10,7 @@ package net.ofatech.multiversaltale.domain.model.place;
  */
 public record PlaceRules(double speedScale, double dayScale) {
 
-    private static final double EARTH_GRAVITY = 9.80665;
+    private static final double EARTH_GRAVITY = Constants.STANDARD_GRAVITY;
 
     /** Makes a jump of 20 blocks, the highest we allow. */
     private static final double MOST_SPEED = 3.03;

@@ -9,12 +9,14 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Surroundings;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /** The one answer to "what surrounds this player's head?": a room that holds air first, then the place. */
 public final class PlaceAir {
 
     private static final Surroundings ROOM = new Surroundings(
-            new Fact.Known<>(101_325.0, "Rooms hold the same air as an ordinary world.", Optional.empty(), true),
+            new Fact.Known<>(
+                    Unit.ATMOSPHERE.toSi(1), "Rooms hold the same air as an ordinary world.", Optional.empty(), true),
             Air.BREATHABLE);
     private static final Surroundings UNKNOWN =
             new Surroundings(new Fact.Unknown<>("Nothing is known about this spot."), Air.UNKNOWN);

@@ -51,6 +51,7 @@ import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /** What the Places page shows and does. The /places command does the same in the chat. */
 @AutoService(FeatureModule.class)
@@ -72,7 +73,7 @@ public final class PlacesModule implements FeatureModule {
     /** After this the control was let go outside the page, which the game may not tell us. */
     private static final Duration HOLD_LIMIT = Duration.ofSeconds(6);
 
-    private static final double ZERO_CELSIUS = 273.15;
+    private static final double ZERO_CELSIUS = Unit.CELSIUS.toSi(0);
 
     private final Places places;
     private final PlaceWorlds worlds;
