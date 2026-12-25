@@ -49,7 +49,7 @@ record WornSuit(ItemContainer armour, short slot, ItemStack stack, SuitKind kind
 
     Suit suit() {
         double capacity = Math.min(kind.gas(), stack.getMaxDurability());
-        return new Suit(kind.covers(), Math.min(stack.getDurability(), capacity), capacity);
+        return new Suit(kind.covers(), Math.min(stack.getDurability(), capacity), capacity, kind.thrusters());
     }
 
     void keepGas(double seconds) {

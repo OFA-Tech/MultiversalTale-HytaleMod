@@ -8,10 +8,11 @@ import java.util.Map;
  * @param covers share of each danger it stops, from 0 to 1, by the danger's id
  * @param gas seconds of breathing left
  * @param capacity seconds of breathing when full
+ * @param thrusters whether it can push
  */
-public record Suit(Map<String, Double> covers, double gas, double capacity) {
+public record Suit(Map<String, Double> covers, double gas, double capacity, boolean thrusters) {
 
-    public static final Suit NONE = new Suit(Map.of(), 0, 0);
+    public static final Suit NONE = new Suit(Map.of(), 0, 0, false);
 
     /** Seconds of breathing in a full basic suit. */
     public static final double BASIC_GAS = 600;
@@ -31,7 +32,7 @@ public record Suit(Map<String, Double> covers, double gas, double capacity) {
             Danger.RADIATION.id(), 0.5);
 
     public static Suit basic(double gas) {
-        return new Suit(BASIC_COVERS, gas, BASIC_GAS);
+        return new Suit(BASIC_COVERS, gas, BASIC_GAS, true);
     }
 
     /** Gas left, from 0 to 100. */
@@ -40,7 +41,7 @@ public record Suit(Map<String, Double> covers, double gas, double capacity) {
     }
 
     public boolean canPush() {
-        return gas >= PUSH_GAS;
+        return thrusters && gas >= PUSH_GAS;
     }
 
     /** Only when {@link #canPush()}. */
@@ -49,11 +50,11 @@ public record Suit(Map<String, Double> covers, double gas, double capacity) {
     }
 
     public Suit refilled(double seconds) {
-        return new Suit(covers, Math.min(capacity, gas + seconds * REFILL), capacity);
+        return new Suit(covers, Math.min(capacity, gas + seconds * REFILL), capacity, thrusters);
     }
 
     public Suit afterBreathing(double seconds) {
-        return new Suit(covers, Math.max(0, gas - seconds), capacity);
+        return new Suit(covers, Math.max(0, gas - seconds), capacity, thrusters);
     }
 
     /** Without gas there is nothing to breathe and nothing to hold the pressure. */

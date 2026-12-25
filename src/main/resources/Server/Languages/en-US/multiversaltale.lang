@@ -66,6 +66,7 @@ suit.note.cannot_return = You cannot get back with this gas
 suit.refused.no_suit = The thrusters need a space suit
 suit.refused.not_floating = The thrusters only work while you float in space
 suit.refused.no_gas = Not enough gas for a push
+suit.refused.no_thrusters = This suit has no thrusters
 items.MT_Space_Suit.name = Basic Space Suit
 items.MT_Space_Suit.description = Gives air and pressure for 10 minutes, and keeps out cold and heat. Its bar is the gas left. Fills up again where there is air.
 items.MT_Thruster_Control.name = Thruster Control

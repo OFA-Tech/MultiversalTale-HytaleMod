@@ -41,7 +41,7 @@ class AirModuleTest {
     void gasWithoutAirCoverIsNoBreath() {
         start(settings);
         settings.speed(Danger.AIR, 1);
-        Suit coldOnly = new Suit(java.util.Map.of("multiversaltale:cold", 1.0), 600, 600);
+        Suit coldOnly = new Suit(java.util.Map.of("multiversaltale:cold", 1.0), 600, 600, false);
 
         assertThat(breathing.stopped.test(new Breathing.Breather(PLAYER, ON_THE_MOON, coldOnly)))
                 .isTrue();

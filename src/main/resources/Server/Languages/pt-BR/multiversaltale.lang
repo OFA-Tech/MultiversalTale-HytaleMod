@@ -66,6 +66,7 @@ suit.note.cannot_return = Você não consegue voltar com este gás
 suit.refused.no_suit = Os propulsores precisam de um traje espacial
 suit.refused.not_floating = Os propulsores só funcionam enquanto você flutua no espaço
 suit.refused.no_gas = Não há gás suficiente para um impulso
+suit.refused.no_thrusters = Este traje não tem propulsores
 items.MT_Space_Suit.name = Traje espacial básico
 items.MT_Space_Suit.description = Dá ar e pressão por 10 minutos e protege do frio e do calor. A barra mostra o gás que resta. Enche de novo onde há ar.
 items.MT_Thruster_Control.name = Controle dos propulsores

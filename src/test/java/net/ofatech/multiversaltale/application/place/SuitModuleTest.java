@@ -217,6 +217,20 @@ class SuitModuleTest {
     }
 
     @Test
+    void aSuitWithoutThrustersIsNotPushedAndSpendsNoGas() {
+        floating();
+        body.suit = Optional.of(new Suit(Suit.basic(600).covers(), 600, 600, false));
+
+        push(EAST);
+        brake();
+
+        assertThat(floater.moving).isEqualTo(Vec.ZERO);
+        assertThat(gas()).isEqualTo(600);
+        assertThat(display.refusals)
+                .containsExactly(SuitDisplay.Refusal.NO_THRUSTERS, SuitDisplay.Refusal.NO_THRUSTERS);
+    }
+
+    @Test
     void nobodyPushesWhilePassedOut() {
         floating();
         gas(0);

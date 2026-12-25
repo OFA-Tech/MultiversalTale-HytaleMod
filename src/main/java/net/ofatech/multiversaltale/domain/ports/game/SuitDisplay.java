@@ -9,7 +9,8 @@ public interface SuitDisplay {
     enum Refusal {
         NO_SUIT,
         NOT_FLOATING,
-        NO_GAS
+        NO_GAS,
+        NO_THRUSTERS
     }
 
     /** Stays until it is replaced or hidden. */

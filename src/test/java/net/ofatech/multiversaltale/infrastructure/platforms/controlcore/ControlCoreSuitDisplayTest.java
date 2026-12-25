@@ -67,6 +67,8 @@ class ControlCoreSuitDisplayTest {
         for (SuitDisplay.Refusal why : SuitDisplay.Refusal.values()) {
             display.refuse(ANA, why);
         }
-        assertThat(calls).hasSize(3).allSatisfy(call -> assertThat(call.get(2)).isIn(english.values()));
+        assertThat(calls)
+                .hasSize(SuitDisplay.Refusal.values().length)
+                .allSatisfy(call -> assertThat(call.get(2)).isIn(english.values()));
     }
 }

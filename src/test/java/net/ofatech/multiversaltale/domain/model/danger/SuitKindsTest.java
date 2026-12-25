@@ -51,7 +51,7 @@ class SuitKindsTest {
         refused(" ", suit("Other_Suit", Map.of(), 1));
         refused("other", suit(" ", Map.of(), 1));
         refused("other", suit("MT_Space_Suit", Map.of(), 1));
-        refused("other", new SuitKind("Other_Suit", null, Map.of(), 1));
+        refused("other", new SuitKind("Other_Suit", null, Map.of(), 1, true));
         refused("other", suit("Other_Suit", Map.of(RADIATION, 1.1), 1));
         refused("other", suit("Other_Suit", Map.of(RADIATION, -0.1), 1));
         refused("other", suit("Other_Suit", Map.of(RADIATION, Double.NaN), 1));
@@ -71,6 +71,6 @@ class SuitKindsTest {
     }
 
     private static SuitKind suit(String item, Map<String, Double> covers, double gas) {
-        return new SuitKind(item, SuitKind.Slot.CHEST, covers, gas);
+        return new SuitKind(item, SuitKind.Slot.CHEST, covers, gas, true);
     }
 }

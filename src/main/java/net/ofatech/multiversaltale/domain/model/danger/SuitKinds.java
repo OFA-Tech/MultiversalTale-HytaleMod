@@ -18,7 +18,7 @@ public final class SuitKinds {
 
     public SuitKinds(Log log) {
         this.log = log;
-        SuitKind basic = new SuitKind(BASIC_ITEM, SuitKind.Slot.CHEST, Suit.BASIC_COVERS, Suit.BASIC_GAS);
+        SuitKind basic = new SuitKind(BASIC_ITEM, SuitKind.Slot.CHEST, Suit.BASIC_COVERS, Suit.BASIC_GAS, true);
         added.add(new Added("multiversaltale", 0, basic));
     }
 

@@ -145,6 +145,8 @@ public final class SuitModule implements FeatureModule {
             refuse(player, Refusal.NO_SUIT);
         } else if (drift.isEmpty()) {
             refuse(player, Refusal.NOT_FLOATING);
+        } else if (!worn.get().thrusters()) {
+            refuse(player, Refusal.NO_THRUSTERS);
         } else if (!worn.get().canPush()) {
             refuse(player, Refusal.NO_GAS);
         } else {
@@ -209,8 +211,9 @@ public final class SuitModule implements FeatureModule {
         if (waitsForAnswer(player)) {
             return Note.ASKS_AGAIN;
         }
-        boolean cannotReturn = drift.filter(
-                        now -> WayBack.of(now, home, NO_PULL, suit.gas()).answer() == WayBack.Answer.NOT_ENOUGH)
+        boolean cannotReturn = drift.filter(now -> WayBack.of(now, home, NO_PULL, suit.thrusters() ? suit.gas() : 0)
+                                .answer()
+                        == WayBack.Answer.NOT_ENOUGH)
                 .isPresent();
         if (cannotReturn) {
             return Note.CANNOT_RETURN;

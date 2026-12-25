@@ -289,14 +289,15 @@ the item then protects nothing and keeps its durability.
 api.suits().register("mymod", 0, new SuitKind(
         "MyMod_Hard_Suit", SuitKind.Slot.CHEST,
         Map.of("multiversaltale:air", 1.0, "multiversaltale:pressure", 1.0, "multiversaltale:radiation", 0.9),
-        1200));
+        1200, true));
 ```
 
 - The cover of a danger is 0 to 1, by the danger's id, your own dangers too. A danger you do not name is not covered.
 - Air is 0 or 1, because Hytale's breath is on or off. A suit without air cover gives no breath, whatever its gas.
 - Gas is 0 to 86,400 seconds. It is the item's durability: give the item a `MaxDurability` of at least that, or it holds
   no more than that. A suit covers air and pressure only while it has gas.
-- Every suit is pushed with our hand control, and fills up again where the basic suit does.
+- The last value says whether it has thrusters: our hand control then pushes its wearer. Every suit fills up again
+  where the basic suit does.
 - Your item needs `"Armor": {"ArmorSlot": ...}` for the same slot, and `DurabilityLossOnHit` 0 and
   `DurabilityLossOnDeath` false, or hits and deaths take gas.
 - Of several worn suits the chest one counts, then head, hands, legs. Their covers are not added up.
