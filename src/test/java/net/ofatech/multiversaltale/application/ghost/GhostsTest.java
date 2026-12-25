@@ -1,0 +1,166 @@
+package net.ofatech.multiversaltale.application.ghost;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Ghost;
+import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
+import org.junit.jupiter.api.Test;
+
+class GhostsTest {
+
+    private static final Spot DIED = new Spot("moon", 0, 100, 0);
+
+    private final PlayerId player = new PlayerId(UUID.randomUUID());
+    private final FakePlayerKeep keep = new FakePlayerKeep();
+    private Ghosts.Rules rules = new Ghosts.Rules(true, 32, 10);
+    private boolean claimed;
+    private final Ghosts ghosts = new Ghosts(() -> rules, (who, spot) -> !claimed, keep);
+
+    private static final class Body implements Ghost {
+        final PlayerId player;
+        Spot at = DIED;
+        boolean revived;
+
+        Body(PlayerId player) {
+            this.player = player;
+        }
+
+        @Override
+        public PlayerId player() {
+            return player;
+        }
+
+        @Override
+        public Spot at() {
+            return at;
+        }
+
+        @Override
+        public void moveTo(Spot spot) {
+            at = spot;
+        }
+
+        @Override
+        public void revive() {
+            revived = true;
+        }
+    }
+
+    private boolean die() {
+        return ghosts.died(new Death(player, DIED, false));
+    }
+
+    @Test
+    void nobodyIsAGhostWhileTheSwitchIsOff() {
+        rules = new Ghosts.Rules(false, 32, 10);
+        assertThat(die()).isFalse();
+        assertThat(ghosts.isGhost(player)).isFalse();
+    }
+
+    @Test
+    void whoDiesBecomesAGhost() {
+        assertThat(die()).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+    }
+
+    @Test
+    void whoIsKilledByAPlayerDoesNot() {
+        assertThat(ghosts.died(new Death(player, DIED, true))).isFalse();
+    }
+
+    @Test
+    void whoDiesOnLandTheyMayNotUseDoesNot() {
+        claimed = true;
+        assertThat(die()).isFalse();
+    }
+
+    @Test
+    void aGhostStaysWithinTheRange() {
+        die();
+        Body body = new Body(player);
+        body.at = new Spot("moon", 31, 100, 0);
+        ghosts.turn(body);
+        assertThat(body.at.x()).isEqualTo(31);
+        body.at = new Spot("moon", 33, 100, 0);
+        ghosts.turn(body);
+        assertThat(body.at.x()).isEqualTo(31);
+    }
+
+    @Test
+    void aGhostIsMovedOutOfLandItMayNotUse() {
+        die();
+        Body body = new Body(player);
+        claimed = true;
+        body.at = new Spot("moon", 5, 100, 0);
+        ghosts.turn(body);
+        assertThat(body.at).isEqualTo(DIED);
+    }
+
+    @Test
+    void theTimeLimitBringsItBack() {
+        rules = new Ghosts.Rules(true, 32, 1);
+        die();
+        Body body = new Body(player);
+        for (int second = 0; second < 59; second++) {
+            ghosts.turn(body);
+        }
+        assertThat(body.revived).isFalse();
+        ghosts.turn(body);
+        assertThat(body.revived).isTrue();
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(keep.kept).isEmpty();
+    }
+
+    @Test
+    void noLimitMeansNone() {
+        rules = new Ghosts.Rules(true, 32, 0);
+        die();
+        Body body = new Body(player);
+        for (int second = 0; second < 3600; second++) {
+            ghosts.turn(body);
+        }
+        assertThat(body.revived).isFalse();
+    }
+
+    @Test
+    void switchingOffBringsItBack() {
+        die();
+        rules = new Ghosts.Rules(false, 32, 10);
+        Body body = new Body(player);
+        ghosts.turn(body);
+        assertThat(body.revived).isTrue();
+    }
+
+    @Test
+    void anotherWorldEndsIt() {
+        die();
+        Body body = new Body(player);
+        body.at = new Spot("earth", 0, 100, 0);
+        ghosts.turn(body);
+        assertThat(body.revived).isTrue();
+    }
+
+    @Test
+    void aRestartKeepsTheGhostItsPlaceAndTheTimeLeft() {
+        rules = new Ghosts.Rules(true, 32, 1);
+        die();
+        Body body = new Body(player);
+        for (int second = 0; second < 40; second++) {
+            ghosts.turn(body);
+        }
+        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep);
+        assertThat(after.isGhost(player)).isTrue();
+        Body again = new Body(player);
+        again.at = new Spot("moon", 40, 100, 0);
+        after.turn(again);
+        assertThat(again.at).isEqualTo(DIED);
+        for (int second = 0; second < 19; second++) {
+            after.turn(again);
+        }
+        assertThat(again.revived).isTrue();
+    }
+}
