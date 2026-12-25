@@ -58,6 +58,8 @@ src/main/java/net/ofatech/multiversaltale/
 
 ## Releasing
 
+Before the first push: ControlCore 0.27.0 must be released. The workflows check out its tag `v0.27.0`.
+
 1. Set `version` in `gradle.properties` and run `./gradlew updatePluginManifest`.
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`; it becomes the release notes.
 3. Push the tag `vX.Y.Z`.
