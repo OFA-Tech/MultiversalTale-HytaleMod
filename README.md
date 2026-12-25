@@ -68,9 +68,11 @@ src/main/java/net/ofatech/multiversaltale/
 ## If a world does not load
 
 The log says that `GameplayConfig` names an unknown `MT_Jumps_...`. Open `universe/worlds/<world>/config.json`, change
-the line `"GameplayConfig": "MT_Jumps_..."` to `"GameplayConfig": "Default"` and start again. This should not happen: our
-jump rules are left out of every save. It can if the mod was loaded while the server was already running, or another mod
-took over how worlds are saved, and the server was then killed.
+the line `"GameplayConfig": "MT_Jumps_..."` to `"GameplayConfig": "Default"` and start again.
+
+This should not happen, because our jump rules are left out of every save. Two cases can still write them: a backup that
+Hytale makes while changing its storage format (change the line after restoring it without the mod), and another mod
+that replaces how worlds are saved after the jumps were set.
 
 ## Releasing
 

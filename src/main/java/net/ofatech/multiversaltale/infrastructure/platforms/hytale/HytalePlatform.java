@@ -1,6 +1,5 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 
-import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
 import com.hypixel.hytale.server.core.event.events.PrepareUniverseEvent;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
@@ -122,17 +121,14 @@ public final class HytalePlatform implements Platform {
         binder.bind(WorldIds.class, worlds);
         binder.bind(WorldClocks.class, new HytaleWorldClocks(log));
         HytaleJumps jumps = new HytaleJumps(log);
-        Runnable rules = () -> jumps.preload(HytaleJumps.ours(Universe.get().getWorldsPath()));
-        // After the asset packs, and before Hytale reads the saved worlds, which name these rules.
+        // After the asset packs, and before Hytale reads the saved worlds, which may name these rules. A mod loaded
+        // into a running server gets neither this nor our part of world saving, and leaves the jumps alone.
         plugin.getEventRegistry()
-                .register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, event -> rules.run());
+                .register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, event -> jumps.preload());
         saveWorldsWithoutOurRules();
         // Before the worlds are saved for the last time: the next start may be without this mod.
         plugin.getEventRegistry()
                 .register(ShutdownEvent.DISCONNECT_PLAYERS, ShutdownEvent.class, event -> jumps.release());
-        if (HytaleServer.get().isBooted()) {
-            jumps.preloadAside(rules);
-        }
         binder.bind(WorldJumps.class, jumps);
         binder.bind(SkyWorlds.class, new HytaleSkyWorlds(log));
         binder.bind(Crops.class, new HytaleCrops(plugin.getEventRegistry(), log));

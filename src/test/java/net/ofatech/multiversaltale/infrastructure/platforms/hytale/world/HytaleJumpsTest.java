@@ -6,15 +6,16 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** What the adapter hands to Hytale; Hytale itself is only in the game. */
 class HytaleJumpsTest {
@@ -25,6 +26,12 @@ class HytaleJumpsTest {
     private final RecordingLog log = new RecordingLog();
     private final HytaleJumps jumps = new HytaleJumps(game, log, Runnable::run);
 
+    @BeforeEach
+    void boot() {
+        jumps.preload();
+        game.movement.clear();
+    }
+
     @Test
     void theJumpAndAllThreeLandingSpeedsGoToTheGameTogether() {
         jumps.set(MOON, 2);
@@ -34,86 +41,129 @@ class HytaleJumpsTest {
         assertThat(movement.get("MinFallSpeedToEngageRoll").getAsDouble()).isCloseTo(42, within(1e-3));
         assertThat(movement.get("MaxFallSpeedRollFullMitigation").getAsDouble()).isCloseTo(50, within(1e-3));
         assertThat(movement.get("MaxFallSpeedToEngageRoll").getAsDouble()).isCloseTo(62, within(1e-3));
-        assertThat(json(game.rules.getLast())
+        String rules = game.worlds.get(MOON);
+        assertThat(rules).startsWith("MT_Jumps_");
+        assertThat(json(game.rules.get(rules))
                         .getAsJsonObject("Player")
                         .get("MovementConfig")
                         .getAsString())
-                .isEqualTo("MT_Jumps_" + MOON);
-        assertThat(game.used).containsExactly(MOON + " MT_Jumps_" + MOON);
+                .isEqualTo(rules);
     }
 
     @Test
     void unchangedNumbersAreLoadedOnce() {
         jumps.set(MOON, 2);
         jumps.set(MOON, 2);
+
         assertThat(game.movement).hasSize(1);
+        assertThat(game.news).containsExactly(true, false);
+    }
+
+    /** Hytale resets every player on the server when world rules are loaded, whichever they are. */
+    @Test
+    void aNewPlaceTakesNothingFromPlayersAnywhere() {
+        jumps.set(MOON, 2);
+        game.gifted.addAll(List.of("default", MOON));
+
+        jumps.set("othermod_luna", 3);
+
+        assertThat(game.gifted).containsExactlyInAnyOrder("default", MOON);
+        assertThat(game.worlds.get("othermod_luna")).isNotEqualTo(game.worlds.get(MOON));
+    }
+
+    @Test
+    void newNumbersTakeNothingFromThePlayersThere() {
+        jumps.set(MOON, 2);
+        game.gifted.add(MOON);
 
         jumps.set(MOON, 1);
-        assertThat(game.movement).hasSize(2);
-        assertThat(json(game.movement.getLast()).get("JumpForce").getAsDouble()).isCloseTo(11.8, within(1e-3));
+        jumps.set(MOON, 2);
+        jumps.set(MOON, 3);
+
+        assertThat(game.gifted).containsExactly(MOON);
+        assertThat(json(game.movement.getLast()).get("JumpForce").getAsDouble()).isCloseTo(35.4, within(1e-3));
+    }
+
+    @Test
+    void rulesNoWorldUsesAreUsedAgain() {
+        for (int i = 0; i < HytaleJumps.SPARES * 3; i++) {
+            jumps.set(MOON, 2 + i);
+        }
+
+        assertThat(game.movement).hasSize(HytaleJumps.SPARES * 3);
+        assertThat(log.lines).isEmpty();
+    }
+
+    @Test
+    void withEveryRuleInUseAWorldKeepsItsOwnAndItIsSaidOnce() {
+        for (int i = 0; i < HytaleJumps.SPARES + 2; i++) {
+            jumps.set("world" + i, 2 + i);
+        }
+
+        assertThat(game.worlds).hasSize(HytaleJumps.SPARES);
+        assertThat(log.lines).hasSize(1);
+    }
+
+    @Test
+    void withoutOurPartOfSavingNoWorldIsGivenOurRules() {
+        game.savesClean = false;
+
+        jumps.set(MOON, 2);
+        jumps.set(MOON, 2);
+
+        assertThat(game.worlds).isEmpty();
+        assertThat(game.movement).isEmpty();
+        assertThat(log.lines).hasSize(1);
     }
 
     @Test
     void numbersHytaleRefusesAreNotGivenToTheWorldAndAreTriedAgain() {
         game.loads = false;
         jumps.set(MOON, 2);
-        assertThat(game.used).isEmpty();
+        assertThat(game.worlds).isEmpty();
         assertThat(log.lines).isNotEmpty();
 
         game.loads = true;
         jumps.set(MOON, 2);
-        assertThat(game.used).hasSize(1);
+        assertThat(game.worlds).containsKey(MOON);
     }
 
     @Test
-    void playersWhoCouldNotBeToldAreToldTheNextTime() {
+    void aWorldThatKeepsFailingIsLoggedOnceUntilItWorksAgain() {
         game.closing = true;
         jumps.set(MOON, 2);
+        jumps.set(MOON, 2);
+        assertThat(log.lines).hasSize(1);
+
         game.closing = false;
         jumps.set(MOON, 2);
         jumps.set(MOON, 2);
+        assertThat(game.news).containsExactly(true, true, true, false);
 
-        assertThat(game.news).containsExactly(true, true, false);
-        assertThat(game.movement).hasSize(1);
-        assertThat(log.lines).isNotEmpty();
+        game.closing = true;
+        jumps.set(MOON, 2);
+        assertThat(log.lines).hasSize(2);
     }
 
     /** A world thread holds Hytale's asset lock while it runs, and loading there would wait for itself. */
     @Test
     void nothingIsLoadedOnTheCallersThread() {
         List<Runnable> waiting = new ArrayList<>();
-        new HytaleJumps(game, log, waiting::add).set(MOON, 2);
+        HytaleJumps later = new HytaleJumps(game, log, waiting::add);
+        later.preload();
+        game.movement.clear();
+        later.set(MOON, 2);
         assertThat(game.movement).isEmpty();
 
         waiting.forEach(Runnable::run);
         assertThat(game.movement).hasSize(1);
     }
 
+    /** A world that still names one of our rules from before must find it, with Hytale's numbers. */
     @Test
     void theRulesASavedWorldNamesAreThereBeforeItIsRead() {
-        jumps.preload(List.of(MOON));
-
-        assertThat(json(game.movement.getLast()).get("JumpForce").getAsDouble()).isCloseTo(11.8, within(1e-3));
-        assertThat(json(game.rules.getLast())
-                        .getAsJsonObject("Player")
-                        .get("MovementConfig")
-                        .getAsString())
-                .isEqualTo("MT_Jumps_" + MOON);
-        assertThat(game.used).isEmpty();
-
-        jumps.set(MOON, 2);
-        assertThat(game.movement).hasSize(2);
-        assertThat(game.news).containsExactly(true);
-    }
-
-    @Test
-    void theWorldsWithOurFileAreTheOnesToPrepare(@TempDir Path worlds) throws IOException {
-        Files.createDirectories(worlds.resolve("othermod_luna"));
-        Files.writeString(worlds.resolve("othermod_luna").resolve(WorldOwners.FILE), "othermod:luna");
-        Files.createDirectories(worlds.resolve("default"));
-
-        assertThat(HytaleJumps.ours(worlds)).containsExactly("othermod_luna");
-        assertThat(HytaleJumps.ours(worlds.resolve("none"))).isEmpty();
+        assertThat(game.rules).hasSize(HytaleJumps.SPARES).containsKeys("MT_Jumps_1", "MT_Jumps_" + HytaleJumps.SPARES);
+        assertThat(game.worlds).isEmpty();
     }
 
     @Test
@@ -127,15 +177,15 @@ class HytaleJumpsTest {
     /** Hytale does not load a saved world that names rules it does not know, so ours must not stay in the save. */
     @Test
     void noWorldIsLeftNamingOurRules() {
-        jumps.preload(List.of("test_mars"));
-        jumps.set(MOON, 2);
+        jumps.set("test_mars", 2);
+        jumps.set(MOON, 3);
 
         jumps.release();
 
-        assertThat(game.left).containsExactlyInAnyOrder("test_mars MT_Jumps_test_mars", MOON + " MT_Jumps_" + MOON);
-        game.used.clear();
-        jumps.set(MOON, 3);
-        assertThat(game.used).isEmpty();
+        assertThat(game.left).containsExactlyInAnyOrder("test_mars", MOON);
+        game.news.clear();
+        jumps.set(MOON, 4);
+        assertThat(game.news).isEmpty();
     }
 
     /** A server that is killed never runs our stop, so the file must say Hytale's rules all along. */
@@ -167,14 +217,19 @@ class HytaleJumpsTest {
         return JsonParser.parseString(text).getAsJsonObject();
     }
 
+    /** Resets players as Hytale does when a file is loaded. */
     private static final class Game implements HytaleJumps.Game {
 
         private final List<String> movement = new ArrayList<>();
-        private final List<String> rules = new ArrayList<>();
-        private final List<String> used = new ArrayList<>();
+        private final Map<String, String> rules = new HashMap<>();
+        private final Map<String, String> worlds = new HashMap<>();
+        /** Worlds whose players have a speed or a flight that another mod gave. */
+        private final Set<String> gifted = new HashSet<>();
+
         private final List<Boolean> news = new ArrayList<>();
         private final List<String> left = new ArrayList<>();
         private boolean loads = true;
+        private boolean savesClean = true;
         private boolean closing;
 
         @Override
@@ -183,24 +238,42 @@ class HytaleJumpsTest {
         }
 
         @Override
-        public boolean load(String id, String movementParent, String movementJson, String rulesJson) {
-            movement.add(movementJson);
-            rules.add(rulesJson);
+        public boolean savesClean() {
+            return savesClean;
+        }
+
+        @Override
+        public boolean loadMovement(String id, String parent, String json) {
+            gifted.removeIf(world -> id.equals(worlds.get(world)));
+            movement.add(json);
             return loads;
         }
 
         @Override
-        public void leave(String world, String id) {
-            left.add(world + " " + id);
+        public boolean loadRules(String id, String json) {
+            gifted.clear();
+            rules.put(id, json);
+            return loads;
         }
 
         @Override
-        public void use(String world, String id, boolean changed, Runnable told) {
-            used.add(world + " " + id);
+        public boolean inUse(String id) {
+            return worlds.containsValue(id);
+        }
+
+        @Override
+        public void leave(String world) {
+            left.add(world);
+        }
+
+        @Override
+        public void use(String world, String id, boolean changed, Runnable told, Consumer<Throwable> failed) {
             news.add(changed);
             if (closing) {
-                throw new IllegalStateException("closing");
+                failed.accept(new IllegalStateException("closing"));
+                return;
             }
+            worlds.put(world, id);
             told.run();
         }
     }

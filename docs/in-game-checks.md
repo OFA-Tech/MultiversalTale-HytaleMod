@@ -82,8 +82,10 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] End the server process while somebody is on the Moon: `GameplayConfig` in the Moon's `config.json` is `Default`.
       Start again: the Moon loads, and jumps high once a player is there
 - [ ] The same without the mod at the next start: every world loads
-- [ ] Load the mod while the server runs, then unload it with somebody on the Moon: the jump goes high, then back to
-      normal
+- [ ] Load the mod while the server runs: jumps stay as usual and the log says once that a restart is needed
+- [ ] Unload the mod with somebody on the Moon: their jump goes back to normal
+- [ ] With another mod's speed or flight on a player, open a new place for the first time and change realism: the speed
+      or flight stays
 - [ ] With ControlCore's jump setting at half for that world: half of the Moon's jump, not of the main world's
 - [ ] The same numbers after travel there and back, death, respawn, rejoin, a teleport and a change of game mode; the main world jumps as always
 - [ ] Change realism to Off while somebody stands on the Moon: within a minute the jump is normal, and nothing else about their movement changed

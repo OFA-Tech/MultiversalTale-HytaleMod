@@ -1,15 +1,12 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
-import java.io.File;
-import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -18,16 +15,21 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
-import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
 
 /**
- * Each place gets rules of its own, Hytale's with other movement numbers, so that Hytale itself gives them to a player
+ * A place's world gets rules of ours, Hytale's with other movement numbers, so that Hytale itself gives them to a player
  * on every join, respawn and game mode change, and counts landing damage with them.
+ *
+ * <p>Loading world rules makes Hytale reset the movement of every player on the server, which takes away what other
+ * mods gave. So a fixed set of rules is loaded before anybody is there, and afterwards only the movement file of one
+ * that no world uses is loaded again, which resets nobody.
  */
 public final class HytaleJumps implements WorldJumps {
 
-    private static final String PREFIX = "MT_Jumps_";
+    static final String PREFIX = "MT_Jumps_";
     static final String HYTALES = "Default";
+    /** Worlds with the same numbers share one. */
+    static final int SPARES = 32;
 
     /** A movement file of Hytale's: its name, its jump speed and the three landing speeds. */
     record Numbers(String id, double jump, double landing, double rolledOff, double rolledLess) {}
@@ -36,29 +38,45 @@ public final class HytaleJumps implements WorldJumps {
         /** What Hytale's own world rules use. */
         Numbers normal();
 
-        /** @return false if Hytale refused either file */
-        boolean load(String id, String movementParent, String movementJson, String rulesJson);
+        /**
+         * False if a world's config could be saved naming our rules, and then it does not load without this mod.
+         */
+        boolean savesClean();
+
+        /** Resets the players of the worlds that use this file, and nobody else. @return false if Hytale refused it */
+        boolean loadMovement(String id, String parent, String json);
+
+        /** Resets every player on the server. @return false if Hytale refused it */
+        boolean loadRules(String id, String json);
+
+        /** Whether a world has these rules now. */
+        boolean inUse(String id);
 
         /**
          * @param changed the players who are there have not heard of these numbers yet
          * @param told run once they have
+         * @param failed run instead if the world could not be given them
          */
-        void use(String world, String id, boolean changed, Runnable told);
+        void use(String world, String id, boolean changed, Runnable told, Consumer<Throwable> failed);
 
-        /** Takes {@code id} out of the world again, if it has it. No {@link #use} changes a world after this. */
-        void leave(String world, String id);
+        /** Takes our rules out of the world again, if it has any. No {@link #use} changes a world after this. */
+        void leave(String world);
     }
 
     private final Game game;
     private final Log log;
     private final Executor aside;
-    private final Set<String> refused = new HashSet<>();
-    private final Set<String> broken = new HashSet<>();
-    private final Map<String, Numbers> loaded = new ConcurrentHashMap<>();
+    private final Set<String> broken = ConcurrentHashMap.newKeySet();
+    /** The numbers in each of our rules that loaded, by its id. */
+    private final Map<String, Numbers> spares = new LinkedHashMap<>();
+    /** The rules each world was last given. */
+    private final Map<String, String> given = new ConcurrentHashMap<>();
+    /** What each world's players have heard. */
+    private final Map<String, Numbers> told = new ConcurrentHashMap<>();
+
+    private final List<String> said = new CopyOnWriteArrayList<>();
     /** Never back: Hytale builds a new plugin, and with it a new one of these, each time it loads the mod. */
     private volatile boolean released;
-
-    private final Map<String, Numbers> told = new ConcurrentHashMap<>();
 
     public HytaleJumps(Log log) {
         this(new HytaleJumpRules(log), log, ownThread());
@@ -99,35 +117,26 @@ public final class HytaleJumps implements WorldJumps {
         }
     }
 
-    /** The worlds in this folder that carry our file. */
-    public static List<String> ours(Path worlds) {
-        File[] folders = worlds.toFile().listFiles(folder -> OwnerFiles.isIn(folder.toPath()));
-        return folders == null
-                ? List.of()
-                : Arrays.stream(folders).map(File::getName).toList();
-    }
-
     /** The jump another mod made of Hytale's, say half of it, made of ours. */
     static float kept(float now, float normal, float wanted) {
         return normal > 0 ? wanted * (now / normal) : wanted;
     }
 
     /**
-     * A saved world names its rules, and Hytale does not load a world that names rules it does not know. So they are
-     * loaded, with Hytale's own numbers, before it reads the worlds. On the caller's thread, which must not be a
-     * world's.
+     * Loads our rules, with Hytale's own numbers. Only while nobody is on the server, and before Hytale reads the saved
+     * worlds: it does not load one that names rules it does not know.
      */
-    public synchronized void preload(Collection<String> worlds) {
-        for (String world : worlds) {
-            if (!loaded.containsKey(world)) {
-                ready(world, 1);
+    public synchronized void preload() {
+        Numbers normal = game.normal();
+        for (int i = 1; i <= SPARES; i++) {
+            String id = PREFIX + i;
+            if (game.loadMovement(id, normal.id(), movement(normal))
+                    && game.loadRules(id, "{\"Player\":{\"MovementConfig\":\"" + id + "\"}}")) {
+                spares.put(id, normal);
+            } else {
+                say("Hytale refused our jump rules " + id);
             }
         }
-    }
-
-    /** {@link #preload} for a mod that is loaded while the server runs. */
-    public void preloadAside(Runnable preload) {
-        aside.execute(preload);
     }
 
     /**
@@ -143,7 +152,7 @@ public final class HytaleJumps implements WorldJumps {
     @Override
     public void release() {
         released = true;
-        loaded.keySet().forEach(world -> game.leave(world, PREFIX + world));
+        given.keySet().forEach(game::leave);
     }
 
     private synchronized void apply(String world, double speedScale) {
@@ -151,40 +160,74 @@ public final class HytaleJumps implements WorldJumps {
             return;
         }
         try {
-            Numbers wanted = ready(world, speedScale);
-            if (wanted != null) {
-                game.use(world, PREFIX + world, !wanted.equals(told.get(world)), () -> told.put(world, wanted));
-                broken.remove(world);
+            if (!game.savesClean()) {
+                say("The jumps are left as they are: MultiversalTale cannot keep its rules out of the saved worlds, "
+                        + "which happens when it is loaded into a running server. Restart the server.");
+                return;
             }
+            Numbers normal = game.normal();
+            Numbers wanted = new Numbers(
+                    normal.id(),
+                    normal.jump() * speedScale,
+                    normal.landing() * speedScale,
+                    normal.rolledOff() * speedScale,
+                    normal.rolledLess() * speedScale);
+            String id = rulesWith(wanted);
+            if (id == null) {
+                return;
+            }
+            given.put(world, id);
+            game.use(
+                    world,
+                    id,
+                    !wanted.equals(told.get(world)),
+                    () -> {
+                        told.put(world, wanted);
+                        broken.remove(world);
+                    },
+                    e -> failed(world, e));
         } catch (Throwable e) {
-            if (broken.add(world)) {
-                log.error("The jump of " + world + " could not be set", e);
-            }
+            failed(world, e);
         }
     }
 
-    /** @return the numbers now loaded for this world, or null if Hytale refused them */
-    private Numbers ready(String world, double speedScale) {
-        Numbers normal = game.normal();
-        Numbers wanted = new Numbers(
-                normal.id(),
-                normal.jump() * speedScale,
-                normal.landing() * speedScale,
-                normal.rolledOff() * speedScale,
-                normal.rolledLess() * speedScale);
-        if (!wanted.equals(loaded.get(world)) && !load(PREFIX + world, wanted)) {
-            if (refused.add(world)) {
-                log.warn("Hytale refused the jump rules of " + world + ", so it keeps its own");
+    /** @return rules that hold these numbers, or null if there are none to be had */
+    private String rulesWith(Numbers wanted) {
+        for (Map.Entry<String, Numbers> spare : spares.entrySet()) {
+            if (spare.getValue().equals(wanted)) {
+                return spare.getKey();
             }
-            return null;
         }
-        loaded.put(world, wanted);
-        refused.remove(world);
-        return wanted;
+        for (Map.Entry<String, Numbers> spare : spares.entrySet()) {
+            String id = spare.getKey();
+            if (!given.containsValue(id) && !game.inUse(id)) {
+                if (!game.loadMovement(id, wanted.id(), movement(wanted))) {
+                    say("Hytale refused the numbers for a jump, so a world keeps its own");
+                    return null;
+                }
+                spare.setValue(wanted);
+                return id;
+            }
+        }
+        say("No jump rules of ours are free, so a world keeps its own until the server restarts");
+        return null;
     }
 
-    private boolean load(String id, Numbers numbers) {
-        String movement = String.format(
+    private void failed(String world, Throwable e) {
+        if (broken.add(world)) {
+            log.error("The jump of " + world + " could not be set", e);
+        }
+    }
+
+    private void say(String warning) {
+        if (!said.contains(warning)) {
+            said.add(warning);
+            log.warn(warning);
+        }
+    }
+
+    private static String movement(Numbers numbers) {
+        return String.format(
                 Locale.ROOT,
                 "{\"JumpForce\":%.4f,\"MinFallSpeedToEngageRoll\":%.4f,\"MaxFallSpeedRollFullMitigation\":%.4f,"
                         + "\"MaxFallSpeedToEngageRoll\":%.4f}",
@@ -192,7 +235,5 @@ public final class HytaleJumps implements WorldJumps {
                 numbers.landing(),
                 numbers.rolledOff(),
                 numbers.rolledLess());
-        String rules = "{\"Player\":{\"MovementConfig\":\"" + id + "\"}}";
-        return game.load(id, numbers.id(), movement, rules);
     }
 }

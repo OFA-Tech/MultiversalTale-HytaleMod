@@ -13,6 +13,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Not seen in game. */
@@ -43,20 +44,33 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 movement.getMaxFallSpeedToEngageRoll());
     }
 
+    private static final String PACK = "OFA-TECH:MultiversalTale";
+
     @Override
-    public boolean load(String id, String movementParent, String movementJson, String rulesJson) {
-        String pack = "OFA-TECH:MultiversalTale";
-        // The movement file first: the rules name it.
+    public boolean savesClean() {
+        return Universe.get().getWorldConfigProvider() instanceof HytaleSavedRules;
+    }
+
+    @Override
+    public boolean loadMovement(String id, String parent, String json) {
         return MovementConfig.getAssetStore()
-                        .loadBuffersWithKeys(
-                                pack, List.of(raw(id, movementParent, movementJson)), AssetUpdateQuery.DEFAULT, false)
-                        .getFailedToLoadKeys()
-                        .isEmpty()
-                && GameplayConfig.getAssetStore()
-                        .loadBuffersWithKeys(
-                                pack, List.of(raw(id, HytaleJumps.HYTALES, rulesJson)), AssetUpdateQuery.DEFAULT, false)
-                        .getFailedToLoadKeys()
-                        .isEmpty();
+                .loadBuffersWithKeys(PACK, List.of(raw(id, parent, json)), AssetUpdateQuery.DEFAULT, false)
+                .getFailedToLoadKeys()
+                .isEmpty();
+    }
+
+    @Override
+    public boolean loadRules(String id, String json) {
+        return GameplayConfig.getAssetStore()
+                .loadBuffersWithKeys(PACK, List.of(raw(id, HytaleJumps.HYTALES, json)), AssetUpdateQuery.DEFAULT, false)
+                .getFailedToLoadKeys()
+                .isEmpty();
+    }
+
+    @Override
+    public boolean inUse(String id) {
+        return Universe.get().getWorlds().values().stream()
+                .anyMatch(world -> id.equals(world.getWorldConfig().getGameplayConfig()));
     }
 
     private static RawAsset<String> raw(String id, String parent, String json) {
@@ -64,7 +78,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
     }
 
     @Override
-    public void use(String name, String id, boolean changed, Runnable told) {
+    public void use(String name, String id, boolean changed, Runnable told, Consumer<Throwable> failed) {
         World world = Universe.get().getWorld(name);
         if (world == null || world == Universe.get().getDefaultWorld()) {
             return;
@@ -79,7 +93,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                         }
                         if (!now.equals(id)) {
                             // Rules somebody else gave this world stay.
-                            if (!now.equals(HytaleJumps.HYTALES)) {
+                            if (!now.equals(HytaleJumps.HYTALES) && !now.startsWith(HytaleJumps.PREFIX)) {
                                 if (warned.add(name)) {
                                     log.warn("The world " + name + " has the rules " + now
                                             + ", so its jump is left as it is");
@@ -94,13 +108,13 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 world.getPlayerRefs().forEach(this::tell);
                 told.run();
             } catch (Throwable e) {
-                log.error("The jump of " + name + " could not be set", e);
+                failed.accept(e);
             }
         });
     }
 
     @Override
-    public void leave(String name, String id) {
+    public void leave(String name) {
         World world = Universe.get().getWorld(name);
         synchronized (this) {
             left = true;
@@ -108,7 +122,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 return;
             }
             synchronized (world.getWorldConfig()) {
-                if (!world.getWorldConfig().getGameplayConfig().equals(id)) {
+                if (!world.getWorldConfig().getGameplayConfig().startsWith(HytaleJumps.PREFIX)) {
                     return;
                 }
                 world.getWorldConfig().setGameplayConfig(HytaleJumps.HYTALES);
