@@ -91,7 +91,7 @@ public final class Dangers implements DangersApi {
             String refusal = refusal(danger, keys);
             if (refusal == null) {
                 keys.put(danger.settingKey(), danger.id());
-                all.putIfAbsent(danger.id(), danger);
+                all.put(danger.id(), danger);
             } else if (Danger.OURS.stream().noneMatch(our -> our == danger) && reported.add("entry " + danger.id())) {
                 log.warn("The danger " + danger.id() + " is left out: " + refusal);
             }

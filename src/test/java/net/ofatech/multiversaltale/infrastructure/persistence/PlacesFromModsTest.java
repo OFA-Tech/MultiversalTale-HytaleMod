@@ -404,6 +404,10 @@ class PlacesFromModsTest {
         assertThat(places.problems())
                 .singleElement()
                 .satisfies(problem -> assertThat(problem.reason()).contains("does not say whose"));
+        // Garbled in the mod's name, with the second line whole: no mod is called that.
+        Files.write(ownerFile("x_rock"), new byte[] {(byte) 0xC3, '\n', 'x', ':', 'r', 'o', 'c', 'k', '\n'});
+        assertThat(owners.read("x_rock").owner()).isEmpty();
+
         owners.claim("x_rock", new WorldOwners.Owner("zed", "x:rock"));
         assertThat(owners.read("x_rock").owner()).contains(new WorldOwners.Owner("zed", "x:rock"));
     }

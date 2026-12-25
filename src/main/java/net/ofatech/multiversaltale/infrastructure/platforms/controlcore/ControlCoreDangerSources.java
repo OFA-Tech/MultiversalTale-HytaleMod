@@ -64,7 +64,6 @@ final class ControlCoreDangerSources implements DangerSources {
         } finally {
             if (good) {
                 strikes.remove(source);
-                offUntil.remove(source);
             } else if (strikes.merge(source, 1, Integer::sum) >= STRIKES) {
                 offUntil.put(source, nanos.getAsLong() + PAUSE);
                 if (warned.add(source)) {

@@ -283,6 +283,30 @@ class AddonDangerTest {
         assertThat(log.lines).filteredOn(line -> line.contains(TOXIN.id())).hasSize(1);
     }
 
+    @Test
+    void aSettingThatCannotBeReadIsNoErrorWhenEverythingElseIsOff() {
+        start();
+        shared.put(TOXIN.id(), TOXIN);
+        settings.broken.add(TOXIN.id());
+
+        seconds(5);
+
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void oneOfOursWithASettingThatCannotBeReadCostsOnlyItself() {
+        registry.register("mymod", 0, TOXIN);
+        settings.speed(TOXIN, 1);
+        answers.add(1.0);
+        start();
+        settings.broken.add(Danger.RADIATION.id());
+
+        seconds(30);
+
+        assertThat(body.harm).containsKey(TOXIN);
+    }
+
     static EntryTable<Danger> table(Map<String, Danger> shared) {
         return new EntryTable<>() {
             @Override
