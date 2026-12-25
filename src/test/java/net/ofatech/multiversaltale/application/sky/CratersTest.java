@@ -131,6 +131,14 @@ class CratersTest {
         ground = "Plant_Leaves_Oak";
     }
 
+    @Test
+    void aTornadoTakesNothingWhereNobodyIsNear() {
+        leaves();
+        craters.watchedBy(spot -> false);
+
+        assertThat(strip(4)).isZero();
+    }
+
     /** Every id of Hytale 0.8.3 that may be taken, and near ones that may not. */
     @ParameterizedTest
     @CsvSource({"hytale-wild-plants.txt, true", "hytale-near-plants.txt, false"})

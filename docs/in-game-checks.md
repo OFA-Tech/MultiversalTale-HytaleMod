@@ -727,6 +727,8 @@ switch that danger on and run `/places reload`.
       lose no health to the lack of air. A bed on the Moon changes nothing.
 - [ ] Get half way to fainting on the Moon and drift in open space, then restart the server and join: the meters and the
       drift speed are as before. The breath bar and the suit's gas are not refilled by leaving and joining.
+- [ ] With weather block damage on, walk more than 96 blocks away just after a meteor hits: no crater is dug, also not
+      when you come back.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
       "(immune)" and is still listed.

@@ -224,6 +224,20 @@ class StormModuleTest {
     }
 
     @Test
+    void aCraterIsNotDugOnceNobodyIsWithin96Blocks() {
+        settings.weatherBreaksBlocks = true;
+        shown = Optional.of(PlanetWeather.METEORS);
+        seconds(67);
+
+        move(500, 0);
+        shown = Optional.empty();
+        seconds(1);
+        scheduler.runAll();
+
+        assertThat(broken).isEmpty();
+    }
+
+    @Test
     void lightningLeavesNoCrater() {
         settings.weatherBreaksBlocks = true;
 

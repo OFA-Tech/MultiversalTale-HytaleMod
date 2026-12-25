@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
@@ -67,6 +68,9 @@ public final class StormModule implements FeatureModule {
     private static final Duration LATE = Duration.ofMillis(1500);
 
     private static final Duration SECOND = Duration.ofSeconds(1);
+
+    /** With no player this close, no block changes. */
+    private static final double AROUND = 96;
 
     /** The chance of a new spot per second and player, at a sheet's strength 1. */
     private static final double CHANCE = 1.0 / 20;
@@ -223,6 +227,7 @@ public final class StormModule implements FeatureModule {
         this.mods = mods;
         this.bodies = bodies;
         this.craters = craters;
+        craters.watchedBy(this::anyoneNear);
         this.shown = shown;
         this.places = places;
         this.keptOut = keptOut;
@@ -261,6 +266,14 @@ public final class StormModule implements FeatureModule {
                     .subscribe(
                             PlayerJoined.class, event -> forget(event.player().id()));
         });
+    }
+
+    private boolean anyoneNear(Spot at) {
+        return looked.values().stream()
+                .map(one -> one.head)
+                .filter(Objects::nonNull)
+                .anyMatch(head -> head.world().equals(at.world())
+                        && Math.hypot(Math.hypot(head.x() - at.x(), head.z() - at.z()), head.y() - at.y()) <= AROUND);
     }
 
     private void forget(PlayerId player) {
@@ -337,7 +350,7 @@ public final class StormModule implements FeatureModule {
             // Not looked at: they rise somewhere else, where nothing has been told them yet.
             looked.remove(player);
         } else {
-            looked.put(player, new Looked(world, clock.now()));
+            looked.put(player, new Looked(world, head, clock.now()));
             listed.remove(player);
         }
         String kind = shown.apply(world).orElse("");
@@ -551,7 +564,7 @@ public final class StormModule implements FeatureModule {
             return false;
         }
         Looked first = listed.compute(
-                player, (id, was) -> was != null && was.world.equals(world) ? was : new Looked(world, now));
+                player, (id, was) -> was != null && was.world.equals(world) ? was : new Looked(world, null, now));
         return now.isBefore(first.at.plus(UNSEEN));
     }
 
@@ -736,7 +749,8 @@ public final class StormModule implements FeatureModule {
         }
     }
 
-    private record Looked(String world, Instant at) {}
+    /** The head is null where only the world is known. */
+    private record Looked(String world, Spot head, Instant at) {}
 
     private record Strike(Hazard hazard, Spot at, Instant due, Set<PlayerId> judged) {
 

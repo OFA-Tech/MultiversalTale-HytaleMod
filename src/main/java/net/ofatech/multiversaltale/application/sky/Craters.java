@@ -66,6 +66,7 @@ public final class Craters {
     private NatureBlocks blocks;
     private ScheduledTask digging = () -> {};
     private volatile boolean running;
+    private volatile Predicate<Spot> watched = spot -> true;
     /** What was handed to a world in an earlier run may still be waiting there. */
     private volatile int run;
 
@@ -103,6 +104,11 @@ public final class Craters {
         this.ore = ore;
         this.clock = clock;
         this.random = random;
+    }
+
+    /** Whether a player is close enough for a spot's blocks to change. */
+    void watchedBy(Predicate<Spot> near) {
+        watched = near;
     }
 
     void start(ModuleContext context) {
@@ -156,6 +162,7 @@ public final class Craters {
                     || misplaced.get()
                     || most <= 0
                     || !settings.weatherBreaksBlocks()
+                    || !watched.test(column)
                     || worlds.main().map(world::equals).orElse(true)) {
                 return false;
             }
@@ -275,6 +282,11 @@ public final class Craters {
         // The world was closed, maybe opened again: what was left of the crater is forgotten.
         if (job != null && (!worlds.all().contains(world) || worlds.opening(world) != job.opening)) {
             here.clear();
+            job = null;
+        }
+        // Nothing is made up later.
+        if (job != null && !watched.test(job.at)) {
+            here.remove(job);
             job = null;
         }
         if (job == null) {
