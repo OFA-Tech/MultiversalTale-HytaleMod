@@ -50,6 +50,14 @@ public interface PlaceSettings {
     /** The choice "More eclipses": a month of 9 days, and on 5 days the fast line. */
     boolean moreEclipses();
 
+    /** "Our own moon pictures": off until an admin switches it on. */
+    default boolean ownMoonPictures() {
+        return false;
+    }
+
+    /** Sending them failed: {@link #ownMoonPictures} is false until the setting is changed or the server restarts. */
+    default void moonPicturesFailed() {}
+
     int callReach();
 
     /** Seconds between two emergency calls of one player. */

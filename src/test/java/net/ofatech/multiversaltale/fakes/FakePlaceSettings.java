@@ -24,6 +24,18 @@ public final class FakePlaceSettings implements PlaceSettings {
     public final Set<String> offKinds = new HashSet<>();
     public int yearDays;
     public boolean moreEclipses;
+    public boolean ownMoonPictures;
+
+    @Override
+    public boolean ownMoonPictures() {
+        return ownMoonPictures;
+    }
+
+    @Override
+    public void moonPicturesFailed() {
+        ownMoonPictures = false;
+    }
+
     public boolean seasons = true;
     public boolean seasonCrops = true;
     public int seasonCropsAsked;

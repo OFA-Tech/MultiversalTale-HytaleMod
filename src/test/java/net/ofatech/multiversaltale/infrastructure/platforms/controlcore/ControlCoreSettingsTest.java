@@ -61,6 +61,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:season-crops",
                         "multiversaltale:year-days",
                         "multiversaltale:moon-eclipses",
+                        "multiversaltale:own-moon-pictures",
                         "multiversaltale:call-reach",
                         "multiversaltale:call-wait",
                         "multiversaltale:travel-in-fights",
@@ -156,8 +157,8 @@ class ControlCoreSettingsTest {
         List.copyOf(listeners).forEach(listener -> listener.accept(null));
         subscription.close();
 
-        // The fake hears all three: the realism, the length of the year and the eclipses.
-        assertThat(told).hasValue(3);
+        // The fake hears all four: the realism, the length of the year, the eclipses and the moon pictures.
+        assertThat(told).hasValue(4);
         assertThat(listeners).isEmpty();
     }
 

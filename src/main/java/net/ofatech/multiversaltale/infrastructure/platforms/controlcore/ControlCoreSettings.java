@@ -45,6 +45,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> seasonCrops;
     private final Setting<Integer> yearDays;
     private final Setting<String> moonAndEclipses;
+    private final Setting<Boolean> ownMoons;
+    private volatile boolean moonsFailed;
+    private final List<Runnable> rulesListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
@@ -136,6 +139,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 "settings.moon_eclipses.desc",
                                                 "Balanced only. real: eclipses come about as often as in reality. more: many more of them."))
                                 .inCategory(category))
+                .value();
+        ownMoons = settings.register(SettingDefinition.server(MOD, "own-moon-pictures", SettingType.bool(), false)
+                        .named(text("settings.own_moons", "Our own moon pictures"))
+                        .describedAs(
+                                text(
+                                        "settings.own_moons.desc",
+                                        "Balanced and Real. Eight moons of our own instead of Hytale's five. New: look at it in the game first."))
+                        .inCategory(category))
                 .value();
         callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)
                         .named(text("settings.call_reach", "Emergency call: reach"))
@@ -256,12 +267,17 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     @Override
     public Subscription onRealismChange(Runnable listener) {
+        rulesListeners.add(listener);
         // All that changes how long a month or a year is.
         List<Subscription> all = List.of(
                 realism.onChange(change -> listener.run())::close,
                 yearDays.onChange(change -> listener.run())::close,
-                moonAndEclipses.onChange(change -> listener.run())::close);
-        return () -> all.forEach(Subscription::close);
+                moonAndEclipses.onChange(change -> listener.run())::close,
+                ownMoons.onChange(change -> listener.run())::close);
+        return () -> {
+            rulesListeners.remove(listener);
+            all.forEach(Subscription::close);
+        };
     }
 
     @Override
@@ -338,6 +354,22 @@ public final class ControlCoreSettings implements PlaceSettings {
     public int yearDays() {
         int days = yearDays.get();
         return days == 0 ? 0 : Math.max(8, days);
+    }
+
+    @Override
+    public boolean ownMoonPictures() {
+        if (!ownMoons.get()) {
+            moonsFailed = false;
+            return false;
+        }
+        return !moonsFailed;
+    }
+
+    @Override
+    public void moonPicturesFailed() {
+        moonsFailed = true;
+        // The month changes with it, as on a change of the settings.
+        List.copyOf(rulesListeners).forEach(Runnable::run);
     }
 
     @Override

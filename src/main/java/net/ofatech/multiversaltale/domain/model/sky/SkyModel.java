@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.sky;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -74,6 +75,21 @@ public final class SkyModel {
         return rules.ownPictures()
                 ? MoonPhase.at(moonAngle(midnight))
                 : HYTALES_PICTURES.get((date(midnight - 1).getDayOfYear() - 1) % HYTALES_PICTURES.size());
+    }
+
+    /**
+     * The true phase of the next five nights, by the place among Hytale's five pictures that is drawn that night. Where
+     * two nights share a place, the nearer one wins.
+     */
+    public Map<Integer, MoonPhase> pictures(double day) {
+        long tonight = nearestMidnight(day);
+        Map<Integer, MoonPhase> bySlot = new HashMap<>();
+        for (int night = 0; bySlot.size() < HYTALES_PICTURES.size(); night++) {
+            long midnight = tonight + night;
+            int slot = (date(midnight - 1).getDayOfYear() - 1) % HYTALES_PICTURES.size();
+            bySlot.putIfAbsent(slot, MoonPhase.at(moonAngle(midnight)));
+        }
+        return Map.copyOf(bySlot);
     }
 
     /** How much of the drawn moon is lit, from 0 to 1. */
@@ -273,7 +289,7 @@ public final class SkyModel {
         return LocalDate.ofEpochDay(FIRST_DAY + (long) Math.floor(day));
     }
 
-    static long nearestMidnight(double day) {
+    public static long nearestMidnight(double day) {
         return (long) Math.floor(day + 0.5);
     }
 }

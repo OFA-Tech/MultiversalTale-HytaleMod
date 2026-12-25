@@ -449,6 +449,11 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 
 - [ ] `/places sky` in the main world and on the Moon lists what runs, what comes and, in the main world, the longest waits.
 - [ ] `/places sky start solar_eclipse` at noon changes the weather; `stop` puts the old weather back.
+- [ ] Look at this first, before anything counts on it: switch "Our own moon pictures" on at night in the main world.
+      The moon changes to ours without a flicker or a disconnect, and a growing moon is lit on the right.
+- [ ] With it on, the moon you see has the phase the Places page names, also the next night and after reconnecting.
+- [ ] Switch it off, or go to another place: Hytale's moon is back. No error in the log.
+- [ ] With it on, start a lunar eclipse: the red moon is full.
 - [ ] The Places page fits the sky lines and buttons; the right side scrolls and the start buttons work.
 - [ ] With a weather set by `/weather set`, a sky event leaves it alone and admins are told.
 - [ ] Stop the server during an event and start again: the weather is as before the event.

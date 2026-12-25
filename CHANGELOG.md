@@ -11,6 +11,8 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- "Our own moon pictures", a setting that is off until an admin switches it on: eight moons of our own, the true phase,
+  and a month of 29 days (9 with "More eclipses") on Balanced. Not seen in game yet.
 - Danger meters and drift speed are kept over a server restart. Not seen in game yet.
 - In open space the Moon pulls a drifting player, and the suit says when it is in the way back. Travel there arrives 10 radii from the Moon. Drifting into the Moon takes you there; a Moon you may not land on, or that cannot open, lets you pass through. Not seen in game yet.
 - `players.json` and `ore.json` carry a version number. A file from a newer version is left untouched.

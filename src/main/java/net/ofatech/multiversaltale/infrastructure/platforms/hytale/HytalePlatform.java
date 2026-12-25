@@ -136,6 +136,7 @@ public final class HytalePlatform implements Platform {
         plugin.getEventRegistry()
                 .register(ShutdownEvent.DISCONNECT_PLAYERS, ShutdownEvent.class, event -> jumps.release());
         binder.bind(WorldJumps.class, jumps);
+        binder.bind(net.ofatech.multiversaltale.domain.ports.game.MoonPictures.class, new HytaleMoonPictures());
         binder.bind(SkyWorlds.class, new HytaleSkyWorlds(log));
         binder.bind(Crops.class, new HytaleCrops(plugin.getEventRegistry(), log));
         binder.bind(

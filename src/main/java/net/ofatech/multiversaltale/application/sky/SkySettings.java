@@ -14,10 +14,9 @@ public final class SkySettings {
     /** Empty when the settings leave the sky to Hytale. */
     public static Optional<SkyRules> rules(PlaceSettings settings) {
         int days = settings.yearDays();
-        // shortcut: always Hytale's own moon pictures, ask the settings once ours exist.
         return SkyRules.of(
                 settings.realism(),
-                false,
+                settings.ownMoonPictures(),
                 settings.moreEclipses() ? Month.NINE : Month.TWENTY_NINE,
                 days == 0 ? OptionalInt.empty() : OptionalInt.of(days));
     }

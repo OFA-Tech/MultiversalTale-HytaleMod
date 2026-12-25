@@ -79,6 +79,17 @@ public final class FakePlatform implements Platform {
         binder.bind(Thrusters.class, action -> {});
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
+        binder.bind(
+                net.ofatech.multiversaltale.domain.ports.game.MoonPictures.class,
+                new net.ofatech.multiversaltale.domain.ports.game.MoonPictures() {
+                    @Override
+                    public void show(
+                            net.ofatech.multiversaltale.domain.model.PlayerId player,
+                            java.util.Map<Integer, net.ofatech.multiversaltale.domain.model.sky.MoonPhase> bySlot) {}
+
+                    @Override
+                    public void restore(net.ofatech.multiversaltale.domain.model.PlayerId player) {}
+                });
         binder.bind(PlacesDisplay.class, (player, screen) -> {});
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
         binder.bind(OwnWorlds.class, world -> false);
