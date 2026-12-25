@@ -37,7 +37,7 @@ A station is **not** a new place and not a new world. It is a record and a piece
 2. Checked first: the right to travel there, the limit, not in a fight, claims working, the save readable, and that the
    player carries the whole price.
 3. The open space world is opened.
-4. The next free spot is taken: a grid from x = 1,024, every 256 blocks **[call]**, never used twice.
+4. The next free spot of the grid is taken (see Spots), never used twice.
 5. The record is saved, the land claimed, the deck placed, the price taken. **If any step fails, the earlier ones are undone
    and nothing is taken [owner].**
 
@@ -56,11 +56,26 @@ edits that claim by hand is overwritten at the next change, and the page says so
 
 ### Closing a station
 
-The station leaves the lists and no longer counts against the limit. **No block and no item is touched [owner]**, and the
-land stays claimed for the former owner and members until an admin releases it. The spot is not used again.
+The station leaves the lists and no longer counts against the limit. **No block and no item is touched [owner]**. The land
+stays claimed until an admin releases it, and the former owner and members go from **building** to **using** trust
+(`Trust.USE`) **[call]**. The spot is not used again.
+
+With that trust they can still open doors, chests and benches, so they can empty the station, but they cannot place, break
+or damage a block, use a bucket or hoe, or pick a ripe crop **[read]**. So closing and buying again gives old storage, never
+a second station to build on: "one each" means one that can be built on. They can still put things into the old chests.
+
+Claims do not guard items lying on the ground **[read]**, on any claim: whoever stands there can pick them up.
 
 This avoids two bad endings: items deleted, or items left in the open for anyone. No search through the station for full
 chests is needed.
+
+### Spots
+
+The grid has two sides **[call]**: every 256 blocks in x (from 1,024 up) and z, filled outward from the start, so 1,000
+stations stay within about 8,000 blocks. A closed station's spot is used up for good, because its blocks are still there.
+Spots cannot run out in practice. What grows with every station ever made is the saved world on disk and ControlCore's list
+of server claims; an admin who releases a claim frees the list, not the spot. How far from zero a station can be before
+movement jitters is **[in game]**.
 
 ### Weight
 
@@ -141,6 +156,6 @@ air used up by breathing; a station as a call group.
 3. **One station each.** Recommendation: yes, with up to 8 members **[call]**.
 4. **Weight only inside rooms with air.** Recommendation: yes. Weight on the open deck would need a block check under every
    floating player each tick.
-5. **Closing keeps the claim.** Recommendation: yes. The other choice, freeing the land, gives the chests to whoever comes
-   first.
+5. **Closing keeps the claim, to use but not to build.** Recommendation: yes. Freeing the land would give the chests to
+   whoever comes first; keeping building rights would let one player own any number of stations.
 6. **No refund on closing.** Recommendation: none, since the deck and claim remain.
