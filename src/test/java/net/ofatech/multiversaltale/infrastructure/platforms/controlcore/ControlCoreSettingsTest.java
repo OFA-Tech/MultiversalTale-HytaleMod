@@ -109,6 +109,15 @@ class ControlCoreSettingsTest {
     }
 
     @Test
+    void ourOwnMoonPicturesFollowTheSetting() {
+        assertThat(settings.ownMoonPictures()).isFalse();
+
+        stored.put("multiversaltale:own-moon-pictures", true);
+
+        assertThat(settings.ownMoonPictures()).isTrue();
+    }
+
+    @Test
     void realismIsBalancedUntilAnAdminChoosesAnother() {
         assertThat(settings.realism()).isEqualTo(Realism.BALANCED);
 

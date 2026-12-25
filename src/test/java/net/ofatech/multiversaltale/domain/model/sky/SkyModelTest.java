@@ -98,6 +98,22 @@ class SkyModelTest {
         assertThat(SkyModel.days(LocalDateTime.of(5, 1, 1, 0, 0))).isEqualTo(4 * 365 + 1);
     }
 
+    /** The lengths docs/api.md names. */
+    @ParameterizedTest
+    @CsvSource({"SOLAR, '10 15 20 25 30 40'", "LUNAR, '15 20 25 30 35 40 50 60 70'"})
+    void theseShortYearsWaitThousandsOfDaysForAnEclipse(EclipseKind kind, String lengths) {
+        List<Integer> slow = new ArrayList<>();
+        for (int days = 8; days <= 364; days++) {
+            SkyRules rules = new SkyRules(Month.FIVE, false, OptionalInt.of(days), EclipseRate.RARE);
+            if (new SkyModel(rules, LIMITS).longestWait(kind).orElse(0) >= 1000) {
+                slow.add(days);
+            }
+        }
+
+        assertThat(slow)
+                .isEqualTo(Stream.of(lengths.split(" ")).map(Integer::valueOf).toList());
+    }
+
     @Test
     void theYearFollowsTheDateWithItsLeapDay() {
         assertThat(five.yearPart(0)).isZero();

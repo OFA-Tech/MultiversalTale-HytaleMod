@@ -9,12 +9,16 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SkyWeatherFilesTest {
 
     private static JsonObject weather(String id) throws IOException {
-        String path = "/Server/Weathers/MultiversalTale/" + id + ".json";
+        return json("/Server/Weathers/MultiversalTale/" + id + ".json");
+    }
+
+    private static JsonObject json(String path) throws IOException {
         try (var file = SkyWeatherFilesTest.class.getResourceAsStream(path)) {
             assertThat(file).as(path).isNotNull();
             return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8))
@@ -26,6 +30,18 @@ class SkyWeatherFilesTest {
     @ValueSource(strings = {"MT_Solar_Eclipse", "MT_Lunar_Eclipse", "MT_Moon_Eclipse"})
     void everyEclipseHasItsWeather(String id) throws IOException {
         assertThat(weather(id).keySet()).contains("Stars", "Moons", "SkyTopColors", "SunColors", "MoonColors");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"moon, MT_Moon_Sky", "open_space, MT_Open_Space_Sky"})
+    void thePlacesWithoutAirHaveABlackSkyWithStars(String sheet, String id) throws IOException {
+        var world = json("/sheets/" + sheet + ".json").getAsJsonObject("world");
+
+        assertThat(world.get("weather").getAsString()).isEqualTo(id);
+        assertThat(weather(id).keySet()).contains("Stars");
+        for (var color : weather(id).getAsJsonArray("SkyTopColors")) {
+            assertThat(color.getAsJsonObject().get("Color").getAsString()).isEqualTo("#000000ff");
+        }
     }
 
     /** Hytale picks the picture by the night, so only five of the same give a full moon in any night. */

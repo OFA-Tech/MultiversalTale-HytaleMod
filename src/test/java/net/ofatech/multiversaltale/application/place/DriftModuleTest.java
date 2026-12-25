@@ -378,6 +378,18 @@ class DriftModuleTest {
     }
 
     @Test
+    void aBodyWhoseWorldFailedToOpenDoesNotPull() {
+        worldOpening = CompletableFuture.failedFuture(new IllegalStateException("broken"));
+        body.position = new Vec(10_128, 0, 0);
+        ticks(60);
+        Vec after = body.moving;
+
+        ticks(60);
+
+        assertThat(body.moving).isEqualTo(after);
+    }
+
+    @Test
     void anOpenBodyPullsADriftingPlayer() {
         body.position = new Vec(10_128, 0, 0);
 

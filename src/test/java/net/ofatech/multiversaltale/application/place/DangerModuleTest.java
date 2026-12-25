@@ -610,6 +610,11 @@ class DangerModuleTest {
         });
 
         turns.start();
+        // Without this the rounds can all be over before the other thread has had a turn.
+        long giveUp = System.nanoTime() + 5_000_000_000L;
+        while (said.isEmpty() && System.nanoTime() < giveUp) {
+            Thread.onSpinWait();
+        }
         for (int round = 0; round < 20_000; round++) {
             events.publish(new PlayerLeft(ana));
             events.publish(new PlayerJoined(ana));

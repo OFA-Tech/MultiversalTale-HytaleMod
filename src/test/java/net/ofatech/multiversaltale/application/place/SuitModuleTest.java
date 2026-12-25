@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,10 +15,12 @@ import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKind;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -31,6 +34,8 @@ import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.SuitDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.place.SuitTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
@@ -56,6 +61,7 @@ class SuitModuleTest {
     private final List<Consumer<LivingBody>> turns = new ArrayList<>();
     private Floating.Turn tick;
     private Consumer<Thrusters.Press> press;
+    private final List<String> tabled = new ArrayList<>();
 
     @BeforeEach
     void start() {
@@ -92,6 +98,18 @@ class SuitModuleTest {
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(SuitDisplay.class, display);
+        offered.put(SuitTables.class, (SuitTables) () -> new EntryTable<SuitKind>() {
+            @Override
+            public Subscription put(String modId, int priority, SuitKind kind) {
+                tabled.add(modId + " " + kind.item());
+                return () -> {};
+            }
+
+            @Override
+            public Collection<SuitKind> all() {
+                return List.of();
+            }
+        });
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -106,6 +124,11 @@ class SuitModuleTest {
         settings.speed(Danger.AIR, 1);
         settings.speed(Danger.PRESSURE, 1);
         body.suit = Optional.of(Suit.basic(Suit.BASIC_GAS));
+    }
+
+    @Test
+    void theSuitsAreInTheTableAdminsSee() {
+        assertThat(tabled).containsExactly("multiversaltale MT_Space_Suit");
     }
 
     @Test

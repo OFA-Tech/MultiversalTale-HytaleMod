@@ -116,6 +116,7 @@ class ModRuntimeTest {
         runtime.setup();
 
         assertThat(MultiversalTaleApi.get().dangers()).isNotNull();
+        assertThat(MultiversalTaleApi.get().space()).isNotNull();
     }
 
     @Test

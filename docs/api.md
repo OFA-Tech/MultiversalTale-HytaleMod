@@ -219,9 +219,10 @@ solar and a lunar eclipse each come about every 146 hours of the world's clock, 
 first ones after about 63 and 65 hours. With "more", about every 12 hours.
 
 A shorter year on real can lock the 5-day month of Hytale's moon against the orbit. A year of 8 days never has a solar
-eclipse, and one of 10 or 14 days never a lunar one. Some lengths wait thousands of days: 10, 15, 20 or 30 days for a
-solar one, and 15, 20, 25, 30, 40, 50 or 60 for a lunar one, up to 7,320 days (about 5,900 hours). The Places page shows
-the longest wait for the length that is set. With "more", the length of the year makes no difference.
+eclipse, and one of 10 or 14 days never a lunar one. Some lengths wait thousands of days: 10, 15, 20, 25, 30 or 40 days
+for a solar one, and 15, 20, 25, 30, 35, 40, 50, 60 or 70 for a lunar one, up to 7,320 days (about 5,900 hours). The
+Places page shows the longest wait for the length that is set. With "more", the length of the year makes no
+difference.
 
 ## Dangers
 `dangers().register(modId, priority, danger)` adds a danger with its own meter, warnings and harm. Ids are
