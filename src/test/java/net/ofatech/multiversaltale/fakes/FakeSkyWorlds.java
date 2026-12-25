@@ -24,6 +24,11 @@ public final class FakeSkyWorlds implements SkyWorlds {
     /** World work waits here while {@code queued}, as it does on a server, until {@link #run}. */
     public boolean queued;
 
+    /** Run once: when work is handed over, or when a weather is being forced. */
+    public Runnable onHandOver = () -> {};
+
+    public Runnable onForce = () -> {};
+
     private final List<Runnable> queue = new ArrayList<>();
     public final Set<String> broken = new HashSet<>();
 
@@ -62,6 +67,9 @@ public final class FakeSkyWorlds implements SkyWorlds {
         if (broken.contains(world)) {
             throw new IllegalStateException("closing " + world);
         }
+        Runnable first = onHandOver;
+        onHandOver = () -> {};
+        first.run();
         Weather weather = new Weather() {
             @Override
             public Optional<String> forced() {
@@ -81,6 +89,9 @@ public final class FakeSkyWorlds implements SkyWorlds {
             @Override
             public void force(Optional<String> id) {
                 forces++;
+                Runnable meanwhile = onForce;
+                onForce = () -> {};
+                meanwhile.run();
                 id.ifPresentOrElse(value -> forced.put(world, value), () -> forced.remove(world));
             }
         };

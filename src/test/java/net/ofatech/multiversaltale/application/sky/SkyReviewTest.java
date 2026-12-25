@@ -128,6 +128,47 @@ class SkyReviewTest {
     }
 
     @Test
+    void aTurnThatHandsWeatherOverAfterShutdownDoesNotSetIt() {
+        night("test:a", A);
+        worlds.queued = true;
+        worlds.onHandOver = runner::shutdown;
+        at(3.0);
+
+        worlds.run();
+
+        assertThat(worlds.forced).isEmpty();
+    }
+
+    @Test
+    void aWeatherBeingSetWhileWeShutDownIsStillPutBack() {
+        night("test:a", A);
+        worlds.queued = true;
+        at(3.0);
+        worlds.onForce = runner::shutdown;
+
+        worlds.run();
+        worlds.run();
+
+        assertThat(worlds.forced).isEmpty();
+    }
+
+    @Test
+    void aChangedListIsSearchedAgain() {
+        Subscription first = night("test:a", A);
+        at(2.5);
+        assertThat(runner.next(MAIN, "test:a")).contains(SkyModel.time(2.8));
+
+        first.close();
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:a", "a", SkyMoment.FULL_MOON).build());
+
+        assertThat(runner.next(MAIN, "test:a")).isPresent().get().isNotEqualTo(SkyModel.time(2.8));
+    }
+
+    @Test
     void oneClosingWorldDoesNotSkipTheRestoreOfTheOthers() {
         night("test:a", A);
         night("test:moon", B, 0, "multiversaltale:moon");
