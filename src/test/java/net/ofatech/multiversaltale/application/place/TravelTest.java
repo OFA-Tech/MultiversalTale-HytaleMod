@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
 import net.ofatech.multiversaltale.application.ghost.GhostCommand;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
@@ -83,6 +84,7 @@ class TravelTest {
     private CompletableFuture<Optional<String>> answer;
 
     private TeleportRequests.Rule teleports;
+    private Predicate<PlayerId> blocks;
     private boolean guarding;
     private final FakeMessenger messenger = new FakeMessenger();
     private List<PlaceSheet> sheets = List.of(place("test:moon", false), place("test:space", true));
@@ -201,6 +203,10 @@ class TravelTest {
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
         offered.put(Claims.class, (Claims) (who, spot) -> true);
         offered.put(Combat.class, (Combat) who -> fighting);
+        offered.put(BlockRefusals.class, (BlockRefusals) rule -> {
+            blocks = rule;
+            return () -> blocks = null;
+        });
         offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
             teleports = rule;
             guarding = true;
@@ -284,6 +290,18 @@ class TravelTest {
 
         ghosts.comeBack(player);
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void aGhostsPowersChangeNoBlock() {
+        settings.ghosts = true;
+        assertThat(blocks.test(player)).isTrue();
+
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        assertThat(blocks.test(player)).isFalse();
+
+        ghosts.shutdown();
+        assertThat(blocks).isNull();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
 import net.ofatech.multiversaltale.application.place.TeleportRequests;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
@@ -51,6 +52,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(Claims.class, ControlCoreClaims::connect);
+        binder.provide(BlockRefusals.class, ControlCoreBlockRefusals::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
         binder.provide(PlayerKeep.class, () -> ControlCorePlayerKeep.connect(binder.service(Log.class)));
         binder.provide(

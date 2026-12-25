@@ -7,6 +7,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.GhostEntering;
 import net.ofatech.multiversaltale.domain.event.GhostLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
@@ -22,6 +23,7 @@ public final class GhostModule implements FeatureModule {
 
     private final GhostBodies bodies;
     private Ghosts ghosts;
+    private Subscription blocks = () -> {};
 
     private final EventPublisher events;
     private final EventAsker entering;
@@ -56,6 +58,10 @@ public final class GhostModule implements FeatureModule {
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);
         bodies.onLost(ghosts::end);
+        blocks = context.capabilities()
+                .find(BlockRefusals.class)
+                .map(refusals -> refusals.guard(player -> !isGhost(player)))
+                .orElse(blocks);
     }
 
     public boolean isGhost(PlayerId player) {
@@ -74,6 +80,7 @@ public final class GhostModule implements FeatureModule {
 
     @Override
     public void shutdown() {
+        blocks.close();
         bodies.release();
     }
 }
