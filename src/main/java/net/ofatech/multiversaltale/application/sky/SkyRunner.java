@@ -906,6 +906,10 @@ public final class SkyRunner implements FeatureModule {
             if (show.failed() + 1 < TRIES) {
                 // Unless something newer is wanted by now.
                 unshown.putIfAbsent(world, show.again());
+                if (stopped) {
+                    // No look follows that would try it. Not waited for: a world that hangs must not hang the stop.
+                    guard("end " + world, () -> worlds.weather(world, next -> show(world, next)));
+                }
             }
         }
     }

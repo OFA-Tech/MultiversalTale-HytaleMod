@@ -3,10 +3,12 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentRegistryProxy;
+import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.SystemGroup;
 import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.RefChangeSystem;
 import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.math.util.MathUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
@@ -51,6 +53,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
@@ -80,6 +83,7 @@ public final class HytaleBodies implements Bodies {
     /** Whose healing we stopped, so we never end a stop that something else asked for. */
     private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
 
+    private final List<Consumer<PlayerId>> revived = new CopyOnWriteArrayList<>();
     private final Failures failures = new Failures();
     private final Log log;
     private final Shipped shipped;
@@ -102,6 +106,60 @@ public final class HytaleBodies implements Bodies {
     @Override
     public void forget(PlayerId player) {
         failures.forget(player);
+    }
+
+    @Override
+    public void onRevived(Consumer<PlayerId> listener) {
+        if (revived.isEmpty()) {
+            registry.registerSystem(new Revivals());
+        }
+        revived.add(listener);
+    }
+
+    private final class Revivals extends RefChangeSystem<EntityStore, DeathComponent> {
+
+        @Override
+        public ComponentType<EntityStore, DeathComponent> componentType() {
+            return DeathComponent.getComponentType();
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void onComponentAdded(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull DeathComponent death,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onComponentSet(
+                @Nonnull Ref<EntityStore> ref,
+                @Nullable DeathComponent before,
+                @Nonnull DeathComponent after,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onComponentRemoved(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull DeathComponent death,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            try {
+                PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+                if (player != null) {
+                    PlayerId id = PlayerId.of(player.getUuid());
+                    revived.forEach(one -> one.accept(id));
+                }
+            } catch (Throwable e) {
+                // Nothing gets out: this runs inside Hytale's own change of the player.
+                failures.report(log, "revived", "A risen player could not be noted", e);
+            }
+        }
     }
 
     private final class Turns extends DelayedEntitySystem<EntityStore> {

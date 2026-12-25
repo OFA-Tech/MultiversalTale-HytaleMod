@@ -99,6 +99,39 @@ class NewsTest {
     }
 
     @Test
+    void aListenerThatThrowsStopsNoLaterEvent() throws Exception {
+        CountDownLatch second = new CountDownLatch(1);
+        bus.subscribe(DayStarted.class, event -> {
+            if (event.world().equals("one")) {
+                throw new AssertionError("broken");
+            }
+            second.countDown();
+        });
+
+        turn.run(() -> {
+            bus.publish(new DayStarted("one"));
+            bus.publish(new DayStarted("two"));
+        });
+
+        assertThat(second.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    void aTurnCanPublishWhileTheStopWaits() throws Exception {
+        hang();
+        turn.run(() -> bus.publish(new DayStarted("one")));
+        assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+        CompletableFuture<Void> stopping = CompletableFuture.runAsync(bus::clear);
+        Thread.sleep(200);
+
+        long start = System.nanoTime();
+        turn.run(() -> bus.publish(new DayStarted("late")));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+        stopping.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     void stoppingDoesNotWaitForAListenerThatHangs() throws Exception {
         hang();
         turn.run(() -> bus.publish(new DayStarted("one")));

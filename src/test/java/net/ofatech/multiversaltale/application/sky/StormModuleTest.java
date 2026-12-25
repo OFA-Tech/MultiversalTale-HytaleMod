@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -23,6 +25,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.component.Turn;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
@@ -30,11 +33,13 @@ import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.event.WeatherStruck;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
@@ -101,6 +106,7 @@ class StormModuleTest {
     };
 
     private boolean wrongThread;
+    private Consumer<PlayerId> revived = player -> {};
 
     @TempDir
     private Path folder;
@@ -123,7 +129,17 @@ class StormModuleTest {
                 messenger,
                 (player, key) -> key,
                 clock,
-                turn -> turns.add(who -> worlds.tick(() -> turn.accept(who))),
+                new Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        turns.add(who -> worlds.tick(() -> turn.accept(who)));
+                    }
+
+                    @Override
+                    public void onRevived(Consumer<PlayerId> gone) {
+                        revived = gone;
+                    }
+                },
                 craters,
                 this::random,
                 kinds,
@@ -1545,6 +1561,64 @@ class StormModuleTest {
         assertThat(struckByMod).isEmpty();
     }
 
+    private void sweep() {
+        scheduler.entries.stream()
+                .filter(one -> one.period != null && !one.cancelled)
+                .forEach(one -> one.work.run());
+    }
+
+    @Test
+    void aStrikeMarkedBeforeSomebodyDiedAndRoseBetweenTwoTurnsDoesNotCome() {
+        showing(hail().hurtsPlayers());
+        worlds.players.put("default", List.of(body.player()));
+        seconds(61);
+        struckByMod.clear();
+        chance = 0;
+        clock.now = clock.now.plusSeconds(1);
+        draws = 0;
+        turns.forEach(turn -> turn.accept(body));
+        later();
+        assertThat(scheduler.entries).anyMatch(one -> one.period == null && !one.cancelled);
+
+        revived.accept(body.player());
+        clock.now = clock.now.plusSeconds(3);
+        later();
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void theDeadHoldAStrikeBackLikeSomebodyNotLookedAt() {
+        showing(hail().hurtsPlayers());
+        worlds.players.put("default", List.of(body.player()));
+        seconds(65);
+        struckByMod.clear();
+        body.dead = true;
+
+        seconds(5);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void somebodyListedWhoLeftTheWorldStartsTheTenSecondsAgain() {
+        showing(hail().hurtsPlayers());
+        seconds(65);
+        FakeBody ghost = new FakeBody(body.head);
+        worlds.players.put("default", List.of(body.player(), ghost.player()));
+        seconds(20);
+        worlds.players.put("default", List.of(body.player()));
+        seconds(1);
+        sweep();
+        worlds.players.put("default", List.of(body.player(), ghost.player()));
+        seconds(3);
+        struckByMod.clear();
+
+        seconds(4);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
     @ParameterizedTest
     @CsvSource({"turn", "connection"})
     void somebodyWithoutATurnHoldsHurtingStrikesBackForTenSecondsOnly(String again) {
@@ -1631,6 +1705,21 @@ class StormModuleTest {
 
         assertThat(kinds.find("mymod:hail")).containsSame(first);
         assertThat(kinds.of("mymod")).containsExactly(first);
+    }
+
+    @Test
+    void whatTheSweepPublishesFromATimerReachesListenersOnTheNewsThread() throws Exception {
+        Turn timer = new Turn();
+        events.handOffWhen(timer::held);
+        CompletableFuture<Thread> told = new CompletableFuture<>();
+        events.subscribe(WeatherStruck.class, event -> told.complete(Thread.currentThread()));
+        showing(hail());
+        seconds(1);
+
+        timer.run(this::sweep);
+
+        assertThat(told.get(5, TimeUnit.SECONDS)).isNotSameAs(Thread.currentThread());
+        events.clear();
     }
 
     @Test

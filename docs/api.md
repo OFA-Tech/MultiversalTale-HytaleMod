@@ -104,6 +104,9 @@ A place sheet asks for weather with `planetWeather`:
 Hytale weather id) and `strength` (0.1 to 3, how often lightning marks a spot) may be left out. Admins switch each kind off with
 `multiversaltale:weather-storm` and `multiversaltale:weather-aurora`.
 
+Weather forced by us is not saved with a world (read in Hytale's code). If the server stops while a change could not
+be made any more, the world shows its configured weather after the next start.
+
 ## Weather kinds of your mod
 
 `sky().addWeatherKind(modId, priority, kind)` adds weather of your own. We decide when and where it comes; your code does

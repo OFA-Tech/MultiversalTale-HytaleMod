@@ -234,6 +234,11 @@ public final class StormModule implements FeatureModule {
 
     @Override
     public void start(ModuleContext context) {
+        // Dead and risen between two turns: nothing kept about them is true where they are now.
+        bodies.onRevived(player -> {
+            stays.remove(player);
+            looked.remove(player);
+        });
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
             log = context.log();
@@ -291,9 +296,21 @@ public final class StormModule implements FeatureModule {
         try {
             Instant now = clock.now();
             stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
-            looked.values().removeIf(one -> now.isAfter(one.at.plus(AWAY)));
         } catch (Throwable e) {
             failures.report(log, "forget", "The players who are away could not be forgotten", e);
+        }
+        try {
+            Instant now = clock.now();
+            looked.values().removeIf(one -> now.isAfter(one.at.plus(AWAY)));
+        } catch (Throwable e) {
+            failures.report(log, "forget looked", "The players last looked at could not be forgotten", e);
+        }
+        try {
+            // Gone from that world: back in it they are new there.
+            listed.entrySet()
+                    .removeIf(one -> !worlds.players(one.getValue().world).contains(one.getKey()));
+        } catch (Throwable e) {
+            failures.report(log, "forget listed", "The players who left a world could not be forgotten", e);
         }
         // Here and not on a world's thread: asking Hytale for its plugins there can freeze with an unload.
         // Each on its own, and nothing gets out: a repeating task that throws does not run again.

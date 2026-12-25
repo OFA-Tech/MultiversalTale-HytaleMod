@@ -254,6 +254,19 @@ class SkyRunnerTest {
     }
 
     @Test
+    void aWeatherThatCannotBeTakenBackAtTheStopIsTriedAgain() {
+        night("test:a", WEATHER);
+        at(3.0);
+        worlds.onForce = () -> {
+            throw new IllegalStateException("closing");
+        };
+
+        runner.shutdown();
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+    }
+
+    @Test
     void switchedOffEndsTheEventAndStartsNone() {
         night("test:a", WEATHER);
         at(3.0);

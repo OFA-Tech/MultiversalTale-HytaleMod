@@ -524,6 +524,8 @@ switch that danger on and run `/places reload`.
 
 - [ ] Inside the box the meter rises and on leaving it drains; the hint shows once on entering, also in the main world.
 - [ ] Changing the box in the file and `/places reload` while standing in it applies within a second.
+- [ ] Measure, with a slow connection too, how long joining takes until the player's first turn (the first warning or
+  meter change). Above 10 seconds another mod's hurting weather can hit a newcomer before their warning.
 - [ ] With `"until"` and no mod that answers, stand in it: nothing happens and `/places reload` says why; a player without that
       right is told nothing about zones.
 - [ ] Die in a zone: nothing for 60 seconds after the respawn.

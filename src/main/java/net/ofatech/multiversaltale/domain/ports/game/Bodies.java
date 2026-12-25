@@ -11,4 +11,7 @@ public interface Bodies {
 
     /** The player left: what is only kept to not log the same failure again can go. */
     default void forget(PlayerId player) {}
+
+    /** Told of each player who was dead and no longer is, on the thread of their world. */
+    default void onRevived(Consumer<PlayerId> revived) {}
 }

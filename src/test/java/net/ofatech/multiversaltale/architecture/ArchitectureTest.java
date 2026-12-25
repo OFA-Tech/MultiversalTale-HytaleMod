@@ -2,11 +2,13 @@ package net.ofatech.multiversaltale.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -37,6 +39,42 @@ class ArchitectureTest {
 
     private static final List<Class<?>> COMPONENT_TYPES =
             List.of(ModCommand.class, ModEventHandler.class, FeatureModule.class, ModTask.class, ModPlatform.class);
+
+    // These classes need a running server, so only their calls can be checked here.
+    @ArchTest
+    static final ArchRule theSchedulerAsksItsLockWhetherItIsInATurn = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .haveSimpleName("HytaleScheduler")
+            .and()
+            .haveName("inTurn")
+            .should(reach("Turn", "held"));
+
+    @ArchTest
+    static final ArchRule stormsAskTheSkySinceWhenItShows = classes()
+            .that()
+            .haveSimpleName("StormModule")
+            .should(new ArchCondition<JavaClass>("refer to SkyRunner.shownSince") {
+                @Override
+                public void check(JavaClass type, ConditionEvents events) {
+                    boolean found = type.getMethodReferencesFromSelf().stream()
+                            .anyMatch(to -> to.getTargetOwner().getSimpleName().equals("SkyRunner")
+                                    && to.getName().equals("shownSince"));
+                    events.add(new SimpleConditionEvent(type, found, type.getName() + " does not ask"));
+                }
+            });
+
+    private static ArchCondition<JavaMethod> reach(String owner, String name) {
+        return new ArchCondition<JavaMethod>("call " + owner + "." + name) {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                boolean found = method.getMethodCallsFromSelf().stream()
+                        .anyMatch(to -> to.getTargetOwner().getSimpleName().equals(owner)
+                                && to.getName().equals(name));
+                events.add(new SimpleConditionEvent(method, found, method.getFullName() + " does not"));
+            }
+        };
+    }
 
     @ArchTest
     static final ArchRule domainDependsOnNothing = classes()

@@ -35,6 +35,7 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     private final AtomicBoolean full = new AtomicBoolean();
     private volatile BooleanSupplier holdsUp = () -> false;
     private ThreadPoolExecutor news;
+    private boolean closed;
 
     public DomainEventBus(Log log) {
         this.log = log;
@@ -65,7 +66,7 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
 
     private synchronized void later(DomainEvent event) {
         // A turn may still be running after clear(): it must not leave a thread behind.
-        if (listeners.isEmpty()) {
+        if (closed) {
             return;
         }
         if (news == null) {
@@ -99,19 +100,25 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     }
 
     /** Waits a moment for what is still to be told, never for a listener that hangs. */
-    public synchronized void clear() {
-        if (news != null) {
-            news.shutdown();
+    public void clear() {
+        ThreadPoolExecutor last;
+        synchronized (this) {
+            closed = true;
+            last = news;
+            news = null;
+        }
+        // Waited for without the lock: a turn that publishes now must not wait with us.
+        if (last != null) {
+            last.shutdown();
             try {
-                if (!news.awaitTermination(STOP.toMillis(), TimeUnit.MILLISECONDS)) {
-                    news.shutdownNow();
+                if (!last.awaitTermination(STOP.toMillis(), TimeUnit.MILLISECONDS)) {
+                    last.shutdownNow();
                     log.warn("A listener has not come back, so the events still waiting are lost");
                 }
             } catch (InterruptedException e) {
-                news.shutdownNow();
+                last.shutdownNow();
                 Thread.currentThread().interrupt();
             }
-            news = null;
         }
         listeners.clear();
     }
