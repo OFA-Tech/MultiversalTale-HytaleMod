@@ -419,7 +419,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] From another mod, `worlds().at` in an open place gives a sun direction that is up by day and down by night, and
       `DayStarted` and `NightStarted` come at sunrise and sunset.
 - [ ] Dusk and dawn: note the game time at which the world turns dark and light, and whether a player in the open still
-      warms from the sun then. Compare with `DayStarted` (4:48) and `NightStarted` (19:12).
+      warms from the sun then. Compare with `DayStarted` (about 4:01) and `NightStarted` (about 17:34).
 
 ## Sky events in History
 
@@ -456,3 +456,6 @@ Our folder and owner file are now written before Hytale makes a new world.
       marked spots can be seen and lightning with thunder strikes them; standing there takes a quarter of full health.
 - [ ] Under a solid roof or in a full room nothing hits; under glass it does.
 - [ ] A player in Creative mode is never hit.
+- [ ] Watch one sunrise and one sunset in the main world with `/places sky` open: "(the sun is not up now)" at the solar
+      eclipse goes and comes when the light does (about 4:01 and 17:34), and on the Moon burning starts and stops with it.
+      The log has no "sunlight cannot be read".

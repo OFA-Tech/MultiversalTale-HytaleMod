@@ -10,7 +10,7 @@ import java.util.Optional;
  *
  * @param place id of the place it is, {@code multiversaltale:earth} for the main world; empty for any other world
  * @param time the world's own date and time; empty while the world is not open
- * @param daytime whether the sun is up
+ * @param daytime whether the sun gives light there, so it can burn
  * @param toSun the direction to the sun
  * @param circles id of what it goes around
  * @param moons ids of what goes around it

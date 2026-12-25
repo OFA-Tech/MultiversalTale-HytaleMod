@@ -12,6 +12,10 @@ import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 public final class FakeWorldClocks implements WorldClocks {
 
     public LocalDateTime main;
+    /** Hours of the clock between which the sun lights a world. */
+    public double sunrise = 4.8;
+
+    public double sunset = 19.2;
     public double mainDaySeconds = 2880;
     public OptionalDouble mainSpeed = OptionalDouble.empty();
     public String broken = "";
@@ -27,6 +31,12 @@ public final class FakeWorldClocks implements WorldClocks {
             throw new IllegalStateException("unreadable");
         }
         return Optional.ofNullable(main);
+    }
+
+    @Override
+    public boolean sunUp(LocalDateTime time) {
+        double hour = time.toLocalTime().toSecondOfDay() / 3600.0;
+        return hour > sunrise && hour < sunset;
     }
 
     @Override

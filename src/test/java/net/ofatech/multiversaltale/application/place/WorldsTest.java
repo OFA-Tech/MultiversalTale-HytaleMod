@@ -344,4 +344,32 @@ class WorldsTest {
 
         assertThat(said).containsExactly("changed multiversaltale:earth");
     }
+
+    @Test
+    void atNoTimeOfDayIsItSaidToBeNightWhileTheSunStillBurns() {
+        // About what Hytale lights: not evenly around noon.
+        clocks.sunrise = 4.03;
+        clocks.sunset = 17.57;
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(DayStarted.class, e -> said.add("day"));
+        events.subscribe(NightStarted.class, e -> said.add("night"));
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> true, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        LocalDateTime midnight = NOON.withHour(0);
+        clocks.times.put(MOON, midnight);
+        scheduler.runAll();
+
+        boolean day = false;
+        for (int minute = 1; minute < 1440; minute++) {
+            LocalDateTime now = midnight.plusMinutes(minute);
+            clocks.times.put(MOON, now);
+            scheduler.runAll();
+            if (!said.isEmpty()) {
+                day = said.removeFirst().equals("day");
+            }
+            assertThat(day).as("told at " + now).isEqualTo(clocks.sunUp(now));
+            assertThat(service.at(MOON).daytime()).as("read at " + now).contains(clocks.sunUp(now));
+        }
+    }
 }

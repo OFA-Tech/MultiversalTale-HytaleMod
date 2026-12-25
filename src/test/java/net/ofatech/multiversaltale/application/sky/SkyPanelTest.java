@@ -241,4 +241,18 @@ class SkyPanelTest {
         };
         return new ModuleContext(capabilities, null, events, scheduler, log);
     }
+
+    @Test
+    void theSunIsSaidToBeDownExactlyWhileItGivesNoLight() {
+        clocks.sunrise = 4.03;
+        clocks.sunset = 17.57;
+
+        at(3 + 18.0 / 24);
+        assertThat(line("Solar eclipse")).endsWith("(the sun is not up now)");
+
+        at(4 + 4.4 / 24);
+        assertThat(line("Solar eclipse")).doesNotContain("not up");
+        // The moon is where it was: only the sun's light is Hytale's to say.
+        assertThat(line("Lunar eclipse")).doesNotContain("not up");
+    }
 }

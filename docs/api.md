@@ -22,12 +22,14 @@ listener that throws is logged and the others still hear the event.
 |---|---|---|
 | `SkyEventStarted`, `SkyEventEnded` (says why) | a world's sky event starts or ends, also because the world closed. Not at server shutdown | our timer, not a world's thread |
 | `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our timer |
-| `DayStarted`, `NightStarted` | the sun rises or sets in the main world or one of our places | our timer |
+| `DayStarted`, `NightStarted` | the sun's light comes or goes in the main world or one of our places (Hytale's own light, about 4:01 to 17:34 on the world's clock) | our timer |
 | `WorldWeatherChanged` | the weather a whole world is made to show changes, told up to two seconds late | our timer |
 | `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there when all mods have started | our timer |
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
+
+`PlaceChanged` never comes if this mod is loaded after the server has started.
 
 `PlaceChanged` names the place only. `places().get(id)` empty means it was removed; to tell added from changed, keep the
 ids you have seen, from `places().list()`.
@@ -39,7 +41,8 @@ as game rules: gravity 9.81 m/s2, air to breathe at 101325 Pa, air density 1.2 k
 sunlight and radiation are unknown, because Hytale has no such thing. These values only tell; they change nothing there.
 
 `worlds().at(world)` tells what is known about a world by its name, from any thread, and never loads or changes it: the
-place it is, its time, whether the sun is up and where it is, what it goes around, what goes around it, and the values
+place it is, its time, whether the sun gives light (the same day as the events above; the drawn sun
+can still be just under the horizon then), where the sun is, what it goes around, what goes around it, and the values
 of its place sheet. A value nobody gives says why it is unknown. A world that is not open has no time and no sun.
 
 `place()` is empty for a world that is neither the main world nor a place of ours. A place with no moon has a `place()`

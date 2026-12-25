@@ -18,8 +18,6 @@ import net.ofatech.multiversaltale.domain.event.PlaceChanged;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
-import net.ofatech.multiversaltale.domain.model.place.Sun;
-import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
@@ -85,15 +83,15 @@ public final class WorldsModule implements FeatureModule {
         for (int i = 0; i < names.size(); i++) {
             String world = names.get(i);
             try {
-                Optional<Vec> sun = main && i == 0 || ownWorlds.made(world)
-                        ? clocks.time(world).map(Sun::at)
+                Optional<Boolean> sun = main && i == 0 || ownWorlds.made(world)
+                        ? clocks.time(world).map(clocks::sunUp)
                         : Optional.empty();
                 failures.worked(world);
                 if (sun.isEmpty()) {
                     days.remove(world);
                     continue;
                 }
-                boolean day = sun.get().y() > 0;
+                boolean day = sun.get();
                 Boolean before = days.put(world, day);
                 if (before != null && before != day) {
                     events.publish(day ? new DayStarted(world) : new NightStarted(world));

@@ -16,6 +16,12 @@ public interface WorldClocks {
     /** Seconds on the main world's clock in one real second, right now. 0 while its time is stopped. */
     double mainSpeed();
 
+    /**
+     * Whether the sun lights a world, and can burn, while its clock shows this. The one meaning of day for everything
+     * that says day or night.
+     */
+    boolean sunUp(LocalDateTime time);
+
     /** Empty if this world is not open. */
     Optional<LocalDateTime> time(String world);
 

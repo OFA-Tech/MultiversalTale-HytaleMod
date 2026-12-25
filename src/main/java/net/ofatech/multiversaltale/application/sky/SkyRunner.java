@@ -324,6 +324,10 @@ public final class SkyRunner implements FeatureModule {
         }
     }
 
+    boolean sunUp(double day) {
+        return clocks.sunUp(SkyModel.time(day));
+    }
+
     /** The kind of our weather a world shows right now; empty while anything else covers it. Any thread may ask. */
     Optional<String> shownKind(String world) {
         Mine mine = ours.get(world);

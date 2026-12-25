@@ -9,6 +9,7 @@ import com.hypixel.hytale.server.core.universe.world.WorldConfig;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import org.bson.BsonDocument;
@@ -18,6 +19,7 @@ import org.bson.BsonInt32;
 public final class HytaleWorldClocks implements WorldClocks {
 
     private final Log log;
+    private final Failures failures = new Failures();
 
     public HytaleWorldClocks(Log log) {
         this.log = log;
@@ -26,6 +28,22 @@ public final class HytaleWorldClocks implements WorldClocks {
     @Override
     public Optional<LocalDateTime> mainTime() {
         return time(Universe.get().getDefaultWorld());
+    }
+
+    @Override
+    public boolean sunUp(LocalDateTime time) {
+        try {
+            // Hytale's own sum, on a clock of our own, so it asks no world and is safe on any thread.
+            var sky = new WorldTimeResource();
+            sky.setGameTime0(time.toInstant(WorldTimeResource.ZONE_OFFSET));
+            return sky.getSunlightFactor() > 0;
+        } catch (Throwable e) {
+            if (failures.news("sunlight", e)) {
+                log.error("Hytale's sunlight cannot be read, so day is its sun's time, 4:48 to 19:12", e);
+            }
+            int since = time.toLocalTime().toSecondOfDay() - WorldTimeResource.SUNRISE_SECONDS;
+            return since >= 0 && since < WorldTimeResource.DAYTIME_SECONDS;
+        }
     }
 
     @Override

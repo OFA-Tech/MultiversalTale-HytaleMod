@@ -107,7 +107,7 @@ public final class WorldsService implements WorldsApi {
                 world,
                 place,
                 time,
-                toSun.map(sun -> sun.y() > 0),
+                time.map(clocks::sunUp),
                 toSun,
                 circles,
                 moons,

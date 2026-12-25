@@ -192,10 +192,11 @@ public final class SkyPanel {
         }
         // Said before the button is pressed: a sky event can be started at any hour.
         double hour = day - Math.floor(day);
-        boolean sunUp = hour >= 0.2 && hour < 0.8;
-        if (coming.event().when() == SkyMoment.SOLAR_ECLIPSE && !sunUp) {
+        // Where the moon stands, not who gives light: up from 0.8 of one day to 0.2 of the next.
+        boolean moonUp = hour < 0.2 || hour >= 0.8;
+        if (coming.event().when() == SkyMoment.SOLAR_ECLIPSE && !runner.sunUp(day)) {
             line += " " + text(player, "sky.sun_down");
-        } else if (coming.event().when() == SkyMoment.LUNAR_ECLIPSE && sunUp) {
+        } else if (coming.event().when() == SkyMoment.LUNAR_ECLIPSE && !moonUp) {
             line += " " + text(player, "sky.moon_down");
         }
         return line.replace("{event}", event);
