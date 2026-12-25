@@ -15,7 +15,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -67,6 +69,7 @@ public final class Craters {
     private volatile int run;
 
     private final Failures failures = new Failures();
+    private final AtomicBoolean toldWrongThread = new AtomicBoolean();
     private Log log;
 
     public Craters(SkyRunner sky, SkyWorlds worlds, BlockNames names, OreBudget ore, Clock clock) {
@@ -122,42 +125,82 @@ public final class Craters {
     }
 
     /**
-     * A tornado's column stands here, on the thread of that world: looks at a few random spots within its reach and
-     * takes at most {@code most} leaves or wild plants from their top. A few spots and only the top, so that it costs
-     * little and never reaches under a roof. What is refused is left; nothing waits for later.
+     * A tornado's column stands here, on a tick of that world: looks at a few random spots within its reach, and hands
+     * over to take at most {@code most} leaves or wild plants from their top once the tick is over, since no block can
+     * change during it. A few spots and only the top, so that it costs little and never reaches under a roof. What is
+     * refused is left; nothing waits for later.
      *
-     * @return how many blocks were taken
+     * @param stillThere whether the column is still the one that asked, asked again when the blocks are taken
+     * @param took how many blocks were taken, on the world's thread; not called if the world drops the work
+     * @return whether anything was handed over
      */
-    int strip(Spot column, double reach, int most, BiFunction<Double, Double, OptionalDouble> ground) {
+    boolean strip(
+            Spot column,
+            double reach,
+            int most,
+            BiFunction<Double, Double, OptionalDouble> ground,
+            BooleanSupplier stillThere,
+            IntConsumer took) {
         String world = column.world();
-        int taken = 0;
         try {
-            if (!running || worlds.main().map(world::equals).orElse(true)) {
-                return 0;
+            if (!running
+                    || most <= 0
+                    || !settings.weatherBreaksBlocks()
+                    || worlds.main().map(world::equals).orElse(true)) {
+                return false;
             }
-            for (int spot = 0; spot < SPOTS && taken < most; spot++) {
+            List<Spot> tops = new ArrayList<>();
+            for (int spot = 0; spot < SPOTS; spot++) {
                 double angle = random.getAsDouble() * 2 * Math.PI;
                 double far = reach * Math.sqrt(random.getAsDouble());
                 double x = Math.floor(column.x() + Math.cos(angle) * far);
                 double z = Math.floor(column.z() + Math.sin(angle) * far);
-                if (Math.hypot(x + 0.5 - column.x(), z + 0.5 - column.z()) > reach) {
-                    continue;
+                if (Math.hypot(x + 0.5 - column.x(), z + 0.5 - column.z()) <= reach) {
+                    ground.apply(x, z).ifPresent(top -> tops.add(new Spot(world, x, top, z)));
                 }
-                OptionalDouble top = ground.apply(x, z);
-                if (top.isEmpty()) {
-                    continue;
+            }
+            if (tops.isEmpty()) {
+                return false;
+            }
+            int ours = run;
+            long opening = worlds.opening(world);
+            worlds.weather(world, weather -> {
+                int taken = 0;
+                try {
+                    if (ours == run && worlds.opening(world) == opening && stillThere.getAsBoolean()) {
+                        taken = take(tops, most);
+                    }
+                } finally {
+                    took.accept(taken);
                 }
+            });
+            return true;
+        } catch (Throwable e) {
+            failed(world, e);
+            return false;
+        }
+    }
+
+    private int take(List<Spot> tops, int most) {
+        int taken = 0;
+        try {
+            for (int i = 0; i < tops.size() && taken < most; i++) {
+                Spot top = tops.get(i);
                 // Grass stands on the ground; leaves are the top themselves.
                 for (int up = 1; up >= 0; up--) {
                     // Read before every block.
-                    if (!settings.weatherBreaksBlocks()) {
+                    if (!running || !settings.weatherBreaksBlocks()) {
                         return taken;
                     }
-                    Spot block = new Spot(world, x, top.getAsDouble() + up, z);
+                    Spot block = new Spot(top.world(), top.x(), top.y() + up, top.z());
                     if (!names.at(block).map(Crater::foliage).orElse(false)) {
                         continue;
                     }
                     NatureBlocks.Changed changed = blocks.remove(block);
+                    if (changed == NatureBlocks.Changed.WRONG_THREAD) {
+                        wrongThread();
+                        return taken;
+                    }
                     if (changed == NatureBlocks.Changed.OFF || changed == NatureBlocks.Changed.NOT_LOADED) {
                         return taken;
                     }
@@ -168,9 +211,21 @@ public final class Craters {
                 }
             }
         } catch (Throwable e) {
-            failures.report(log, "tornado " + world, "A tornado could not take leaves in " + world, e);
+            failed(tops.getFirst().world(), e);
         }
         return taken;
+    }
+
+    private void failed(String world, Throwable e) {
+        failures.report(log, "tornado " + world, "A tornado could not take leaves in " + world, e);
+    }
+
+    /** Never a normal refusal: we asked for a change where none can be made. */
+    private void wrongThread() {
+        if (toldWrongThread.compareAndSet(false, true)) {
+            log.warn("A block change of the weather was asked for during a tick or from another thread, so no block"
+                    + " changes. This is a fault of MultiversalTale, please report it");
+        }
     }
 
     /** A meteor crashed here, on the thread of that world. */
@@ -303,6 +358,10 @@ public final class Craters {
                 case REFUSED -> {
                     job.notBefore = clock.now().plus(AFTER_REFUSAL);
                     return job.broke || ++job.refusals < GIVE_UP;
+                }
+                case WRONG_THREAD -> {
+                    wrongThread();
+                    return false;
                 }
                 case NOT_LOADED, OFF -> {
                     return false;

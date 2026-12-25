@@ -45,6 +45,7 @@ public final class ControlCoreNatureBlocks implements NatureBlocks {
         }
         return switch (result.error().code()) {
             case "Blocks.Busy" -> Changed.BUSY;
+            case "Blocks.WrongThread" -> Changed.WRONG_THREAD;
             case "Blocks.NotLoaded" -> Changed.NOT_LOADED;
             case "Blocks.TurnedOff" -> Changed.OFF;
             default -> Changed.REFUSED;

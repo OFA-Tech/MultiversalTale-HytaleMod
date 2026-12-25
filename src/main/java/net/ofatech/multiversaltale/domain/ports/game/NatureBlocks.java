@@ -13,6 +13,8 @@ public interface NatureBlocks {
         DONE,
         /** This tick's limit is reached. */
         BUSY,
+        /** Asked during a tick or from another thread: a fault of ours. */
+        WRONG_THREAD,
         /** Not this block. */
         REFUSED,
         NOT_LOADED,

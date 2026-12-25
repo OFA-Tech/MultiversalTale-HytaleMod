@@ -44,6 +44,7 @@ class CratersTest {
     private NatureBlocks.Changed answer = NatureBlocks.Changed.DONE;
     private Spot refused;
     private int asked;
+    private final RecordingLog log = new RecordingLog();
     private Craters craters;
     private ModuleContext context;
     private final Deque<Double> rolls = new ArrayDeque<>();
@@ -55,6 +56,9 @@ class CratersTest {
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
+            if (worlds.inTick) {
+                return Changed.WRONG_THREAD;
+            }
             asked++;
             if (block.world().equals(throwsIn)) {
                 throw new AssertionError("block");
@@ -102,13 +106,20 @@ class CratersTest {
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
-        context = new ModuleContext(
-                capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, new RecordingLog());
+        context = new ModuleContext(capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, log);
         craters.start(context);
     }
 
     private int strip(int most) {
-        return craters.strip(new Spot("default", 10.4, 65, 10.4), 6, most, (x, z) -> OptionalDouble.of(64));
+        int[] taken = {0};
+        worlds.tick(() -> craters.strip(
+                new Spot("default", 10.4, 65, 10.4),
+                6,
+                most,
+                (x, z) -> OptionalDouble.of(64),
+                () -> true,
+                count -> taken[0] += count));
+        return taken[0];
     }
 
     /** Leaves in a world that is not the main one. */
@@ -228,6 +239,22 @@ class CratersTest {
         throwsIn = "default";
 
         assertThat(strip(4)).isZero();
+    }
+
+    @Test
+    void aChangeAskedForInTheWrongPlaceIsOurFaultAndSaidOnce() {
+        leaves();
+        answer = NatureBlocks.Changed.WRONG_THREAD;
+
+        strip(4);
+        strip(4);
+        craters.hit(CRASH);
+        ticks(50);
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("fault of MultiversalTale"))
+                .hasSize(1);
+        assertThat(asked).isEqualTo(3);
     }
 
     private void ticks(int count) {

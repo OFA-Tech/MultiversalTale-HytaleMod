@@ -80,6 +80,9 @@ public final class StormModule implements FeatureModule {
     /** Turns come once a second, give or take. */
     private static final Duration STEP = Duration.ofMillis(900);
 
+    private static final Duration BETWEEN_STRIPS = Duration.ofSeconds(1);
+    private static final long NOT_HANDED = Long.MIN_VALUE;
+
     private static final Map<String, Hazard> HAZARDS = Map.of(
             PlanetWeather.STORM,
             new Hazard(
@@ -308,6 +311,9 @@ public final class StormModule implements FeatureModule {
         boolean inRoom = harm && keptOut.test(player, head);
         // It moves and is seen whether or not anybody can be hurt yet.
         Column column = tornado ? move(body, head, now) : null;
+        if (column != null) {
+            strip(column, body, now);
+        }
         if (harm && now.isBefore(stay.warned.plus(WARNED))) {
             return;
         }
@@ -495,6 +501,7 @@ public final class StormModule implements FeatureModule {
             double aside = (random.getAsDouble() * 2 - 1) * PASSES_WITHIN;
             column.born = now;
             column.taken = 0;
+            column.handedIn = NOT_HANDED;
             column.x = head.x() + Math.cos(from) * FROM;
             column.z = head.z() + Math.sin(from) * FROM;
             double toX = head.x() - Math.sin(from) * aside - column.x;
@@ -519,13 +526,6 @@ public final class StormModule implements FeatureModule {
         if (column.at == null) {
             return null;
         }
-        if (!now.isBefore(column.born.plus(YOUNG))) {
-            column.taken += craters.strip(
-                    at,
-                    HAZARDS.get(PlanetWeather.TORNADO).reach,
-                    Math.min(LEAVES_A_STEP, LEAVES - column.taken),
-                    body::ground);
-        }
         for (double ahead : MARKED_AHEAD) {
             double markX = x + column.dx * ahead;
             double markZ = z + column.dz * ahead;
@@ -533,6 +533,40 @@ public final class StormModule implements FeatureModule {
                     .ifPresent(y -> body.show(LivingBody.Sign.MARK, new Spot(world, markX, y + 1, markZ)));
         }
         return column;
+    }
+
+    /** At most once a second for each column, however often it moves, with one hand-over waiting. */
+    private void strip(Column column, LivingBody body, Instant now) {
+        String world = column.at.world();
+        Instant born = column.born;
+        long opening = worlds.opening(world);
+        // A world that closed dropped what waited, so only this opening's counts.
+        if (now.isBefore(born.plus(YOUNG))
+                || now.isBefore(column.stripped.plus(BETWEEN_STRIPS))
+                || column.handedIn == opening) {
+            return;
+        }
+        int ours = run;
+        column.handedIn = opening;
+        column.stripped = now;
+        boolean handed = craters.strip(
+                column.at,
+                HAZARDS.get(PlanetWeather.TORNADO).reach,
+                Math.min(LEAVES_A_STEP, LEAVES - column.taken),
+                body::ground,
+                () -> ours == run
+                        && columns.get(world) == column
+                        && column.born == born
+                        && shown.apply(world).equals(Optional.of(PlanetWeather.TORNADO)),
+                taken -> {
+                    if (column.born == born) {
+                        column.taken += taken;
+                        column.handedIn = NOT_HANDED;
+                    }
+                });
+        if (!handed) {
+            column.handedIn = NOT_HANDED;
+        }
     }
 
     private double strength(String world, String kind) {
@@ -561,6 +595,10 @@ public final class StormModule implements FeatureModule {
 
         private Instant born;
         private Instant stepped = Instant.EPOCH;
+        private Instant stripped = Instant.EPOCH;
+        /** The opening of the world that leaves wait to be taken in. */
+        private long handedIn = NOT_HANDED;
+
         private Instant next = Instant.EPOCH;
         private double x;
         private double z;

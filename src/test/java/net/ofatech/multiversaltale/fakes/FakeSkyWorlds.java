@@ -36,6 +36,31 @@ public final class FakeSkyWorlds implements SkyWorlds {
     private final List<Runnable> queue = new ArrayList<>();
     public final Set<String> broken = new HashSet<>();
 
+    /** True while a player's turn runs: inside the game's tick, where no block can change. */
+    public boolean inTick;
+
+    /** A turn inside a tick; what it handed to a world runs after it, unless {@code queued}. */
+    public void tick(Runnable turn) {
+        inTick = true;
+        try {
+            turn.run();
+        } finally {
+            inTick = false;
+        }
+        if (!queued) {
+            run();
+        }
+    }
+
+    public int waiting() {
+        return queue.size();
+    }
+
+    /** As a closing world does with its tasks. */
+    public void drop() {
+        queue.clear();
+    }
+
     public void run() {
         List<Runnable> waiting = List.copyOf(queue);
         queue.clear();
@@ -85,7 +110,7 @@ public final class FakeSkyWorlds implements SkyWorlds {
 
     @Override
     public void run(String world, Runnable work) {
-        if (queued) {
+        if (queued || inTick) {
             queue.add(work);
         } else {
             work.run();
@@ -125,7 +150,7 @@ public final class FakeSkyWorlds implements SkyWorlds {
                 id.ifPresentOrElse(value -> forced.put(world, value), () -> forced.remove(world));
             }
         };
-        if (queued) {
+        if (queued || inTick) {
             queue.add(() -> work.accept(weather));
         } else {
             work.accept(weather);

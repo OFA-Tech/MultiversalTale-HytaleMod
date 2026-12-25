@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.within;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -73,10 +75,15 @@ class StormModuleTest {
     private final FakeScheduler scheduler = new FakeScheduler();
     private final List<Spot> broken = new ArrayList<>();
     private String standing = "Soil_Dirt";
+    private final List<Instant> brokenAt = new ArrayList<>();
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
+            if (worlds.inTick) {
+                return Changed.WRONG_THREAD;
+            }
             broken.add(block);
+            brokenAt.add(clock.now);
             return Changed.DONE;
         }
 
@@ -107,7 +114,7 @@ class StormModuleTest {
                 messenger,
                 (player, key) -> key,
                 clock,
-                turns::add,
+                turn -> turns.add(who -> worlds.tick(() -> turn.accept(who))),
                 craters,
                 this::random,
                 kinds,
@@ -1226,5 +1233,105 @@ class StormModuleTest {
 
         assertThat(kinds.of("mymod")).isEmpty();
         assertThat(kinds.find("mymod:hail")).isEmpty();
+    }
+
+    /** A tornado old enough to take leaves. */
+    private void stripping() {
+        settings.weatherBreaksBlocks = true;
+        standing = "Plant_Leaves_Oak";
+        tornado();
+        seconds(10);
+        assertThat(broken).isEmpty();
+    }
+
+    @Test
+    void leavesAreTakenAtMostOnceASecondWithPlayersAThirdOfASecondApart() {
+        stripping();
+        int[] heights = {0};
+        body.terrain = (x, z) -> {
+            heights[0]++;
+            return body.head.y() - 2.6;
+        };
+        List<FakeBody> players = List.of(body, new FakeBody(body.head), new FakeBody(body.head));
+        players.forEach(player -> player.terrain = body.terrain);
+
+        for (int i = 0; i < 90; i++) {
+            clock.now = clock.now.plusMillis(i % 3 == 2 ? 334 : 333);
+            FakeBody player = players.get(i % 3);
+            draws = 0;
+            turns.forEach(turn -> turn.accept(player));
+        }
+
+        List<Instant> times = brokenAt.stream().distinct().toList();
+        assertThat(times).hasSizeBetween(20, 30);
+        for (int i = 1; i < times.size(); i++) {
+            assertThat(Duration.between(times.get(i - 1), times.get(i))).isGreaterThanOrEqualTo(Duration.ofSeconds(1));
+        }
+        assertThat(broken).hasSize(times.size() * 4);
+        // Per second: the column's ground, two marks ahead and at most eight spots.
+        assertThat(heights[0]).isLessThanOrEqualTo(31 * 11);
+        assertThat(players.stream().mapToInt(player -> player.columns.size()).sum())
+                .isLessThanOrEqualTo(43);
+    }
+
+    @Test
+    void onlyOneHandOverWaitsForAWorld() {
+        stripping();
+        worlds.queued = true;
+
+        seconds(5);
+        assertThat(worlds.waiting()).isOne();
+        worlds.run();
+
+        assertThat(broken).hasSize(4);
+        seconds(1);
+        assertThat(worlds.waiting()).isOne();
+    }
+
+    @Test
+    void aHandOverAClosedWorldDroppedDoesNotWaitForEver() {
+        stripping();
+        worlds.queued = true;
+        seconds(1);
+        worlds.drop();
+        worlds.openings.put("default", 2L);
+
+        seconds(1);
+
+        assertThat(worlds.waiting()).isOne();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"switch", "stopped", "ended", "reopened", "next column"})
+    void leavesHandedOverAreNotTakenOnceThatIsNoLongerWanted(String why) {
+        stripping();
+        worlds.queued = true;
+        seconds(1);
+        switch (why) {
+            case "switch" -> settings.weatherBreaksBlocks = false;
+            case "stopped" -> module.shutdown();
+            case "ended" -> shown = Optional.empty();
+            case "reopened" -> worlds.openings.put("default", 2L);
+            default -> {
+                // Nobody sees it for a while, so another one starts.
+                clock.now = clock.now.plusSeconds(10);
+                turns.forEach(turn -> turn.accept(body));
+            }
+        }
+
+        worlds.run();
+
+        assertThat(broken).isEmpty();
+    }
+
+    @Test
+    void aStrikeOfAnotherModRunsAfterTheTickAndNotInsideIt() {
+        List<Boolean> inside = new ArrayList<>();
+        onStrike = () -> inside.add(worlds.inTick);
+        showing(hail());
+
+        seconds(1);
+
+        assertThat(inside).containsExactly(false);
     }
 }

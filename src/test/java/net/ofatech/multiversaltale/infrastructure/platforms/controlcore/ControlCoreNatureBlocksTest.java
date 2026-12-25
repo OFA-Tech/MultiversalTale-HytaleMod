@@ -45,6 +45,7 @@ class ControlCoreNatureBlocksTest {
         "Blocks.Busy, BUSY",
         "Blocks.NotLoaded, NOT_LOADED",
         "Blocks.TurnedOff, OFF",
+        "Blocks.WrongThread, WRONG_THREAD",
         "Blocks.Claimed, REFUSED",
         "Blocks.HasContent, REFUSED"
     })
