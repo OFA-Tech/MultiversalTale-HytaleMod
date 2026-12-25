@@ -10,6 +10,10 @@ Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts
 - [ ] A column is seen about 40 blocks off and crosses slowly, with marks on the ground ahead of it; no gaps in it.
 - [ ] Walking gets you away from it, also while slowed; within 6 blocks of it you are slowed and, after the minute, hurt
   for a quarter at most every 5 seconds. A roof or a full room protects. Nothing is pushed and no block changes.
+- [ ] Start in its middle and walk, in any direction, also the column's own: you are out of reach within about 12 seconds.
+- [ ] A second player standing where a column appears is neither slowed nor hurt for 10 seconds.
+- [ ] With frostbite, the column does not slow you further; you can still get away (frostbite alone is very close to the
+  column's speed). Note whether two slowing effects multiply for a player.
 - [ ] It does not cross into unloaded ground, and is gone when the event ends.
 
 ## Air
@@ -486,6 +490,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] In a storm with hurting on, each of these brings the warning once more, and only once: `/tp`, a warp, a ControlCore
       teleport request, a teleporter block, a respawn. Walking, a mount, a glider and a launch pad do not. Note what
       waking up in a bed does.
+- [ ] Get out of bed in a storm with hurting on: the warning comes once more (read in Hytale's code, never seen).
 - [ ] With `multiversaltale:weather-breaks-blocks` on: a crash leaves a bowl 5 across and 3 deep with ore at the bottom,
       no dropped items, no errors. A second crash within the hour has no ore.
 - [ ] A crash in a claim changes nothing; across a claim border only the unclaimed side breaks.

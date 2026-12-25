@@ -44,6 +44,7 @@ public final class ModRuntime {
     private volatile Thread cleaner;
 
     private Error putOff;
+    private boolean started;
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
     private final List<ScheduledTask> scheduled = new ArrayList<>();
@@ -98,6 +99,11 @@ public final class ModRuntime {
     }
 
     public void start() {
+        if (started) {
+            log.warn("Already started; this call does nothing");
+            return;
+        }
+        started = true;
         ModLookup mods = injector.get(ModLookup.class);
         for (Class<? extends ModPlatform> type : index.providers(ModPlatform.class)) {
             bindModPlatform(type, mods);
@@ -204,15 +210,15 @@ public final class ModRuntime {
     private void guarded(String action, Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
-            // Also what another mod's code throws, so that the other modules still get their turn.
-            log.error("Failed to " + action, e);
         } catch (OutOfMemoryError | InternalError e) {
             if (Thread.currentThread() != cleaner) {
                 throw e;
             }
             log.error("Failed to " + action, e);
             putOff = e;
+        } catch (RuntimeException | Error e) {
+            // Also what another mod's code throws, so that the other modules still get their turn.
+            log.error("Failed to " + action, e);
         }
     }
 

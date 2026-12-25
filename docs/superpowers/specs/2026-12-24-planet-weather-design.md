@@ -158,9 +158,11 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
   join, roof, room, quarter of health once in 5 s and the hidden-sky rule are the storm's, in the same code.
 - One column per world. It starts 40 blocks from a player, passes within 8 blocks of where they stood, and ends after
   96 blocks, at unloaded ground, or with the event, place or mod. The next comes 30 s later, divided by the strength.
+  It harms nobody in its first 10 s, because it may have started on top of another player than the one it was made for.
 - Seen before it arrives: the column itself from 40 blocks, and ground marks 6 and 12 blocks ahead of it.
 - Speeds in blocks a second, from Hytale's `MovementConfig/Default.json`: walking 1.65, running 5.5, sprinting 7.0.
-  **The column moves at 1.** Within 6 blocks of it a player is slowed to 70% (walking 1.16), so walking still gets away.
+  **The column moves at 0.8.** Within 6 blocks of it a player is slowed to 85% (walking 1.40), so a walker in the middle
+  is out of reach within 12 s in every direction. Our frostbite slows to 50% (0.83): no tornado slowing on top of it.
 - **No push.** We cannot make sure a push respects walls, cliff edges, claims and rooms: damage and slowing only.
 
 ## Tests before code

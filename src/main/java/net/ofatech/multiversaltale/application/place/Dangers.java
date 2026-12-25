@@ -109,9 +109,11 @@ public final class Dangers implements DangersApi {
             failures.worked("setting " + danger.id());
             return speed;
         } catch (Throwable e) {
-            if (failures.news("setting " + danger.id(), e)) {
-                log.error("The setting of the danger " + danger.id() + " cannot be read, so it is off", e);
-            }
+            failures.report(
+                    log,
+                    "setting " + danger.id(),
+                    "The setting of the danger " + danger.id() + " cannot be read, so it is off",
+                    e);
             return 0;
         }
     }
@@ -153,9 +155,8 @@ public final class Dangers implements DangersApi {
         try {
             strengths = sources.strengths(danger.id(), player, spot);
         } catch (Throwable e) {
-            if (failures.news(what, e)) {
-                log.error("The other mods could not be asked about " + danger.id() + ". It counts as 0", e);
-            }
+            failures.report(
+                    log, what, "The other mods could not be asked about " + danger.id() + ". It counts as 0", e);
             return 0;
         }
         for (double strength : strengths) {

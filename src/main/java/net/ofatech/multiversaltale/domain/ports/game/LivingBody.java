@@ -46,6 +46,9 @@ public interface LivingBody extends SuitWearer {
     /** Harm that no meter counts. @param death the text of a death by it */
     void strike(String death, double share);
 
+    /** Whether frostbite, ours or an earlier turn's, is slowing the player. */
+    boolean frozen();
+
     /** Slows the player for a moment; it ends alone. */
     void slow();
 

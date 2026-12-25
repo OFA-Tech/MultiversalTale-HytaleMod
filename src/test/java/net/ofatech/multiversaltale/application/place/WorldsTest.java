@@ -293,7 +293,7 @@ class WorldsTest {
     }
 
     @Test
-    void anUnreadableSunIsLoggedAgainOnlyAfterItWorked() {
+    void anUnreadableSunIsLoggedOnceAMinuteEvenIfItWorkedInBetween() {
         RecordingLog log = new RecordingLog();
         FakeScheduler scheduler = new FakeScheduler();
         new WorldsModule(places, world -> true, clocks, worlds, new DomainEventBus(log))
@@ -307,7 +307,7 @@ class WorldsTest {
         scheduler.runAll();
         clocks.unreadable = MOON;
         scheduler.runAll();
-        assertThat(log.lines).hasSize(2);
+        assertThat(log.lines).hasSize(1);
     }
 
     @Test

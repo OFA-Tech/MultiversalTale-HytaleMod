@@ -66,9 +66,11 @@ final class ControlCoreDangerSources implements DangerSources {
             return strength;
         } catch (Error e) {
             // ControlCore logs exceptions, but an Error would end the player's whole turn.
-            if (failures.news(source.getClass().getName(), e)) {
-                log.error("The danger source " + source.getClass().getName() + " is broken. It counts as 0", e);
-            }
+            failures.report(
+                    log,
+                    source.getClass().getName(),
+                    "The danger source " + source.getClass().getName() + " is broken. It counts as 0",
+                    e);
             return null;
         } finally {
             if (good) {

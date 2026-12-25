@@ -632,9 +632,7 @@ public final class SkyRunner implements FeatureModule {
                 work.run();
                 failures.worked(what);
             } catch (Throwable e) {
-                if (failures.news(what, e)) {
-                    log.error("The sky could not be shown", e);
-                }
+                failures.report(log, what, "The sky could not be shown", e);
             }
         });
     }
@@ -726,9 +724,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private void broken(String what, Throwable e) {
-        if (failures.news(what, e)) {
-            log.error("The sky could not be worked out (" + what + ")", e);
-        }
+        failures.report(log, what, "The sky could not be worked out (" + what + ")", e);
     }
 
     private void moonTurn(double day, List<Runnable> then) {

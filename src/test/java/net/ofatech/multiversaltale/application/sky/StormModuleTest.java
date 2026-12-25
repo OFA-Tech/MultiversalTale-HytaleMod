@@ -13,6 +13,9 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -655,7 +658,7 @@ class StormModuleTest {
     }
 
     @Test
-    void aTornadoIsSeenFortyBlocksOffAndComesOneBlockASecond() {
+    void aTornadoIsSeenFortyBlocksOffAndComesSlowly() {
         tornado();
         Spot start = body.head;
 
@@ -663,8 +666,8 @@ class StormModuleTest {
 
         assertThat(body.columns).hasSize(3);
         assertThat(flat(body.columns.get(0), start)).isCloseTo(40, within(0.01));
-        assertThat(flat(body.columns.get(2), start)).isCloseTo(38, within(0.01));
-        assertThat(flat(body.columns.get(0), body.columns.get(1))).isCloseTo(1, within(0.01));
+        assertThat(flat(body.columns.get(2), start)).isCloseTo(38.4, within(0.01));
+        assertThat(flat(body.columns.get(0), body.columns.get(1))).isCloseTo(0.8, within(0.01));
         assertThat(body.shown).filteredOn(sign -> sign == LivingBody.Sign.MARK).hasSize(6);
     }
 
@@ -694,8 +697,9 @@ class StormModuleTest {
             // Where the column will be in a second, and then to its side.
             double dx = column.x() - earlier.x();
             double dz = column.z() - earlier.z();
+            double side = aside / Math.hypot(dx, dz);
             body.head =
-                    new Spot(column.world(), column.x() + dx - dz * aside, body.head.y(), column.z() + dz + dx * aside);
+                    new Spot(column.world(), column.x() + dx - dz * side, body.head.y(), column.z() + dz + dx * side);
             seconds(1);
         }
 
@@ -735,12 +739,12 @@ class StormModuleTest {
     @Test
     void aTornadoEndsAfterItsPath() {
         tornado();
-        seconds(97);
-        assertThat(body.columns).hasSize(97);
+        seconds(121);
+        assertThat(body.columns).hasSize(121);
 
         seconds(5);
 
-        assertThat(body.columns).hasSize(97);
+        assertThat(body.columns).hasSize(121);
     }
 
     @Test
@@ -805,6 +809,119 @@ class StormModuleTest {
 
         assertThat(body.columns).hasSize(3);
         assertThat(other.columns).isEmpty();
+    }
+
+    @Test
+    void aSlowedWalkerInTheMiddleIsOutOfReachWithinTwelveSecondsInEveryDirection() throws IOException {
+        String slow = Files.readString(Path.of("src/main/resources/Server/Entity/Effects/Status/MT_Tornado_Slow.json"));
+        Matcher factor =
+                Pattern.compile("\"HorizontalSpeedMultiplier\": ([0-9.]+)").matcher(slow);
+        assertThat(factor.find()).isTrue();
+        // Hytale walks at 1.65 blocks a second.
+        double walk = 1.65 * Double.parseDouble(factor.group(1));
+        tornado();
+        seconds(13);
+        Spot first = body.columns.getFirst();
+
+        for (int degrees = 0; degrees < 360; degrees++) {
+            double x = Math.cos(Math.toRadians(degrees)) * walk;
+            double z = Math.sin(Math.toRadians(degrees)) * walk;
+            assertThat(IntStream.rangeClosed(1, 12).anyMatch(after -> {
+                        Spot column = body.columns.get(after);
+                        return Math.hypot(first.x() + x * after - column.x(), first.z() + z * after - column.z()) > 6;
+                    }))
+                    .as("walking %s degrees", degrees)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    void aYoungColumnHarmsNobodyNotEvenWhoStandsWhereItStarts() {
+        tornado();
+        FakeBody other = new FakeBody(body.head);
+        seconds(70, other);
+        other.loaded = false;
+        seconds(1, other);
+        other.loaded = true;
+        seconds(29, other);
+        double before = other.struck;
+        int slowed = other.slowed;
+
+        // Another player's turn makes the next one, and it starts right on this one.
+        for (int i = 0; i < 10; i++) {
+            clock.now = clock.now.plusSeconds(1);
+            turns.forEach(turn -> turn.accept(body));
+            Spot column = body.columns.getLast();
+            other.head = new Spot(column.world(), column.x(), other.head.y(), column.z());
+            turns.forEach(turn -> turn.accept(other));
+        }
+        assertThat(other.struck).isEqualTo(before);
+        assertThat(other.slowed).isEqualTo(slowed);
+
+        clock.now = clock.now.plusSeconds(1);
+        turns.forEach(turn -> turn.accept(body));
+        Spot column = body.columns.getLast();
+        other.head = new Spot(column.world(), column.x(), other.head.y(), column.z());
+        turns.forEach(turn -> turn.accept(other));
+        assertThat(other.struck).isGreaterThan(before);
+        assertThat(other.slowed).isEqualTo(slowed + 1);
+    }
+
+    @Test
+    void frostbiteIsNotSlowedFurtherByATornado() {
+        tornado();
+        body.frozen = true;
+
+        follow(71);
+
+        assertThat(body.struck).isPositive();
+        assertThat(body.slowed).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.25, 0", "0.6, 0.99999", "0.85, 0.75"})
+    void aColumnStartsFortyBlocksOffAndPassesWithinEight(double angle, double side) {
+        shown = Optional.of(PlanetWeather.TORNADO);
+        chance = angle;
+        roll = side;
+        Spot head = body.head;
+
+        seconds(2);
+
+        Spot first = body.columns.get(0);
+        assertThat(first.x()).isCloseTo(head.x() + 40 * Math.cos(angle * 2 * Math.PI), within(0.01));
+        assertThat(first.z()).isCloseTo(head.z() + 40 * Math.sin(angle * 2 * Math.PI), within(0.01));
+        // How near its straight line comes to where the player stood.
+        double aside = Math.abs(side * 2 - 1) * 8;
+        double dx = body.columns.get(1).x() - first.x();
+        double dz = body.columns.get(1).z() - first.z();
+        double near = Math.abs(dx * (head.z() - first.z()) - dz * (head.x() - first.x())) / Math.hypot(dx, dz);
+        assertThat(near).isCloseTo(40 * aside / Math.hypot(40, aside), within(0.01));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"67.9, true", "68.1, false"})
+    void aTornadoReachesSevenBlocksUp(double height, boolean hurts) {
+        body.terrain = (x, z) -> 60;
+        body.head = new Spot("default", 0, height, 0);
+        tornado();
+
+        follow(70);
+
+        assertThat(body.struck > 0).isEqualTo(hurts);
+    }
+
+    @Test
+    void theColumnFollowsTheGroundUpAndDown() {
+        body.terrain = (x, z) -> 60 + 5 * Math.sin(x / 3);
+        tornado();
+
+        seconds(30);
+
+        assertThat(body.columns)
+                .allSatisfy(at -> assertThat(at.y()).isCloseTo(61 + 5 * Math.sin(at.x() / 3), within(0.0001)));
+        assertThat(body.columns.stream().mapToDouble(Spot::y).distinct().count())
+                .isGreaterThan(10);
     }
 
     private static double flat(Spot one, Spot other) {

@@ -59,9 +59,10 @@ player, so nobody can say what a world shows. The answer itself is empty for a w
 once a second.
 
 A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky.
-`multiversaltale:tornado` is a column that starts 40 blocks from a player, passes within 8 of where they stood and goes
-96 blocks at 1 block a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
-Under the lightning switch and rules, a player within 6 blocks of it is slowed to 70% and takes a quarter of full health
+`multiversaltale:tornado` is a column, one for each world, that starts 40 blocks from one player, passes within 8 of where
+they stood and goes 96 blocks at 0.8 blocks a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
+Under the lightning switch and rules, nobody is slowed or hurt in its first 10 seconds. After that
+a player within 6 blocks of it is slowed to 85% (not while they have frostbite) and takes a quarter of full health
 at most every 5 seconds. Nothing pushes and no block changes. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
 blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
 it changes no block unless craters are on (below). A storm can also strike
@@ -69,7 +70,7 @@ with lightning, only with `multiversaltale:weather-hurts-players` on (off by def
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
 room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport, as the server records it (not how far somebody moved). A mod that sets a
 player's position directly, without Hytale's teleport, does not restart that minute. Getting out of
-bed does restart it, because Hytale records it as a teleport.
+bed does restart it, because Hytale records it as a teleport (read in its code, not seen in game).
 A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event with a `kind`, from a file, an
 entry or a mod's code, must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. With `multiversaltale:weather-breaks-blocks` on (off by default) a meteor leaves a crater of at most 30 natural

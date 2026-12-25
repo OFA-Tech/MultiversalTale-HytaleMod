@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.fakes.Lang;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ShippedFilesTest {
@@ -67,12 +68,12 @@ class ShippedFilesTest {
 
     /** They are renewed every second, and must end alone if that ever stops. */
     @ParameterizedTest
-    @ValueSource(strings = {"MT_Passed_Out", "MT_Frostbite"})
-    void ourEffectsEndByThemselves(String effect) throws IOException {
+    @CsvSource({"MT_Passed_Out, 2, 5", "MT_Frostbite, 2, 5", "MT_Tornado_Slow, 1.2, 2"})
+    void ourEffectsEndByThemselves(String effect, double least, double most) throws IOException {
         JsonObject json = json("/Server/Entity/Effects/Status/" + effect + ".json");
 
         assertThat(json.has("Infinite")).isFalse();
-        assertThat(json.get("Duration").getAsDouble()).isBetween(2.0, 5.0);
+        assertThat(json.get("Duration").getAsDouble()).isBetween(least, most);
     }
 
     private JsonObject json(String file) throws IOException {

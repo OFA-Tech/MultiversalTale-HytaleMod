@@ -82,9 +82,7 @@ public final class HytaleSkyWorlds implements SkyWorlds {
     }
 
     private void failed(String what, String name, Throwable e) {
-        if (failures.news(what, e)) {
-            log.error("The weather of " + name + " could not be read or set", e);
-        }
+        failures.report(log, what, "The weather of " + name + " could not be read or set", e);
     }
 
     private record Forced(World world) implements SkyWorlds.Weather {

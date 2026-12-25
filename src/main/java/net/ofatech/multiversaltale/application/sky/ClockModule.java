@@ -77,9 +77,7 @@ public final class ClockModule implements FeatureModule {
                 turn(place, realism, sky, log);
                 failures.worked(place.worldName());
             } catch (Throwable e) {
-                if (failures.news(place.worldName(), e)) {
-                    log.error("The clock of " + place.worldName() + " could not be set", e);
-                }
+                failures.report(log, place.worldName(), "The clock of " + place.worldName() + " could not be set", e);
             }
         }
     }

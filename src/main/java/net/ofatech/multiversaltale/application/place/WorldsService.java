@@ -56,9 +56,7 @@ public final class WorldsService implements WorldsApi {
             failures.worked("details " + world);
             return details;
         } catch (Throwable e) {
-            if (failures.news("details " + world, e)) {
-                log.error("The details of " + world + " could not be read", e);
-            }
+            failures.report(log, "details " + world, "The details of " + world + " could not be read", e);
             return unknown(world);
         }
     }
@@ -129,9 +127,7 @@ public final class WorldsService implements WorldsApi {
             failures.worked(world);
             return time;
         } catch (Throwable e) {
-            if (failures.news(world, e)) {
-                log.error("The time of " + world + " could not be read", e);
-            }
+            failures.report(log, world, "The time of " + world + " could not be read", e);
             return Optional.empty();
         }
     }

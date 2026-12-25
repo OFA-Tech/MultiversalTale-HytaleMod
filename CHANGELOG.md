@@ -6,7 +6,8 @@
 - Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
   Nothing is broken, and nothing hurts unless lightning is switched on (below). Admins switch each kind off. Other mods can read the weather a world is
   made to show and hear it change. Not seen in game yet.
-- Tornados: a sheet can ask for `multiversaltale:tornado`. A column crosses slowly under a storm sky; with weather
+- Tornados: a sheet can ask for `multiversaltale:tornado`. A column starts near one player, one for each world, and crosses
+  slowly under a storm sky; with weather
   hurting switched on it slows and hurts players near it, after the same warning as lightning. No block changes and no
   push. No shipped place asks for it yet. Not seen in game.
 - Season growth of crops stays within 0.1 to 5 times Hytale's own.
@@ -21,7 +22,7 @@
 - Lightning: with `multiversaltale:weather-hurts-players` on (off by default), a storm marks spots near players and
   strikes them 3 seconds later for a quarter of full health, which armour does not lower. A roof (not glass) or a full room protects. Nobody is hit
   in their first minute in a storm or under meteors, and they are warned; a teleport starts that warning again, and so does
-  getting out of bed or joining. A strike that is more than 1.5 seconds late is dropped. A sky event with a kind needs a
+  getting out of bed (read in Hytale's code, not seen) or joining. A strike that is more than 1.5 seconds late is dropped. A sky event with a kind needs a
   weather. Not seen in game yet.
 - Other mods can read gravity, air and day length of the main world too, marked as game rules.
 - Place sheets: one file per place, where every value has a unit and a source or is marked unknown. A wrong file turns

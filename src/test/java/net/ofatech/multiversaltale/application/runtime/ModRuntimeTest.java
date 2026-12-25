@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceConfigurationError;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.application.sky.StormModule;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
@@ -19,7 +20,7 @@ import net.ofatech.multiversaltale.fakes.TestModPlatforms;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Builds every discovered component against fake ports: the "does it all resolve" test. */
 class ModRuntimeTest {
@@ -191,13 +192,36 @@ class ModRuntimeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(classes = {NoClassDefFoundError.class, StackOverflowError.class, AssertionError.class})
-    void anErrorInOneShutdownDoesNotSkipTheRest(Class<? extends Error> type) throws Exception {
-        startedWithAReleaseThatThrows(type.getDeclaredConstructor().newInstance());
+    @MethodSource("errors")
+    void anErrorInOneShutdownDoesNotSkipTheRest(Error error) {
+        startedWithAReleaseThatThrows(error);
 
         runtime.shutdown();
 
         assertThat(TestModPlatforms.releasedAfter).isTrue();
+    }
+
+    static List<Error> errors() {
+        return List.of(
+                new NoClassDefFoundError(),
+                new StackOverflowError(),
+                new AssertionError(),
+                new ServiceConfigurationError("test"),
+                new UnknownError());
+    }
+
+    @Test
+    void startingAgainDoesNothingButSaySo() {
+        runtime.setup();
+        runtime.start();
+        int scheduled = platform.scheduler.entries.size();
+
+        runtime.start();
+
+        assertThat(platform.scheduler.entries).hasSize(scheduled);
+        assertThat(platform.log.lines)
+                .filteredOn(line -> line.contains("Already started"))
+                .hasSize(1);
     }
 
     @Test

@@ -59,9 +59,11 @@ public final class StormModule implements FeatureModule {
 
     private static final double PASSES_WITHIN = 8;
     private static final double PATH = 96;
-    private static final double SPEED = 1;
+    private static final double SPEED = 0.8;
     private static final double[] MARKED_AHEAD = {6, 12};
     private static final Duration NEXT_COLUMN = Duration.ofSeconds(30);
+    /** A column this young harms nobody: it may have started on top of somebody else than who it was made for. */
+    private static final Duration YOUNG = Duration.ofSeconds(10);
     /** Turns come once a second, give or take. */
     private static final Duration STEP = Duration.ofMillis(900);
 
@@ -265,8 +267,16 @@ public final class StormModule implements FeatureModule {
             return;
         }
         if (tornado) {
-            if (harm && column != null && near(head, column.at, hazard) && !inRoom && body.openSky()) {
-                body.slow();
+            if (harm
+                    && column != null
+                    && !now.isBefore(column.born.plus(YOUNG))
+                    && near(head, column.at, hazard)
+                    && !inRoom
+                    && body.openSky()) {
+                // Two slowings would hold somebody in the column's way.
+                if (!body.frozen()) {
+                    body.slow();
+                }
                 strike(body, stay, hazard, now);
             }
             return;

@@ -145,9 +145,7 @@ public final class HytaleBodies implements Bodies {
                 body = new HytaleBody(index, chunk, store, commands);
                 failures.worked("body " + who);
             } catch (Throwable e) {
-                if (failures.news("body " + who, e)) {
-                    log.error("A player's turn failed", e);
-                }
+                failures.report(log, "body " + who, "A player's turn failed", e);
                 return;
             }
             // Each by itself: a fault of one, maybe another mod's, does not cost the others their turn.
@@ -157,9 +155,7 @@ public final class HytaleBodies implements Bodies {
                     turns.get(i).accept(body);
                     failures.worked(what);
                 } catch (Throwable e) {
-                    if (failures.news(what, e)) {
-                        log.error("A player's turn failed", e);
-                    }
+                    failures.report(log, what, "A player's turn failed", e);
                 }
             }
         }
@@ -367,6 +363,11 @@ public final class HytaleBodies implements Bodies {
         @Override
         public void strike(String death, double share) {
             harm(death, share);
+        }
+
+        @Override
+        public boolean frozen() {
+            return effects.hasEffect(EntityEffect.getAssetMap().getIndex(FROSTBITE));
         }
 
         @Override

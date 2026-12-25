@@ -38,9 +38,8 @@ public final class HytaleWorldClocks implements WorldClocks {
             sky.setGameTime0(time.toInstant(WorldTimeResource.ZONE_OFFSET));
             return sky.getSunlightFactor() > 0;
         } catch (Throwable e) {
-            if (failures.news("sunlight", e)) {
-                log.error("Hytale's sunlight cannot be read, so day is its sun's time, 4:48 to 19:12", e);
-            }
+            failures.report(
+                    log, "sunlight", "Hytale's sunlight cannot be read, so day is its sun's time, 4:48 to 19:12", e);
             int since = time.toLocalTime().toSecondOfDay() - WorldTimeResource.SUNRISE_SECONDS;
             return since >= 0 && since < WorldTimeResource.DAYTIME_SECONDS;
         }

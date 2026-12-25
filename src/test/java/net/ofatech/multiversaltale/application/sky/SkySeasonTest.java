@@ -406,7 +406,7 @@ class SkySeasonTest {
     }
 
     @Test
-    void aWorldThatKeepsFailingIsLoggedOnceUntilItWorkedInBetween() {
+    void aWorldThatKeepsFailingIsLoggedOnceAMinute() {
         ownWorldsBroken = true;
         at(1);
         long first = log.lines.stream().filter(line -> line.startsWith("ERROR")).count();
@@ -422,7 +422,7 @@ class SkySeasonTest {
 
         assertThat(first).isPositive();
         assertThat(log.lines.stream().filter(line -> line.startsWith("ERROR")).count())
-                .isEqualTo(2 * first);
+                .isEqualTo(first);
     }
 
     @Test

@@ -139,9 +139,7 @@ public final class Craters {
                 dig(world, here);
                 failures.worked(world);
             } catch (Throwable e) {
-                if (failures.news(world, e)) {
-                    log.error("A crater in " + world + " failed", e);
-                }
+                failures.report(log, world, "A crater in " + world + " failed", e);
             }
         });
     }

@@ -1,6 +1,6 @@
 {
   "ApplicationEffects": {
-    "HorizontalSpeedMultiplier": 0.7
+    "HorizontalSpeedMultiplier": 0.85
   },
   "Duration": 1.5,
   "Debuff": true,

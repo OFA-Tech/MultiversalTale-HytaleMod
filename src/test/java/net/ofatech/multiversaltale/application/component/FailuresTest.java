@@ -3,6 +3,8 @@ package net.ofatech.multiversaltale.application.component;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.UUID;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 class FailuresTest {
@@ -22,6 +24,40 @@ class FailuresTest {
         seconds = 60;
         assertThat(failures.news("b", error)).isTrue();
         assertThat(failures.news("a", error)).isFalse();
+    }
+
+    @Test
+    void aFailureEveryOtherSecondIsWrittenOnceInFullAndThenALineAMinute() {
+        RecordingLog log = new RecordingLog();
+        for (seconds = 0; seconds <= 120; seconds++) {
+            String what = "body " + UUID.nameUUIDFromBytes(new byte[] {(byte) (seconds / 2 % 4)});
+            if (seconds % 2 == 0) {
+                failures.report(log, what, "A turn failed", new IllegalStateException("boom"));
+            } else {
+                failures.worked(what);
+            }
+        }
+
+        assertThat(log.lines)
+                .containsExactly(
+                        "ERROR A turn failed: java.lang.IllegalStateException: boom",
+                        "WARN A turn failed: java.lang.IllegalStateException: boom",
+                        "WARN A turn failed: java.lang.IllegalStateException: boom");
+    }
+
+    @Test
+    void anotherKindOfErrorOrAnotherTaskDoesNotWaitForTheMinute() {
+        assertThat(failures.news("a", new IllegalStateException("x"))).isTrue();
+        assertThat(failures.news("a", new IllegalArgumentException("x"))).isTrue();
+        assertThat(failures.news("b", new IllegalStateException("x"))).isTrue();
+    }
+
+    @Test
+    void aNewMessageWithinTheMinuteIsWrittenAfterIt() {
+        assertThat(failures.news("a", new IllegalStateException("one"))).isTrue();
+        assertThat(failures.news("a", new IllegalStateException("two"))).isFalse();
+        seconds = 60;
+        assertThat(failures.news("a", new IllegalStateException("two"))).isTrue();
     }
 
     @Test
@@ -55,6 +91,7 @@ class FailuresTest {
             assertThat(failures.news("a", new IllegalStateException("no mail for x@" + word)))
                     .as(word)
                     .isTrue();
+            seconds += 60;
         }
     }
 }

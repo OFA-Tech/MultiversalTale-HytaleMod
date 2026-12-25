@@ -97,9 +97,7 @@ public final class WorldsModule implements FeatureModule {
                     events.publish(day ? new DayStarted(world) : new NightStarted(world));
                 }
             } catch (Throwable e) {
-                if (failures.news(world, e)) {
-                    log.error("The sun of " + world + " could not be read", e);
-                }
+                failures.report(log, world, "The sun of " + world + " could not be read", e);
             }
         }
     }

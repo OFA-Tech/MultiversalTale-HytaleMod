@@ -40,6 +40,10 @@ public final class FakeBody implements LivingBody {
     public final java.util.List<Sign> shown = new java.util.ArrayList<>();
     public final java.util.List<Spot> columns = new java.util.ArrayList<>();
     public int slowed;
+    public boolean frozen;
+    /** The ground's height by x and z; null keeps it just below the head. */
+    public java.util.function.DoubleBinaryOperator terrain;
+
     public Optional<Suit> suit = Optional.empty();
     public int gasWrites;
     public int askedAgain;
@@ -105,7 +109,10 @@ public final class FakeBody implements LivingBody {
 
     @Override
     public java.util.OptionalDouble ground(double x, double z) {
-        return loaded ? java.util.OptionalDouble.of(head.y() - 2.6) : java.util.OptionalDouble.empty();
+        if (!loaded) {
+            return java.util.OptionalDouble.empty();
+        }
+        return java.util.OptionalDouble.of(terrain == null ? head.y() - 2.6 : terrain.applyAsDouble(x, z));
     }
 
     @Override
@@ -127,6 +134,11 @@ public final class FakeBody implements LivingBody {
     public void strike(String death, double share) {
         struck += share;
         struckBy = death;
+    }
+
+    @Override
+    public boolean frozen() {
+        return frozen;
     }
 
     @Override

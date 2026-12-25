@@ -370,7 +370,7 @@ class AddonDangerTest {
     }
 
     @Test
-    void aFaultIsLoggedAgainOnlyWhenItChangesOrAfterItWorked() {
+    void aFaultIsLoggedAgainAtOnceOnlyWhenItsKindChanges() {
         RuntimeException[] broken = {new IllegalStateException("no settings")};
         net.ofatech.multiversaltale.domain.ports.config.PlaceSettings faulty =
                 (net.ofatech.multiversaltale.domain.ports.config.PlaceSettings)
@@ -388,19 +388,20 @@ class AddonDangerTest {
         registry.speed(faulty, TOXIN);
         assertThat(log.lines).hasSize(1);
 
-        broken[0] = new IllegalStateException("another thing");
+        broken[0] = new UnsupportedOperationException("another thing");
         registry.speed(faulty, TOXIN);
         assertThat(log.lines).hasSize(2);
 
         broken[0] = null;
         assertThat(registry.speed(faulty, TOXIN)).isOne();
-        broken[0] = new IllegalStateException("another thing");
+        // Back after a good turn: still within the minute.
+        broken[0] = new UnsupportedOperationException("another thing");
         registry.speed(faulty, TOXIN);
-        assertThat(log.lines).hasSize(3);
+        assertThat(log.lines).hasSize(2);
     }
 
     @Test
-    void aBadAnswerIsLoggedAgainAfterAGoodOne() {
+    void aBadAnswerAfterAGoodOneWaitsForTheMinute() {
         registry.register("mymod", 0, TOXIN);
         settings.speed(TOXIN, 1);
         answers.add(Double.NaN);
@@ -411,7 +412,7 @@ class AddonDangerTest {
         answers.set(0, Double.NaN);
         seconds(2);
 
-        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(2);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(1);
     }
 
     @Test
@@ -426,7 +427,7 @@ class AddonDangerTest {
     }
 
     @Test
-    void whatWasLoggedForAPlayerIsForgottenWhenTheyLeave() {
+    void leavingAndComingBackDoesNotWriteTheSameFailureAgain() {
         registry.register("mymod", 0, TOXIN);
         settings.speed(TOXIN, 1);
         answers.add(Double.NaN);
@@ -439,6 +440,6 @@ class AddonDangerTest {
                 new net.ofatech.multiversaltale.domain.model.PlayerInfo(body.player(), "Ana")));
         seconds(2);
 
-        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(2);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("WARN")).hasSize(1);
     }
 }
