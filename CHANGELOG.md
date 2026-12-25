@@ -20,7 +20,7 @@
 - Everything our commands do can be done without typing: **Ctrl + F**, Mod Hub, **MultiversalTale** opens the Places and
   Space pages and helps a floating player nearby. [docs/screens.md](docs/screens.md) lists the control for each command.
   Not seen in game yet.
-- Meteors fall on the Moon about once a Moon day (on Balanced). They are for show: they hurt nobody and break nothing
+- Meteors fall on the Moon about once a Moon day (with the default day length, Balanced). They are for show: they hurt nobody and break nothing
   unless an admin switches that on. Mars starts with no weather. Not seen in game yet.
 - The moon turns red only when a lunar eclipse is total; in a partial one it is only dimmed, and so is the daylight on
   the Moon. With the default settings every lunar eclipse that comes by itself is total, about every 146 hours of the

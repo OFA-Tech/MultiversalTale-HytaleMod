@@ -588,7 +588,7 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
 - [ ] Stand under glass in a storm with hurting on: lightning still hits. Under a solid roof it does not.
 - [ ] Wear armour in a storm: a hit still takes a quarter of full health.
 - [ ] Sprint a fast mount and fall from high up in a storm: no second warning. Teleport far away: the warning comes again.
-- [ ] On the Moon as shipped, nothing switched on: within a Moon day (about 4 real hours on Balanced) a shower comes by
+- [ ] On the Moon as shipped, nothing switched on: within a Moon day (about 4 real hours with the default day length, Balanced) a shower comes by
       itself, or press its **Start** button on the Places page. Streaks and explosions show, no warning appears, standing
       on a mark takes no health and no block changes.
 - [ ] During a shower on the Moon the black sky stays; a mark and a falling streak
