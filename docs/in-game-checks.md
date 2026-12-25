@@ -537,6 +537,8 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 - [ ] With it on, the moon you see has the phase the Places page names, also the next night and after reconnecting.
 - [ ] Switch it off, or go to another place: Hytale's moon is back. No error in the log.
 - [ ] With it on, start a lunar eclipse: the red moon is full.
+- [ ] A lunar eclipse that comes by itself and is partial: the moon is full and dimmed, not red, and on the Moon the
+      daylight dims without turning red. A total one is red. (**Start** always shows the total one.)
 - [ ] The Places page fits the sky lines and buttons; the right side scrolls and the start buttons work.
 - [ ] With a weather set by `/weather set`, a sky event leaves it alone and admins are told.
 - [ ] The notice comes one game hour before, once; a player who switched their notices off gets none.

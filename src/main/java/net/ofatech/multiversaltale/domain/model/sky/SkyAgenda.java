@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Which events the orbits bring to each place, and when. Times are in days of the main world. What somebody starts or stops by
@@ -19,6 +20,8 @@ public final class SkyAgenda {
     private final SkyModel model;
     private final List<SkyEvent> events;
     private final long seed;
+
+    private static final Set<String> RED = Set.of("MT_Lunar_Eclipse", "MT_Moon_Eclipse");
 
     public SkyAgenda(SkyModel model, List<SkyEvent> events, long seed) {
         this.model = model;
@@ -101,6 +104,7 @@ public final class SkyAgenda {
         double start;
         double end;
         long night;
+        boolean partly = false;
         if (ofEclipses(event.when())) {
             Optional<Eclipse> eclipse = model.eclipse(kind(event.when()), moment);
             if (eclipse.isEmpty()) {
@@ -108,6 +112,7 @@ public final class SkyAgenda {
             }
             start = eclipse.get().start();
             end = eclipse.get().end();
+            partly = event.when() == SkyMoment.LUNAR_ECLIPSE && !eclipse.get().total();
             night = SkyModel.nearestMidnight(eclipse.get().middle());
         } else if (event.when() == SkyMoment.ANY_TIME) {
             night = moment;
@@ -123,7 +128,26 @@ public final class SkyAgenda {
         if (!event.comes(seed, night)) {
             return Optional.empty();
         }
-        return Optional.of(new Occurrence(event, start, event.minutes() > 0 ? start + event.minutes() / 1440.0 : end));
+        return Optional.of(new Occurrence(
+                partly ? dimmed(event) : event, start, event.minutes() > 0 ? start + event.minutes() / 1440.0 : end));
+    }
+
+    /** Our red moon is for a total eclipse. A weather someone else chose stays. */
+    private static SkyEvent dimmed(SkyEvent event) {
+        return event.weather()
+                .filter(RED::contains)
+                .map(red -> new SkyEvent(
+                        event.id(),
+                        event.name(),
+                        event.when(),
+                        event.chance(),
+                        event.places(),
+                        event.minutes(),
+                        Optional.of(red + "_Partial"),
+                        event.rank(),
+                        event.warn(),
+                        event.kind()))
+                .orElse(event);
     }
 
     private long nearest(SkyMoment when, double day) {

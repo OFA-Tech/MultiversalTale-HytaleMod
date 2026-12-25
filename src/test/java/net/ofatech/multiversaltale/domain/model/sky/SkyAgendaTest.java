@@ -47,7 +47,11 @@ class SkyAgendaTest {
     private static final String EARTH = SkyEvent.MAIN_WORLD;
     private static final SkyModel MODEL = new SkyModel(
             new SkyRules(Month.FIVE, false, OptionalInt.empty(), EclipseRate.OFTEN),
-            Optional.of(new EclipseLimits(5.145, 1.474, 0.946, 0.428, 0.267, 0.259)));
+            Optional.of(new EclipseLimits(1.474, 0.946, 0.428, 5.145, 0.267, 0.259)));
+
+    private static final SkyModel REAL_MODEL = new SkyModel(
+            new SkyRules(Month.REAL, true, OptionalInt.empty(), EclipseRate.REAL),
+            Optional.of(new EclipseLimits(1.474, 0.946, 0.428, 5.145, 0.267, 0.259)));
 
     private static SkyEvent.Builder event(String id, SkyMoment when) {
         return SkyEvent.builder(id, id, when);
@@ -245,5 +249,37 @@ class SkyAgendaTest {
         for (double day : new double[] {0.8, 1, 2.8, 5.8}) {
             assertThat(running(agenda, day)).as("day " + day).isEmpty();
         }
+    }
+
+    @Test
+    void theMoonTurnsRedOnlyWhenTheEclipseIsTotal() {
+        SkyEvent lunar = event("test:lunar", SkyMoment.LUNAR_ECLIPSE)
+                .weather("MT_Lunar_Eclipse")
+                .build();
+
+        assertThat(weatherAt(lunar, firstLunar(true))).isEqualTo("MT_Lunar_Eclipse");
+        assertThat(weatherAt(lunar, firstLunar(false))).isEqualTo("MT_Lunar_Eclipse_Partial");
+        // An admin's or another mod's own weather is theirs to choose.
+        SkyEvent other =
+                event("test:other", SkyMoment.LUNAR_ECLIPSE).weather("Void").build();
+        assertThat(weatherAt(other, firstLunar(false))).isEqualTo("Void");
+    }
+
+    private static Eclipse firstLunar(boolean total) {
+        return LongStream.range(0, 2000)
+                .mapToObj(meeting -> REAL_MODEL.eclipse(EclipseKind.LUNAR, meeting))
+                .flatMap(Optional::stream)
+                .filter(eclipse -> eclipse.total() == total)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static String weatherAt(SkyEvent event, Eclipse eclipse) {
+        return new SkyAgenda(REAL_MODEL, List.of(event), 7)
+                .running(EARTH, eclipse.middle())
+                .get(0)
+                .event()
+                .weather()
+                .orElseThrow();
     }
 }

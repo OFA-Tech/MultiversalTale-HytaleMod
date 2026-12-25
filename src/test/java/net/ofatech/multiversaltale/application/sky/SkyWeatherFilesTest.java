@@ -27,7 +27,14 @@ class SkyWeatherFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MT_Solar_Eclipse", "MT_Lunar_Eclipse", "MT_Moon_Eclipse"})
+    @ValueSource(
+            strings = {
+                "MT_Solar_Eclipse",
+                "MT_Lunar_Eclipse",
+                "MT_Lunar_Eclipse_Partial",
+                "MT_Moon_Eclipse",
+                "MT_Moon_Eclipse_Partial"
+            })
     void everyEclipseHasItsWeather(String id) throws IOException {
         assertThat(weather(id).keySet()).contains("Stars", "Moons", "SkyTopColors", "SunColors", "MoonColors");
     }
