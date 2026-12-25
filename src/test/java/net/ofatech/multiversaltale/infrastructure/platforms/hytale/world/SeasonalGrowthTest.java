@@ -6,6 +6,7 @@ import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.SeasonalGrowth.Step;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SeasonalGrowthTest {
@@ -45,5 +46,22 @@ class SeasonalGrowthTest {
         assertThat(SeasonalGrowth.step("theirs", false, null, "light")).isEqualTo(Step.TAKE_OUT_AND_LOAD);
         assertThat(SeasonalGrowth.step("theirs", false, null, null)).isEqualTo(Step.TAKE_OUT_AND_LOAD);
         assertThat(SeasonalGrowth.step(null, false, null, null)).isEqualTo(Step.KEEP);
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {AssertionError.class, StackOverflowError.class, NoClassDefFoundError.class})
+    void anErrorFromOtherModsCodeLeavesHytalesNumber(Class<? extends Error> type) throws Exception {
+        Error error = type.getDeclaredConstructor().newInstance();
+
+        assertThat(growth.of(2, () -> {
+                    throw error;
+                }))
+                .isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100, 10", "0.01, 0.2"})
+    void theFactorStaysWithinItsLimits(double season, double grown) {
+        assertThat(growth.of(2, () -> season)).isEqualTo(grown);
     }
 }

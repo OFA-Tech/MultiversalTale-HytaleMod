@@ -25,6 +25,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public boolean moreEclipses;
     public boolean seasons = true;
     public boolean seasonCrops = true;
+    public int seasonCropsAsked;
     public final java.util.Set<net.ofatech.multiversaltale.domain.model.PlayerId> muted = new java.util.HashSet<>();
     public int callReach = 512;
     public int callWait = 60;
@@ -110,6 +111,7 @@ public final class FakePlaceSettings implements PlaceSettings {
 
     @Override
     public boolean seasonCrops() {
+        seasonCropsAsked++;
         return seasonCrops;
     }
 

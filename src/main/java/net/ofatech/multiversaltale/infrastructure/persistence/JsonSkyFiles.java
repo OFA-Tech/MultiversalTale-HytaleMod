@@ -118,7 +118,7 @@ public final class JsonSkyFiles implements SkyFiles {
         if (!PlaceSheetReader.flag(entry, "enabled", "enabled", true)) {
             return before -> null;
         }
-        return before -> new SkyEvent(
+        return before -> withItsWeather(new SkyEvent(
                 id,
                 name.or(() -> before.map(SkyEvent::name)).orElseThrow(() -> missing("name")),
                 when.or(() -> before.map(SkyEvent::when)).orElseThrow(() -> missing("when")),
@@ -128,7 +128,14 @@ public final class JsonSkyFiles implements SkyFiles {
                 weather.orElseGet(() -> before.flatMap(SkyEvent::weather)),
                 rank.or(() -> before.map(SkyEvent::rank)).orElse(0),
                 warn.or(() -> before.map(SkyEvent::warn)).orElse(true),
-                kind.or(() -> before.flatMap(SkyEvent::kind)));
+                kind.or(() -> before.flatMap(SkyEvent::kind))));
+    }
+
+    private static SkyEvent withItsWeather(SkyEvent event) {
+        // A kind is seen and struck only while its weather shows.
+        PlaceSheetReader.check(
+                event.kind().isEmpty() || event.weather().isPresent(), "an event with a kind needs a weather");
+        return event;
     }
 
     private static Function<Optional<SeasonSet>, SeasonSet> seasonSet(JsonObject entry) {

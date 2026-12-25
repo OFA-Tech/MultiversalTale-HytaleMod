@@ -28,6 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
@@ -41,6 +42,11 @@ public final class StormModule implements FeatureModule {
     private static final Duration BETWEEN_HITS = Duration.ofSeconds(5);
     /** A player not seen for this long was away. */
     private static final Duration AWAY = Duration.ofMillis(2500);
+
+    /** A mark not looked at this soon after its time is over; the turn comes once a second. */
+    private static final Duration LATE = Duration.ofMillis(1500);
+
+    private static final Duration SECOND = Duration.ofSeconds(1);
 
     /** The chance of a new spot per second and player, at a sheet's strength 1. */
     private static final double CHANCE = 1.0 / 20;
@@ -86,6 +92,9 @@ public final class StormModule implements FeatureModule {
 
     private PlaceSettings settings;
     private Subscription left = () -> {};
+    private ScheduledTask sweeping = () -> {};
+    /** A turn stays registered with the game, so it has to know whether it is still ours. */
+    private volatile int run;
 
     public StormModule(
             SkyRunner sky,
@@ -129,7 +138,14 @@ public final class StormModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
-            bodies.everySecond(this::turn);
+            int ours = ++run;
+            bodies.everySecond(body -> {
+                if (ours == run) {
+                    turn(body);
+                }
+            });
+            // The game may look at a player once more after they left, so this does not count on that event.
+            sweeping = context.scheduler().schedule(SECOND, SECOND, this::sweep);
             left = context.events()
                     .subscribe(
                             PlayerLeft.class,
@@ -137,11 +153,22 @@ public final class StormModule implements FeatureModule {
         });
     }
 
+    int kept() {
+        return stays.size();
+    }
+
     @Override
     public void shutdown() {
+        run++;
+        sweeping.cancel();
         left.close();
         stays.clear();
         strikes.clear();
+    }
+
+    private void sweep() {
+        Instant now = clock.now();
+        stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
     }
 
     private void turn(LivingBody body) {
@@ -176,8 +203,9 @@ public final class StormModule implements FeatureModule {
         if (!harm) {
             stay.warned = null;
         } else if (stay.warned == null) {
-            stay.warned = now;
+            // Sent first: nobody is hit who was not told.
             messenger.send(player, translations.text(player, hazard.warning));
+            stay.warned = now;
         }
         // Asked every second, so that the rooms here are already searched when it counts.
         boolean inRoom = harm && keptOut.test(player, head);
@@ -186,7 +214,7 @@ public final class StormModule implements FeatureModule {
         }
         Queue<Strike> here = strikes.computeIfAbsent(world, name -> new ConcurrentLinkedQueue<>());
         // First: a mark nobody was there for is over, not waiting.
-        here.removeIf(strike -> now.isAfter(strike.due.plus(AWAY)));
+        here.removeIf(strike -> now.isAfter(strike.due.plus(LATE)));
         for (Strike strike : here) {
             if (strike.hazard != hazard || now.isBefore(strike.due) || !strike.judged.add(player)) {
                 continue;
@@ -253,7 +281,7 @@ public final class StormModule implements FeatureModule {
 
         private final String world;
         private final Hazard hazard;
-        private Instant seen;
+        private volatile Instant seen;
         private OptionalLong teleported = OptionalLong.empty();
         /** Since when this player can be hurt, and so knows of the danger; null while they cannot. */
         private Instant warned;

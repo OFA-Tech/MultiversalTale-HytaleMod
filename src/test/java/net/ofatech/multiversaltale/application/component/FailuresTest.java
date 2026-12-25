@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.component;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class FailuresTest {
@@ -38,5 +39,14 @@ class FailuresTest {
                 .isTrue();
         assertThat(failures.news("a", new IllegalStateException("no world Foo@cafeAbe here")))
                 .isFalse();
+    }
+
+    @Test
+    void anAtSignTakesNoLettersFromTheWordAfterIt() {
+        for (String word : List.of("Badger", "Dadger", "Bad", "Dad")) {
+            assertThat(failures.news("a", new IllegalStateException("no mail for x@" + word)))
+                    .as(word)
+                    .isTrue();
+        }
     }
 }

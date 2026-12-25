@@ -183,6 +183,7 @@ public final class SkyList<T> {
 
         void leave() {
             inTable.close();
+            inTable = () -> {};
         }
     }
 }

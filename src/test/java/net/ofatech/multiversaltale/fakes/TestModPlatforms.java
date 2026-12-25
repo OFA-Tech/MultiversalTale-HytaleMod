@@ -15,6 +15,11 @@ public final class TestModPlatforms {
 
     private TestModPlatforms() {}
 
+    /** What the working platform does when it is released, and whether the release after it still ran. */
+    public static Runnable releasing = () -> {};
+
+    public static boolean releasedAfter;
+
     @AutoService(ModPlatform.class)
     public static final class Working implements ModPlatform {
 
@@ -26,6 +31,10 @@ public final class TestModPlatforms {
         @Override
         public void bind(CapabilityBinder binder) {
             binder.provide(TestComponents.Motto.class, () -> () -> "Mind the gap");
+            releasedAfter = false;
+            // Releases run last first.
+            binder.onRelease(() -> releasedAfter = true);
+            binder.onRelease(() -> releasing.run());
         }
     }
 

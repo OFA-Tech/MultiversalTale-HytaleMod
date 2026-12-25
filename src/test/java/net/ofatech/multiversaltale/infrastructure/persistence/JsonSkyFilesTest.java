@@ -287,4 +287,17 @@ class JsonSkyFilesTest {
         Files.createDirectories(folder.resolve(kind));
         Files.writeString(folder.resolve(kind).resolve(name), text);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"storm", "aurora", "meteors"})
+    void anEventWithAKindNeedsAWeatherOrNothingWouldBeSeen(String kind) throws IOException {
+        event(
+                "new.json",
+                "{ \"id\": \"test:new\", \"name\": \"New\", \"when\": \"night\", " + "\"kind\": \"multiversaltale:"
+                        + kind + "\" }");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> files().events().getFirst().change().apply(Optional.empty()))
+                .withMessage("an event with a kind needs a weather");
+    }
 }

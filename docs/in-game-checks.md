@@ -416,7 +416,7 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A stop button on a page left open does not end an event that began afterwards.
 
 - [ ] The moon line on the Places page names the moon you see in the main world, by day and at night; on the Moon it says there is none.
-- [ ] From another mod, `worlds().at` in an open place gives a sun direction that is up by day and down by night, and
+- [ ] From another mod, `worlds().at` in an open place gives a sun direction that follows the drawn sun (above the horizon about 4:48 to 19:12), and
       `DayStarted` and `NightStarted` come at sunrise and sunset.
 - [ ] Dusk and dawn: note the game time at which the world turns dark and light, and whether a player in the open still
       warms from the sun then. Compare with `DayStarted` (about 4:01) and `NightStarted` (about 17:34).
@@ -438,6 +438,8 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Berry bushes grow as in plain Hytale in winter; the fishing trap is slower.
 - [ ] Change and save a `LightLevel` rule file while the server runs, then remove it: crops follow the new rule and the
       season each time, and the log shows no error.
+- [ ] With another mod or pack that changes the `LightLevel` rule installed, also after it reloads its assets: its
+      change and the season both count.
 - [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
 - [ ] Unload the mod on a running server: Hytale's own crop rule is back, and crop rules of other packs still work.
 - [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
@@ -468,6 +470,8 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] With hurting on: a warning, a full minute, and standing on the mark takes a quarter of health; under a roof it does not.
 - [ ] The log has no "no particle" line. Without MT_Meteor_Streak (rename it in a test build): one line, no crash, no harm.
 - [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.
+- [ ] Compare the drawn mark with the real reach: 3 blocks for lightning, 4 for a meteor, and 1 more in height.
+- [ ] Watch the falling streak: it falls towards the mark, fast enough, and lands when the crash comes after 5 seconds.
 - [ ] Wear armour under lightning or a meteor: one piece loses durability with each hit.
 - [ ] A launch pad with a high speed, and a strong knockback (Toad Rhino): note whether the storm warning comes again.
 - [ ] In a storm with hurting on, each of these brings the warning once more, and only once: `/tp`, a warp, a ControlCore

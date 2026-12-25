@@ -18,6 +18,8 @@ import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.TestModPlatforms;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Builds every discovered component against fake ports: the "does it all resolve" test. */
 class ModRuntimeTest {
@@ -186,5 +188,35 @@ class ModRuntimeTest {
         runtime.shutdown();
         assertThat(platform.scheduler.entries).allMatch(entry -> entry.cancelled);
         assertThat(platform.playerData.flushes).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {NoClassDefFoundError.class, StackOverflowError.class, AssertionError.class})
+    void anErrorInOneShutdownDoesNotSkipTheRest(Class<? extends Error> type) throws Exception {
+        startedWithAReleaseThatThrows(type.getDeclaredConstructor().newInstance());
+
+        runtime.shutdown();
+
+        assertThat(TestModPlatforms.releasedAfter).isTrue();
+    }
+
+    @Test
+    void runningOutOfMemoryIsPassedOnAfterTheRestWasCleanedUp() {
+        OutOfMemoryError error = new OutOfMemoryError("test");
+        startedWithAReleaseThatThrows(error);
+
+        assertThatThrownBy(runtime::shutdown).isSameAs(error);
+
+        assertThat(TestModPlatforms.releasedAfter).isTrue();
+    }
+
+    private void startedWithAReleaseThatThrows(Error error) {
+        TestModPlatforms.releasing = () -> {
+            TestModPlatforms.releasing = () -> {};
+            throw error;
+        };
+        platform.mods.loaded.add(TestModPlatforms.WORKING);
+        runtime.setup();
+        runtime.start();
     }
 }

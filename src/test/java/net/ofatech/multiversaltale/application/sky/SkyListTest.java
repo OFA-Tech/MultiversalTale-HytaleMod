@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -325,5 +326,59 @@ class SkyListTest {
         List<String> mods() {
             return puts.stream().map(Put::modId).toList();
         }
+    }
+
+    @Test
+    void anEntryIsTakenOutOfATableOnlyOnce() {
+        List<String> closed = new ArrayList<>();
+        EntryTable<Entry> counting = new EntryTable<>() {
+            @Override
+            public Subscription put(String modId, int priority, Entry entry) {
+                return () -> closed.add(entry.id());
+            }
+
+            @Override
+            public Collection<Entry> all() {
+                return List.of();
+            }
+        };
+        list.add("moons", 0, new Entry("moons:blood", "red"));
+        list.start(counting);
+
+        list.leave();
+        list.leave();
+        list.stop();
+
+        assertThat(closed).containsExactly("moons:blood");
+    }
+
+    @Test
+    void aStartThatThrowsHalfWayCanBeLeftAndDoneAgain() {
+        List<String> in = new ArrayList<>();
+        EntryTable<Entry> failing = new EntryTable<>() {
+            @Override
+            public Subscription put(String modId, int priority, Entry entry) {
+                if (!in.isEmpty()) {
+                    throw new IllegalStateException("full");
+                }
+                in.add(entry.id());
+                return () -> in.remove(entry.id());
+            }
+
+            @Override
+            public Collection<Entry> all() {
+                return List.of();
+            }
+        };
+        list.add("moons", 0, new Entry("moons:a", "red"));
+        list.add("moons", 0, new Entry("moons:b", "red"));
+        assertThatThrownBy(() -> list.start(failing)).hasMessage("full");
+
+        list.leave();
+
+        assertThat(in).isEmpty();
+        assertThat(list.all()).isEmpty();
+        list.start(table);
+        assertThat(list.all()).hasSize(2);
     }
 }

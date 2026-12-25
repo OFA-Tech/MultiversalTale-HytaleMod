@@ -128,6 +128,9 @@ public final class SkyRunner implements FeatureModule {
     private SkyRules rules;
     private Optional<EclipseLimits> limits = Optional.empty();
     private volatile PlaceSettings settings;
+    /** The switch as of the last turn: growth may not ask for it. */
+    private volatile boolean seasonCrops;
+
     private Log log;
 
     public SkyRunner(
@@ -169,6 +172,7 @@ public final class SkyRunner implements FeatureModule {
             settings = found;
             synchronized (this) {
                 guard("the seasons", () -> years(written));
+                guard("the crop switch", () -> seasonCrops = found.seasonCrops());
             }
             context.scheduler().schedule(SECOND, SECOND, this::turn);
         });
@@ -191,6 +195,7 @@ public final class SkyRunner implements FeatureModule {
             seasonSeen.clear();
             found.clear();
             settings = null;
+            seasonCrops = false;
         }
         // Also worlds where ours is not set yet: what is queued there now may still run before this.
         worlds.forEach(world -> guard("end " + world, () -> weather(world, Optional.empty(), () -> {})));
@@ -422,9 +427,8 @@ public final class SkyRunner implements FeatureModule {
      * no lock and reaches no other mod: it only reads what the start and the turns worked out.
      */
     public double growth(String world, double days) {
-        PlaceSettings current = settings;
         Optional<Double> today = day();
-        if (world == null || current == null || !current.seasonCrops() || !(days >= 0) || today.isEmpty()) {
+        if (world == null || !seasonCrops || !(days >= 0) || today.isEmpty()) {
             return 1;
         }
         Optional<SeasonYear> year = years.get(world);
@@ -643,6 +647,10 @@ public final class SkyRunner implements FeatureModule {
         open.removeIf(world -> !open(world, false));
         open.forEach(world -> guard("season " + world, () -> seasonTurn(world, written, day.get(), then)));
         guard("the seasons", () -> years(written));
+        guard("the crop switch", () -> {
+            PlaceSettings current = settings;
+            seasonCrops = current != null && current.seasonCrops();
+        });
         seasonSeen.keySet().retainAll(open);
         SkyAgenda agenda = agenda().orElseGet(() -> new SkyAgenda(model, List.of(), 0));
         Set<String> ids = new LinkedHashSet<>();

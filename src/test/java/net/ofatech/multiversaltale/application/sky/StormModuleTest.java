@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +49,10 @@ class StormModuleTest {
     private double chance = 0;
     private boolean fullRoom;
     private Places places;
+    private StormModule module;
+    private ModuleContext context;
+    private int looks;
+    private final FakeScheduler scheduler = new FakeScheduler();
 
     @TempDir
     private Path folder;
@@ -56,8 +61,11 @@ class StormModuleTest {
     void start() {
         settings.weatherHurts = true;
         places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
-        StormModule module = new StormModule(
-                world -> shown,
+        module = new StormModule(
+                world -> {
+                    looks++;
+                    return shown;
+                },
                 places,
                 (player, head) -> fullRoom,
                 messenger,
@@ -72,7 +80,7 @@ class StormModuleTest {
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, events, null, new RecordingLog());
+        context = new ModuleContext(capabilities, null, events, scheduler, new RecordingLog());
         module.setup(context);
         module.start(context);
     }
@@ -480,5 +488,59 @@ class StormModuleTest {
         }
 
         assertThat(messenger.textsTo(body.player())).hasSize(1);
+    }
+
+    @Test
+    void nothingIsKeptAboutAPlayerWhoIsGone() {
+        seconds(1);
+        scheduler.runAll();
+        assertThat(module.kept()).isOne();
+
+        clock.now = clock.now.plusSeconds(3);
+        scheduler.runAll();
+
+        assertThat(module.kept()).isZero();
+    }
+
+    @Test
+    void aWarningThatCouldNotBeSentIsSentAgainAndTheMinuteCountsFromThere() {
+        messenger.broken = true;
+        assertThatThrownBy(() -> seconds(1)).hasMessage("no chat");
+        messenger.broken = false;
+
+        seconds(60);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(1);
+        assertThat(body.shown).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1500, true", "1501, false"})
+    void aSpotStrikesOnlyLittleAfterItsTime(long late, boolean strikes) {
+        seconds(61);
+        chance = 1;
+        // Marked at second 61, due at 64. Looked at again just before, so the player was not away.
+        seconds(1);
+        clock.now = clock.now.plusMillis(900);
+        seconds(1);
+        clock.now = clock.now.plusMillis(late + 100 - 1000);
+        seconds(1);
+
+        assertThat(body.struck > 0).isEqualTo(strikes);
+    }
+
+    @Test
+    void aTurnLeftBehindAfterShutdownDoesNothingAlsoAfterAnotherStart() {
+        seconds(1);
+        module.shutdown();
+        looks = 0;
+        seconds(70);
+        assertThat(looks).isZero();
+        assertThat(module.kept()).isZero();
+
+        module.start(context);
+        seconds(1);
+
+        assertThat(looks).isOne();
     }
 }

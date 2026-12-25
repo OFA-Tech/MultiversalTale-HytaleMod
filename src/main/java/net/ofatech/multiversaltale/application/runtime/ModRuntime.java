@@ -40,6 +40,8 @@ public final class ModRuntime {
     private final ComponentIndex index;
     private final Injector injector;
     private final CapabilityRegistry capabilities = new CapabilityRegistry();
+    private boolean cleaningUp;
+    private Error putOff;
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
     private final List<ScheduledTask> scheduled = new ArrayList<>();
@@ -108,6 +110,7 @@ public final class ModRuntime {
     }
 
     public void shutdown() {
+        cleaningUp = true;
         if (api != null) {
             MultiversalTaleApiProvider.unregister(api);
             api = null;
@@ -125,6 +128,12 @@ public final class ModRuntime {
         subscriptions.clear();
         if (bus != null) {
             bus.clear();
+        }
+        cleaningUp = false;
+        Error serious = putOff;
+        putOff = null;
+        if (serious != null) {
+            throw serious;
         }
     }
 
@@ -184,8 +193,15 @@ public final class ModRuntime {
     private void guarded(String action, Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+            // Also what another mod's code throws, so that the other modules still get their turn.
             log.error("Failed to " + action, e);
+        } catch (OutOfMemoryError | InternalError e) {
+            if (!cleaningUp) {
+                throw e;
+            }
+            log.error("Failed to " + action, e);
+            putOff = e;
         }
     }
 

@@ -25,8 +25,8 @@ final class SeasonalGrowth {
         // Hytale sets the crop's next tick after the modifiers, so a throw could leave a crop without one.
         try {
             double factor = season.getAsDouble();
-            return factor > 0 && Double.isFinite(factor) ? hytales * factor : hytales;
-        } catch (RuntimeException | LinkageError e) {
+            return factor > 0 && Double.isFinite(factor) ? hytales * Math.clamp(factor, 0.1, 5) : hytales;
+        } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
             if (!failed.getAndSet(true)) {
                 log.error("Seasons do not change a crop: our part of its growth failed", e);
             }

@@ -470,4 +470,28 @@ class SkySeasonTest {
                 .isEqualTo(runner.growth("some_other_world", 2))
                 .isEqualTo(1);
     }
+
+    @Test
+    void growthAsksNoOtherMod() {
+        at(3);
+        settings.seasonCropsAsked = 0;
+
+        runner.growth(MAIN, 2);
+        runner.growth(MAIN, 2);
+
+        assertThat(settings.seasonCropsAsked).isZero();
+    }
+
+    @Test
+    void aCropRuleThatCannotBeFollowedDoesNotStopTheSky() {
+        runner.shutdown();
+        crops.onFollow = growth -> {
+            throw new NoClassDefFoundError("com/example/Crops");
+        };
+
+        runner.start(context);
+        at(3);
+
+        assertThat(runner.season(MAIN)).isPresent();
+    }
 }

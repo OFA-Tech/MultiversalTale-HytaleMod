@@ -98,6 +98,7 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
   event gets the 60 seconds of warning from the same moment, so **the warning ends last**: the first hit comes at least
   60 seconds after arriving.
 - Protection and both times are checked again at the moment of the hit, not only when the spot is marked.
+- A spot not looked at within 1.5 s of its time is dropped without a hit (the turn comes once a second).
 - The dead, the invulnerable and creative players are left alone, as with dangers.
 
 ## When nobody is there, and when things stop
