@@ -146,6 +146,7 @@ class SkyPanelTest {
     @Test
     void anEventIsStartedByItsIdItsShortNameOrItsTitle() {
         assertThat(panel.start(admin, "test:hand")).isEqualTo("Falling stars started.");
+        assertThat(panel.start(admin, "--event=test:hand")).isEqualTo("Falling stars started.");
         assertThat(panel.start(admin, "hand")).isEqualTo("Falling stars started.");
         assertThat(panel.start(admin, "solar_eclipse")).isEqualTo("Solar eclipse started.");
         assertThat(panel.start(admin, "falling stars")).isEqualTo("Falling stars started.");

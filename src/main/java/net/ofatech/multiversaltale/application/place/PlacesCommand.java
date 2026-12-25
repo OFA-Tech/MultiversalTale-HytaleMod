@@ -28,6 +28,8 @@ public final class PlacesCommand implements ModCommand {
                         "action",
                         ArgType.GREEDY_STRING,
                         "go <place>, back, info <place>, sky [start <event> | stop], reload")
+                // Hytale refuses a --name it was not told of; what was typed is read with the rest.
+                .optionalArg("event", ArgType.STRING, "with sky start: the event, as --event=<id>")
                 .requirePlayer();
     }
 

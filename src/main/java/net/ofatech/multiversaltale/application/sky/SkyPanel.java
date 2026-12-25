@@ -137,7 +137,7 @@ public final class SkyPanel {
     /** @param name the event's id, the part after the colon, or its name in the player's language */
     public String start(PlayerId player, String name) {
         String world = world(player).orElse("");
-        String wanted = plain(name);
+        String wanted = plain(name.replaceFirst("^--event=", ""));
         Optional<SkyEvent> found = runner.events(world).stream()
                 .filter(event -> {
                     String id = event.id();

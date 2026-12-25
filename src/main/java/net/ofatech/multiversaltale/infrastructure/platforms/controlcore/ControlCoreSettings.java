@@ -68,7 +68,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(
                                 text(
                                         "settings.realism.desc",
-                                        "How long a day lasts on other places. Real: as in reality, a Moon day takes almost 24 hours. Balanced: shorter, a Moon day takes 4 hours. Off: as in the ordinary world."))
+                                        "How long a day lasts on other places. Real: as in reality, a Moon day takes almost 24 hours. Balanced: shorter, a Moon day takes 4 hours. Off: as in the ordinary world. A change makes the Sun on the Moon jump once."))
                         .inCategory(category))
                 .value();
         skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
@@ -126,9 +126,10 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .value();
         yearDays = settings.register(SettingDefinition.server(MOD, "year-days", SettingType.integer(0, 364), 0)
                         .named(text("settings.year_days", "Length of the year"))
-                        .describedAs(text(
-                                "settings.year_days.desc",
-                                "Days in a year on Balanced. 0 is the real year of 365 days, else 8 to 364."))
+                        .describedAs(
+                                text(
+                                        "settings.year_days.desc",
+                                        "Days in a year on Balanced. 0 is the real year of 365 days, else 8 to 364. A change makes the Sun on the Moon jump once."))
                         .inCategory(category))
                 .value();
         moonAndEclipses = settings.register(
@@ -137,7 +138,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 .describedAs(
                                         text(
                                                 "settings.moon_eclipses.desc",
-                                                "Balanced only. real: eclipses come about as often as in reality. more: many more of them."))
+                                                "Balanced only. real: eclipses come about as often as in reality. more: many more of them. A change makes the Sun on the Moon jump once."))
                                 .inCategory(category))
                 .value();
         ownMoons = settings.register(SettingDefinition.server(MOD, "own-moon-pictures", SettingType.bool(), false)
@@ -145,7 +146,7 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(
                                 text(
                                         "settings.own_moons.desc",
-                                        "Balanced and Real. Eight moons of our own instead of Hytale's five. On Balanced the month also changes from 5 days to 29, or 9 with More eclipses. New: look at it in the game first."))
+                                        "Balanced and Real. Eight moons of our own instead of Hytale's five. On Balanced the month also changes from 5 days to 29, or 9 with More eclipses. New: look at it in the game first. A change makes the Sun on the Moon jump once."))
                         .inCategory(category))
                 .value();
         callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)
