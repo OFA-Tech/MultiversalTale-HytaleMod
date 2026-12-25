@@ -134,7 +134,7 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
   decision 1. The suit takes 10 iron bars, 8 light leather
   and 10 linen scraps, and gives the hand control too. The control alone takes 2 iron bars and 1 light leather.
 
-**Suits of other mods** (approved by the lead session, 2026-12-25). `suits().register(modId, priority, suit)` takes the
+**Suits of other mods** (built 2026-12-25 on the lead session's order; the details here are not approved yet). `suits().register(modId, priority, suit)` takes the
 place of the service `SuitSource` named below: a suit is data, so none of the mod's code runs in a turn.
 
 - A suit is one item, the armour slot it is worn in, the cover of each danger it names, and the seconds of gas it holds.
