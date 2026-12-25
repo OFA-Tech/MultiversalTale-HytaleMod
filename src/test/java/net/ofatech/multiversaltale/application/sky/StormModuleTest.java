@@ -350,4 +350,108 @@ class StormModuleTest {
 
         assertThat(body.shown.contains(LivingBody.Sign.MARK)).isEqualTo(marks);
     }
+
+    @Test
+    void meteorsFallWithoutHarmOrWarningWhileHurtingIsOff() {
+        settings.weatherHurts = false;
+        shown = Optional.of(PlanetWeather.METEORS);
+        roll = 0;
+
+        seconds(5);
+        assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR);
+        move(24, 0);
+        seconds(1);
+
+        assertThat(body.shown).contains(LivingBody.Sign.CRASH);
+        assertThat(body.struck).isZero();
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 3.9, true", "0, 4.1, false", "0.99999, 3.9, true"})
+    void aMeteorCrashesFarOffFiveSecondsAfterItsMarkAndHurtsWithinFour(double draw, double beside, boolean hurts) {
+        shown = Optional.of(PlanetWeather.METEORS);
+        roll = draw;
+        seconds(60);
+        assertThat(messenger.textsTo(body.player())).containsExactly("multiversaltale.sky.meteors.danger");
+        assertThat(body.shown).isEmpty();
+        seconds(1);
+        assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR);
+        chance = 1;
+
+        // 24 blocks away at the least and 64 at the most; walked, not jumped.
+        double way = 24 + draw * 40 - beside;
+        for (int i = 0; i < 4; i++) {
+            move(Math.cos(draw * 2 * Math.PI) * way / 4, 0);
+            seconds(1);
+        }
+        assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR);
+        seconds(1);
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR, LivingBody.Sign.CRASH);
+        assertThat(body.struck).isEqualTo(hurts ? 0.25 : 0);
+        assertThat(body.struckBy).isEqualTo(hurts ? "multiversaltale.death.meteor" : null);
+    }
+
+    @Test
+    void aMeteorThatCouldNotBeShownNeverCrashes() {
+        shown = Optional.of(PlanetWeather.METEORS);
+        body.canShow = false;
+        seconds(61);
+        body.canShow = true;
+        chance = 1;
+        seconds(10);
+
+        assertThat(body.shown).isEmpty();
+    }
+
+    @Test
+    void theMarkOfAStormNeverStrikesAsAMeteor() {
+        seconds(61);
+        shown = Optional.of(PlanetWeather.METEORS);
+        chance = 1;
+        seconds(70);
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
+        assertThat(body.struck).isZero();
+        assertThat(messenger.textsTo(body.player()))
+                .containsExactly("multiversaltale.sky.storm.danger", "multiversaltale.sky.meteors.danger");
+    }
+
+    @Test
+    void whoCannotBeHurtStillSeesMeteorsAndIsWarnedAfterwards() {
+        shown = Optional.of(PlanetWeather.METEORS);
+        roll = 0;
+        body.canBeHurt = false;
+        seconds(2);
+        assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR);
+        assertThat(messenger.textsTo(body.player())).isEmpty();
+
+        body.canBeHurt = true;
+        seconds(1);
+
+        assertThat(messenger.textsTo(body.player())).containsExactly("multiversaltale.sky.meteors.danger");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.14, true", "0.16, false"})
+    void meteorsTakeTheirOwnStrengthFromTheSheet(double draw, boolean marks) throws IOException {
+        Files.writeString(folder.resolve("moon.json"), """
+                { "planetWeather": [ { "kind": "multiversaltale:storm", "everyDays": 20, "strength": 0.1 },
+                  { "kind": "multiversaltale:meteors", "everyDays": 20, "strength": 3 } ] }
+                """);
+        places.reload();
+        String moon = places.all().stream()
+                .filter(place -> !place.planetWeather().isEmpty())
+                .findFirst()
+                .orElseThrow()
+                .worldName();
+        body.head = new Spot(moon, 0, 70, 0);
+        shown = Optional.of(PlanetWeather.METEORS);
+        chance = draw;
+
+        seconds(61);
+
+        assertThat(body.shown.contains(LivingBody.Sign.METEOR)).isEqualTo(marks);
+    }
 }

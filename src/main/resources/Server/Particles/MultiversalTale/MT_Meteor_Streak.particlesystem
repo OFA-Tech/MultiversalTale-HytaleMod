@@ -1,0 +1,9 @@
+{
+  "Spawners": [
+    { "SpawnerId": "MT_Meteor_Head", "PositionOffset": { "Y": 40.0 } },
+    { "SpawnerId": "MT_Meteor_Tail", "PositionOffset": { "Y": 40.0 } }
+  ],
+  "CullDistance": 100.0,
+  "BoundingRadius": 50.0,
+  "IsImportant": true
+}

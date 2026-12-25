@@ -55,7 +55,8 @@ class SkyRunnerTest {
     private final FakeScheduler scheduler = new FakeScheduler();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final DomainEventBus events = new DomainEventBus(log);
-    private final FakeSkyWorlds worlds = new FakeSkyWorlds(MAIN, WEATHER, "MT_Other", "Admins_Rain", "Saved_Snow");
+    private final FakeSkyWorlds worlds =
+            new FakeSkyWorlds(MAIN, WEATHER, "MT_Other", "Admins_Rain", "Saved_Snow", "weather");
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> said = new ArrayList<>();
     private final List<String> recorded = new ArrayList<>();
@@ -608,6 +609,64 @@ class SkyRunnerTest {
         assertThat(runner.events("test_one"))
                 .extracting(SkyEvent::id)
                 .containsExactly("multiversaltale:storm_test_one");
+    }
+
+    @Test
+    void theSkyAPlaceIsMadeWithIsNobodysFixedWeather() {
+        String own = sheet("test:one").weather();
+        worlds.forced.put("test_one", own);
+        worlds.configured.put("test_one", own);
+        worlds.players.put("test_one", List.of(guest));
+        asks(airy("test:one", 600, new PlanetWeather(PlanetWeather.STORM, 2, 60, 1, Optional.of(WEATHER))));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+        assertThat(messenger.textsTo(guest)).isNotEmpty();
+        at(15.5);
+        boolean covered = false;
+        for (int step = 0; step < 1000; step++) {
+            at(16 + step * 0.01);
+            covered |= worlds.forced.get("test_one").equals(WEATHER);
+        }
+        assertThat(covered).isTrue();
+
+        settings.offKinds.add(PlanetWeather.STORM);
+        at(27.5);
+        assertThat(worlds.forced).containsEntry("test_one", own);
+    }
+
+    @Test
+    void aWeatherAnAdminFixedInAPlaceStays() {
+        worlds.forced.put("test_one", "Admin_Rain");
+        worlds.configured.put("test_one", "Admin_Rain");
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 100; step++) {
+            at(5 + step * 0.01);
+        }
+
+        assertThat(worlds.forced).containsEntry("test_one", "Admin_Rain");
+    }
+
+    @Test
+    void meteorsNeedNoAirAndComeUnderThePlacesOwnSky() {
+        String own = sheet("test:one").weather();
+        worlds.forced.put("test_one", own);
+        worlds.configured.put("test_one", own);
+        asks(airy("test:one", 0, new PlanetWeather(PlanetWeather.METEORS, 1, 2 * 1440, 1, Optional.empty())));
+        worlds.open.add("test_one");
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        boolean shown = false;
+        for (int step = 0; step < 100; step++) {
+            at(5 + step * 0.01);
+            shown |= runner.shownKind("test_one").equals(Optional.of(PlanetWeather.METEORS));
+        }
+        assertThat(shown).isTrue();
+        assertThat(worlds.forced).containsEntry("test_one", own);
     }
 
     @Test

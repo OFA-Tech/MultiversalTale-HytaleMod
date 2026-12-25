@@ -35,6 +35,7 @@ public final class FakeBody implements LivingBody {
     public boolean canShow = true;
     public RuntimeException showBroken;
     public double struck;
+    public String struckBy;
     public final java.util.List<Sign> shown = new java.util.ArrayList<>();
     public Optional<Suit> suit = Optional.empty();
     public int gasWrites;
@@ -114,6 +115,7 @@ public final class FakeBody implements LivingBody {
     @Override
     public void strike(String death, double share) {
         struck += share;
+        struckBy = death;
     }
 
     @Override

@@ -18,9 +18,11 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
 
     public static final String STORM = "multiversaltale:storm";
     public static final String AURORA = "multiversaltale:aurora";
+    public static final String METEORS = "multiversaltale:meteors";
 
+    // Meteors have none of their own: they fall out of the place's own sky.
     private static final Map<String, String> WEATHERS = Map.of(STORM, "Zone1_Storm", AURORA, "MT_Aurora");
-    private static final Map<String, Integer> RANKS = Map.of(STORM, 10, AURORA, 5);
+    private static final Map<String, Integer> RANKS = Map.of(METEORS, 40, STORM, 10, AURORA, 5);
 
     // A game rule: Mars passes, the Moon does not.
     private static final double THINNEST_AIR = 100;
@@ -30,6 +32,9 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
         if (!known(kind)) {
             return Optional.of("there is no weather kind " + kind);
         }
+        if (METEORS.equals(kind)) {
+            return Optional.empty();
+        }
         boolean air = pressure instanceof Fact.Known<Double> known && known.value() >= THINNEST_AIR;
         return air
                 ? Optional.empty()
@@ -38,11 +43,11 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
 
     /** Whether this kind can hurt, once an admin lets weather do that. */
     public static boolean hurts(String kind) {
-        return STORM.equals(kind);
+        return STORM.equals(kind) || METEORS.equals(kind);
     }
 
     public static boolean known(String kind) {
-        return WEATHERS.containsKey(kind);
+        return RANKS.containsKey(kind);
     }
 
     /** The sky event this is in that place; empty where it does not fit. */
@@ -57,7 +62,8 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
                 1 / everyDays,
                 Set.of(place.id()),
                 minutes,
-                weather.or(() -> Optional.of(WEATHERS.get(kind))),
+                weather.or(() -> Optional.ofNullable(WEATHERS.get(kind)))
+                        .or(() -> Optional.ofNullable(place.weather())),
                 RANKS.get(kind),
                 true,
                 Optional.of(kind)));

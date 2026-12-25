@@ -14,7 +14,7 @@ Crops under the open sky follow the seasons: faster in spring, half as fast in w
 (glass lets the rain test through, so it is not one). Tree saplings and the fishing trap follow them too; berry bushes,
 mushrooms, cacti, lavender, sunflowers and tree sap do not.
 
-With `multiversaltale:weather-hurts-players` on (off by default), storms strike marked spots with lightning. A hit takes
+With `multiversaltale:weather-hurts-players` on (off by default), storms strike marked spots with lightning and meteors crash onto marked spots. A hit takes
 a quarter of full health, which armour does not lower; a solid roof or a full room protects. Not seen in game yet.
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.27.0** or newer on the server

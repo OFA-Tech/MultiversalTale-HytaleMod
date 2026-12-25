@@ -8,6 +8,9 @@
   made to show and hear it change. Not seen in game yet.
 - Day and night for other mods and on the Places page now follow Hytale's sunlight, so it is never called night while the
   sun can still burn.
+- Meteors: a sheet can ask for `multiversaltale:meteors`. Streaks fall under the place's own sky and hurt only with the
+  same switch as lightning; no block changes. Storms and auroras now also cover a place's own sky, which hid them before.
+  Not seen in game yet.
 - Lightning: with `multiversaltale:weather-hurts-players` on (off by default), a storm marks spots near players and
   strikes them 3 seconds later for a quarter of full health, which armour does not lower. A roof (not glass) or a full room protects. Nobody is hit
   in their first minute in a storm, and they are warned. Not seen in game yet.

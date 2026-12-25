@@ -50,6 +50,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:sky-events",
                         "multiversaltale:weather-storm",
                         "multiversaltale:weather-aurora",
+                        "multiversaltale:weather-meteors",
                         "multiversaltale:weather-hurts-players",
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
@@ -127,6 +128,9 @@ class ControlCoreSettingsTest {
 
         assertThat(settings.weatherKind(PlanetWeather.STORM)).isFalse();
         assertThat(settings.weatherKind(PlanetWeather.AURORA)).isTrue();
+        assertThat(settings.weatherKind(PlanetWeather.METEORS)).isTrue();
+        stored.put("multiversaltale:weather-meteors", false);
+        assertThat(settings.weatherKind(PlanetWeather.METEORS)).isFalse();
         stored.put("multiversaltale:weather-aurora", false);
         assertThat(settings.weatherKind(PlanetWeather.AURORA)).isFalse();
     }

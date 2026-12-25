@@ -763,7 +763,7 @@ public final class SkyRunner implements FeatureModule {
             Optional<String> forced = weather.forced();
             boolean seen = event.weather().isEmpty()
                     || weather.exists(event.weather().get())
-                            && (forced.isEmpty()
+                            && (!fixed(world, weather)
                                     || ours.containsKey(world)
                                             && forced.get()
                                                     .equals(ours.get(world).weather()));
@@ -807,6 +807,15 @@ public final class SkyRunner implements FeatureModule {
         }
     }
 
+    /** Whether somebody fixed a weather here. A place's own sky, which its world is made with, is nobody's. */
+    private boolean fixed(String world, SkyWorlds.Weather weather) {
+        Optional<String> own = placeIn(world).flatMap(places::get).map(PlaceSheet::weather);
+        return weather.forced()
+                .filter(forced -> !(own.equals(Optional.of(forced))
+                        && weather.configured().equals(own)))
+                .isPresent();
+    }
+
     /** Takes our weather back and shows the wanted one, never touching one that somebody else set. */
     private void weather(String world, Optional<SkyEvent> event, Runnable hidden) {
         Optional<String> wanted = event.flatMap(SkyEvent::weather);
@@ -820,7 +829,7 @@ public final class SkyRunner implements FeatureModule {
                     if (unknown.add(id)) {
                         log.warn("There is no weather " + id + ", so its sky event changes nothing in the sky");
                     }
-                } else if (weather.forced().isPresent()) {
+                } else if (fixed(world, weather)) {
                     hidden.run();
                 } else {
                     weather.force(wanted);

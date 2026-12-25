@@ -708,7 +708,7 @@ class PlaceFilesTest {
     @ParameterizedTest
     @CsvSource({
         "multiversaltale:storm, 99, needs air",
-        "multiversaltale:meteors, 600, there is no weather kind",
+        "multiversaltale:tornado, 600, there is no weather kind",
     })
     void weatherThatCannotBeThereIsKeptAndReported(String kind, int pascal, String says) throws IOException {
         admin("rock.json", """

@@ -38,4 +38,16 @@ class SkyWeatherFilesTest {
             assertThat(moon.getAsJsonObject().get("Texture").getAsString()).isEqualTo("Sky/MoonCycle/Moon_Full.png");
         }
     }
+
+    @Test
+    void theStreakOfAMeteorNamesOnlySpawnersWeShip() throws java.io.IOException {
+        var folder = java.nio.file.Path.of("src/main/resources/Server/Particles/MultiversalTale");
+        var system = com.google.gson.JsonParser.parseString(
+                        java.nio.file.Files.readString(folder.resolve("MT_Meteor_Streak.particlesystem")))
+                .getAsJsonObject();
+        for (var spawner : system.getAsJsonArray("Spawners")) {
+            String id = spawner.getAsJsonObject().get("SpawnerId").getAsString();
+            assertThat(folder.resolve(id + ".particlespawner")).exists();
+        }
+    }
 }

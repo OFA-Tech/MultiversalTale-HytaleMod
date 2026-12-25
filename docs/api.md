@@ -57,7 +57,9 @@ true) and the id of our sky event if we forced it (`event()`). `weather()` is em
 player, so nobody can say what a world shows. The answer itself is empty for a world that is not open. It is looked at
 once a second.
 
-A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky. A storm can also strike
+A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
+blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
+no block changes. A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
 room protects. Nobody is hit in their first minute in a storm, nor in the minute after a long teleport.

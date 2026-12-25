@@ -34,6 +34,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> skyNotices;
     private final Setting<Boolean> storms;
     private final Setting<Boolean> auroras;
+    private final Setting<Boolean> meteors;
     private final Setting<Boolean> weatherHurts;
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
@@ -70,10 +71,11 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .value();
         storms = weatherSwitch("storm", "Weather: storms", "Places whose sheet asks for storms have them.");
         auroras = weatherSwitch("aurora", "Weather: auroras", "Auroras show in the night sky.");
+        meteors = weatherSwitch("meteors", "Weather: meteors", "Places whose sheet asks for meteors have them.");
         weatherHurts = settings.register(SettingDefinition.server(
                                 MOD, "weather-hurts-players", SettingType.bool(), false)
                         .named(text("settings.weather_hurts", "Weather hurts players"))
-                        .describedAs(text("settings.weather_hurts.desc", "Lightning of a storm can hit players."))
+                        .describedAs(text("settings.weather_hurts.desc", "Lightning and meteors can hit players."))
                         .inCategory(category))
                 .value();
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
@@ -251,6 +253,7 @@ public final class ControlCoreSettings implements PlaceSettings {
         return switch (kind) {
             case PlanetWeather.STORM -> storms.get();
             case PlanetWeather.AURORA -> auroras.get();
+            case PlanetWeather.METEORS -> meteors.get();
             default -> true;
         };
     }

@@ -48,7 +48,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.application.component.Failures;
@@ -82,7 +81,7 @@ public final class HytaleBodies implements Bodies {
 
     private final Failures failures = new Failures();
     private final Log log;
-    private final AtomicBoolean noMark = new AtomicBoolean();
+    private final Set<String> missing = ConcurrentHashMap.newKeySet();
 
     public HytaleBodies(ComponentRegistryProxy<EntityStore> registry, Log log) {
         this.log = log;
@@ -302,22 +301,50 @@ public final class HytaleBodies implements Bodies {
         @Override
         public boolean show(Sign sign, Spot at) {
             var position = new Vector3d(at.x(), at.y(), at.z());
-            if (sign == Sign.MARK) {
-                if (ParticleSystem.getAssetMap().getAsset("Dungeon_Goblin_Hazard_Quadrant_Warning") == null) {
-                    if (!noMark.getAndSet(true)) {
-                        log.warn("The warning mark of lightning is missing here, so no lightning strikes anyone");
+            switch (sign) {
+                case MARK -> {
+                    if (!shipped("Dungeon_Goblin_Hazard_Quadrant_Warning")) {
+                        return false;
                     }
-                    return false;
+                    ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
                 }
-                ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
-                return true;
-            }
-            ParticleUtil.spawnParticleEffect("Lightning", position, commands);
-            int thunder = SoundEvent.getAssetMap().getIndex("SFX_Global_Weather_Thunder");
-            if (thunder != Integer.MIN_VALUE) {
-                SoundUtil.playSoundEvent3d(thunder, SoundCategory.SFX, position.x, position.y, position.z, commands);
+                case METEOR -> {
+                    // All three or nothing: a crash must have been seen coming, and be seen.
+                    if (!shipped("Dungeon_Goblin_Hazard_Quadrant_Warning")
+                            || !shipped("MT_Meteor_Streak")
+                            || !shipped("Explosion_Big")) {
+                        return false;
+                    }
+                    ParticleUtil.spawnParticleEffect("Dungeon_Goblin_Hazard_Quadrant_Warning", position, commands);
+                    ParticleUtil.spawnParticleEffect("MT_Meteor_Streak", position, commands);
+                }
+                case STRIKE -> {
+                    ParticleUtil.spawnParticleEffect("Lightning", position, commands);
+                    sound("SFX_Global_Weather_Thunder", position);
+                }
+                case CRASH -> {
+                    ParticleUtil.spawnParticleEffect("Explosion_Big", position, commands);
+                    sound("SFX_Explosion_Boomshroom", position);
+                }
             }
             return true;
+        }
+
+        private boolean shipped(String particles) {
+            if (ParticleSystem.getAssetMap().getAsset(particles) != null) {
+                return true;
+            }
+            if (missing.add(particles)) {
+                log.warn("There is no particle " + particles + " here, so nothing falls that would need it");
+            }
+            return false;
+        }
+
+        private void sound(String name, Vector3d position) {
+            int sound = SoundEvent.getAssetMap().getIndex(name);
+            if (sound != Integer.MIN_VALUE) {
+                SoundUtil.playSoundEvent3d(sound, SoundCategory.SFX, position.x, position.y, position.z, commands);
+            }
         }
 
         @Override

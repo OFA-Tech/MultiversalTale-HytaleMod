@@ -463,3 +463,8 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] Wear armour in a storm: a hit still takes a quarter of full health.
 - [ ] Sprint a fast mount and fall from high up in a storm: no second warning. Teleport far away: the warning comes again.
 - [ ] A season with slow crops really slows a crop on a fresh server, and the log has no crop error.
+- [ ] Add `multiversaltale:meteors` to the Moon's sheet, `/places reload`: the black sky stays; a mark and a falling streak
+      appear far off, and 5 seconds later an explosion with a sound. Both are seen from 64 blocks.
+- [ ] With hurting on: a warning, a full minute, and standing on the mark takes a quarter of health; under a roof it does not.
+- [ ] The log has no "no particle" line. Without MT_Meteor_Streak (rename it in a test build): one line, no crash, no harm.
+- [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.

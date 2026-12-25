@@ -30,14 +30,13 @@ import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
-/** Lightning of a storm: a marked spot near a player, then the hit, with roofs, full rooms and time to get away. */
+/** Lightning and meteors: a marked spot near a player, then the hit, with roofs, full rooms and time to get away. */
 @AutoService(FeatureModule.class)
 public final class StormModule implements FeatureModule {
 
     /** How long a player is warned before anything can hit them, also after arriving or a death. */
     private static final Duration WARNED = Duration.ofSeconds(60);
 
-    private static final Duration AHEAD = Duration.ofSeconds(3);
     private static final Duration BETWEEN_HITS = Duration.ofSeconds(5);
     /** A player not seen for this long was away. */
     private static final Duration AWAY = Duration.ofMillis(2500);
@@ -45,12 +44,34 @@ public final class StormModule implements FeatureModule {
     /** The chance of a new spot per second and player, at a sheet's strength 1. */
     private static final double CHANCE = 1.0 / 20;
 
-    private static final double NEAR = 8;
     /** Blocks sideways and up in a second that nobody moves; more is a teleport. The fastest mount sprints about 13. */
     private static final double JUMP = 25;
 
-    private static final double REACH = 3;
     private static final double HARM = 0.25;
+
+    private static final Map<String, Hazard> HAZARDS = Map.of(
+            PlanetWeather.STORM,
+            new Hazard(
+                    "multiversaltale.sky.storm.danger",
+                    "multiversaltale.death.lightning",
+                    LivingBody.Sign.MARK,
+                    LivingBody.Sign.STRIKE,
+                    Duration.ofSeconds(3),
+                    0,
+                    8,
+                    3,
+                    false),
+            PlanetWeather.METEORS,
+            new Hazard(
+                    "multiversaltale.sky.meteors.danger",
+                    "multiversaltale.death.meteor",
+                    LivingBody.Sign.METEOR,
+                    LivingBody.Sign.CRASH,
+                    Duration.ofSeconds(5),
+                    24,
+                    64,
+                    4,
+                    true));
 
     private final Function<String, Optional<String>> shown;
     private final Places places;
@@ -126,64 +147,82 @@ public final class StormModule implements FeatureModule {
     }
 
     private void turn(LivingBody body) {
-        if (!settings.weatherHurts()) {
-            stays.remove(body.player());
-            return;
-        }
         Spot head = body.head();
         String world = head.world();
-        if (shown.apply(world).filter(PlanetWeather::hurts).isEmpty()) {
-            stays.remove(body.player());
+        PlayerId player = body.player();
+        String kind = shown.apply(world).orElse("");
+        Hazard hazard = HAZARDS.get(kind);
+        if (hazard == null) {
+            stays.remove(player);
             return;
         }
-        PlayerId player = body.player();
         // The dead and the protected are left alone, and get their warning again afterwards.
-        if (body.dead() || !body.canBeHurt()) {
+        boolean harm = settings.weatherHurts() && !body.dead() && body.canBeHurt();
+        if (!harm && !hazard.shownWithoutHarm) {
             stays.remove(player);
             return;
         }
         Instant now = clock.now();
         Stay stay = stays.get(player);
-        if (stay == null || !stay.world.equals(world) || now.isAfter(stay.seen.plus(AWAY)) || jumped(stay, head, now)) {
-            stay = new Stay(world, now);
+        if (stay == null
+                || !stay.world.equals(world)
+                || stay.hazard != hazard
+                || now.isAfter(stay.seen.plus(AWAY))
+                || jumped(stay, head, now)) {
+            stay = new Stay(world, hazard);
             stays.put(player, stay);
-            messenger.send(player, translations.text(player, "multiversaltale.sky.storm.danger"));
         }
         stay.seen = now;
         stay.head = head;
+        if (!harm) {
+            stay.warned = null;
+        } else if (stay.warned == null) {
+            stay.warned = now;
+            messenger.send(player, translations.text(player, hazard.warning));
+        }
         // Asked every second, so that the rooms here are already searched when it counts.
-        boolean inRoom = keptOut.test(player, head);
-        if (now.isBefore(stay.since.plus(WARNED))) {
+        boolean inRoom = harm && keptOut.test(player, head);
+        if (harm && now.isBefore(stay.warned.plus(WARNED))) {
             return;
         }
         Queue<Strike> here = strikes.computeIfAbsent(world, name -> new ConcurrentLinkedQueue<>());
         // First: a mark nobody was there for is over, not waiting.
         here.removeIf(strike -> now.isAfter(strike.due.plus(AWAY)));
         for (Strike strike : here) {
-            if (now.isBefore(strike.due) || !strike.judged.add(player)) {
+            if (strike.hazard != hazard || now.isBefore(strike.due) || !strike.judged.add(player)) {
                 continue;
             }
             if (strike.judged.size() == 1) {
-                body.show(LivingBody.Sign.STRIKE, strike.at);
+                body.show(hazard.struck, strike.at);
             }
-            boolean near = Math.hypot(head.x() - strike.at.x(), head.z() - strike.at.z()) <= REACH
-                    && Math.abs(head.y() - strike.at.y()) <= REACH + 1;
+            boolean near = Math.hypot(head.x() - strike.at.x(), head.z() - strike.at.z()) <= hazard.reach
+                    && Math.abs(head.y() - strike.at.y()) <= hazard.reach + 1;
             // Looked at now, not when the spot was marked.
-            if (near && !inRoom && body.openSky() && !now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
+            if (harm && near && !inRoom && body.openSky() && !now.isBefore(stay.hit.plus(BETWEEN_HITS))) {
                 stay.hit = now;
-                body.strike("multiversaltale.death.lightning", HARM);
+                body.strike(hazard.death, HARM);
             }
         }
-        if (!now.isBefore(stay.next) && random.getAsDouble() < CHANCE * strength(world)) {
-            double x = head.x() + (random.getAsDouble() * 2 - 1) * NEAR;
-            double z = head.z() + (random.getAsDouble() * 2 - 1) * NEAR;
+        if (!now.isBefore(stay.next) && random.getAsDouble() < CHANCE * strength(world, kind)) {
+            double first = random.getAsDouble();
+            double second = random.getAsDouble();
+            double x;
+            double z;
+            if (hazard.nearest == 0) {
+                x = head.x() + (first * 2 - 1) * hazard.farthest;
+                z = head.z() + (second * 2 - 1) * hazard.farthest;
+            } else {
+                double far = hazard.nearest + first * (hazard.farthest - hazard.nearest);
+                x = head.x() + Math.cos(second * 2 * Math.PI) * far;
+                z = head.z() + Math.sin(second * 2 * Math.PI) * far;
+            }
             OptionalDouble ground = body.ground(x, z);
             if (ground.isPresent()) {
                 Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
-                stay.next = now.plus(AHEAD);
+                stay.next = now.plus(hazard.ahead);
                 // Shown first: nothing hits without its mark.
-                if (body.show(LivingBody.Sign.MARK, at)) {
-                    here.add(new Strike(at, stay.next));
+                if (body.show(hazard.coming, at)) {
+                    here.add(new Strike(hazard, at, stay.next));
                 }
             }
         }
@@ -197,36 +236,50 @@ public final class StormModule implements FeatureModule {
         return way > JUMP * seconds;
     }
 
-    private double strength(String world) {
+    private double strength(String world, String kind) {
         return places.in(world).stream()
                 .flatMap(place -> place.planetWeather().stream())
-                .filter(weather -> PlanetWeather.hurts(weather.kind()))
+                .filter(weather -> weather.kind().equals(kind))
                 .mapToDouble(PlanetWeather::strength)
                 .findFirst()
                 .orElse(1);
     }
 
-    /** One player's time under a harmful weather without a break. */
+    /** One kind of thing that falls; {@code nearest} 0 spreads the spots around the player. */
+    private record Hazard(
+            String warning,
+            String death,
+            LivingBody.Sign coming,
+            LivingBody.Sign struck,
+            Duration ahead,
+            double nearest,
+            double farthest,
+            double reach,
+            boolean shownWithoutHarm) {}
+
+    /** One player's time under such a weather without a break. */
     private static final class Stay {
 
         private final String world;
-        private final Instant since;
+        private final Hazard hazard;
         private Instant seen;
         private Spot head;
+        /** Since when this player can be hurt, and so knows of the danger; null while they cannot. */
+        private Instant warned;
+
         private Instant hit = Instant.EPOCH;
         private Instant next = Instant.EPOCH;
 
-        private Stay(String world, Instant since) {
+        private Stay(String world, Hazard hazard) {
             this.world = world;
-            this.since = since;
-            seen = since;
+            this.hazard = hazard;
         }
     }
 
-    private record Strike(Spot at, Instant due, Set<PlayerId> judged) {
+    private record Strike(Hazard hazard, Spot at, Instant due, Set<PlayerId> judged) {
 
-        private Strike(Spot at, Instant due) {
-            this(at, due, ConcurrentHashMap.newKeySet());
+        private Strike(Hazard hazard, Spot at, Instant due) {
+            this(hazard, at, due, ConcurrentHashMap.newKeySet());
         }
     }
 }
