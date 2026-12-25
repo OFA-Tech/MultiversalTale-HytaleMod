@@ -14,7 +14,9 @@ import java.util.function.Supplier;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
+import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
+import net.ofatech.multiversaltale.domain.event.PlaceLeft;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -129,7 +131,8 @@ class TravelTest {
                             Class<E> type, Supplier<E> event, Function<E, Optional<String>> reason) {
                         return answer != null ? answer : events.ask(type, event, reason);
                     }
-                });
+                },
+                events::publish);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
@@ -161,6 +164,43 @@ class TravelTest {
         assertThat(ana.head).isEqualTo(MOON);
         second();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void otherModsAreToldWhoEntersAndLeavesAPlace() {
+        List<Object> told = new ArrayList<>();
+        events.subscribe(PlaceEntered.class, told::add);
+        events.subscribe(PlaceLeft.class, told::add);
+        second();
+        tellOthers();
+        assertThat(told).isEmpty();
+
+        ana.head = MOON;
+        second();
+        second();
+        assertThat(told).as("not on the player's turn").isEmpty();
+        tellOthers();
+        assertThat(told).containsExactly(new PlaceEntered(player, "test:moon"));
+
+        told.clear();
+        ana.head = new Spot("test_space", 0, 70, 0);
+        second();
+        tellOthers();
+        assertThat(told).containsExactly(new PlaceLeft(player, "test:moon"), new PlaceEntered(player, "test:space"));
+
+        told.clear();
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        tellOthers();
+        assertThat(told).containsExactly(new PlaceLeft(player, "test:space"));
+    }
+
+    private void tellOthers() {
+        scheduler.entries.stream()
+                .filter(entry -> !entry.cancelled && entry.delay.isZero())
+                .forEach(entry -> {
+                    entry.cancelled = true;
+                    entry.work.run();
+                });
     }
 
     @Test

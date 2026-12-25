@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -11,7 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
+import net.ofatech.multiversaltale.domain.event.PlaceLeft;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -21,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -63,6 +67,11 @@ public final class Travel implements FeatureModule {
     private final Map<PlayerId, String> refusals = new ConcurrentHashMap<>();
     private final Map<PlayerId, Instant> arrivals = new ConcurrentHashMap<>();
 
+    /** The place each player is in. */
+    private final Map<PlayerId, String> inPlace = new ConcurrentHashMap<>();
+
+    private final EventPublisher events;
+
     /** When players in a closed place were last sent back. */
     private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
     /** Came back to life where there is no air. Kept when they leave, so it still holds when they rejoin. */
@@ -86,7 +95,9 @@ public final class Travel implements FeatureModule {
             Clock clock,
             Scheduler scheduler,
             Log log,
-            EventAsker entering) {
+            EventAsker entering,
+            EventPublisher events) {
+        this.events = events;
         this.places = places;
         this.worlds = worlds;
         this.points = points;
@@ -116,6 +127,24 @@ public final class Travel implements FeatureModule {
             arrivals.remove(player);
             refusals.remove(player);
             sentBack.remove(player);
+            nowIn(player, null);
+        });
+    }
+
+    /** Null for no place. */
+    private void nowIn(PlayerId player, String place) {
+        String before = place == null ? inPlace.remove(player) : inPlace.put(player, place);
+        if (Objects.equals(before, place)) {
+            return;
+        }
+        // Not on the player's turn: listeners are other mods' code.
+        scheduler.runLater(Duration.ZERO, () -> {
+            if (before != null) {
+                events.publish(new PlaceLeft(player, before));
+            }
+            if (place != null) {
+                events.publish(new PlaceEntered(player, place));
+            }
         });
     }
 
@@ -172,6 +201,7 @@ public final class Travel implements FeatureModule {
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         String world = body.head().world();
+        nowIn(player, places.in(world).map(PlaceSheet::id).orElse(null));
         boolean respawned = airless.contains(player) && withoutAir(world);
         if (!respawned) {
             airless.remove(player);

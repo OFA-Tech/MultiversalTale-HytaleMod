@@ -212,7 +212,8 @@ class PlacesModuleTest {
                 clock,
                 scheduler,
                 log,
-                events);
+                events,
+                events::publish);
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         module = new PlacesModule(

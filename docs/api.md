@@ -33,6 +33,7 @@ listeners must be safe for that.
 | `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft`, or the player's world if a turn was running just then |
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlaceEntering` (can be cancelled) | a player is about to travel to a place. See [Places](#places) | a thread of its own for each listener |
+| `PlaceEntered`, `PlaceLeft` | a player is in a place now, however they got there, or is not any more, also on leaving the server. Told within seconds | our timer thread |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 
 `PlaceChanged` never comes if this mod is loaded after the server has started.
