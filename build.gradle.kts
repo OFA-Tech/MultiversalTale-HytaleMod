@@ -36,6 +36,8 @@ hytaleTools {
     patchline = prop("patchline")
     injectServerJavadocsIntoSources = prop("injectServerJavadocsIntoSources").toBoolean()
     generateAssetsBinary = prop("generateAssetsBinary").toBoolean()
+    // Code of another project that the plugin packs into the jar by default. We do not use it.
+    bundleAssetEditorRuntime = false
     findProperty("hytaleHomeOverride")?.let { hytaleHomeOverride = it.toString() }
 }
 
@@ -156,15 +158,24 @@ tasks.named<Jar>("jar") {
     archiveVersion.set(prop("version"))
 }
 
-// Other mods' classes are their own: a copy of our stubs in the jar would stand in front of them.
+tasks.withType<Jar>().configureEach {
+    from("LICENSE") { into("META-INF") }
+}
+
+// We ship no library, so every class is ours: not a stub of another mod's, nor what a build plugin adds.
 val checkJar by tasks.registering {
     group = "verification"
-    description = "Fails if the jar holds a class of another mod we have stubs of"
+    description = "Fails if the jar holds a class that is not ours, or no license"
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     inputs.file(jar)
     doLast {
-        val theirs = zipTree(jar.get()).matching { include("net/ofatech/helixcore/**", "net/ofatech/technicalcore/**") }.files
-        check(theirs.isEmpty()) { "The jar holds classes of another mod: ${theirs.map { it.name }}" }
+        val tree = zipTree(jar.get())
+        val foreign = tree.matching {
+            include("**/*.class")
+            exclude("net/ofatech/multiversaltale/**")
+        }.files
+        check(foreign.isEmpty()) { "The jar holds classes that are not ours: ${foreign.map { it.name }}" }
+        check(!tree.matching { include("META-INF/LICENSE") }.isEmpty) { "The jar must hold LICENSE" }
     }
 }
 tasks.named("check") { dependsOn(checkJar) }
