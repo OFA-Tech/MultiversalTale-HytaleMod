@@ -55,6 +55,21 @@ class ControlCoreProgressSourcesTest {
     }
 
     @Test
+    void aSourceSlowForOneNameIsSwitchedOffThoughItIsQuickForAnother() {
+        Source source = new Source(true, Duration.ofMillis(11));
+        source.slowFor = "boss";
+        offered.add(source);
+
+        for (int i = 0; i < 5; i++) {
+            ask();
+            sources.reached("quick", PLAYER);
+        }
+
+        assertThat(sources.reached("quick", PLAYER)).isEmpty();
+        assertThat(source.asked).isEqualTo(9);
+    }
+
+    @Test
     void oneQuickAnswerStartsTheCountAgain() {
         Source source = new Source(true, Duration.ofMillis(11));
         offered.add(source);
@@ -115,6 +130,7 @@ class ControlCoreProgressSourcesTest {
         private final Boolean answer;
         private Duration takes;
         private int asked;
+        private String slowFor;
 
         Source(Boolean answer, Duration takes) {
             this.answer = answer;
@@ -124,7 +140,7 @@ class ControlCoreProgressSourcesTest {
         @Override
         public Optional<Boolean> reached(PlayerId player, String name) {
             asked++;
-            nanos += takes.toNanos();
+            nanos += slowFor == null || slowFor.equals(name) ? takes.toNanos() : 0;
             return Optional.ofNullable(answer);
         }
     }

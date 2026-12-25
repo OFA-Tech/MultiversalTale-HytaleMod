@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import net.ofatech.multiversaltale.application.component.Failures;
@@ -19,8 +20,11 @@ final class Timed<S> {
     private final Log log;
     private final LongSupplier nanos;
     private final Failures failures = new Failures();
-    /** By object, so a mod that is loaded again starts afresh. */
-    private final Map<S, StrikeCount> strikes = Collections.synchronizedMap(new WeakHashMap<>());
+    /**
+     * By object, so a mod that is loaded again starts afresh, and by question: a source slow for one thing and quick for
+     * another would otherwise never reach five.
+     */
+    private final Map<S, Map<String, StrikeCount>> strikes = Collections.synchronizedMap(new WeakHashMap<>());
 
     Timed(String what, Log log, LongSupplier nanos) {
         this.what = what;
@@ -29,9 +33,10 @@ final class Timed<S> {
     }
 
     /** Null, which is no answer, also from one that is switched off. */
-    <R> R ask(S source, Function<S, R> question) {
-        StrikeCount count = strikes.computeIfAbsent(source, unused -> new StrikeCount());
-        if (count.off()) {
+    <R> R ask(S source, String about, Function<S, R> question) {
+        Map<String, StrikeCount> counts = strikes.computeIfAbsent(source, unused -> new ConcurrentHashMap<>());
+        StrikeCount count = counts.computeIfAbsent(about, unused -> new StrikeCount());
+        if (counts.values().stream().anyMatch(StrikeCount::off)) {
             return null;
         }
         long start = nanos.getAsLong();

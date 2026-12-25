@@ -30,7 +30,9 @@ final class ControlCoreProgressSources implements ProgressSources {
         List<Boolean> answers = List.copyOf(links.askAll(
                         ProgressSource.class,
                         source -> timed.ask(
-                                source, asked -> asked.reached(player, name).orElse(null)))
+                                source,
+                                name,
+                                asked -> asked.reached(player, name).orElse(null)))
                 .values());
         return answers.isEmpty() ? Optional.empty() : Optional.of(answers.contains(true));
     }

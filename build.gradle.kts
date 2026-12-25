@@ -124,6 +124,13 @@ tasks.named<Jar>("sourcesJar") {
 
 tasks.test {
     useJUnitPlatform()
+    // A skipped test is silent in Gradle's output.
+    val assets = File(System.getenv("APPDATA") ?: "", "Hytale/install/release/package/game/latest/Assets.zip")
+    doFirst {
+        if (!assets.isFile) {
+            logger.warn("Hytale's block, environment, texture and weather ids are NOT checked: no $assets")
+        }
+    }
     // A test that never ends fails. Its own thread is needed to stop waiting for an endless loop.
     systemProperty("junit.jupiter.execution.timeout.default", "30s")
     systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")

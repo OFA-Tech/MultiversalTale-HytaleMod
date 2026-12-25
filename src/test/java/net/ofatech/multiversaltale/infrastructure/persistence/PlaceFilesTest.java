@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonObject;
@@ -430,6 +431,26 @@ class PlaceFilesTest {
         assertThat(known(mars.pressure()).value()).isEqualTo(636);
         assertThat(known(mars.radiation()).value()).isEqualTo(0.67);
         assertThat(known(mars.dayLength()).value()).isEqualTo(1.0275);
+        assertThat(known(mars.temperatureMin()).value()).isEqualTo(184);
+        assertThat(known(mars.temperatureMax()).value()).isEqualTo(242);
+        assertThat(known(mars.sunlight()).value()).isEqualTo(586.2);
+        assertThat(loaded.sky())
+                .filteredOn(body -> List.of("multiversaltale:mars", "multiversaltale:phobos", "multiversaltale:deimos")
+                        .contains(body.id()))
+                .extracting(
+                        SkyBody::id,
+                        body -> known(body.radius()).value(),
+                        body -> known(body.orbit().orElseThrow().distance()).value(),
+                        body -> known(body.orbit().orElseThrow().period()).value(),
+                        body -> known(body.orbit().orElseThrow().tilt()).value())
+                .containsExactlyInAnyOrder(
+                        tuple("multiversaltale:mars", 3396.2, 227_956_000.0, 686.98, 1.848),
+                        tuple("multiversaltale:phobos", 11.2, 9378.0, 0.31891, 1.08),
+                        tuple("multiversaltale:deimos", 6.3, 23459.0, 1.26244, 1.79));
+        assertThat(loaded.sky())
+                .filteredOn(body -> body.id().equals("multiversaltale:mars"))
+                .extracting(body -> known(body.axisTilt()).value())
+                .containsExactly(25.19);
         assertThat(loaded.sky())
                 .filteredOn(body -> body.orbit()
                         .map(orbit -> orbit.around().equals("multiversaltale:mars") && orbit.facesParent())

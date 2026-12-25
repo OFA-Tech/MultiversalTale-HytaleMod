@@ -752,6 +752,23 @@ class StormModuleTest {
         assertThat(broken).hasSize(taken);
     }
 
+    @Test
+    void aDustStormDoesNothingToPlayersOrBlocksWithBothSwitchesOn() {
+        settings.weatherBreaksBlocks = true;
+        standing = "Plant_Leaves_Oak";
+        shown = Optional.of(PlanetWeather.DUST_STORM);
+
+        seconds(200);
+        scheduler.runAll();
+
+        assertThat(body.struck).isZero();
+        assertThat(body.harm).isEmpty();
+        assertThat(body.slowed).isZero();
+        assertThat(body.shown).isEmpty();
+        assertThat(broken).isEmpty();
+        assertThat(messenger.sent).isEmpty();
+    }
+
     private void follow(int count) {
         for (int i = 0; i < count; i++) {
             if (!body.columns.isEmpty()) {

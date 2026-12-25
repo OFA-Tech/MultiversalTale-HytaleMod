@@ -149,6 +149,16 @@ class FlagCopyTest {
         assertThat(stopped.reached(PLAYER, "boss")).isEmpty();
     }
 
+    @Test
+    void onceTheLinkHasStoppedAFreshCopyIsNoAnswerEither() {
+        var thread = java.util.concurrent.Executors.newSingleThreadExecutor();
+        FlagCopy stopping = new FlagCopy(has, thread, () -> nanos, log);
+        stopping.reached(PLAYER, "boss");
+        stopping.stop();
+        thread.close();
+        assertThat(stopping.reached(PLAYER, "boss")).isEmpty();
+    }
+
     private Optional<Boolean> ask() {
         return copy.reached(PLAYER, "boss");
     }

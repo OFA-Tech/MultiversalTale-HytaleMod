@@ -40,6 +40,7 @@ class ControlCoreDangerRatingsTest {
         Source later = new Source(Rating.STRONGER);
         offered.addAll(List.of(quiet, stronger, later));
 
+        rating();
         ratings.exposed(PLAYER, "x:y", 0.5);
 
         assertThat(stronger.told).containsExactly(0.5);
@@ -95,13 +96,78 @@ class ControlCoreDangerRatingsTest {
         }
     }
 
+    @Test
+    void anExposedThatIsSlowEveryTimeIsSwitchedOffAndTheRatingGoesOn() {
+        Source slow = new Source(Rating.STRONGER);
+        slow.tellingTakes = Duration.ofMillis(11);
+        offered.add(slow);
+
+        for (int i = 0; i < 8; i++) {
+            assertThat(rating()).isEqualTo(Rating.STRONGER);
+            ratings.exposed(PLAYER, "x:y", 0.5);
+        }
+
+        assertThat(slow.told).hasSize(5);
+    }
+
+    @Test
+    void anExposedThatThrowsTellsNobodyElseAndIsSwitchedOff() {
+        Source broken = new Source(Rating.STRONGER);
+        broken.tellingThrows = new IllegalStateException("broken");
+        Source later = new Source(Rating.STRONGER);
+        offered.addAll(List.of(broken, later));
+
+        for (int i = 0; i < 8; i++) {
+            assertThat(rating()).isEqualTo(Rating.STRONGER);
+            ratings.exposed(PLAYER, "x:y", 0.5);
+        }
+
+        assertThat(broken.told).hasSize(5);
+        assertThat(later.told).isEmpty();
+        assertThat(later.asked).isZero();
+        assertThat(log.lines).anyMatch(line -> line.startsWith("ERROR"));
+    }
+
+    @Test
+    void theOneToldIsTheOneWhoRatedAlsoWhenItWouldNotAnswerAgain() {
+        Source first = new Source(Rating.STRONGER);
+        Source later = new Source(Rating.STRONGER);
+        offered.addAll(List.of(first, later));
+        rating();
+        first.answer = null;
+
+        ratings.exposed(PLAYER, "x:y", 0.5);
+
+        assertThat(first.told).containsExactly(0.5);
+        assertThat(later.told).isEmpty();
+    }
+
+    @Test
+    void aSourceSlowForOneDangerIsSwitchedOffThoughItIsQuickForAnother() {
+        Source source = new Source(Rating.WEAK);
+        source.takes = Duration.ofMillis(11);
+        source.slowFor = "x:y";
+        offered.add(source);
+
+        for (int i = 0; i < 5; i++) {
+            rating();
+            ratings.rating(PLAYER, "x:quick");
+        }
+
+        assertThat(rating()).isEqualTo(Rating.NORMAL);
+        assertThat(ratings.rating(PLAYER, "x:quick")).isEqualTo(Rating.NORMAL);
+    }
+
     private Rating rating() {
         return ratings.rating(PLAYER, "x:y");
     }
 
     private final class Source implements DangerRating {
 
-        private final Rating answer;
+        private Rating answer;
+        private Duration tellingTakes = Duration.ZERO;
+        private String slowFor;
+        private RuntimeException tellingThrows;
         private final List<Double> told = new ArrayList<>();
         private Duration takes = Duration.ZERO;
         private int asked;
@@ -113,13 +179,17 @@ class ControlCoreDangerRatingsTest {
         @Override
         public Optional<Rating> rating(PlayerId player, String danger) {
             asked++;
-            nanos += takes.toNanos();
+            nanos += slowFor == null || slowFor.equals(danger) ? takes.toNanos() : 0;
             return Optional.ofNullable(answer);
         }
 
         @Override
         public void exposed(PlayerId player, String danger, double strength) {
             told.add(strength);
+            nanos += tellingTakes.toNanos();
+            if (tellingThrows != null) {
+                throw tellingThrows;
+            }
         }
     }
 }

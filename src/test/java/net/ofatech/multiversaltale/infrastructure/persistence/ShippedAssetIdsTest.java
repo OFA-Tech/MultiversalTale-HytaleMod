@@ -22,31 +22,10 @@ class ShippedAssetIdsTest {
     private static final Path SERVER = Path.of("src/main/resources/Server");
     private static final Pattern NAMED = Pattern.compile("\"(Solid|Fluid|Environment|Texture)\"\\s*:\\s*\"([^\"]+)\"");
 
+    /** What is ours is checked everywhere; Hytale's only where Hytale is installed. */
     @Test
     void everyIdOurTerrainAndSkiesNameIsHytalesOrOurs() throws IOException {
-        Path assets = assets();
-        assumeTrue(Files.isRegularFile(assets), "asset ids not checked: no Assets.zip at " + assets);
-
         Set<String> known = new HashSet<>();
-        try (ZipFile zip = new ZipFile(assets.toFile())) {
-            zip.stream().forEach(entry -> {
-                String name = entry.getName();
-                if (name.startsWith("Server/Item/Items/") && name.endsWith(".json")) {
-                    known.add("Solid " + stem(name));
-                    known.add("Fluid " + stem(name));
-                } else if (name.startsWith("Server/Item/Block/Fluids/")) {
-                    known.add("Fluid " + stem(name));
-                } else if (name.startsWith("Server/Environments/")) {
-                    known.add("Environment " + stem(name));
-                } else if (name.startsWith("Server/Weathers/")) {
-                    known.add("Weather " + stem(name));
-                } else if (name.startsWith("Common/")) {
-                    known.add("Texture " + name.substring("Common/".length()));
-                }
-            });
-        }
-        known.add("Solid Empty");
-
         List<String> named = new ArrayList<>();
         try (Stream<Path> files = Files.walk(SERVER)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".json"))
@@ -78,8 +57,36 @@ class ShippedAssetIdsTest {
             }
         }
 
-        assertThat(named).isNotEmpty();
+        assertThat(named).anyMatch(id -> id.startsWith("Weather MT_"));
+        assertThat(named)
+                .filteredOn(id -> id.startsWith("Weather MT_"))
+                .allMatch(known::contains, "is one of our weather files");
+
+        assumeTrue(Files.isRegularFile(assets()), "Hytale's asset ids not checked: no Assets.zip at " + assets());
+        addHytales(known);
         assertThat(named).allMatch(known::contains, "is in Hytale's assets");
+    }
+
+    private static void addHytales(Set<String> known) throws IOException {
+        Path assets = assets();
+        try (ZipFile zip = new ZipFile(assets.toFile())) {
+            zip.stream().forEach(entry -> {
+                String name = entry.getName();
+                if (name.startsWith("Server/Item/Items/") && name.endsWith(".json")) {
+                    known.add("Solid " + stem(name));
+                    known.add("Fluid " + stem(name));
+                } else if (name.startsWith("Server/Item/Block/Fluids/")) {
+                    known.add("Fluid " + stem(name));
+                } else if (name.startsWith("Server/Environments/")) {
+                    known.add("Environment " + stem(name));
+                } else if (name.startsWith("Server/Weathers/")) {
+                    known.add("Weather " + stem(name));
+                } else if (name.startsWith("Common/")) {
+                    known.add("Texture " + name.substring("Common/".length()));
+                }
+            });
+        }
+        known.add("Solid Empty");
     }
 
     private static Path assets() {

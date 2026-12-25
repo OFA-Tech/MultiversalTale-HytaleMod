@@ -60,7 +60,9 @@ class ExposureTest {
         "100, true, 0.198, 0",
         "636, true, 0.198, 0",
         "636, false, 0.568, 0",
-        "6200, true, 0.198, 0"
+        "6200, true, 0.198, 0",
+        "6265, true, 0.198, 0",
+        "6266, true, 0, 0"
     })
     void inThinAirTheSheetsDayAndNightValuesAreTheTemperature(double pascal, boolean inSun, double cold, double heat) {
         Exposure here =
@@ -79,7 +81,7 @@ class ExposureTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 1", "6200, 1", "6300, 0", "101325, 0"})
+    @CsvSource({"0, 1", "6265, 1", "6266, 0", "101325, 0"})
     void pressureIsADangerBelowThePointWhereBodyWaterBoils(double pascal, double strength) {
         assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
                         .strength(Danger.PRESSURE))

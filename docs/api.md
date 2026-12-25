@@ -276,8 +276,8 @@ context.offer(ProgressSource.class, 0, (player, name) ->
 It is asked on the thread of the player's world, at most once a second for each player and name, and only while the
 player is in such a zone and its danger can do something to them: not in creative, not protected, not dead, not in the
 60 seconds after a respawn, not with the danger off or fully covered. That world waits for the answer, so answer from
-memory; a call that never returns holds the world. A source that throws or takes over 10 ms five calls in a row is not
-asked again until its mod is loaded again or the server restarts.
+memory; a call that never returns holds the world. A source that throws or takes over 10 ms five calls in a row for one
+`until` name is not asked again until its mod is loaded again or the server restarts.
 
 ## Ratings
 
@@ -297,10 +297,10 @@ context.offer(DangerRating.class, 0, new DangerRating() {
 
 The first source with something to say counts: the higher link priority, then the mod id first in the alphabet. A source
 that throws counts as not there, so the next one is asked; if none answers, the rating is Normal. It is asked on the
-thread of the player's world, so answer from memory: at most once a second while the danger reaches the player, once more
-in that second just before `exposed` when the answer was stronger, and when the player looks at a place's details, which
-mark the dangers there. A source that throws or takes over 10 ms five calls in a row is not asked again until its mod is
-loaded again or the server restarts.
+thread of the player's world, so answer from memory: at most once a second while the danger reaches the player, and when
+the player looks at a place's details, which mark the dangers there. A source that throws or takes over 10 ms five calls
+in a row for one danger is not asked again until its mod is loaded again or the server restarts. `exposed` is counted on
+its own: one that fails there is still asked for ratings.
 
 With HelixCore there, MultiversalTale itself answers `until` with HelixCore's flags: `"until": "mymod_hydra_dead"` ends
 a zone once that flag is set. A HelixCore calendar with seasons also decides the season in the main world. Admins can
@@ -319,7 +319,7 @@ asset pack.
 Admins change your place with `places/<mod>.<name>.json`.
 A sheet may give `airDensity` in `kg/m3`; without it `worlds().at(world)` says it is unknown.
 `pressure` decides where heat and cold come from. Below 100 Pa a body in the sun is as hot as `sunlight` makes it, and in
-shade it has `temperatureMin`. From 100 Pa up to 6.3 kPa there is still no air to live in, but enough to hold a
+shade it has `temperatureMin`. From 100 Pa up to 6,266 Pa (about 6.3 kPa) there is still no air to live in, but enough to hold a
 temperature: `temperatureMax` in the sun, `temperatureMin` otherwise, and `sunlight` is not used. An unknown value adds
 no danger.
 

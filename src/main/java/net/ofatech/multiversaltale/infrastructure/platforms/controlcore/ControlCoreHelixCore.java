@@ -63,9 +63,12 @@ final class ControlCoreHelixCore {
             return thread;
         });
         // Only this lambda's body names HelixCore, through a class of its own.
-        link.offer(
-                ProgressSource.class, 0, new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log));
+        FlagCopy flags = new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log);
+        link.offer(ProgressSource.class, 0, flags);
         link.offer(SeasonCalendar.class, 0, untilItDoesNotFit(() -> HelixCoreCalls.seasons(), log));
-        link.onStop(aside::shutdownNow);
+        link.onStop(() -> {
+            flags.stop();
+            aside.shutdownNow();
+        });
     }
 }

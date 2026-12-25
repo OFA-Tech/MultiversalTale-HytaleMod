@@ -45,6 +45,11 @@ final class FlagCopy implements ProgressSource {
         this.log = log;
     }
 
+    /** A copy from before is no answer either. */
+    void stop() {
+        gone = true;
+    }
+
     /** The server has one set of flags, so the player does not matter. */
     @Override
     public Optional<Boolean> reached(PlayerId player, String name) {
