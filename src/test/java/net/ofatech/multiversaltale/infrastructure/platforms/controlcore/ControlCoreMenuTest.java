@@ -50,6 +50,12 @@ class ControlCoreMenuTest {
             done.add("stop");
             return "stopped";
         }
+
+        @Override
+        public String comeBack(PlayerId player) {
+            done.add("revive");
+            return "alive";
+        }
     });
 
     private HubReply press(String element, String value) {
@@ -78,8 +84,9 @@ class ControlCoreMenuTest {
         HubReply pulled = press("pull", null);
         press("air", null);
         press("stop", null);
+        press("revive", null);
 
-        assertThat(done).containsExactly("places", "space", "air null", "pull Ben", "air Ben", "stop");
+        assertThat(done).containsExactly("places", "space", "air null", "pull Ben", "air Ben", "stop", "revive");
         assertThat(pulled).isEqualTo(HubReply.of(Text.of("answer")));
         assertThat(list().value()).isEqualTo(ben.id().value().toString());
     }

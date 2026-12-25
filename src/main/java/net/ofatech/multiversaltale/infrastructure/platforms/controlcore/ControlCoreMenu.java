@@ -51,7 +51,8 @@ final class ControlCoreMenu {
                         "screens",
                         HubButton.of("places", key("places", "Places")),
                         HubButton.of("space", key("space", "Space")),
-                        HubButton.of("stations", key("stations", "Space stations"))),
+                        HubButton.of("stations", key("stations", "Space stations")),
+                        HubButton.of("revive", key("revive", "Come back to life"))),
                 HubElement.Heading.of("help", key("help", "Help someone floating near you")),
                 HubElement.Dropdown.of(
                         "who", key("who", "Player"), picked != null && who.containsKey(picked) ? picked : "", who),
@@ -73,6 +74,9 @@ final class ControlCoreMenu {
             case "space" -> menu.openSpace(player);
             case "stations" -> {
                 return HubReply.none().opening(ControlCoreStations.ID);
+            }
+            case "revive" -> {
+                return HubReply.of(Text.of(menu.comeBack(player)));
             }
             case "air" -> {
                 return HubReply.of(Text.of(menu.help(player, other, false)));

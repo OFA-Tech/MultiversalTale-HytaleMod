@@ -38,5 +38,7 @@ The commands stay for those who prefer them. A test fails when a command or one 
 | `/station handover <player> confirm` | Space stations | press **Make owner** again |
 | `/station close` | Space stations | **Close station** |
 | `/station close confirm` | Space stations | press **Close station** again |
+| `/ghost` | MultiversalTale page | **Come back to life** |
+| `/ghost return` | MultiversalTale page | **Come back to life** |
 
 The Space stations page opens with the **Space stations** button on the MultiversalTale page.

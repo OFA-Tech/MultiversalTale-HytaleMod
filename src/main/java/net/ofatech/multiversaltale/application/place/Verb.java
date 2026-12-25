@@ -7,9 +7,9 @@ import java.util.function.BiFunction;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 
 /** One first word of a command: the ways to write it, and what it does with the rest. */
-record Verb(List<String> forms, BiFunction<PlayerId, String, String> run) {
+public record Verb(List<String> forms, BiFunction<PlayerId, String, String> run) {
 
-    static Map<String, Verb> table(Verb... verbs) {
+    public static Map<String, Verb> table(Verb... verbs) {
         Map<String, Verb> table = new LinkedHashMap<>();
         for (Verb verb : verbs) {
             table.put(verb.forms().getFirst().split(" ")[0], verb);
@@ -17,12 +17,12 @@ record Verb(List<String> forms, BiFunction<PlayerId, String, String> run) {
         return table;
     }
 
-    static Verb of(BiFunction<PlayerId, String, String> run, String... forms) {
+    public static Verb of(BiFunction<PlayerId, String, String> run, String... forms) {
         return new Verb(List.of(forms), run);
     }
 
     /** For the command's description, which is also the list our docs are checked against. */
-    static String forms(Map<String, Verb> table) {
+    public static String forms(Map<String, Verb> table) {
         return String.join(
                 ", ",
                 table.values().stream().flatMap(verb -> verb.forms().stream()).toList());

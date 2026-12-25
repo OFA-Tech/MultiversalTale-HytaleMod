@@ -38,6 +38,8 @@ screen. The command is in the first column for those who prefer to type.
 | `/station handover <player> confirm` | Space stations | press **Make owner** again |
 | `/station close` | Space stations | **Close station** |
 | `/station close confirm` | Space stations | press **Close station** again |
+| `/ghost` | MultiversalTale page | **Come back to life** |
+| `/ghost return` | MultiversalTale page | **Come back to life** |
 
 ## Other screens
 

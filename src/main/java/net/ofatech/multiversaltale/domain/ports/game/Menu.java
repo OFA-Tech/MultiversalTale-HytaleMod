@@ -23,4 +23,7 @@ public interface Menu {
     String help(PlayerId player, PlayerId other, boolean pull);
 
     String stopHelping(PlayerId player);
+
+    /** A ghost comes back to life. */
+    String comeBack(PlayerId player);
 }

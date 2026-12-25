@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.ghost;
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
@@ -13,6 +14,7 @@ import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 public final class GhostModule implements FeatureModule {
 
     private final GhostBodies bodies;
+    private Ghosts ghosts;
 
     public GhostModule(GhostBodies bodies) {
         this.bodies = bodies;
@@ -27,13 +29,23 @@ public final class GhostModule implements FeatureModule {
         if (settings == null || keep == null || claims == null) {
             return;
         }
-        Ghosts ghosts = new Ghosts(
+        ghosts = new Ghosts(
                 () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
                 claims::mayUse,
                 keep);
         bodies.onDeath(ghosts::died);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);
+    }
+
+    /** Ends the player's ghost at their own wish. False if they are none. */
+    public boolean comeBack(PlayerId player) {
+        if (ghosts == null || !ghosts.isGhost(player)) {
+            return false;
+        }
+        ghosts.end(player);
+        bodies.revive(player);
+        return true;
     }
 
     @Override

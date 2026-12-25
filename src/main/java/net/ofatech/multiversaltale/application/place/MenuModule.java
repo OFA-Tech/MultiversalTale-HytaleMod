@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -23,16 +24,23 @@ public final class MenuModule implements FeatureModule, Menu {
     private final RescueModule rescue;
     private final Players players;
     private final Translations translations;
+    private final GhostModule ghosts;
 
     private Subscription shown = () -> {};
 
     public MenuModule(
-            PlacesModule places, SpaceModule space, RescueModule rescue, Players players, Translations translations) {
+            PlacesModule places,
+            SpaceModule space,
+            RescueModule rescue,
+            Players players,
+            Translations translations,
+            GhostModule ghosts) {
         this.places = places;
         this.space = space;
         this.rescue = rescue;
         this.players = players;
         this.translations = translations;
+        this.ghosts = ghosts;
     }
 
     @Override
@@ -74,6 +82,11 @@ public final class MenuModule implements FeatureModule, Menu {
     @Override
     public String stopHelping(PlayerId player) {
         return answer(player, rescue.letGo(player));
+    }
+
+    @Override
+    public String comeBack(PlayerId player) {
+        return translations.text(player, "multiversaltale.ghost." + (ghosts.comeBack(player) ? "back" : "none"));
     }
 
     private String answer(PlayerId player, RescueModule.Answer answer) {
