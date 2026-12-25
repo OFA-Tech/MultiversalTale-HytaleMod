@@ -93,6 +93,9 @@ public final class FakePlatform implements Platform {
             public void onDeath(Predicate<Death> becomesGhost) {}
 
             @Override
+            public void onLost(Consumer<PlayerId> lost) {}
+
+            @Override
             public void everySecond(Consumer<Ghost> turn) {}
 
             @Override

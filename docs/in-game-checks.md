@@ -115,7 +115,7 @@ Where and who: a throwaway server with **Ghosts** on (Ctrl + F, Mod Hub, setting
 |---|---|---|
 | GH1 | Die, and as a ghost leave the server and join again | You are a ghost again, at the same place |
 | GH2 | As a ghost, stop the server, take our mod out, start and join | You are an ordinary player and can be hurt |
-| GH3 | As a ghost, kill the server process, take our mod out, start and join | You can be hurt. If not, report it before anything else |
+| GH3 | As a ghost, kill the server process, take our mod out, start and join | You can be hurt, and you can break, place and open things. You may start in the air where the ghost was. If not, report it before anything else |
 
 ## 2. One player, in one go
 
@@ -143,6 +143,7 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH7 | As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
 | GH8 | Let another player kill you, then die on their claimed land | The normal death screen both times |
 | GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers |
+| GH10 | As a ghost, kill the server process, start it again with our mod and join | Either a full ghost (you fly, touch nothing, can come back) or an ordinary living player, never a mix |
 
 ### The places' worlds
 

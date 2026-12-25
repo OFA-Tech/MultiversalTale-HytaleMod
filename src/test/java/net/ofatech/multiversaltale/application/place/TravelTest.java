@@ -75,6 +75,7 @@ class TravelTest {
     private Travel travel;
     private GhostModule ghosts;
     private Predicate<GhostBodies.Death> dies;
+    private Consumer<PlayerId> lost = who -> {};
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
 
@@ -121,6 +122,11 @@ class TravelTest {
                     @Override
                     public void onDeath(Predicate<Death> becomesGhost) {
                         dies = becomesGhost;
+                    }
+
+                    @Override
+                    public void onLost(Consumer<PlayerId> listener) {
+                        lost = listener;
                     }
 
                     @Override
@@ -206,6 +212,17 @@ class TravelTest {
         assertThat(ana.head).isEqualTo(MOON);
         second();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void aGhostTheGameDoesNotHoldInTheModeIsNoneAnyMore() {
+        settings.ghosts = true;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false))).isTrue();
+
+        lost.accept(player);
+
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test

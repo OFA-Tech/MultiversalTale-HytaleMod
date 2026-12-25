@@ -9,17 +9,24 @@ import com.hypixel.hytale.component.dependency.Dependency;
 import com.hypixel.hytale.component.dependency.Order;
 import com.hypixel.hytale.component.dependency.SystemDependency;
 import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.event.EventRegistry;
+import com.hypixel.hytale.protocol.InteractionType;
+import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
+import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
+import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
+import com.hypixel.hytale.server.core.modules.entity.component.PersistentGameModeType;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathSystems;
 import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
+import com.hypixel.hytale.server.core.modules.interaction.event.InteractionChainStartEvent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -54,6 +61,8 @@ public final class HytaleGhosts implements GhostBodies {
     private final Failures failures = new Failures();
     private final List<Consumer<Ghost>> turns = new CopyOnWriteArrayList<>();
 
+    private volatile Consumer<PlayerId> lost = player -> {};
+
     /** Who is in the mode now; chat is filtered off the world threads. */
     private final Set<UUID> ghosts = ConcurrentHashMap.newKeySet();
 
@@ -68,6 +77,7 @@ public final class HytaleGhosts implements GhostBodies {
     @Override
     public void onDeath(Predicate<Death> becomesGhost) {
         registry.registerSystem(new Deaths(becomesGhost));
+        registry.registerSystem(new Hands());
         events.registerAsyncGlobal(
                 PlayerChatEvent.class,
                 chat -> chat.thenApply(event -> {
@@ -79,6 +89,11 @@ public final class HytaleGhosts implements GhostBodies {
                     return event;
                 }));
         events.registerGlobal(PlayerDisconnectEvent.class, event -> leave(event.getPlayerRef()));
+    }
+
+    @Override
+    public void onLost(Consumer<PlayerId> listener) {
+        lost = listener;
     }
 
     @Override
@@ -103,8 +118,12 @@ public final class HytaleGhosts implements GhostBodies {
                 if (player == null || !wasGhost.test(PlayerId.of(player.getUuid()))) {
                     return;
                 }
-                if (GameModeTypes.enter(ref, store, MODE)) {
+                // A killed server saves them in the mode, and then there is nothing to enter.
+                GameModeTypes.enter(ref, store, MODE);
+                if (MODE.equals(GameModeTypes.getCurrentTypeId(ref, store))) {
                     ghosts.add(player.getUuid());
+                } else {
+                    lost.accept(PlayerId.of(player.getUuid()));
                 }
             });
         });
@@ -238,10 +257,52 @@ public final class HytaleGhosts implements GhostBodies {
                         bodies.haunting(uuid, false);
                     }
                     // Another mod refused the mode: an ordinary respawn, or they would lie there with no screen.
+                    lost.accept(PlayerId.of(uuid));
                     DeathComponent.respawn(later, ref);
                 });
             } catch (Throwable e) {
                 failures.report(log, "ghost", "A death could not be turned into a ghost", e);
+            }
+        }
+    }
+
+    /**
+     * The look of a ghost, a few seconds at a time: Hytale saves effects with the player, so an endless one would
+     * stay on them after a killed server and the mod's removal.
+     */
+    private static void look(Ref<EntityStore> ref, CommandBuffer<EntityStore> commands) {
+        EffectControllerComponent effects = commands.getComponent(ref, EffectControllerComponent.getComponentType());
+        EntityEffect effect = EntityEffect.getAssetMap().getAsset("Spectator");
+        if (effects != null && effect != null) {
+            effects.addEffect(ref, effect, 3, OverlapBehavior.OVERWRITE, commands);
+        }
+    }
+
+    /**
+     * Ghosts only watch. Cancelled here because the mode's own way of blocking interactions is saved with the
+     * player and would stay after the mod is removed.
+     */
+    private static final class Hands extends EntityEventSystem<EntityStore, InteractionChainStartEvent> {
+
+        Hands() {
+            super(InteractionChainStartEvent.class);
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return Query.and(PlayerRef.getComponentType(), PersistentGameModeType.getComponentType());
+        }
+
+        @Override
+        public void handle(
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands,
+                @Nonnull InteractionChainStartEvent event) {
+            PersistentGameModeType mode = chunk.getComponent(index, PersistentGameModeType.getComponentType());
+            if (MODE.equals(mode.getGameModeTypeId()) && event.getType() != InteractionType.GameModeSwap) {
+                event.setCancelled(true);
             }
         }
     }
@@ -270,10 +331,15 @@ public final class HytaleGhosts implements GhostBodies {
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
             Ref<EntityStore> ref = chunk.getReferenceTo(index);
+            PlayerRef player = chunk.getComponent(index, PlayerRef.getComponentType());
             if (!MODE.equals(GameModeTypes.getCurrentTypeId(ref, store))) {
+                // Our own ways out forget them first, so something else took them out.
+                if (ghosts.remove(player.getUuid())) {
+                    lost.accept(PlayerId.of(player.getUuid()));
+                }
                 return;
             }
-            PlayerRef player = chunk.getComponent(index, PlayerRef.getComponentType());
+            look(ref, commands);
             TransformComponent transform = chunk.getComponent(index, TransformComponent.getComponentType());
             ghosts.add(player.getUuid());
             Ghost ghost = new Ghost() {

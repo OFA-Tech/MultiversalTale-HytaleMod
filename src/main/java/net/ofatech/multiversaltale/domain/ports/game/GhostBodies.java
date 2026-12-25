@@ -18,6 +18,9 @@ public interface GhostBodies {
     /** A player who joins and was a ghost when they left is put back into it. */
     void atJoin(Predicate<PlayerId> wasGhost);
 
+    /** Told when a ghost is not in the mode: it could not be put there, or something else took it out. */
+    void onLost(Consumer<PlayerId> lost);
+
     /** Ends this player's ghost through Hytale's own respawn; false if they are none. From any thread. */
     CompletableFuture<Boolean> revive(PlayerId player);
 

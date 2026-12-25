@@ -42,6 +42,7 @@ public final class GhostModule implements FeatureModule {
         bodies.onDeath(ghosts::died);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);
+        bodies.onLost(ghosts::end);
     }
 
     public boolean isGhost(PlayerId player) {
