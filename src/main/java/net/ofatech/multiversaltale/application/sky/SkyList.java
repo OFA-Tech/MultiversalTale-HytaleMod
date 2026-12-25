@@ -76,7 +76,6 @@ public final class SkyList<T> {
         added.forEach(Added::leave);
         added.clear();
         table = null;
-        kept = null;
     }
 
     /** From now on every mod has added its entries. */

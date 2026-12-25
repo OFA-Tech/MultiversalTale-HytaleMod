@@ -22,7 +22,7 @@ public final class SkyAgenda {
 
     public SkyAgenda(SkyModel model, List<SkyEvent> events, long seed) {
         this.model = model;
-        this.events = events.stream().sorted(SkyEvent.WINNER_FIRST).toList();
+        this.events = List.copyOf(events);
         this.seed = seed;
     }
 
@@ -34,11 +34,15 @@ public final class SkyAgenda {
                 continue;
             }
             double longest = Math.max(1, event.minutes() / 1440.0);
-            long last = nearest(event.when(), day) + 1;
-            for (long moment = nearest(event.when(), day - longest) - 1; moment <= last; moment++) {
-                occurrence(event, moment)
-                        .filter(found -> found.start() <= day && day < found.end())
-                        .ifPresent(running::add);
+            // Newest first, so one that is longer than the way to the next shows once.
+            long first = nearest(event.when(), day - longest) - 1;
+            for (long moment = nearest(event.when(), day); moment >= first; moment--) {
+                Optional<Occurrence> found =
+                        occurrence(event, moment).filter(one -> one.start() <= day && day < one.end());
+                if (found.isPresent()) {
+                    running.add(found.get());
+                    break;
+                }
             }
         }
         running.sort(Comparator.comparing(Occurrence::event, SkyEvent.WINNER_FIRST));

@@ -141,6 +141,40 @@ class SkyAgendaTest {
     }
 
     @Test
+    void anEventLongerThanTheWayToTheNextOneRunsOnlyOnce() {
+        SkyAgenda agenda =
+                agenda(event("test:a", SkyMoment.NIGHT).minutes(3 * 1440).build());
+
+        assertThat(agenda.running(EARTH, 6))
+                .singleElement()
+                .satisfies(found -> assertThat(found.start()).isCloseTo(5.8, within(1e-9)));
+    }
+
+    @Test
+    void anOlderOneStillRunsWhenTheNewerOnesDoNotCome() {
+        SkyEvent rare =
+                event("test:a", SkyMoment.NIGHT).minutes(3 * 1440).chance(0.3).build();
+        long night = LongStream.range(1, 1000)
+                .filter(n -> rare.comes(7, n) && !rare.comes(7, n + 1) && !rare.comes(7, n + 2))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(running(agenda(rare), night + 2.5)).containsExactly("test:a");
+    }
+
+    @Test
+    void theChanceOfAnEclipseEventFollowsTheNightOfItsMiddle() {
+        SkyEvent half = event("test:sun", SkyMoment.SOLAR_ECLIPSE).chance(0.5).build();
+        Eclipse eclipse = MODEL.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+        for (int i = 0; i < 30; i++) {
+            long night = (long) Math.floor(eclipse.middle() + 0.5);
+
+            assertThat(running(agenda(half), eclipse.middle())).hasSize(half.comes(7, night) ? 1 : 0);
+            eclipse = MODEL.nextEclipse(EclipseKind.SOLAR, eclipse.end()).orElseThrow();
+        }
+    }
+
+    @Test
     void thereIsNoNextOneForWhatNeverComes() {
         SkyAgenda agenda = agenda(
                 event("test:hand", SkyMoment.NEVER).minutes(10).build(),
@@ -150,6 +184,8 @@ class SkyAgendaTest {
         for (String id : Set.of("test:hand", "test:no", "test:full", "test:unknown")) {
             assertThat(agenda.next(EARTH, id, 0)).as(id).isEmpty();
         }
-        assertThat(running(agenda, 1)).isEmpty();
+        for (double day : new double[] {0.8, 1, 2.8, 5.8}) {
+            assertThat(running(agenda, day)).as("day " + day).isEmpty();
+        }
     }
 }
