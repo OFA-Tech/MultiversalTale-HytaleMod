@@ -10,6 +10,7 @@ import java.util.Set;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.place.PlaceWorlds;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -51,8 +52,11 @@ public final class ClockModule implements FeatureModule {
 
     private final WorldJumps jumps;
 
-    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks, WorldJumps jumps) {
+    private final PlaceWorlds worlds;
+
+    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks, WorldJumps jumps, PlaceWorlds worlds) {
         this.jumps = jumps;
+        this.worlds = worlds;
         this.places = places;
         this.ownWorlds = ownWorlds;
         this.clocks = clocks;
@@ -64,6 +68,12 @@ public final class ClockModule implements FeatureModule {
             Runnable turn = () -> turn(settings, context.log());
             turning = context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
             changes = settings.onRealismChange(turn);
+            // The next turn may be a minute away, and whoever opened the world is about to arrive.
+            worlds.whenOpened(place -> {
+                if (ownWorlds.made(place.worldName())) {
+                    jump(place, settings.realism());
+                }
+            });
         });
     }
 
@@ -93,9 +103,7 @@ public final class ClockModule implements FeatureModule {
             return;
         }
         // Before the sky: the jump does not depend on it.
-        jumps.set(
-                world,
-                PlaceRules.of(place.gravity(), place.dayLength(), realism).speedScale());
+        jump(place, realism);
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
             clocks.setDay(world, OptionalDouble.empty());
             letGo(world);
@@ -126,6 +134,12 @@ public final class ClockModule implements FeatureModule {
         } else {
             letGo(world);
         }
+    }
+
+    private void jump(PlaceSheet place, Realism realism) {
+        jumps.set(
+                place.worldName(),
+                PlaceRules.of(place.gravity(), place.dayLength(), realism).speedScale());
     }
 
     /** Lets the time go on in a world that no longer follows the main one, if it was us who stopped it. */

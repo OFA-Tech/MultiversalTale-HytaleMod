@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.place.PlaceWorlds;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -47,6 +50,7 @@ class ClockModuleTest {
     private boolean moonFacesUs = true;
     private String moonAround = SkyEvent.MAIN_WORLD;
     private ClockModule module;
+    private PlaceWorlds worlds;
     private Places places;
 
     @Test
@@ -113,6 +117,19 @@ class ClockModuleTest {
         settings.realism = Realism.OFF;
         scheduler.runAll();
         assertThat(jumps.scales.get(MOON)).isEqualTo(1);
+    }
+
+    @Test
+    void aPlaceOpenedForTheFirstTimeHasItsJumpBeforeAnybodyArrives() {
+        start();
+        assertThat(jumps.scales).isEmpty();
+
+        worlds.open(places.all().stream()
+                .filter(place -> place.worldName().equals(MOON))
+                .findFirst()
+                .orElseThrow());
+
+        assertThat(jumps.scales).containsOnlyKeys(MOON);
     }
 
     @Test
@@ -353,7 +370,13 @@ class ClockModuleTest {
                 return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
             }
         };
-        module = new ClockModule(places, ours::contains, clocks, jumps);
+        module = new ClockModule(
+                places,
+                ours::contains,
+                clocks,
+                jumps,
+                worlds = new PlaceWorlds(
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH));
         module.start(new ModuleContext(capabilities, null, null, scheduler, log));
         scheduler.runAll();
     }

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -26,11 +27,18 @@ public final class PlaceWorlds {
     private final Map<String, Failure> failed = new ConcurrentHashMap<>();
     private final Map<String, Failure> noSafeSpot = new ConcurrentHashMap<>();
 
+    private volatile Consumer<PlaceSheet> whenOpened = place -> {};
+
     public PlaceWorlds(Places places, WorldOpener opener, Log log, Clock clock) {
         this.places = places;
         this.opener = opener;
         this.log = log;
         this.clock = clock;
+    }
+
+    /** Run after a world has opened and before whoever asked for it goes on. */
+    public void whenOpened(Consumer<PlaceSheet> then) {
+        whenOpened = then;
     }
 
     /**
@@ -52,6 +60,11 @@ public final class PlaceWorlds {
         ask(place).whenComplete((done, error) -> {
             if (error == null) {
                 unavailable.remove(place.id());
+                try {
+                    whenOpened.accept(place);
+                } catch (RuntimeException e) {
+                    log.error("The world of " + place.id() + " opened, but could not be set up", e);
+                }
                 opened.complete(true);
                 return;
             }
