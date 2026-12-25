@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -20,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -27,8 +30,10 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherNow;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
@@ -1134,5 +1139,56 @@ class SkyRunnerTest {
         at(2.5);
 
         assertThat(runner.start(admin, "test_one", "test:dust").isSuccess()).isFalse();
+    }
+
+    @Test
+    void noLockOfOursIsHeldWhileAnotherModsStrikeRuns() {
+        SkyApi sky = new SkyService(entries, runner);
+        net.ofatech.multiversaltale.domain.model.sky.WeatherKind other =
+                net.ofatech.multiversaltale.domain.model.sky.WeatherKind.builder(
+                                "other:rain", "Rain", (world, spot) -> {})
+                        .build();
+        List<Boolean> cameBack = new ArrayList<>();
+        sky.addWeatherKind(
+                "mymod",
+                0,
+                net.ofatech.multiversaltale.domain.model.sky.WeatherKind.builder(
+                                "mymod:hail", "Hail", (world, spot) -> {
+                                    Thread api = new Thread(() -> {
+                                        sky.weather(MAIN);
+                                        sky.addWeatherKind("other", 0, other).close();
+                                    });
+                                    api.setDaemon(true);
+                                    api.start();
+                                    try {
+                                        api.join(5_000);
+                                    } catch (InterruptedException e) {
+                                        Thread.currentThread().interrupt();
+                                    }
+                                    cameBack.add(!api.isAlive());
+                                })
+                        .build());
+        List<Consumer<LivingBody>> turns = new ArrayList<>();
+        Craters craters = new Craters(world -> false, worlds, block -> Optional.empty(), now -> false, clock, () -> 0);
+        StormModule storms = new StormModule(
+                world -> Optional.of("mymod:hail"),
+                places,
+                (player, head) -> false,
+                messenger,
+                (player, key) -> key,
+                clock,
+                turns::add,
+                craters,
+                () -> 0,
+                entries.kinds(),
+                worlds,
+                events::publish,
+                modId -> true);
+        storms.start(context);
+
+        FakeBody body = new FakeBody(new Spot(MAIN, 0, 70, 0));
+        turns.forEach(turn -> turn.accept(body));
+
+        assertThat(cameBack).containsExactly(true);
     }
 }
