@@ -299,6 +299,7 @@ class CallModuleTest {
                     return key;
                 },
                 null,
+                null,
                 null);
         CommandContext context = new CommandContext() {
             @Override

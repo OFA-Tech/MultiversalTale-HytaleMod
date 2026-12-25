@@ -215,7 +215,7 @@ class RescueModuleTest {
         PlayerInfo lost = new PlayerInfo(ben.id(), "Ben");
         players.join(helper);
         players.join(lost);
-        SpaceCommand command = new SpaceCommand(null, calls, null, (who, key) -> key, rescue, players);
+        SpaceCommand command = new SpaceCommand(null, calls, null, (who, key) -> key, rescue, players, null);
 
         assertThat(run(command, helper, "help Ben")).endsWith("help.shared");
         assertThat(run(command, helper, "help nobody")).endsWith("help.unknown");

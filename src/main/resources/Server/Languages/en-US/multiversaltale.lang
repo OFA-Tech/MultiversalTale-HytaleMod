@@ -75,6 +75,8 @@ items.MT_Thruster_Control.name = Thruster Control
 items.MT_Thruster_Control.description = Pushes you where you look, or brakes with the other button. Each push uses 10 seconds of suit gas.
 
 death.gave_up = You gave up, lost in space
+space.title = Space
+space.nothing = Nothing to report
 space.usage = Use /space call, /space help <player>, /space return or /space giveup
 space.help.shared = You share air with them
 space.help.pulling = You pull them along

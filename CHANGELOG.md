@@ -90,6 +90,8 @@
 - Rescue: a floating player within 4 blocks of another can give them half of the difference between the two suits' air
   with `/space help <player>`, or pull them along with `/space help <player> pull`, only if they called for help or
   passed out. `/space help stop` lets go, from either side. Not seen in game yet.
+- The Space page: `/space` shows your meters, suit gas, drift speed and the distance to your last foothold, and follows
+  them while it is open. Not seen in game yet.
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Other mods can add places with `places().register`. A world stays with the mod and id it was made for, so a mod
   added later never takes it over.

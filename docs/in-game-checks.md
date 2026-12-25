@@ -545,6 +545,16 @@ switch that danger on and run `/places reload`.
 - [ ] A zone of biomes in the main world and in one of our places: note which of them answer with a biome.
 - [ ] Two overlapping boxes of one danger fill faster than one.
 
+### The Space page
+
+Where and who: open space; `ofatech.multiversaltale.travel`.
+
+| # | Do | Expected |
+|---|---|---|
+| S1 | Float in a suit and type `/space` | A page with your meters, gas, speed and distance, with no error in the log |
+| S2 | Leave it open for 20 s while drifting | The numbers change once a second |
+| S3 | Close it, open it again, then close it with Escape | It opens and closes each time |
+
 ## 2. With a second player
 
 ### The places' worlds: Travel

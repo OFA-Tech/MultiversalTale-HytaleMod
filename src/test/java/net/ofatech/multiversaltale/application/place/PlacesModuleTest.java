@@ -255,8 +255,8 @@ class PlacesModuleTest {
                 (who, screen) -> opened.add(screen),
                 zones);
         command = new PlacesCommand(module);
-        spaceCommand =
-                new SpaceCommand(givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null);
+        spaceCommand = new SpaceCommand(
+                givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);
 
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);

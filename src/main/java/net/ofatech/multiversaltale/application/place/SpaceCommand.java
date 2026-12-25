@@ -25,6 +25,7 @@ public final class SpaceCommand implements ModCommand {
     private final Translations translations;
     private final RescueModule rescue;
     private final Players players;
+    private final SpaceModule space;
 
     public SpaceCommand(
             GiveUpModule givingUp,
@@ -32,20 +33,22 @@ public final class SpaceCommand implements ModCommand {
             PlacesModule places,
             Translations translations,
             RescueModule rescue,
-            Players players) {
+            Players players,
+            SpaceModule space) {
         this.givingUp = givingUp;
         this.calls = calls;
         this.places = places;
         this.translations = translations;
         this.rescue = rescue;
         this.players = players;
+        this.space = space;
     }
 
     @Override
     public CommandSpec spec() {
         return CommandSpec.named("space")
                 .description("Ways out when you are lost in space")
-                .arg(
+                .optionalArg(
                         "action",
                         ArgType.GREEDY_STRING,
                         "call, call group, call near, call auto on, call auto off, help <player>, help <player> pull,"
@@ -56,8 +59,16 @@ public final class SpaceCommand implements ModCommand {
     @Override
     public Result<Reply> execute(CommandContext context) {
         PlayerId player = context.sender().player().orElseThrow().id();
-        String action =
-                context.string("action").strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        String action = context.arg("action")
+                .map(String::valueOf)
+                .orElse("")
+                .strip()
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+        if (action.isEmpty()) {
+            space.open(player);
+            return Result.success(Reply.none());
+        }
         if (action.equals("return")) {
             String answer = places.backAsSurvivor(player);
             return Result.success(answer.isEmpty() ? Reply.none() : Reply.of(answer));

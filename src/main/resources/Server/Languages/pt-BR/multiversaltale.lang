@@ -75,6 +75,8 @@ items.MT_Thruster_Control.name = Controle dos propulsores
 items.MT_Thruster_Control.description = Impulsiona você para onde olha, ou freia com o outro botão. Cada impulso gasta 10 segundos de gás do traje.
 
 death.gave_up = Você desistiu, perdido no espaço
+space.title = Espaço
+space.nothing = Nada a relatar
 space.usage = Digite /space call, /space help <jogador>, /space return ou /space giveup
 space.help.shared = Você divide o seu ar
 space.help.pulling = Agora você puxa essa pessoa

@@ -80,6 +80,7 @@ public final class FakePlatform implements Platform {
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
         binder.bind(PlacesDisplay.class, (player, screen) -> {});
+        binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
         binder.bind(OwnWorlds.class, world -> false);
         binder.bind(WorldIds.class, new FakeWorldIds());
         binder.bind(WorldOwners.class, WorldOwners.NONE);

@@ -131,6 +131,12 @@ public final class CallModule implements FeatureModule {
         return Answer.SENT;
     }
 
+    /** The gas in the worn suit at the player's last turn; empty without a suit. */
+    OptionalInt gasPercent(PlayerId player) {
+        Seen last = seen.get(player);
+        return last == null ? OptionalInt.empty() : last.gasPercent();
+    }
+
     boolean calling(PlayerId player) {
         return open.containsKey(player);
     }

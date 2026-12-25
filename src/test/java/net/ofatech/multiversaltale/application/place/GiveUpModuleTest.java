@@ -222,6 +222,7 @@ class GiveUpModuleTest {
                     return key;
                 },
                 null,
+                null,
                 null);
         CommandContext context = new CommandContext() {
             @Override
