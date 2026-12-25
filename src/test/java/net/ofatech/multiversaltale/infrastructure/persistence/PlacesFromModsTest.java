@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -260,6 +261,21 @@ class PlacesFromModsTest {
         assertThat(places.get("mars:mars").orElseThrow().gravity().toString()).contains("9.0");
         places.allModsStarted();
         assertThat(problemFiles(places)).isEmpty();
+    }
+
+    /** The Places page keys its rows by id, so no id may come twice. */
+    @Test
+    void noIdComesTwiceAlsoWhenTwoModsAndAnAdminsFileAskForIt() {
+        write(folder.resolve("places/moon.json"), "{ \"id\": \"mars:mars\" }");
+        Places places = places();
+
+        places.register("one", 0, sheet("mars:mars", "Red"));
+        places.register("two", 0, sheet("mars:mars", "Green"));
+
+        assertThat(places.bodies())
+                .extracting(SkyBody::id)
+                .contains("multiversaltale:moon", "mars:mars")
+                .doesNotHaveDuplicates();
     }
 
     @Test
