@@ -176,7 +176,7 @@ Not seen in game. Hytale's own reader accepts both files, and the heights below 
 |---|---|---|
 | G1 | Go to the Moon | Low, smooth grey hills between about height 90 and 110. No water, plants, creatures, holes or floating rocks |
 | G2 | Dig down | 4 blocks of basalt, then stone, then one layer of bedrock at height 0 |
-| G3 | Look at the sky | Hytale's own `Void` sky. The Moon's black sky with stars is not made yet |
+| G3 | Look at the sky | A black sky with stars, a white sun by the Moon's clock, no moon drawn |
 | G4 | Walk far in one direction | The hills go on without seams or a repeating pattern |
 
 ### Guesses behind these checks

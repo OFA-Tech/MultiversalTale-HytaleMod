@@ -11,6 +11,7 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
+- The Moon and open space have their own black sky with stars, not Hytale's `Void` sky. Not seen in game yet.
 - Mars: a world of its own with red ground and its own sky, real numbers with sources, and its two moons on the facts
   page. You travel there like to the Moon, by permission, until ships exist. Not seen in game yet.
 - ControlCore's teleport requests cannot get around a place's travel permission, move a stranded player or act in a

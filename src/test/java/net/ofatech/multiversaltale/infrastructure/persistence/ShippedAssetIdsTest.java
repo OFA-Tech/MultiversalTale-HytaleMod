@@ -38,6 +38,8 @@ class ShippedAssetIdsTest {
                     known.add("Fluid " + stem(name));
                 } else if (name.startsWith("Server/Environments/")) {
                     known.add("Environment " + stem(name));
+                } else if (name.startsWith("Server/Weathers/")) {
+                    known.add("Weather " + stem(name));
                 } else if (name.startsWith("Common/")) {
                     known.add("Texture " + name.substring("Common/".length()));
                 }
@@ -58,6 +60,24 @@ class ShippedAssetIdsTest {
             }
         }
 
+        try (Stream<Path> files = Files.walk(SERVER.resolve("Weathers"))) {
+            files.filter(Files::isRegularFile)
+                    .forEach(file ->
+                            known.add("Weather " + stem(file.getFileName().toString())));
+        }
+        // The weathers our sheets name, and those our code names for eclipses and planet weather.
+        try (Stream<Path> files =
+                Stream.concat(Files.walk(Path.of("src/main/resources/sheets")), Files.walk(Path.of("src/main/java")))) {
+            Pattern weather =
+                    Pattern.compile("\"weather\": \"([^\"]+)\"|\"((?:Zone\\d|MT)_\\w*(?:Storm|Eclipse|Aurora|Sky))\"");
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Matcher found = weather.matcher(Files.readString(file));
+                while (found.find()) {
+                    named.add("Weather " + (found.group(1) != null ? found.group(1) : found.group(2)));
+                }
+            }
+        }
+
         assertThat(named).isNotEmpty();
         assertThat(named).allMatch(known::contains, "is in Hytale's assets");
     }
@@ -68,6 +88,6 @@ class ShippedAssetIdsTest {
     }
 
     private static String stem(String entry) {
-        return entry.substring(entry.lastIndexOf('/') + 1, entry.length() - ".json".length());
+        return entry.substring(entry.lastIndexOf('/') + 1, entry.lastIndexOf('.'));
     }
 }
