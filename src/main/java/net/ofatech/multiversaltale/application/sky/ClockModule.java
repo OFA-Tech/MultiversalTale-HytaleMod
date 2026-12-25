@@ -81,6 +81,7 @@ public final class ClockModule implements FeatureModule {
     public void shutdown() {
         turning.cancel();
         changes.close();
+        worlds.whenOpened(place -> {});
     }
 
     private synchronized void turn(PlaceSettings settings, Log log) {

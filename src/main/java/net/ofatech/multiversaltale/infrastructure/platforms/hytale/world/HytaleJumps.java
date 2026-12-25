@@ -1,12 +1,23 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.infrastructure.persistence.OwnerFiles;
 
 /**
  * Each place gets rules of its own, Hytale's with other movement numbers, so that Hytale itself gives them to a player
@@ -26,27 +37,99 @@ public final class HytaleJumps implements WorldJumps {
         /** @return false if Hytale refused either file */
         boolean load(String id, String movementParent, String movementJson, String rulesJson);
 
-        /** @param changed the numbers behind {@code id} are new, so players who are there need them too */
-        void use(String world, String id, boolean changed);
+        /**
+         * @param changed the players who are there have not heard of these numbers yet
+         * @param told run once they have
+         */
+        void use(String world, String id, boolean changed, Runnable told);
     }
 
     private final Game game;
     private final Log log;
+    private final Executor aside;
     private final Set<String> refused = new HashSet<>();
+    private final Set<String> broken = new HashSet<>();
     private final Map<String, Numbers> loaded = new HashMap<>();
+    private final Map<String, Numbers> told = new ConcurrentHashMap<>();
 
     public HytaleJumps(Log log) {
-        this(new HytaleJumpRules(log), log);
+        this(new HytaleJumpRules(log), log, ownThread());
     }
 
-    HytaleJumps(Game game, Log log) {
+    /** @param aside must not be a world's thread, nor make one wait: see {@link #set} */
+    HytaleJumps(Game game, Log log, Executor aside) {
         this.game = game;
         this.log = log;
+        this.aside = aside;
     }
 
+    private static Executor ownThread() {
+        ThreadPoolExecutor thread =
+                new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
+                    Thread jumps = new Thread(task, "MultiversalTale jumps");
+                    jumps.setDaemon(true);
+                    return jumps;
+                });
+        thread.allowCoreThreadTimeOut(true);
+        return thread;
+    }
+
+    /** The worlds in this folder that carry our file. */
+    public static List<String> ours(Path worlds) {
+        File[] folders = worlds.toFile().listFiles(folder -> OwnerFiles.isIn(folder.toPath()));
+        return folders == null
+                ? List.of()
+                : Arrays.stream(folders).map(File::getName).toList();
+    }
+
+    /** The jump another mod made of Hytale's, say half of it, made of ours. */
+    static float kept(float now, float normal, float wanted) {
+        return normal > 0 ? wanted * (now / normal) : wanted;
+    }
+
+    /**
+     * A saved world names its rules, and Hytale does not load a world that names rules it does not know. So they are
+     * loaded, with Hytale's own numbers, before it reads the worlds. On the caller's thread, which must not be a
+     * world's.
+     */
+    public synchronized void preload(Collection<String> worlds) {
+        for (String world : worlds) {
+            if (!loaded.containsKey(world)) {
+                ready(world, 1);
+            }
+        }
+    }
+
+    /** {@link #preload} for a mod that is loaded while the server runs. */
+    public void preloadAside(Runnable preload) {
+        aside.execute(preload);
+    }
+
+    /**
+     * Hytale holds its asset lock while a world's thread runs, and loading rules takes it for writing: on a world's
+     * thread that would wait for itself for ever. So everything happens aside.
+     */
     @Override
-    public synchronized void set(String world, double speedScale) {
-        String id = PREFIX + world;
+    public void set(String world, double speedScale) {
+        aside.execute(() -> apply(world, speedScale));
+    }
+
+    private synchronized void apply(String world, double speedScale) {
+        try {
+            Numbers wanted = ready(world, speedScale);
+            if (wanted != null) {
+                game.use(world, PREFIX + world, !wanted.equals(told.get(world)), () -> told.put(world, wanted));
+                broken.remove(world);
+            }
+        } catch (Throwable e) {
+            if (broken.add(world)) {
+                log.error("The jump of " + world + " could not be set", e);
+            }
+        }
+    }
+
+    /** @return the numbers now loaded for this world, or null if Hytale refused them */
+    private Numbers ready(String world, double speedScale) {
         Numbers normal = game.normal();
         Numbers wanted = new Numbers(
                 normal.id(),
@@ -54,16 +137,15 @@ public final class HytaleJumps implements WorldJumps {
                 normal.landing() * speedScale,
                 normal.rolledOff() * speedScale,
                 normal.rolledLess() * speedScale);
-        boolean changed = !wanted.equals(loaded.get(world));
-        if (changed && !load(id, wanted)) {
+        if (!wanted.equals(loaded.get(world)) && !load(PREFIX + world, wanted)) {
             if (refused.add(world)) {
                 log.warn("Hytale refused the jump rules of " + world + ", so it keeps its own");
             }
-            return;
+            return null;
         }
         loaded.put(world, wanted);
         refused.remove(world);
-        game.use(world, id, changed);
+        return wanted;
     }
 
     private boolean load(String id, Numbers numbers) {

@@ -11,6 +11,8 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Not seen in game. */
@@ -19,6 +21,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
     private static final String HYTALES = "Default";
 
     private final Log log;
+    private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
     HytaleJumpRules(Log log) {
         this.log = log;
@@ -58,7 +61,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
     }
 
     @Override
-    public void use(String name, String id, boolean changed) {
+    public void use(String name, String id, boolean changed, Runnable told) {
         World world = Universe.get().getWorld(name);
         if (world == null || world == Universe.get().getDefaultWorld()) {
             return;
@@ -72,13 +75,16 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 if (!now.equals(id)) {
                     // Rules somebody else gave this world stay.
                     if (!now.equals(HYTALES)) {
-                        log.warn("The world " + name + " has the rules " + now + ", so its jump is left as it is");
+                        if (warned.add(name)) {
+                            log.warn("The world " + name + " has the rules " + now + ", so its jump is left as it is");
+                        }
                         return;
                     }
                     world.getWorldConfig().setGameplayConfig(id);
                     world.getWorldConfig().markChanged();
                 }
                 world.getPlayerRefs().forEach(this::tell);
+                told.run();
             } catch (Throwable e) {
                 log.error("The jump of " + name + " could not be set", e);
             }
@@ -96,7 +102,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
         }
         var store = ref.getStore();
         MovementManager movement = store.getComponent(ref, MovementManager.getComponentType());
-        if (movement == null || movement.getSettings() == null) {
+        if (movement == null || movement.getSettings() == null || movement.getDefaultSettings() == null) {
             return;
         }
         int index = store.getExternalData()
@@ -105,8 +111,12 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 .getPlayerConfig()
                 .getMovementConfigIndex();
         MovementConfig rules = MovementConfig.getAssetMap().getAsset(index);
+        // ControlCore makes its jump percent of the default one; it stays that share of ours.
+        float jump = HytaleJumps.kept(
+                movement.getSettings().jumpForce, movement.getDefaultSettings().jumpForce, rules.getJumpForce());
         put(movement.getSettings(), rules);
         put(movement.getDefaultSettings(), rules);
+        movement.getSettings().jumpForce = jump;
         movement.update(player.getPacketHandler());
     }
 

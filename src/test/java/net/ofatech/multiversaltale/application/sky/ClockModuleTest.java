@@ -133,6 +133,19 @@ class ClockModuleTest {
     }
 
     @Test
+    void afterTheStopAnOpenedWorldIsLeftAlone() {
+        start();
+        module.shutdown();
+
+        worlds.open(places.all().stream()
+                .filter(place -> place.worldName().equals(MOON))
+                .findFirst()
+                .orElseThrow());
+
+        assertThat(jumps.scales).isEmpty();
+    }
+
+    @Test
     void aWorldThatIsNotOursKeepsItsJump() {
         ours.remove(MOON);
         open(MOON);

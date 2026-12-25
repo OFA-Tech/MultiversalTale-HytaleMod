@@ -1,5 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale;
 
+import com.hypixel.hytale.server.core.HytaleServer;
+import com.hypixel.hytale.server.core.asset.LoadAssetEvent;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.universe.Universe;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
@@ -116,7 +118,15 @@ public final class HytalePlatform implements Platform {
         binder.bind(OwnWorlds.class, worlds);
         binder.bind(WorldIds.class, worlds);
         binder.bind(WorldClocks.class, new HytaleWorldClocks(log));
-        binder.bind(WorldJumps.class, new HytaleJumps(log));
+        HytaleJumps jumps = new HytaleJumps(log);
+        Runnable rules = () -> jumps.preload(HytaleJumps.ours(Universe.get().getWorldsPath()));
+        // After the asset packs, and before Hytale reads the saved worlds, which name these rules.
+        plugin.getEventRegistry()
+                .register(LoadAssetEvent.PRIORITY_LOAD_LATE, LoadAssetEvent.class, event -> rules.run());
+        if (HytaleServer.get().isBooted()) {
+            jumps.preloadAside(rules);
+        }
+        binder.bind(WorldJumps.class, jumps);
         binder.bind(SkyWorlds.class, new HytaleSkyWorlds(log));
         binder.bind(Crops.class, new HytaleCrops(plugin.getEventRegistry(), log));
         binder.bind(

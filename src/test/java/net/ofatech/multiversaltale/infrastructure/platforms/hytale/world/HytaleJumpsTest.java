@@ -5,10 +5,15 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** What the adapter hands to Hytale; Hytale itself is only in the game. */
 class HytaleJumpsTest {
@@ -17,7 +22,7 @@ class HytaleJumpsTest {
 
     private final Game game = new Game();
     private final RecordingLog log = new RecordingLog();
-    private final HytaleJumps jumps = new HytaleJumps(game, log);
+    private final HytaleJumps jumps = new HytaleJumps(game, log, Runnable::run);
 
     @Test
     void theJumpAndAllThreeLandingSpeedsGoToTheGameTogether() {
@@ -59,6 +64,65 @@ class HytaleJumpsTest {
         assertThat(game.used).hasSize(1);
     }
 
+    @Test
+    void playersWhoCouldNotBeToldAreToldTheNextTime() {
+        game.closing = true;
+        jumps.set(MOON, 2);
+        game.closing = false;
+        jumps.set(MOON, 2);
+        jumps.set(MOON, 2);
+
+        assertThat(game.news).containsExactly(true, true, false);
+        assertThat(game.movement).hasSize(1);
+        assertThat(log.lines).isNotEmpty();
+    }
+
+    /** A world thread holds Hytale's asset lock while it runs, and loading there would wait for itself. */
+    @Test
+    void nothingIsLoadedOnTheCallersThread() {
+        List<Runnable> waiting = new ArrayList<>();
+        new HytaleJumps(game, log, waiting::add).set(MOON, 2);
+        assertThat(game.movement).isEmpty();
+
+        waiting.forEach(Runnable::run);
+        assertThat(game.movement).hasSize(1);
+    }
+
+    @Test
+    void theRulesASavedWorldNamesAreThereBeforeItIsRead() {
+        jumps.preload(List.of(MOON));
+
+        assertThat(json(game.movement.getLast()).get("JumpForce").getAsDouble()).isCloseTo(11.8, within(1e-3));
+        assertThat(json(game.rules.getLast())
+                        .getAsJsonObject("Player")
+                        .get("MovementConfig")
+                        .getAsString())
+                .isEqualTo("MT_Jumps_" + MOON);
+        assertThat(game.used).isEmpty();
+
+        jumps.set(MOON, 2);
+        assertThat(game.movement).hasSize(2);
+        assertThat(game.news).containsExactly(true);
+    }
+
+    @Test
+    void theWorldsWithOurFileAreTheOnesToPrepare(@TempDir Path worlds) throws IOException {
+        Files.createDirectories(worlds.resolve("othermod_luna"));
+        Files.writeString(worlds.resolve("othermod_luna").resolve(WorldOwners.FILE), "othermod:luna");
+        Files.createDirectories(worlds.resolve("default"));
+
+        assertThat(HytaleJumps.ours(worlds)).containsExactly("othermod_luna");
+        assertThat(HytaleJumps.ours(worlds.resolve("none"))).isEmpty();
+    }
+
+    @Test
+    void whatAnotherModMadeOfTheJumpStays() {
+        assertThat(HytaleJumps.kept(11.8f, 11.8f, 23.6f)).isEqualTo(23.6f);
+        assertThat(HytaleJumps.kept(5.9f, 11.8f, 23.6f)).isEqualTo(11.8f);
+        assertThat(HytaleJumps.kept(0, 11.8f, 23.6f)).isZero();
+        assertThat(HytaleJumps.kept(3, 0, 23.6f)).isEqualTo(23.6f);
+    }
+
     private static JsonObject json(String text) {
         return JsonParser.parseString(text).getAsJsonObject();
     }
@@ -68,7 +132,9 @@ class HytaleJumpsTest {
         private final List<String> movement = new ArrayList<>();
         private final List<String> rules = new ArrayList<>();
         private final List<String> used = new ArrayList<>();
+        private final List<Boolean> news = new ArrayList<>();
         private boolean loads = true;
+        private boolean closing;
 
         @Override
         public HytaleJumps.Numbers normal() {
@@ -83,8 +149,13 @@ class HytaleJumpsTest {
         }
 
         @Override
-        public void use(String world, String id, boolean changed) {
+        public void use(String world, String id, boolean changed, Runnable told) {
             used.add(world + " " + id);
+            news.add(changed);
+            if (closing) {
+                throw new IllegalStateException("closing");
+            }
+            told.run();
         }
     }
 }
