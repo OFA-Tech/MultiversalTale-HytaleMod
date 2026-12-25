@@ -117,6 +117,22 @@ class SkyStageTest {
     }
 
     @Test
+    void stoppingEndsOneStartedByHandToo() {
+        stage.start(agenda, LOUD, 2.3);
+        turn(2.3);
+
+        stage.stop();
+
+        assertThat(turn(2.31)).containsExactly("-test:loud STOPPED");
+        assertThat(turn(2.32)).isEmpty();
+    }
+
+    @Test
+    void aQuietDayChangesNothing() {
+        assertThat(stage.turn(agenda, EARTH, 2.5)).isEmpty();
+    }
+
+    @Test
     void thereIsNothingToStopOnAQuietDay() {
         turn(2.5);
 

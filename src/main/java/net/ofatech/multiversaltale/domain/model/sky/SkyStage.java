@@ -78,7 +78,7 @@ public final class SkyStage {
     }
 
     private static boolean same(Shown one, Shown other) {
-        return one.byHand() == other.byHand() && key(one.occurrence()).equals(key(other.occurrence()));
+        return key(one.occurrence()).equals(key(other.occurrence()));
     }
 
     private static boolean covers(Occurrence one, double day) {
