@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -15,24 +16,36 @@ import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.room.Rooms;
+import net.ofatech.multiversaltale.domain.event.DangerEnded;
+import net.ofatech.multiversaltale.domain.event.DangerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Rating;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.danger.Zone;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
-import net.ofatech.multiversaltale.fakes.NoZones;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class AddonDangerTest {
 
@@ -49,6 +62,9 @@ class AddonDangerTest {
     private final Dangers registry = new Dangers(log);
     private final DomainEventBus events = new DomainEventBus(log);
     private Consumer<LivingBody> turn;
+    private Zones zones;
+    private Rating rating = Rating.NORMAL;
+    private final List<Double> exposed = new ArrayList<>();
     private final DangerModule module = new DangerModule(
             new PlaceExposure(
                     places,
@@ -58,8 +74,23 @@ class AddonDangerTest {
                             new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
             everySecond -> turn = everySecond,
             registry,
-            NoZones.make(),
+            zones(),
             events);
+
+    private Zones zones() {
+        FakeSkyWorlds worlds = new FakeSkyWorlds();
+        worlds.main = HOME.world();
+        zones = new Zones(
+                log,
+                new FakeClock(),
+                new JsonSkyFiles(Path.of("build", "no-zones"), log),
+                places,
+                registry,
+                (player, key) -> key,
+                new FakeMessenger(),
+                worlds);
+        return zones;
+    }
 
     @Test
     void noOtherModAddsADangerUnderOurId() {
@@ -109,6 +140,115 @@ class AddonDangerTest {
         seconds(600);
 
         assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+    }
+
+    /** radiation-design.md, 12.2: pinned before ScienceCore feeds radiation, and not to be changed by that step. */
+    @ParameterizedTest(name = "zone {0}, basic suit {1}, {2}")
+    @CsvSource({
+        "false, false, NORMAL, 60, 600",
+        "false, true, NORMAL, 120, 1200",
+        "false, false, RESISTANT, 120, 1200",
+        "false, true, RESISTANT, 240, 2400",
+        "false, false, WEAK, 30, 300",
+        "false, true, WEAK, 60, 600",
+        "true, false, NORMAL, 60, 600",
+        "true, true, NORMAL, 120, 1200",
+        "true, false, RESISTANT, 120, 1200",
+        "true, true, RESISTANT, 240, 2400",
+        "true, false, WEAK, 30, 300",
+        "true, true, WEAK, 60, 600"
+    })
+    void anAddonsRadiationKeepsItsOwnTimes(boolean zone, boolean suit, Rating race, int first, int full) {
+        List<String> told = radiate(zone, suit, race);
+
+        seconds(first - 1);
+        assertThat(warnings).isEmpty();
+        assertThat(told).isEmpty();
+        seconds(1);
+        assertThat(warnings).containsExactly("multiversaltale:radiation FIRST_SIGN");
+        assertThat(told).containsExactly("started multiversaltale:radiation");
+        seconds(full * 3 / 4 - first - 1);
+        assertThat(warnings).containsExactly("multiversaltale:radiation FIRST_SIGN");
+        seconds(1);
+        assertThat(warnings).last().isEqualTo("multiversaltale:radiation SOON");
+        seconds(full / 4 - 1);
+        assertThat(body.afflictions).isEmpty();
+        seconds(1);
+        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
+        assertThat(warnings)
+                .containsExactly(
+                        "multiversaltale:radiation FIRST_SIGN",
+                        "multiversaltale:radiation SOON",
+                        "multiversaltale:radiation HARM");
+
+        leave();
+        seconds(1);
+        assertThat(body.afflictions).isEmpty();
+        assertThat(warnings).last().isEqualTo("multiversaltale:radiation SOON");
+        seconds(74);
+        assertThat(warnings).last().isEqualTo("multiversaltale:radiation SOON");
+        seconds(1);
+        assertThat(warnings).last().isEqualTo("multiversaltale:radiation FIRST_SIGN");
+        seconds(194);
+        assertThat(told).containsExactly("started multiversaltale:radiation");
+        seconds(1);
+        assertThat(warnings).last().isEqualTo("multiversaltale:radiation NONE");
+        assertThat(told).containsExactly("started multiversaltale:radiation", "ended multiversaltale:radiation");
+        seconds(28);
+        assertThat(module.now(body.player())).containsKey(Danger.RADIATION.id());
+        seconds(1);
+        assertThat(module.now(body.player())).doesNotContainKey(Danger.RADIATION.id());
+        assertThat(body.harm).isEmpty();
+    }
+
+    @ParameterizedTest(name = "zone {0}, basic suit {1}, {2}")
+    @CsvSource({
+        "false, false, IMMUNE, 0",
+        "false, true, IMMUNE, 0",
+        "true, false, IMMUNE, 0",
+        "true, true, IMMUNE, 0",
+        "false, false, STRONGER, 1",
+        "false, true, STRONGER, 0.5",
+        "true, false, STRONGER, 1",
+        "true, true, STRONGER, 0.5"
+    })
+    void anAddonsRadiationSparesTheImmuneAndFeedsTheStronger(boolean zone, boolean suit, Rating race, double fed) {
+        List<String> told = radiate(zone, suit, race);
+
+        seconds(700);
+
+        assertThat(warnings).isEmpty();
+        assertThat(told).isEmpty();
+        assertThat(body.afflictions).isEmpty();
+        assertThat(exposed).hasSize(fed == 0 ? 0 : 700).containsOnly(fed == 0 ? new Double[0] : new Double[] {fed});
+    }
+
+    /** Full strength from a zone or from a source, in a world without a known dose; returns the events. */
+    private List<String> radiate(boolean zone, boolean suit, Rating race) {
+        rating = race;
+        body.suit = suit ? Optional.of(Suit.basic(Suit.BASIC_GAS)) : Optional.empty();
+        settings.speed(Danger.RADIATION, 1);
+        List<String> told = new ArrayList<>();
+        events.subscribe(DangerStarted.class, event -> told.add("started " + event.danger()));
+        events.subscribe(DangerEnded.class, event -> told.add("ended " + event.danger()));
+        if (!zone) {
+            answers.add(1.0);
+        }
+        start();
+        if (zone) {
+            zones.register(
+                    "mymod",
+                    0,
+                    "{\"id\":\"mymod:reactor\",\"place\":\"multiversaltale:earth\","
+                            + "\"area\":{\"from\":[0,0,0],\"to\":[10,10,10]},"
+                            + "\"danger\":\"multiversaltale:radiation\",\"strength\":1}");
+        }
+        return told;
+    }
+
+    private void leave() {
+        answers.clear();
+        body.head = new Spot(HOME.world(), 50, 0, 0);
     }
 
     @Test
@@ -369,6 +509,18 @@ class AddonDangerTest {
                 shared.containsKey(danger) && (danger.equals(TOXIN.id()) || danger.equals(Danger.RADIATION.id()))
                         ? List.copyOf(answers)
                         : List.of());
+        offered.put(ZoneTables.class, (ZoneTables) () -> table(new HashMap<>(), Zone::id));
+        offered.put(DangerRatings.class, new DangerRatings() {
+            @Override
+            public Rating rating(PlayerId player, String danger) {
+                return rating;
+            }
+
+            @Override
+            public void exposed(PlayerId player, String danger, double strength) {
+                exposed.add(strength);
+            }
+        });
         offered.put(DangerWarnings.class, (DangerWarnings)
                 (player, danger, stage) -> warnings.add(danger.id() + " " + stage));
         Capabilities capabilities = new Capabilities() {
