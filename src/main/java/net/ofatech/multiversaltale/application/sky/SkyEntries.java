@@ -16,6 +16,7 @@ public final class SkyEntries {
     private final SkyFiles files;
     private final SkyList<SkyEvent> events;
     private final SkyList<SeasonSet> seasons;
+    private boolean started;
 
     public SkyEntries(SkyFiles files, Log log, Clock clock) {
         this.files = files;
@@ -31,10 +32,15 @@ public final class SkyEntries {
         return seasons;
     }
 
+    /** Whichever module of the sky starts first hands the tables over; the other one's call does nothing. */
     void start(SkyTables tables) {
+        if (started) {
+            return;
+        }
         read();
         events.start(tables.events());
         seasons.start(tables.seasons());
+        started = true;
     }
 
     void serverStarted() {
@@ -43,6 +49,7 @@ public final class SkyEntries {
     }
 
     void stop() {
+        started = false;
         events.stop();
         seasons.stop();
     }

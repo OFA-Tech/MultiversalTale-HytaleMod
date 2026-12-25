@@ -15,8 +15,8 @@ public final class Failures {
     }
 
     public boolean news(String what, String kind) {
-        // A message with a tick or a place in it is the same failure every time.
-        String same = kind.replaceAll("\\d+", "");
+        // A message with a tick, a place or an object's hash in it is the same failure every time.
+        String same = kind.replaceAll("@\\p{XDigit}+", "@").replaceAll("\\d+", "");
         return !same.equals(last.put(what, same));
     }
 

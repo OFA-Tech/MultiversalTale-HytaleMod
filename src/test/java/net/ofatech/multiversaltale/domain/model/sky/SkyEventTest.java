@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.HashSet;
@@ -195,5 +196,17 @@ class SkyEventTest {
 
     private static SkyEvent named(String name, Optional<String> weather) {
         return new SkyEvent("test:moon", name, SkyMoment.NIGHT, 1, Set.of(SkyEvent.MAIN_WORLD), 0, weather, 0, true);
+    }
+
+    @Test
+    void anEventWithoutAMomentIsRefused() {
+        assertThatThrownBy(() ->
+                        new SkyEvent("test:a", "a", null, 1, Set.of(SkyEvent.MAIN_WORLD), 1, Optional.empty(), 0, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("when");
+        assertThatThrownBy(
+                        () -> SkyEvent.builder("test:a", "a", null).minutes(1).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("when");
     }
 }

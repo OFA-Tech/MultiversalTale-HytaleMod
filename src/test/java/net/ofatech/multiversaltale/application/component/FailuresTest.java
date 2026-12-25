@@ -31,4 +31,12 @@ class FailuresTest {
         assertThat(failures.news("b", new InternalError("x"))).isTrue();
         assertThat(failures.news("b", new InternalError("x"))).isTrue();
     }
+
+    @Test
+    void aMessageThatOnlyChangesAnObjectsHashIsNoNews() {
+        assertThat(failures.news("a", new IllegalStateException("no world Foo@1b6d3586 here")))
+                .isTrue();
+        assertThat(failures.news("a", new IllegalStateException("no world Foo@cafeAbe here")))
+                .isFalse();
+    }
 }

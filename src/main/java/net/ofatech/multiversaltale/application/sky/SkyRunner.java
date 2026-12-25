@@ -58,6 +58,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.domain.result.Error;
@@ -159,6 +160,10 @@ public final class SkyRunner implements FeatureModule {
         calendar = context.capabilities().find(WrittenCalendar.class);
         history = context.capabilities().find(SkyHistory.class);
         // Before growth can ask: it only ever reads the last answer.
+        // The other sky module may start after us, and the seasons are read right below.
+        guard(
+                "the sky lists",
+                () -> context.capabilities().find(SkyTables.class).ifPresent(entries::start));
         askWritten();
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
@@ -421,7 +426,7 @@ public final class SkyRunner implements FeatureModule {
         }
         Optional<SeasonYear> year = years.get(world);
         // The main world may get its name only after our start; a world without a year grows as usual until a turn.
-        if (year == null && worlds.main().filter(world::equals).isPresent()) {
+        if (year == null && worlds.main().filter(main -> main.equals(world)).isPresent()) {
             year = mainYear;
         }
         if (year == null) {
@@ -863,7 +868,7 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private Optional<SkyModel> mainModel(String world) {
-        return worlds.main().filter(world::equals).flatMap(main -> model());
+        return worlds.main().filter(main -> main.equals(world)).flatMap(main -> model());
     }
 
     /** Empty when sky events are off. */
@@ -881,7 +886,10 @@ public final class SkyRunner implements FeatureModule {
     }
 
     private Optional<String> placeIn(String world) {
-        if (worlds.main().filter(world::equals).isPresent()) {
+        if (world == null) {
+            return Optional.empty();
+        }
+        if (worlds.main().filter(main -> main.equals(world)).isPresent()) {
             return Optional.of(SkyEvent.MAIN_WORLD);
         }
         return places.in(world).filter(place -> ownWorlds.made(world)).map(PlaceSheet::id);

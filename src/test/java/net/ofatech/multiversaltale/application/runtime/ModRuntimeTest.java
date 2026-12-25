@@ -143,6 +143,7 @@ class ModRuntimeTest {
                 .extracting(turn -> turn.getClass().getName())
                 .anyMatch(name -> name.startsWith(StormModule.class.getName() + "$$"));
         assertThat(platform.crops.followed).isPresent();
+        assertThat(TestModPlatforms.Settings.tables.seasons().all()).isNotEmpty();
 
         runtime.shutdown();
         assertThat(platform.crops.released).isTrue();

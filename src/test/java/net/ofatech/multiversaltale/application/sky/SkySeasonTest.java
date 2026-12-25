@@ -61,6 +61,7 @@ class SkySeasonTest {
     private SkyRunner runner;
     private ModuleContext context;
     private double atFollow;
+    private Optional<net.ofatech.multiversaltale.domain.ports.place.SkyTables> offered = Optional.empty();
 
     @TempDir
     Path folder;
@@ -112,6 +113,9 @@ class SkySeasonTest {
                 if (capability == PlaceSettings.class) {
                     return Optional.of(capability.cast(settings));
                 }
+                if (capability == net.ofatech.multiversaltale.domain.ports.place.SkyTables.class) {
+                    return offered.map(capability::cast);
+                }
                 return capability == WrittenCalendar.class ? Optional.of(capability.cast(calendar)) : Optional.empty();
             }
         };
@@ -122,6 +126,26 @@ class SkySeasonTest {
         settings.yearDays = 8;
         crops.onFollow = growth -> atFollow = growth.of(MAIN, 0);
         runner.start(context);
+    }
+
+    @Test
+    void theSeasonsAreThereAtOnceEvenIfThisStartsBeforeTheOtherSkyModule() {
+        runner.shutdown();
+        entries.stop();
+        entries.seasons()
+                .add(
+                        "multiversaltale",
+                        0,
+                        new SeasonSet("multiversaltale:four_seasons", List.of(season("spring", 1.5))));
+        offered = Optional.of(new FakeSkyTables());
+        atFollow = 0;
+
+        runner.start(context);
+
+        assertThat(atFollow).isEqualTo(1.5);
+        FakeSkyTables late = new FakeSkyTables();
+        entries.start(late);
+        assertThat(late.seasons().all()).isEmpty();
     }
 
     private static Season season(String id, double crops) {
@@ -417,13 +441,16 @@ class SkySeasonTest {
     }
 
     @Test
-    void growthDoesNotWaitForTheListOfSeasonSets() throws Exception {
+    void growthDoesNotWaitForTheListOfSeasonSetsNorTheRunner() throws Exception {
         java.util.concurrent.atomic.AtomicReference<Double> answer =
                 new java.util.concurrent.atomic.AtomicReference<>();
         Thread world = new Thread(() -> answer.set(runner.growth(MAIN, 0)));
         synchronized (entries.seasons()) {
-            world.start();
-            world.join(2000);
+            // Our own lock is held by the one asking here, so another thread cannot have it.
+            synchronized (runner) {
+                world.start();
+                world.join(2000);
+            }
             assertThat(answer.get()).isEqualTo(1.5);
         }
         world.join();

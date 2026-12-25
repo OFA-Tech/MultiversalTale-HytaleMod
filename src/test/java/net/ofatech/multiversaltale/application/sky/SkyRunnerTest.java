@@ -220,6 +220,17 @@ class SkyRunnerTest {
     }
 
     @Test
+    void stoppingTheModGivesBackTheWeatherOfTheConfiguration() {
+        night("test:a", WEATHER);
+        at(3.0);
+        worlds.configured.put(MAIN, "Saved_Snow");
+
+        runner.shutdown();
+
+        assertThat(worlds.forced).containsEntry(MAIN, "Saved_Snow");
+    }
+
+    @Test
     void theWeatherIsPutBackEvenIfCropGrowthCannotBeGivenBack() {
         night("test:a", WEATHER);
         at(3.0);
@@ -861,5 +872,17 @@ class SkyRunnerTest {
         worlds.forced.put("test_one", "Admins_Rain");
         at(day + 0.001);
         assertThat(runner.shownKind("test_one")).isEmpty();
+    }
+
+    @Test
+    void aWorldThatIsNullOrBlankHasNoSkyToTellOf() {
+        for (String world : new String[] {null, "", "  "}) {
+            assertThat(runner.season(world)).isEmpty();
+            assertThat(runner.now(world)).isEmpty();
+            assertThat(runner.weather(world)).isEmpty();
+            assertThat(runner.next(world, "test:a")).isEmpty();
+            assertThat(runner.moon(world)).isEmpty();
+            assertThat(runner.nextPhase(world, MoonPhase.values()[0])).isEmpty();
+        }
     }
 }
