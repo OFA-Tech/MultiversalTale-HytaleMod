@@ -213,11 +213,11 @@ public final class Places {
         return Optional.ofNullable(bodies.get(id));
     }
 
-    /** Empty in worlds that are not a place of ours. */
     public Collection<SkyBody> bodies() {
         return bodies.values();
     }
 
+    /** Empty in worlds that are not a place of ours. */
     public Optional<PlaceSheet> in(String world) {
         return Optional.ofNullable(byWorld.get(world));
     }

@@ -12,8 +12,35 @@ API survives Hytale updates.
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
 
-Events today: `SkyEventStarted` and `SkyEventEnded` (which says why), `MoonPhaseChanged`, `SeasonChanged`, the translated game events `PlayerJoined` and `PlayerLeft`, and `RoomFilled`, `RoomOpened` and `RoomEmptied`
-for the room of one Air Maker.
+## Events
+
+Subscribe with `events().subscribe(type, listener)`. A listener runs on the thread that publishes, one after the other,
+and some of those threads hold up a world or all our timers: **be quick**, and move slow work to your own thread. A
+listener that throws is logged and the others still hear the event.
+
+| Event | When | Thread |
+|---|---|---|
+| `SkyEventStarted`, `SkyEventEnded` (says why) | a world's sky event starts or ends, also because the world closed. Not at server shutdown | our timer, not a world's thread |
+| `MoonPhaseChanged`, `SeasonChanged` | the drawn moon or a world's season changes | our timer |
+| `DayStarted`, `NightStarted` | the sun rises or sets in the main world or one of our places | our timer |
+| `PlaceChanged` | a place is added, changed or removed while the server runs, not for what is there at the start | our timer |
+| `DangerStarted`, `DangerEnded` | a danger's first warning comes or goes for a player, also when the player leaves | the player's world; on leaving, the thread of `PlayerLeft` |
+| `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
+| `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
+
+`PlaceChanged` names the place only. `places().get(id)` empty means it was removed; to tell added from changed, keep the
+ids you have seen, from `places().list()`.
+
+## Worlds
+
+`worlds().at(world)` tells what is known about a world by its name, from any thread, and never loads or changes it: the
+place it is, its time, whether the sun is up and where it is, what it goes around, what goes around it, and the values
+of its place sheet. A value nobody gives says why it is unknown. A world that is not open has no time and no sun.
+
+`place()` is empty for a world that is neither the main world nor a place of ours. A place with no moon has a `place()`
+and empty `moons()`. The moon's phase, the season and the sky events are not here: read them from `sky()`.
+
+`worlds().dangers(player)` gives the dangers that fill or are not yet empty for a player on the server.
 
 ## Services your mod can offer
 
@@ -22,7 +49,7 @@ We ask these through ControlCore's links. Without an answer everything works as 
 | Service | Question | If it fails |
 |---|---|---|
 | `AirTight` | Does this block hold air: yes, no, or by its shape? | Our list of leaking blocks and the shape decide |
-| `SeasonCalendar` | The seasons and days of a calendar somebody wrote for this server, for the main world. Offer it like `AirTight`; answer from memory: it is asked about once a second, and earlier (also from a world's thread) if a season is needed before that. An error keeps the last answer. Of several calendars one counts: higher link priority, then mod id | Our own season sets and year |
+| `SeasonCalendar` | The seasons and days of a calendar somebody wrote for this server, for the main world. Offer it like `AirTight`; answer from memory: it is asked about once a second, and earlier (also from a world's thread) if a season is needed before that. An error keeps the last answer. After five failures in a row ControlCore switches your link off, admins are told, and our own seasons count again. Of several calendars one counts: higher link priority, then mod id | Our own season sets and year |
 | `AirMaker` | Does your machine run, and how many blocks can it fill? | It counts as switched off, so a full room keeps its air for 5 minutes |
 | `CanMove` | Can this player still move by themselves in space? | No answer |
 | `GroupSource` | Who is in a group with this player? | No answer |
