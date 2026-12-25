@@ -55,6 +55,8 @@ public final class RescueModule implements FeatureModule {
         NO_SUIT,
         NOTHING_TO_SHARE,
         NOT_CALLING,
+        BEING_PULLED,
+        CIRCLE,
         NOT_HELPING
     }
 
@@ -100,15 +102,24 @@ public final class RescueModule implements FeatureModule {
         if (!calls.calling(to) && !dangers.passedOut(to)) {
             return Answer.NOT_CALLING;
         }
-        drifting.tow(to, from);
-        events.publish(new Rescued(to, from));
-        return Answer.PULLING;
+        return switch (drifting.tow(to, from)) {
+            case BY_ANOTHER -> Answer.BEING_PULLED;
+            case CIRCLE -> Answer.CIRCLE;
+            case STARTED -> {
+                events.publish(new Rescued(to, from));
+                yield Answer.PULLING;
+            }
+        };
     }
 
     /** Ends what this player is doing to another, or what is being done to them. */
     Answer letGo(PlayerId player) {
         Set<PlayerId> freed = drifting.stopTowing(player);
-        freed.forEach(calls::rescued);
+        // Only their own word ends their call, or anybody within reach could silence it. Reaching safety ends it
+        // anyway.
+        if (freed.contains(player)) {
+            calls.rescued(player);
+        }
         return freed.isEmpty() ? Answer.NOT_HELPING : Answer.LET_GO;
     }
 

@@ -173,6 +173,49 @@ class RescueModuleTest {
     }
 
     @Test
+    void whoeverPullsCannotEndTheCallByLettingGo() {
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+
+        assertThat(rescue.letGo(ana.id())).isEqualTo(Answer.LET_GO);
+
+        assertThat(calls.calling(ben.id())).isTrue();
+    }
+
+    @Test
+    void nobodyIsTakenAwayFromWhoeverIsPullingThem() {
+        Someone cora = third();
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+
+        assertThat(rescue.pull(cora.id(), ben.id())).isEqualTo(Answer.BEING_PULLED);
+        assertThat(rescue.letGo(cora.id())).isEqualTo(Answer.NOT_HELPING);
+        // Whoever has them may ask again.
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.PULLING);
+    }
+
+    @Test
+    void pullsNeverGoInACircle() {
+        Someone cora = third();
+        call(ana);
+        call(ben);
+        call(cora);
+        rescue.pull(ana.id(), ben.id());
+
+        assertThat(rescue.pull(ben.id(), ana.id())).isEqualTo(Answer.CIRCLE);
+
+        rescue.pull(ben.id(), cora.id());
+        assertThat(rescue.pull(cora.id(), ana.id())).isEqualTo(Answer.CIRCLE);
+    }
+
+    private Someone third() {
+        Someone cora = new Someone(1);
+        tick.take(cora.floating, 1 / 30.0);
+        turns.forEach(turn -> turn.accept(cora.body));
+        return cora;
+    }
+
+    @Test
     void airIsNotHandedToSomeoneWhoDriftedOffMeanwhile() {
         rescue.shareAir(ana.id(), ben.id());
         ben.floating.position = new Vec(30, 0, 0);
@@ -190,6 +233,7 @@ class RescueModuleTest {
         ticks(2);
 
         assertThat(rescue.letGo(ben.id())).isEqualTo(Answer.NOT_HELPING);
+        assertThat(calls.calling(ben.id())).isTrue();
     }
 
     @Test

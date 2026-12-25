@@ -636,7 +636,7 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 |---|---|---|
 | H1 | With different gas, within 4 blocks, the one with more types `/space help <other>` | Within 2 s both gauges show the middle of the two |
 | H2 | The other types `/space call near`, then you type `/space help <other> pull` and push with your suit | They follow about 2 blocks behind, without jerking |
-| H3 | Either of you types `/space help stop` | They are no longer pulled, the SOS marker goes, and both keep drifting |
+| H3 | Either of you types `/space help stop` | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player typed it |
 | H4 | Type `/space help <other> pull` for someone who has not called | Refused |
 
 ## 3. With another mod, a test mod or a broken file

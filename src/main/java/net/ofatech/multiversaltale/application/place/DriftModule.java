@@ -232,8 +232,26 @@ public final class DriftModule implements FeatureModule {
         return now.withSpeed(speed, vec(at));
     }
 
-    void tow(PlayerId player, PlayerId by) {
+    enum Tow {
+        STARTED,
+        BY_ANOTHER,
+        CIRCLE
+    }
+
+    /** One at a time, or two could take the same player, or each other, at once. */
+    synchronized Tow tow(PlayerId player, PlayerId by) {
+        PlayerId held = towed.get(player);
+        if (held != null && !held.equals(by)) {
+            return Tow.BY_ANOTHER;
+        }
+        // There is no circle yet, so this walk ends.
+        for (PlayerId up = by; up != null; up = towed.get(up)) {
+            if (up.equals(player)) {
+                return Tow.CIRCLE;
+            }
+        }
         towed.put(player, by);
+        return Tow.STARTED;
     }
 
     /** @return who was being pulled and is not any more, whether they or the one pulling asked */
