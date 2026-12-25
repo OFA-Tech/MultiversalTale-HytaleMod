@@ -8,8 +8,10 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
  *
  * @param total for the whole Moon to be dark
  * @param tilt of the Moon's orbit
+ * @param sun half the width of the Sun in the sky
+ * @param moon half the width of the Moon in the sky
  */
-public record EclipseLimits(double solar, double lunar, double total, double tilt) {
+public record EclipseLimits(double solar, double lunar, double total, double tilt, double sun, double moon) {
 
     /** @return empty if a size or distance is unknown, because nothing is guessed */
     public static Optional<EclipseLimits> of(SkyBody sun, SkyBody earth, SkyBody moon) {
@@ -27,7 +29,12 @@ public record EclipseLimits(double solar, double lunar, double total, double til
         double fromSun = seen(earthRadius.value(), sunDistance.value());
         double shadow = fromMoon + fromSun - sunSeen;
         return Optional.of(new EclipseLimits(
-                fromMoon - fromSun + sunSeen + moonSeen, shadow + moonSeen, shadow - moonSeen, tilt.value()));
+                fromMoon - fromSun + sunSeen + moonSeen,
+                shadow + moonSeen,
+                shadow - moonSeen,
+                tilt.value(),
+                sunSeen,
+                moonSeen));
     }
 
     /** Half the width something has in the sky, in degrees. */

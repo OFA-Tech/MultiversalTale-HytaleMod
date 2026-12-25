@@ -101,6 +101,37 @@ public final class SkyModel {
         return eclipse(kind, nearestMeeting(kind, day)).filter(found -> found.start() <= day && day < found.end());
     }
 
+    /** Share of the Sun's disc the Moon hides, from 0 to 1, at the place on Earth that sees the most of it. */
+    public double sunCovered(double day) {
+        Optional<Eclipse> found = eclipseAt(EclipseKind.SOLAR, day);
+        if (found.isEmpty()) {
+            return 0;
+        }
+        EclipseLimits known = limits.orElseThrow();
+        Eclipse now = found.get();
+        double away = distance(EclipseKind.SOLAR, nearestMeeting(EclipseKind.SOLAR, day));
+        double along = (day - now.middle())
+                / (now.end() - now.middle())
+                * Math.sqrt(known.solar() * known.solar() - away * away);
+        // The limit is where the two discs first touch for that place, so the rest of it is what standing there gains.
+        double gained = known.solar() - known.sun() - known.moon();
+        return overlap(known.sun(), known.moon(), Math.max(0, Math.hypot(away, along) - gained));
+    }
+
+    /** Share of the first disc under the second, their middles this far apart. */
+    private static double overlap(double first, double second, double apart) {
+        if (apart >= first + second) {
+            return 0;
+        }
+        if (apart <= Math.abs(first - second)) {
+            return Math.min(1, second * second / (first * first));
+        }
+        double one = Math.acos((apart * apart + first * first - second * second) / (2 * apart * first));
+        double two = Math.acos((apart * apart + second * second - first * first) / (2 * apart * second));
+        double lens = first * first * (one - Math.sin(2 * one) / 2) + second * second * (two - Math.sin(2 * two) / 2);
+        return lens / (Math.PI * first * first);
+    }
+
     /** The next one that has not begun; empty if there is none within {@link #HORIZON}. */
     public Optional<Eclipse> nextEclipse(EclipseKind kind, double day) {
         for (long meeting = nearestMeeting(kind, day); time(kind, meeting) <= day + HORIZON; meeting++) {

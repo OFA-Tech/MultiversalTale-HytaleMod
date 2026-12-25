@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -18,8 +19,11 @@ import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
@@ -62,6 +66,7 @@ class SkySeasonTest {
     private SkyRunner runner;
     private ModuleContext context;
     private double atFollow;
+    private ToDoubleFunction<String> sunStrength;
     private Optional<net.ofatech.multiversaltale.domain.ports.place.SkyTables> offered = Optional.empty();
 
     @TempDir
@@ -105,6 +110,10 @@ class SkySeasonTest {
                 (who, permission) -> false,
                 events,
                 crops);
+        SunOffers sun = strength -> {
+            sunStrength = strength;
+            return () -> sunStrength = null;
+        };
         WrittenCalendar calendar = () -> {
             asked++;
             if (calendarBroken != null) {
@@ -115,6 +124,9 @@ class SkySeasonTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
+                if (capability == SunOffers.class) {
+                    return Optional.of(capability.cast(sun));
+                }
                 if (capability == PlaceSettings.class) {
                     return Optional.of(capability.cast(settings));
                 }
@@ -164,6 +176,50 @@ class SkySeasonTest {
 
     private String moon() {
         return places.get("multiversaltale:moon").orElseThrow().worldName();
+    }
+
+    @Test
+    void theSunIsAsStrongAsThePlacesSheetSays() {
+        assertThat(sunStrength.applyAsDouble(MAIN)).isEqualTo(1);
+        assertThat(sunStrength.applyAsDouble("a_world_of_nobody")).isEqualTo(1);
+        assertThat(sunStrength.applyAsDouble(moon())).isEqualTo(1);
+        assertThat(sunStrength.applyAsDouble(world("multiversaltale:open_space")))
+                .isEqualTo(1);
+        assertThat(sunStrength.applyAsDouble(world("multiversaltale:mars"))).isCloseTo(0.43, within(0.001));
+
+        runner.shutdown();
+
+        assertThat(sunStrength).isNull();
+    }
+
+    @Test
+    void ourSolarEclipseDimsTheMainWorldAndOnlyWhileItRuns() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:eclipse", "test", SkyMoment.SOLAR_ECLIPSE)
+                                .weather("MT_Test")
+                                .build());
+        // Hytale's own year, in which eclipses are known to come.
+        settings.yearDays = 0;
+        at(1);
+        double start = SkyModel.days(runner.next(MAIN, "test:eclipse").orElseThrow());
+        ToDoubleFunction<String> sun = sunStrength;
+        double weakest = 1;
+        at(start - 0.01);
+        assertThat(sun.applyAsDouble(MAIN)).isEqualTo(1);
+        for (double day = start; day < start + 0.2; day += 0.001) {
+            at(day);
+            weakest = Math.min(weakest, sun.applyAsDouble(MAIN));
+            assertThat(sun.applyAsDouble(moon())).isEqualTo(1);
+        }
+        assertThat(weakest).isGreaterThan(0).isLessThan(1);
+        assertThat(sun.applyAsDouble(MAIN)).isEqualTo(1);
+    }
+
+    private String world(String place) {
+        return places.get(place).orElseThrow().worldName();
     }
 
     @Test

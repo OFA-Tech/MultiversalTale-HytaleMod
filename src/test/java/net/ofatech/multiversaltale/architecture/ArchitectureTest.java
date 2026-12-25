@@ -51,6 +51,14 @@ class ArchitectureTest {
             .resideInAPackage("net.ofatech.helixcore..");
 
     @ArchTest
+    static final ArchRule onlyOneClassNamesTechnicalCore = noClasses()
+            .that()
+            .doNotHaveSimpleName("TechnicalCoreCalls")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("net.ofatech.technicalcore..");
+
+    @ArchTest
     static final ArchRule theSchedulerAsksItsLockWhetherItIsInATurn = methods()
             .that()
             .areDeclaredInClassesThat()

@@ -47,7 +47,7 @@ class SkyAgendaTest {
     private static final String EARTH = SkyEvent.MAIN_WORLD;
     private static final SkyModel MODEL = new SkyModel(
             new SkyRules(Month.FIVE, false, OptionalInt.empty(), EclipseRate.OFTEN),
-            Optional.of(new EclipseLimits(5.145, 1.474, 0.946, 0.428)));
+            Optional.of(new EclipseLimits(5.145, 1.474, 0.946, 0.428, 0.267, 0.259)));
 
     private static SkyEvent.Builder event(String id, SkyMoment when) {
         return SkyEvent.builder(id, id, when);

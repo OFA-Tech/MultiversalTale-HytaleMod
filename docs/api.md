@@ -330,6 +330,10 @@ With HelixCore there, MultiversalTale itself answers `until` with HelixCore's fl
 a zone once that flag is set. A HelixCore calendar with seasons also decides the season in the main world. Admins can
 switch this link off with the others.
 
+With TechnicalCore there, its solar panels follow our places: the sun is as strong as the place's sheet says next to
+Earth's 1,361 W/m2 (1 where the sheet does not know), and while our solar eclipse runs in the main world it is what the
+Moon leaves of the Sun. Worlds that are not ours count as Earth. It has its own link switch.
+
 ## Places
 
 When a world cannot open, or a place has no safe spot to arrive at, trips there get the same answer from memory for

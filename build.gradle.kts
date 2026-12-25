@@ -53,22 +53,25 @@ spotless {
     }
 }
 
-// The few HelixCore types we call. Compile only, so they are never in the jar.
+// The few HelixCore and TechnicalCore types we call. Compile only, so they are never in the jar.
 val stubs: SourceSet = sourceSets.create("stubs")
 
-val checkStubs by tasks.registering(JavaExec::class) {
-    group = "verification"
-    description = "Compares the HelixCore stubs with HelixCore's jar or checkout, when there is one"
-    classpath = sourceSets["test"].runtimeClasspath
-    mainClass = "net.ofatech.multiversaltale.StubCheck"
-    args(
-        stubs.java.classesDirectory.get().asFile.path,
-        file("../HelixCore-HytaleMod").path,
-        layout.buildDirectory.dir("stub-check").get().asFile.path,
-    )
-    dependsOn(stubs.classesTaskName)
+listOf("HelixCore", "TechnicalCore").forEach { mod ->
+    val check = tasks.register<JavaExec>("check${mod}Stubs") {
+        group = "verification"
+        description = "Compares the $mod stubs with its jar or checkout, when there is one"
+        classpath = sourceSets["test"].runtimeClasspath
+        mainClass = "net.ofatech.multiversaltale.StubCheck"
+        args(
+            stubs.java.classesDirectory.get().asFile.path,
+            file("../$mod-HytaleMod").path,
+            layout.buildDirectory.dir("stub-check/$mod").get().asFile.path,
+            mod,
+        )
+        dependsOn(stubs.classesTaskName)
+    }
+    tasks.named("check") { dependsOn(check) }
 }
-tasks.named("check") { dependsOn(checkStubs) }
 tasks.named("test") { dependsOn(stubs.classesTaskName) }
 
 dependencies {
@@ -148,15 +151,15 @@ tasks.named<Jar>("jar") {
     archiveVersion.set(prop("version"))
 }
 
-// HelixCore's classes are its own: a copy of our stubs in the jar would stand in front of them.
+// Other mods' classes are their own: a copy of our stubs in the jar would stand in front of them.
 val checkJar by tasks.registering {
     group = "verification"
-    description = "Fails if the jar holds a HelixCore class"
+    description = "Fails if the jar holds a class of another mod we have stubs of"
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     inputs.file(jar)
     doLast {
-        val theirs = zipTree(jar.get()).matching { include("net/ofatech/helixcore/**") }.files
-        check(theirs.isEmpty()) { "The jar holds HelixCore classes: ${theirs.map { it.name }}" }
+        val theirs = zipTree(jar.get()).matching { include("net/ofatech/helixcore/**", "net/ofatech/technicalcore/**") }.files
+        check(theirs.isEmpty()) { "The jar holds classes of another mod: ${theirs.map { it.name }}" }
     }
 }
 tasks.named("check") { dependsOn(checkJar) }

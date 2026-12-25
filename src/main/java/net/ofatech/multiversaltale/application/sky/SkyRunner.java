@@ -28,6 +28,7 @@ import net.ofatech.multiversaltale.domain.event.MoonPhaseChanged;
 import net.ofatech.multiversaltale.domain.event.SeasonChanged;
 import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.event.WorldWeatherChanged;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -46,6 +47,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyAgenda;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEventNow;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.sky.SkyStage;
 import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
@@ -58,6 +60,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
+import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
@@ -81,6 +84,9 @@ public final class SkyRunner implements FeatureModule {
 
     // Such a tilt gave a place seasons without a set until 2026-12-25; whoever wrote such a sheet is told.
     private static final double SEASON_TILT = 10;
+    /** W/m2 where the Earth is. */
+    private static final double EARTH_SUNLIGHT = 1361;
+
     private static final String SEASONS = "multiversaltale:four_seasons";
 
     private static final Error NOT_ALLOWED = Error.forbidden("Sky.NotAllowed", "This player may not run sky events");
@@ -117,6 +123,10 @@ public final class SkyRunner implements FeatureModule {
 
     private final AtomicLong showings = new AtomicLong();
     private final Set<String> missing = ConcurrentHashMap.newKeySet();
+    /** Worlds our solar eclipse shows in, with what is left of the sun; written by the turn, read from any thread. */
+    private final Map<String, Double> dimmed = new ConcurrentHashMap<>();
+
+    private Subscription sunlight = () -> {};
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
     private volatile Optional<SeasonYear> mainYear = Optional.empty();
@@ -192,6 +202,12 @@ public final class SkyRunner implements FeatureModule {
         });
         // Last: growth asks at once, and it only reads what is worked out above.
         guard("crop growth", () -> crops.follow(this::growth));
+        guard("the sun for other mods", () -> {
+            sunlight.close();
+            context.capabilities()
+                    .find(SunOffers.class)
+                    .ifPresent(offers -> sunlight = offers.start(this::sunStrength));
+        });
     }
 
     @Override
@@ -200,6 +216,7 @@ public final class SkyRunner implements FeatureModule {
         stopped = true;
         guard("stopping the sky's turn", turning::cancel);
         guard("giving crop growth back", crops::release);
+        guard("taking the sun back", () -> sunlight.close());
         Set<String> worlds = new LinkedHashSet<>(ours.keySet());
         synchronized (this) {
             worlds.addAll(skies.keySet());
@@ -208,6 +225,7 @@ public final class SkyRunner implements FeatureModule {
             seen.clear();
             changes.clear();
             seasonSeen.clear();
+            dimmed.clear();
             found.clear();
             settings = null;
             seasonCrops = false;
@@ -747,6 +765,7 @@ public final class SkyRunner implements FeatureModule {
 
     private void forget(String world, Sky sky, double day, List<Runnable> then) {
         ours.remove(world);
+        dimmed.remove(world);
         sky.stage.shown().ifPresent(dropped -> {
             SkyStage.Reason why = day < dropped.occurrence().end() ? SkyStage.Reason.STOPPED : SkyStage.Reason.OVER;
             then.add(() -> events.publish(new SkyEventEnded(world, dropped.event(), why)));
@@ -799,9 +818,35 @@ public final class SkyRunner implements FeatureModule {
                     .ifPresent(shown ->
                             then.add(() -> events.publish(new SkyEventStarted(world, shown.event(), shown.byHand()))));
         });
+        dim(world, sky, day);
         double looked = sky.looked;
         sky.looked = day;
         notice(world, sky, agenda, looked, day, then);
+    }
+
+    private void dim(String world, Sky sky, double day) {
+        boolean eclipsed = sky.place.equals(SkyEvent.MAIN_WORLD)
+                && sky.stage
+                        .shown()
+                        .filter(shown -> shown.event().when() == SkyMoment.SOLAR_ECLIPSE)
+                        .isPresent();
+        if (eclipsed) {
+            dimmed.put(world, 1 - model.sunCovered(day));
+        } else {
+            dimmed.remove(world);
+        }
+    }
+
+    /** How strong the sun is in a world, Earth being 1. Any thread may ask, so it only reads. */
+    private double sunStrength(String world) {
+        Double eclipsed = dimmed.get(world);
+        if (eclipsed != null) {
+            return eclipsed;
+        }
+        return places.in(world)
+                .map(place ->
+                        place.sunlight() instanceof Fact.Known<Double> light ? light.value() / EARTH_SUNLIGHT : 1.0)
+                .orElse(1.0);
     }
 
     /** Sent when "one hour before" was passed since the last look, so never on the first one. */

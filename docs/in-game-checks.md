@@ -718,6 +718,9 @@ switch that danger on and run `/places reload`.
 - [ ] With HelixCore: give a zone `"until":"check_flag"`, stand in it, set the flag with HelixCore: the meter stops within 2
       seconds. Switch the link with HelixCore off on the links screen: the zone does nothing and `/places reload` says why.
       Start without HelixCore: the mod loads and nothing about it is in the log.
+- [ ] With TechnicalCore: a solar panel on Mars at noon gives 43% of what it gives on the Moon at noon; one in the main
+      world dims while a solar eclipse runs and recovers after it; switch the link with TechnicalCore off: full again.
+      In open space it follows that world's own day and night. Start once without TechnicalCore: nothing about it in the log.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
 - [ ] With a mod that rates you immune to cold, open a place's details on the page and with `/places info`: cold says
       "(immune)" and is still listed.

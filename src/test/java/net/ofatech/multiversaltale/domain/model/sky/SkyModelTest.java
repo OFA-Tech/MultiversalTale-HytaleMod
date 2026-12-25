@@ -21,7 +21,7 @@ class SkyModelTest {
 
     /** From the shipped sheets; PlaceFilesTest checks them. */
     private static final Optional<EclipseLimits> LIMITS =
-            Optional.of(new EclipseLimits(1.4737944537, 0.9457743028, 0.4276362501, 5.145));
+            Optional.of(new EclipseLimits(1.4737944537, 0.9457743028, 0.4276362501, 5.145, 0.2666, 0.259));
 
     private final SkyModel five = model(Month.FIVE, EclipseRate.OFTEN);
 
@@ -71,6 +71,19 @@ class SkyModelTest {
 
         assertThat(model.longestWait(EclipseKind.SOLAR)).isEmpty();
         assertThat(model.nextEclipse(EclipseKind.SOLAR, 0)).isEmpty();
+    }
+
+    @Test
+    void theShareOfTheSunThatIsHiddenGrowsToTheMiddleAndNeverMoreThanTheMoonCovers() {
+        Eclipse next = five.nextEclipse(EclipseKind.SOLAR, 0).orElseThrow();
+        double quarter = (next.middle() - next.start()) / 2;
+
+        assertThat(five.sunCovered(next.start() - 0.001)).isZero();
+        assertThat(five.sunCovered(next.start())).isLessThan(0.001);
+        assertThat(five.sunCovered(next.middle() - quarter)).isBetween(0.0, five.sunCovered(next.middle()));
+        // The Moon looks a little smaller than the Sun here, so a ring is left.
+        assertThat(five.sunCovered(next.middle())).isBetween(0.0, 0.259 * 0.259 / (0.2666 * 0.2666));
+        assertThat(five.sunCovered(next.end())).isZero();
     }
 
     @Test

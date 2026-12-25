@@ -15,8 +15,8 @@ import java.util.stream.Stream;
 import javax.tools.ToolProvider;
 
 /**
- * Run by the build: compares our HelixCore stubs with the real classes, from the jar named in HELIXCORE_JAR or else from
- * the checkout beside ours. The checkout is only read: what it takes to compile goes into our own build folder.
+ * Run by the build, once for each mod we have stubs of: compares them with the real classes, from the jar named in
+ * HELIXCORE_JAR or TECHNICALCORE_JAR, or else from the checkout beside ours. The checkout is only read: what it takes to compile goes into our own build folder.
  */
 public final class StubCheck {
 
@@ -26,8 +26,13 @@ public final class StubCheck {
         Path stubs = Path.of(args[0]);
         Path checkout = Path.of(args[1]).toAbsolutePath().normalize();
         Path out = Path.of(args[2]);
-        List<String> names = classes(stubs);
-        String jar = System.getenv("HELIXCORE_JAR");
+        String mod = args[3];
+        String variable = mod.toUpperCase(java.util.Locale.ROOT) + "_JAR";
+        String theirPackage = "net.ofatech." + mod.toLowerCase(java.util.Locale.ROOT) + ".";
+        List<String> names = classes(stubs).stream()
+                .filter(name -> name.startsWith(theirPackage))
+                .toList();
+        String jar = System.getenv(variable);
         Path real;
         if (jar != null && Files.isRegularFile(Path.of(jar))) {
             real = Path.of(jar);
@@ -37,7 +42,7 @@ public final class StubCheck {
             real = null;
         }
         if (real == null) {
-            System.out.println("HelixCore stubs: CHECK SKIPPED, no HelixCore jar (HELIXCORE_JAR) or checkout ("
+            System.out.println(mod + " stubs: CHECK SKIPPED, no " + mod + " jar (" + variable + ") or checkout ("
                     + checkout + ") that compiles here. The stubs are NOT verified.");
             return;
         }
@@ -53,9 +58,9 @@ public final class StubCheck {
             }
         }
         if (!wrong.isEmpty()) {
-            throw new IllegalStateException("HelixCore stubs do not fit " + real + ":\n" + String.join("\n", wrong));
+            throw new IllegalStateException(mod + " stubs do not fit " + real + ":\n" + String.join("\n", wrong));
         }
-        System.out.println("HelixCore stubs: " + names.size() + " types fit " + (jar == null ? checkout : real));
+        System.out.println(mod + " stubs: " + names.size() + " types fit " + (jar == null ? checkout : real));
     }
 
     /** What the stub promises and the real class does not keep. */
