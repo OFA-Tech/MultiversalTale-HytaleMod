@@ -219,4 +219,15 @@ class ModRuntimeTest {
         runtime.setup();
         runtime.start();
     }
+
+    @Test
+    void runningOutOfMemoryWhileRunningIsNotHeldBack() {
+        runtime.setup();
+        runtime.start();
+        OutOfMemoryError error = new OutOfMemoryError("test");
+        platform.playerData.flushThrows = error;
+
+        assertThatThrownBy(platform.scheduler::runAll).isSameAs(error);
+        platform.playerData.flushThrows = null;
+    }
 }
