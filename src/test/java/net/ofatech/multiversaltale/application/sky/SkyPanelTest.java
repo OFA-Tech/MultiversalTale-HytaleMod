@@ -9,6 +9,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
@@ -103,7 +104,8 @@ class SkyPanelTest {
         SkyPanel.Part part = panel.part(admin);
 
         assertThat(part.lines().getFirst()).startsWith("Season: Spring, day 3, ");
-        assertThat(part.lines().get(1)).isEqualTo("Sky: nothing special now");
+        assertThat(part.lines().get(1)).startsWith("Moon: ");
+        assertThat(part.lines().get(2)).isEqualTo("Sky: nothing special now");
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Solar eclipse: days away: "));
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Lunar eclipse: days away: "));
         assertThat(part.lines()).anyMatch(line -> line.startsWith("Falling stars: only by hand"));
@@ -176,12 +178,38 @@ class SkyPanelTest {
     void withEventsOffOnlyTheSeasonIsSaidAndWithBothOffNothing() {
         settings.skyEvents = false;
 
-        assertThat(panel.part(admin).lines()).singleElement().asString().startsWith("Season: Spring");
+        assertThat(panel.part(admin).lines()).hasSize(2).first().asString().startsWith("Season: Spring");
         assertThat(panel.part(admin).buttons()).isEmpty();
 
         settings.seasons = false;
-        assertThat(panel.part(admin).lines()).isEmpty();
+        // The moon is in the sky all the same.
+        assertThat(panel.part(admin).lines()).singleElement().asString().startsWith("Moon: ");
         assertThat(panel.part(admin).buttons()).isEmpty();
+    }
+
+    @Test
+    void theMoonsPhaseIsToldAsItIsDrawnAndOtherPlacesSayTheyHaveNone() {
+        at(6.0);
+        assertThat(line("Moon: ")).isEqualTo("Moon: full moon, 100% lit, up now");
+        at(6.5);
+        assertThat(line("Moon: ")).endsWith("not up now");
+
+        world = places.get("multiversaltale:moon").orElseThrow().worldName();
+        assertThat(panel.part(admin).lines())
+                .contains("This world has no moon.")
+                .noneMatch(l -> l.startsWith("Moon: "));
+    }
+
+    @Test
+    void thePageSaysWhetherHowOftenEclipsesComeIsAGameRule() {
+        assertThat(line("Eclipses: "))
+                .isEqualTo("Eclipses: a game rule, only the first of each run is seen (month of 5 days).");
+
+        settings.moreEclipses = true;
+        assertThat(line("Eclipses: ")).isEqualTo("Eclipses: a game rule, far more than in reality (month of 5 days).");
+
+        settings.realism = Realism.REAL;
+        assertThat(line("Eclipses: ")).isEqualTo("Eclipses: about as often as in reality (month of 29.53 days).");
     }
 
     @Test

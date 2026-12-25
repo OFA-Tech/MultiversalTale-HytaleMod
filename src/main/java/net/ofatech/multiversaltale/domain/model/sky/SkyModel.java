@@ -112,6 +112,10 @@ public final class SkyModel {
         return Optional.empty();
     }
 
+    public SkyRules rules() {
+        return rules;
+    }
+
     /** The most days between two of them in 400 years; empty if there are never two. */
     public OptionalDouble longestWait(EclipseKind kind) {
         return waits.computeIfAbsent(kind, this::workOutLongestWait);

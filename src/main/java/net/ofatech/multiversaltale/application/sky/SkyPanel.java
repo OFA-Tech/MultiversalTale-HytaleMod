@@ -4,10 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -27,6 +30,22 @@ public final class SkyPanel {
             "sky.moon_down",
             "sky.wait.solar",
             "sky.wait.lunar",
+            "sky.wait.solar.never",
+            "sky.wait.lunar.never",
+            "sky.often.real",
+            "sky.often.more",
+            "sky.often.first",
+            "sky.no_moon",
+            "sky.moon.up",
+            "sky.moon.down",
+            "moon.new",
+            "moon.waxing_crescent",
+            "moon.first_quarter",
+            "moon.waxing_gibbous",
+            "moon.full",
+            "moon.waning_gibbous",
+            "moon.last_quarter",
+            "moon.waning_crescent",
             "sky.start",
             "sky.stop",
             "sky.started",
@@ -58,17 +77,25 @@ public final class SkyPanel {
     public record Part(List<String> lines, List<PlacesView.Button> buttons) {}
 
     public Part part(PlayerId player) {
-        Optional<SkyRunner.Sight> found = world(player).flatMap(runner::sight);
+        Optional<String> world = world(player);
+        Optional<SkyRunner.Sight> found = world.flatMap(runner::sight);
+        List<String> lines = new ArrayList<>();
+        world.flatMap(runner::moon).ifPresent(moon -> lines.add(moon(player, moon)));
         if (found.isEmpty()) {
-            return new Part(List.of(), List.of());
+            return new Part(List.copyOf(lines), List.of());
         }
         SkyRunner.Sight sight = found.get();
-        List<String> lines = new ArrayList<>();
+        if (lines.isEmpty()) {
+            lines.add(text(player, "sky.no_moon"));
+        }
         sight.season()
-                .ifPresent(season -> lines.add(text(player, "sky.season")
-                        .replace("{season}", name(player, season.season().name()))
-                        .replace("{day}", String.valueOf(season.day()))
-                        .replace("{left}", String.valueOf(season.daysLeft()))));
+                .ifPresent(season -> lines.add(
+                        0,
+                        text(player, "sky.season")
+                                .replace(
+                                        "{season}", name(player, season.season().name()))
+                                .replace("{day}", String.valueOf(season.day()))
+                                .replace("{left}", String.valueOf(season.daysLeft()))));
         if (sight.events()) {
             lines.add(sight.now()
                     .map(now -> text(player, "sky.running")
@@ -78,8 +105,11 @@ public final class SkyPanel {
         for (SkyRunner.Coming coming : sight.coming()) {
             lines.add(line(player, coming, sight.day()));
         }
-        sight.solarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.solar", days)));
-        sight.lunarWait().ifPresent(days -> lines.add(wait(player, "sky.wait.lunar", days)));
+        sight.eclipses().ifPresent(rules -> {
+            lines.add(often(player, rules));
+            lines.add(wait(player, "sky.wait.solar", sight.solarWait()));
+            lines.add(wait(player, "sky.wait.lunar", sight.lunarWait()));
+        });
         List<PlacesView.Button> buttons = new ArrayList<>();
         if (sight.events() && permissions.has(player, SkyRunner.RUN)) {
             for (SkyRunner.Coming coming : sight.coming()) {
@@ -169,8 +199,27 @@ public final class SkyPanel {
         return line.replace("{event}", event);
     }
 
-    private String wait(PlayerId player, String key, double days) {
-        return text(player, key).replace("{n}", String.valueOf((long) Math.ceil(days)));
+    private String wait(PlayerId player, String key, OptionalDouble days) {
+        return days.isPresent()
+                ? text(player, key).replace("{n}", String.valueOf((long) Math.ceil(days.getAsDouble())))
+                : text(player, key + ".never");
+    }
+
+    private String often(PlayerId player, SkyRules rules) {
+        String key = switch (rules.eclipses()) {
+            case REAL -> "sky.often.real";
+            case OFTEN -> "sky.often.more";
+            case RARE -> "sky.often.first";
+        };
+        double days = rules.month().days();
+        return text(player, key)
+                .replace("{days}", days == Math.rint(days) ? String.valueOf((long) days) : String.valueOf(days));
+    }
+
+    private String moon(PlayerId player, MoonNow moon) {
+        return text(player, moon.up() ? "sky.moon.up" : "sky.moon.down")
+                .replace("{phase}", text(player, "moon." + moon.phase().name().toLowerCase(Locale.ROOT)))
+                .replace("{lit}", String.valueOf(Math.round(moon.lit() * 100)));
     }
 
     private Optional<String> world(PlayerId player) {

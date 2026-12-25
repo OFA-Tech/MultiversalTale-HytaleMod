@@ -430,6 +430,7 @@ public final class SkyRunner implements FeatureModule {
                                     .map(event ->
                                             new Coming(event, until(nextStart(agenda, place, event.id(), day), day)))
                                     .toList(),
+                            main ? Optional.of(sky.rules()) : Optional.empty(),
                             main ? sky.longestWait(EclipseKind.SOLAR) : OptionalDouble.empty(),
                             main ? sky.longestWait(EclipseKind.LUNAR) : OptionalDouble.empty());
                 })));
@@ -457,6 +458,7 @@ public final class SkyRunner implements FeatureModule {
             Optional<SkyEventNow> now,
             Optional<String> shown,
             List<Coming> coming,
+            Optional<SkyRules> eclipses,
             OptionalDouble solarWait,
             OptionalDouble lunarWait) {}
 
