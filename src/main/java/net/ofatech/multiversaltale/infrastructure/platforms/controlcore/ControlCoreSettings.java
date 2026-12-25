@@ -57,6 +57,9 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> stationLimit;
     private final Setting<Integer> stationIron;
     private final Setting<Integer> stationCopper;
+    private final Setting<Boolean> ghosts;
+    private final Setting<Integer> ghostRange;
+    private final Setting<Integer> ghostMinutes;
     private final Setting<Integer> survivorWait;
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
@@ -205,6 +208,24 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 .named(text("settings.station_copper", "Space station: copper bars"))
                                 .describedAs(text("settings.station_copper.desc", "Copper bars a space station costs."))
                                 .inCategory(category))
+                .value();
+        ghosts = settings.register(SettingDefinition.server(MOD, "ghosts", SettingType.bool(), false)
+                        .named(text("settings.ghosts", "Ghosts"))
+                        .describedAs(text(
+                                "settings.ghosts.desc",
+                                "A player who dies watches as a ghost. Other mods' commands still work for a ghost."))
+                        .inCategory(category))
+                .value();
+        ghostRange = settings.register(SettingDefinition.server(MOD, "ghost-range", SettingType.integer(8, 128), 32)
+                        .named(text("settings.ghost_range", "Ghosts: distance"))
+                        .describedAs(text("settings.ghost_range.desc", "Blocks a ghost may go from where it died."))
+                        .inCategory(category))
+                .value();
+        ghostMinutes = settings.register(SettingDefinition.server(MOD, "ghost-minutes", SettingType.integer(0, 120), 10)
+                        .named(text("settings.ghost_minutes", "Ghosts: minutes"))
+                        .describedAs(
+                                text("settings.ghost_minutes.desc", "How long a ghost lasts at most. 0 is no limit."))
+                        .inCategory(category))
                 .value();
         roomSize = settings.register(SettingDefinition.server(MOD, "room-size", SettingType.integer(64, 32_768), 4096)
                         .named(text("settings.room_size", "Rooms: size"))
@@ -447,6 +468,21 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int survivorWait() {
         return survivorWait.get();
+    }
+
+    @Override
+    public boolean ghosts() {
+        return ghosts.get();
+    }
+
+    @Override
+    public int ghostRange() {
+        return ghostRange.get();
+    }
+
+    @Override
+    public int ghostMinutes() {
+        return ghostMinutes.get();
     }
 
     @Override

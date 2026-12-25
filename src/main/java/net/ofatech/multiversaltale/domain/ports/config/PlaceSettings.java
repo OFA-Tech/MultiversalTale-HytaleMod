@@ -25,6 +25,15 @@ public interface PlaceSettings {
     /** How far a call to everyone nearby goes, in blocks. */
     boolean skyEvents();
 
+    /** Whether a death can make a ghost. */
+    boolean ghosts();
+
+    /** Blocks a ghost may go from where it died. */
+    int ghostRange();
+
+    /** How long a ghost lasts at most; 0 is no limit. */
+    int ghostMinutes();
+
     /** If this kind of weather is switched on. True for a kind we have no switch for. */
     boolean weatherKind(String kind);
 

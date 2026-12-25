@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -18,6 +19,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
@@ -86,6 +88,24 @@ public final class FakePlatform implements Platform {
         binder.bind(Floating.class, turn -> {});
         binder.bind(Movers.class, new NoMovers());
         binder.bind(Thrusters.class, action -> {});
+        binder.bind(GhostBodies.class, new GhostBodies() {
+            @Override
+            public void onDeath(Predicate<Death> becomesGhost) {}
+
+            @Override
+            public void everySecond(Consumer<Ghost> turn) {}
+
+            @Override
+            public void atJoin(Predicate<PlayerId> wasGhost) {}
+
+            @Override
+            public CompletableFuture<Boolean> revive(PlayerId player) {
+                return CompletableFuture.completedFuture(false);
+            }
+
+            @Override
+            public void release() {}
+        });
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
         binder.bind(

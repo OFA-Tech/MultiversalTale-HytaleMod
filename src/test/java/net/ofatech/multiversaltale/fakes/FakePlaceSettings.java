@@ -92,6 +92,21 @@ public final class FakePlaceSettings implements PlaceSettings {
         return skyEvents;
     }
 
+    @Override
+    public boolean ghosts() {
+        return false;
+    }
+
+    @Override
+    public int ghostRange() {
+        return 32;
+    }
+
+    @Override
+    public int ghostMinutes() {
+        return 10;
+    }
+
     public final List<String> offeredKinds = new ArrayList<>();
 
     @Override

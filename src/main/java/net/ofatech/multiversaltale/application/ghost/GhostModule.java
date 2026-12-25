@@ -1,0 +1,43 @@
+package net.ofatech.multiversaltale.application.ghost;
+
+import com.google.auto.service.AutoService;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
+
+/** Connects the ghost rules to the game. Without our settings, kept data or claims there are no ghosts. */
+@AutoService(FeatureModule.class)
+public final class GhostModule implements FeatureModule {
+
+    private final GhostBodies bodies;
+
+    public GhostModule(GhostBodies bodies) {
+        this.bodies = bodies;
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        PlaceSettings settings =
+                context.capabilities().find(PlaceSettings.class).orElse(null);
+        PlayerKeep keep = context.capabilities().find(PlayerKeep.class).orElse(null);
+        Claims claims = context.capabilities().find(Claims.class).orElse(null);
+        if (settings == null || keep == null || claims == null) {
+            return;
+        }
+        Ghosts ghosts = new Ghosts(
+                () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
+                claims::mayUse,
+                keep);
+        bodies.onDeath(ghosts::died);
+        bodies.everySecond(ghosts::turn);
+        bodies.atJoin(ghosts::isGhost);
+    }
+
+    @Override
+    public void shutdown() {
+        bodies.release();
+    }
+}

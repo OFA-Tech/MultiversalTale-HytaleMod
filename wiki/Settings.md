@@ -39,6 +39,9 @@ each gets its own switch there.
 | Space station: how many each | `multiversaltale:station-limit` | 1 | 1 to 10 |
 | Space station: iron bars | `multiversaltale:station-iron` | 40 | 0 to 999 |
 | Space station: copper bars | `multiversaltale:station-copper` | 20 | 0 to 999 |
+| Ghosts | `multiversaltale:ghosts` | off | on or off |
+| Ghosts: distance | `multiversaltale:ghost-range` | 32 | 8 to 128 |
+| Ghosts: minutes | `multiversaltale:ghost-minutes` | 10 | 0 to 120 |
 | Rooms: size | `multiversaltale:room-size` | 4096 | Blocks of air, 64 to 32768 |
 | Rooms: distance | `multiversaltale:room-reach` | 64 | Blocks from the Air Maker, 8 to 127 |
 | Rooms: search speed | `multiversaltale:room-speed` | 2000 | Blocks per world and tick, 100 to 20000 |

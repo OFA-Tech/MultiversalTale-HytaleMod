@@ -93,6 +93,9 @@ class ControlCoreSettingsTest {
                         "multiversaltale:station-limit",
                         "multiversaltale:station-iron",
                         "multiversaltale:station-copper",
+                        "multiversaltale:ghosts",
+                        "multiversaltale:ghost-range",
+                        "multiversaltale:ghost-minutes",
                         "multiversaltale:room-size",
                         "multiversaltale:room-reach",
                         "multiversaltale:room-speed",
@@ -109,6 +112,9 @@ class ControlCoreSettingsTest {
         assertThat(settings.stationLimit()).isEqualTo(1);
         assertThat(settings.stationIron()).isEqualTo(40);
         assertThat(settings.stationCopper()).isEqualTo(20);
+        assertThat(settings.ghosts()).isFalse();
+        assertThat(settings.ghostRange()).isEqualTo(32);
+        assertThat(settings.ghostMinutes()).isEqualTo(10);
         assertThat(registered)
                 .filteredOn(setting -> setting.id().toString().contains("danger"))
                 .allSatisfy(setting -> {

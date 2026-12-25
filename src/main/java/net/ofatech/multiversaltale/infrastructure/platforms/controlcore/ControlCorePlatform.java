@@ -5,6 +5,7 @@ import net.ofatech.multiversaltale.application.place.TeleportRequests;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
@@ -49,6 +50,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(TeleportRequests.class, ControlCoreTeleportRequests::connect);
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
+        binder.provide(Claims.class, ControlCoreClaims::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
         binder.provide(PlayerKeep.class, () -> ControlCorePlayerKeep.connect(binder.service(Log.class)));
         binder.provide(
