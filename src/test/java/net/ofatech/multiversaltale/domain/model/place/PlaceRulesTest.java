@@ -62,6 +62,14 @@ class PlaceRulesTest {
     }
 
     @Test
+    void noJumpGoesAbove20Blocks() {
+        PlaceRules tiny = PlaceRules.of(known(0.11), known(1), Realism.BALANCED);
+        double speed = JUMP * tiny.speedScale();
+
+        assertThat(speed * speed / (2 * PULL)).isCloseTo(20, within(0.05));
+    }
+
+    @Test
     void offKeepsHytalesOwnNumbers() {
         assertThat(PlaceRules.of(MOON_GRAVITY, MOON_DAY, Realism.OFF)).isEqualTo(new PlaceRules(1, 1));
     }
