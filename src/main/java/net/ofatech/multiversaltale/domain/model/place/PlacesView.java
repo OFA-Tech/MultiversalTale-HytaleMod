@@ -24,8 +24,11 @@ public record PlacesView(
         boolean canGiveUp,
         boolean done) {
 
-    /** @param status why the place is special right now, or empty text */
-    public record Row(String id, String label, String status, boolean chosen) {}
+    /**
+     * @param status why the place is special right now, or empty text
+     * @param depth how many bodies it goes around, limited so that the text stays on the page
+     */
+    public record Row(String id, String label, String status, boolean chosen, int depth) {}
 
     public record Details(String title, List<String> facts, String dangers) {}
 

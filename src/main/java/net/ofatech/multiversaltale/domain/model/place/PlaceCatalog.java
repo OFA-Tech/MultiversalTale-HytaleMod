@@ -20,5 +20,11 @@ public record PlaceCatalog(
         this(places, List.of(), problems);
     }
 
-    public record Problem(String file, String reason) {}
+    /** @param place the id of the place this switched off; empty where nothing is off or the id cannot be read */
+    public record Problem(String file, String reason, Optional<String> place) {
+
+        public Problem(String file, String reason) {
+            this(file, reason, Optional.empty());
+        }
+    }
 }

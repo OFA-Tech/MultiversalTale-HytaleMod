@@ -113,13 +113,15 @@ public final class PlaceFiles implements PlaceSource {
         Map<String, Entry> entries = new LinkedHashMap<>();
         List<PlaceCatalog.Problem> problems = new ArrayList<>();
         originals.forEach((name, text) -> {
-            JsonObject original;
+            JsonObject original = null;
             Entry entry;
             try {
                 original = parse(text);
                 entry = readWithoutBrokenOrbit(problems, name, original);
             } catch (IllegalArgumentException e) {
-                report(problems, name, "this place is off: " + e.getMessage());
+                String reason = "this place is off: " + e.getMessage();
+                problems.add(new PlaceCatalog.Problem(name, reason, idIn(original)));
+                log.warn("Place file " + name + ": " + reason);
                 return;
             }
             Path changes = folder.resolve(name);
@@ -156,6 +158,13 @@ public final class PlaceFiles implements PlaceSource {
                 entries.values().stream()
                         .flatMap(entry -> entry.main().stream())
                         .findFirst());
+    }
+
+    private static Optional<String> idIn(JsonObject sheet) {
+        return Optional.ofNullable(sheet)
+                .map(found -> found.get("id"))
+                .filter(id -> id.isJsonPrimitive())
+                .map(JsonElement::getAsString);
     }
 
     private static String whatHappensTo(String extra) {

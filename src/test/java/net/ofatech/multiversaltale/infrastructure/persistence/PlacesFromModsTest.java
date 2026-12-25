@@ -147,6 +147,9 @@ class PlacesFromModsTest {
         assertThat(terrain(places, "x:rock")).isEqualTo("Abc");
         assertThat(places.problems())
                 .anySatisfy(problem -> assertThat(problem.reason()).contains("zed", "abc"));
+        assertThat(places.problems())
+                .extracting(problem -> problem.place().orElse(""))
+                .containsExactly("x:rock");
 
         places.register("top", 1, sheet("x:rock", "Top"));
         assertThat(terrain(places, "x:rock")).isEqualTo("Top");

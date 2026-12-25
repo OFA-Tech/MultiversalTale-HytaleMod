@@ -328,6 +328,17 @@ class PlaceFilesTest {
     }
 
     @Test
+    void aSheetThatIsOffNamesItsPlaceWhereItCanBeRead() {
+        Map<String, String> shipped = new LinkedHashMap<>();
+        shipped.put("bad.json", "{ \"id\": \"test:bad\" }");
+        shipped.put("broken.json", "{ this is not");
+
+        assertThat(new PlaceFiles(shipped, folder, log).load().problems())
+                .extracting(PlaceCatalog.Problem::place)
+                .containsExactly(Optional.of("test:bad"), Optional.empty());
+    }
+
+    @Test
     void anAdminsFileChangesOnlyWhatItNames() throws IOException {
         admin("rock.json", """
                 { "gravity": { "value": 3, "unit": "m/s2" } }

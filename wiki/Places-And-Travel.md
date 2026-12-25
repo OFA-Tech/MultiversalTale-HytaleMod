@@ -22,6 +22,9 @@ gravity is low, up to 20 blocks.
 
 ## Facts only
 
+The list on the Places page is also the star map: what goes around a body comes under it, nearest first. A place
+that is switched off by a fault shows as **Unavailable**; only admins who may reload read why.
+
 The Places page also shows these. Nobody can go there and the values change nothing.
 
 | Place | Gravity (m/s2) | Pressure (Pa) | Coldest (K) | Hottest (K) | Sunlight (W/m2) | Day (Earth days) |

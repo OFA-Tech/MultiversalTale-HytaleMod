@@ -124,7 +124,8 @@ public final class Places {
                 off.add(claim.id);
                 String why = unreadable != null ? unreadable : whyOff(world, saved, winner);
                 String reason = claim.id + " of " + claim.modId + " is off: " + why;
-                refused.add(new PlaceCatalog.Problem(claim.id.replace(':', '.') + ".json", reason));
+                refused.add(
+                        new PlaceCatalog.Problem(claim.id.replace(':', '.') + ".json", reason, Optional.of(claim.id)));
             }
         });
         PlaceCatalog loaded = source.load(List.copyOf(sheets), Set.copyOf(off), allModsStarted);

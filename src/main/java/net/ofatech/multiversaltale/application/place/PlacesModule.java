@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,7 +39,9 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.StarMap;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
@@ -279,7 +282,11 @@ public final class PlacesModule implements FeatureModule {
                 return reason.get();
             }
         }
-        String words = text(player, key);
+        String words = text(
+                player,
+                key.equals("travel.unavailable") && !permissions.has(player, RELOAD)
+                        ? "travel.unavailable_short"
+                        : key);
         if (place.isEmpty()) {
             return words;
         }
@@ -487,10 +494,61 @@ public final class PlacesModule implements FeatureModule {
         }
         return new PlacesView.Details(
                 title(player, place),
-                facts,
+                Stream.concat(facts.stream(), orbitFacts(player, place.id())).toList(),
                 dangers.isEmpty()
                         ? text(player, "places.dangers.none")
                         : text(player, "places.dangers").replace("{dangers}", dangers));
+    }
+
+    /** Why something cannot be used names files and mods, so only an admin's page ever holds it. */
+    private String unavailable(PlayerId player, String reason) {
+        return permissions.has(player, RELOAD)
+                ? text(player, "places.unavailable").replace("{reason}", reason)
+                : text(player, "places.unavailable_short");
+    }
+
+    /** The places that are switched off by a fault, with why. */
+    private Map<String, String> off() {
+        return places.problems().stream()
+                .filter(problem -> problem.place()
+                        .filter(id -> places.get(id).isEmpty()
+                                && factsOnly().stream()
+                                        .noneMatch(body -> body.id().equals(id)))
+                        .isPresent())
+                .collect(Collectors.toMap(
+                        problem -> problem.place().orElseThrow(),
+                        PlaceCatalog.Problem::reason,
+                        (first, second) -> first));
+    }
+
+    private static String shortName(String id) {
+        return id.substring(id.indexOf(':') + 1).replace('_', ' ');
+    }
+
+    private Stream<String> orbitFacts(PlayerId player, String id) {
+        Optional<Orbit> orbit = places.bodies().stream()
+                .filter(body -> body.id().equals(id))
+                .findFirst()
+                .flatMap(SkyBody::orbit);
+        return orbit.stream()
+                .flatMap(around -> Stream.of(
+                        text(player, "places.fact.around") + ": " + name(player, around.around()),
+                        fact(player, "distance", around.distance(), value -> number(value) + " km"),
+                        fact(
+                                player,
+                                "round",
+                                around.period(),
+                                value -> text(player, "places.days").replace("{n}", number(value)))));
+    }
+
+    private String name(PlayerId player, String id) {
+        return places.get(id)
+                .map(place -> title(player, place))
+                .or(() -> places.bodies().stream()
+                        .filter(body -> body.id().equals(id))
+                        .findFirst()
+                        .map(body -> title(player, body)))
+                .orElseGet(() -> shortName(id));
     }
 
     private List<SkyBody> factsOnly() {
@@ -501,20 +559,21 @@ public final class PlacesModule implements FeatureModule {
 
     private String title(PlayerId player, SkyBody body) {
         String title = translations.text(player, body.name());
-        return title.equals(body.name())
-                ? body.id().substring(body.id().indexOf(':') + 1).replace('_', ' ')
-                : title;
+        return title.equals(body.name()) ? shortName(body.id()) : title;
     }
 
     private PlacesView.Details details(PlayerId player, SkyBody body) {
         SkyBody.Surface surface = body.surface();
         return new PlacesView.Details(
                 title(player, body),
-                List.of(
-                        fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
-                        fact(player, "pressure", surface.pressure(), value -> number(value) + " Pa"),
-                        fact(player, "coldest", surface.coldest(), PlacesModule::celsius),
-                        fact(player, "hottest", surface.hottest(), PlacesModule::celsius)),
+                Stream.concat(
+                                Stream.of(
+                                        fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
+                                        fact(player, "pressure", surface.pressure(), value -> number(value) + " Pa"),
+                                        fact(player, "coldest", surface.coldest(), PlacesModule::celsius),
+                                        fact(player, "hottest", surface.hottest(), PlacesModule::celsius)),
+                                orbitFacts(player, body.id()))
+                        .toList(),
                 text(player, "places.facts_only"));
     }
 
@@ -635,7 +694,14 @@ public final class PlacesModule implements FeatureModule {
         public void act(String action) {
             heldSince = null;
             switch (action) {
-                case "go" -> chosenPlace().ifPresent(place -> travel(() -> go(player, place, this::ended)));
+                // Only the place that was shown: a page that lags behind never takes anyone somewhere else.
+                case "go" -> {
+                    if (shown == null) {
+                        view();
+                    }
+                    places.get(chosen)
+                            .ifPresentOrElse(place -> travel(() -> go(player, place, this::ended)), this::refuseGone);
+                }
                 case "back" -> travel(() -> back(player, this::ended));
                 case "return" -> travel(() -> backAsSurvivor(player, this::ended));
                 case "call:group" -> note = call(To.GROUP);
@@ -723,6 +789,19 @@ public final class PlacesModule implements FeatureModule {
             return since != null && !clock.now().isBefore(since.plus(HOLD_LIMIT));
         }
 
+        /** The page showed a place that is not there any more. */
+        private void refuseGone() {
+            if (chosenBody().isPresent()) {
+                return;
+            }
+            shown.details()
+                    .ifPresent(was -> note = Optional.ofNullable(off().get(chosen))
+                            .filter(reason -> permissions.has(player, RELOAD))
+                            .map(reason -> text(player, "travel.unavailable").replace("{reason}", reason))
+                            .orElseGet(() -> text(player, "travel.unavailable_short"))
+                            .replace("{place}", was.title()));
+        }
+
         /** The trip may end on another thread before this returns, so waiting is noted first. */
         private void travel(Supplier<String> start) {
             String waiting = text(player, "travel.waiting");
@@ -753,6 +832,7 @@ public final class PlacesModule implements FeatureModule {
         private void choose(String action) {
             String id = action.startsWith("choose:") ? action.substring("choose:".length()) : "";
             if (places.get(id).isPresent()
+                    || off().containsKey(id)
                     || factsOnly().stream().anyMatch(body -> body.id().equals(id))) {
                 chosen = id;
                 note = "";
@@ -760,7 +840,7 @@ public final class PlacesModule implements FeatureModule {
         }
 
         private Optional<PlaceSheet> chosenPlace() {
-            return chosenBody().isPresent()
+            return chosenBody().isPresent() || off().containsKey(chosen)
                     ? Optional.empty()
                     : places.get(chosen).or(() -> sorted(player).stream().findFirst());
         }
@@ -771,26 +851,17 @@ public final class PlacesModule implements FeatureModule {
 
         private PlacesView draw() {
             Optional<PlaceSheet> place = chosenPlace();
+            place.ifPresent(shownPlace -> chosen = shownPlace.id());
             Optional<String> here = movers.feet(player).map(feet -> feet.world());
-            String chosenId = place.map(PlaceSheet::id).orElse("");
-            List<PlacesView.Row> rows = sorted(player).stream()
-                    .map(each -> new PlacesView.Row(
-                            each.id(),
-                            title(player, each),
-                            status(each, here),
-                            each.id().equals(chosenId)))
-                    .toList();
+            Map<String, String> off = off();
+            List<PlacesView.Row> rows =
+                    rows(here, off, place.map(PlaceSheet::id).orElse(chosen));
             Optional<SkyBody> body = chosenBody();
-            rows = Stream.concat(
-                            rows.stream(),
-                            factsOnly().stream()
-                                    .map(each -> new PlacesView.Row(
-                                            each.id(),
-                                            title(player, each),
-                                            "",
-                                            each.id().equals(chosen)))
-                                    .sorted(Comparator.comparing(PlacesView.Row::label)))
-                    .toList();
+            Optional<PlacesView.Details> broken = Optional.ofNullable(off.get(chosen))
+                    .map(reason -> new PlacesView.Details(
+                            shortName(chosen),
+                            permissions.has(player, RELOAD) ? List.of(unavailable(player, reason)) : List.of(),
+                            text(player, "places.unavailable_short")));
             SkyPanel.Part skyNow = skyPanel.part(player);
             // A greyed Go button cannot be pressed to hear why.
             String said = note.isEmpty()
@@ -800,7 +871,8 @@ public final class PlacesModule implements FeatureModule {
                     : note;
             return new PlacesView(
                     rows,
-                    body.map(each -> details(player, each)).or(() -> place.map(each -> details(player, each))),
+                    broken.or(() -> body.map(each -> details(player, each)))
+                            .or(() -> place.map(each -> details(player, each))),
                     skyNow.lines(),
                     Stream.concat(buttons(place.map(PlaceSheet::id), here).stream(), skyNow.buttons().stream())
                             .toList(),
@@ -811,6 +883,36 @@ public final class PlacesModule implements FeatureModule {
                     done);
         }
 
+        private List<PlacesView.Row> rows(Optional<String> here, Map<String, String> off, String chosenId) {
+            Map<String, String> labels = new HashMap<>();
+            Map<String, String> statuses = new HashMap<>();
+            for (PlaceSheet place : places.all()) {
+                labels.put(place.id(), title(player, place));
+                statuses.put(place.id(), status(place, here));
+            }
+            for (SkyBody body : factsOnly()) {
+                labels.put(body.id(), title(player, body));
+                statuses.put(body.id(), text(player, "places.status_facts"));
+            }
+            Map<String, Orbit> orbits = places.bodies().stream()
+                    .flatMap(body -> body.orbit().map(orbit -> Map.entry(body.id(), orbit)).stream())
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            Comparator<String> byName = Comparator.comparing((String id) -> labels.getOrDefault(id, shortName(id)))
+                    .thenComparing(Comparator.naturalOrder());
+            return Stream.concat(
+                            StarMap.order(labels.keySet(), orbits, byName).stream(),
+                            off.keySet().stream().sorted(byName).map(id -> new StarMap.Entry(id, 0)))
+                    .map(entry -> new PlacesView.Row(
+                            entry.id(),
+                            labels.getOrDefault(entry.id(), shortName(entry.id())),
+                            off.containsKey(entry.id())
+                                    ? unavailable(player, off.get(entry.id()))
+                                    : statuses.get(entry.id()),
+                            entry.id().equals(chosenId),
+                            entry.depth()))
+                    .toList();
+        }
+
         private String status(PlaceSheet place, Optional<String> here) {
             if (here.filter(place.worldName()::equals).isPresent()) {
                 return text(player, "places.here");
@@ -819,7 +921,7 @@ public final class PlacesModule implements FeatureModule {
                 return text(player, "places.opening");
             }
             return worlds.whyUnavailable(place)
-                    .map(reason -> text(player, "places.unavailable").replace("{reason}", reason))
+                    .map(reason -> unavailable(player, reason))
                     .orElse("");
         }
 

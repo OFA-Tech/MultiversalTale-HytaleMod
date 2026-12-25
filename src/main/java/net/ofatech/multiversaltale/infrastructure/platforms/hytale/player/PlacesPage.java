@@ -97,6 +97,9 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
             PlacesView.Row place = view.places().get(i);
             String row = "#Places[" + i + "]";
             commands.append("#Places", FILES + "PlaceRow.ui");
+            for (int level = 1; level <= place.depth(); level++) {
+                commands.set(row + " #Indent" + level + ".Visible", true);
+            }
             commands.set(row + " #Choose.Text", place.label());
             commands.set(row + " #Status.Text", place.status());
             commands.set(row + " #Chosen.Visible", place.chosen());

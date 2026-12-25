@@ -354,6 +354,9 @@ the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's sou
 | P8 | Float until stranded, open the page, drag the slider to its end, hold it for 1 s and let go. Then hold it for 3 s and let go | The first time it only says to hold for 3 s, and the slider goes back. The second time you die: "You gave up, lost in space" |
 | P9 | While floating, use both call buttons, and switch the automatic call off and on | The group or the players near are called, and the switch says on or off |
 | P10 | Optional, for those who use commands: type `/places go moon`, `/places info open space`, `/places back`, `/places reload` and `/space call near` | Each works as written, without `--action=` |
+| P12 | Open the Places page and read the list | Planets come under the Sun and moons under their planet, each level indented; no text is cut off or pushed off the page |
+| P13 | Scroll the list to its end | It scrolls, every place can be chosen, and the facts at the right stay readable |
+| P14 | As an admin, break one place sheet, press **Reload places**; then look as a player without the reload permission | The place is in the list as Unavailable. Only the admin reads why. It comes back after the file is repaired and reloaded |
 | P11 | Die, and before respawning press **Ctrl + F** and try to open the Places page | The page does not open, and the respawn screen stays |
 | P12 | With a danger switched on and no suit, double-click Go | You stay, and the question stays. A click after 1 s travels |
 | P13 | While stranded, drag the slider to its end, move the mouse off the slider and let go there. Wait 6 s, then touch the slider briefly | If the game told us of the release, the slider goes back at once. If not, it goes back after 6 s with a message. The brief touch never gives up |

@@ -4,6 +4,21 @@ Group {
   LayoutMode: Left;
   Anchor: (Bottom: 8);
 
+  Group #Indent1 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
+  Group #Indent2 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
+  Group #Indent3 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
   Group {
     Anchor: (Width: 4, Right: 8);
 

@@ -34,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
@@ -159,6 +160,154 @@ class PlacesModuleTest {
         zones.at(player, HOME, Optional::empty, danger -> true);
 
         assertThat(module.reload(player)).contains("mymod:marsh").contains("no biome");
+    }
+
+    @Test
+    void theListFollowsWhatGoesAroundWhatNearestFirst() {
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(
+                        body("test:sun", null, null),
+                        body("test:mars", "test:sun", 228.0),
+                        body("test:earth", "test:sun", 150.0),
+                        body("test:lost", "test:sun", null),
+                        body("multiversaltale:moon", "test:earth", 0.4)),
+                List.of());
+        page().act("reload");
+
+        assertThat(page().view().places())
+                .extracting(row -> row.depth() + " " + row.label())
+                .containsExactly("0 sun", "1 earth", "2 Moon", "1 mars", "1 lost", "0 Open Space");
+    }
+
+    @Test
+    void orbitsThatGoInACircleStillGiveEveryBodyOneRow() {
+        catalog = new PlaceCatalog(
+                List.of(),
+                List.of(body("test:a", "test:b", 1.0), body("test:b", "test:a", 1.0), body("test:c", "test:c", 1.0)),
+                List.of());
+        page().act("reload");
+
+        assertThat(page().view().places())
+                .extracting(PlacesView.Row::id)
+                .containsExactlyInAnyOrder("test:a", "test:b", "test:c");
+    }
+
+    @Test
+    void aLongChainStopsMovingRight() {
+        List<SkyBody> chain = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            chain.add(body("test:n" + i, i == 1 ? null : "test:n" + (i - 1), 1.0));
+        }
+        catalog = new PlaceCatalog(List.of(), chain, List.of());
+        page().act("reload");
+
+        assertThat(page().view().places()).extracting(PlacesView.Row::depth).containsExactly(0, 1, 2, 3, 3, 3);
+    }
+
+    @Test
+    void aChosenBodySaysWhatItGoesAroundAndHowFar() {
+        catalog = new PlaceCatalog(
+                List.of(), List.of(body("test:sun", null, null), body("test:rock", "test:sun", 150.0)), List.of());
+        page().act("reload");
+        PlacesScreen page = page();
+        page.act("choose:test:rock");
+
+        assertThat(details(page).facts())
+                .anyMatch(fact -> fact.startsWith("Goes around: sun"))
+                .anyMatch(fact -> fact.startsWith("Distance from it: 150 km"))
+                .anyMatch(fact -> fact.equals("One round: unknown"));
+        assertThat(status(page, "rock")).isEqualTo("Facts only");
+    }
+
+    @Test
+    void aPlaceThatIsOffHasARowAndOnlyAnAdminReadsWhy() {
+        catalog = new PlaceCatalog(
+                List.of(space()),
+                List.of(new PlaceCatalog.Problem("test.rock.json", "the world is taken", Optional.of("test:rock"))));
+        page().act("reload");
+        PlacesScreen page = page();
+        page.act("choose:test:rock");
+
+        assertThat(page.view().places()).extracting(PlacesView.Row::id).contains("test:rock");
+        assertThat(status(page, "rock")).isEqualTo("Unavailable: the world is taken");
+        assertThat(details(page).facts()).containsExactly("Unavailable: the world is taken");
+        assertThat(button(page, "go").enabled()).isFalse();
+
+        rights.remove(RELOAD);
+        assertThat(status(page, "rock")).isEqualTo("Unavailable");
+        assertThat(page.view().toString()).doesNotContain("the world is taken");
+    }
+
+    @Test
+    void onlyAnAdminReadsWhyAWorldDidNotOpen() {
+        rights.remove(RELOAD);
+        opening = CompletableFuture.failedFuture(new IllegalStateException("there is no terrain file"));
+        PlacesScreen page = page();
+        page.act("choose:" + MOON);
+        page.act("go");
+
+        assertThat(status(page, "Moon")).isEqualTo("Unavailable");
+        assertThat(page.view().note()).contains("Moon").doesNotContain("terrain file");
+        assertThat(messenger.sent.toString()).doesNotContain("terrain file");
+    }
+
+    @Test
+    void aPlaceThatGoesOffWhileThePageIsOpenCannotBeGoneToAndComesBack() {
+        PlacesScreen page = page();
+        page.view();
+        PlaceCatalog whole = catalog;
+        catalog = new PlaceCatalog(
+                List.of(space()),
+                List.of(new PlaceCatalog.Problem("moon.json", "gravity is wrong", Optional.of(MOON))));
+        places("reload");
+
+        page.act("go");
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(page.view().note()).isEqualTo("Moon is unavailable: gravity is wrong");
+        rights.remove(RELOAD);
+        page.act("go");
+        assertThat(page.view().note()).isEqualTo("moon is unavailable.");
+        rights.add(RELOAD);
+        assertThat(details(page).title()).isEqualTo("moon");
+        assertThat(button(page, "go").enabled()).isFalse();
+
+        catalog = whole;
+        places("reload");
+        assertThat(details(page).title()).isEqualTo("Moon");
+        assertThat(button(page, "go").enabled()).isTrue();
+    }
+
+    @Test
+    void anOldPageNeverSendsAPlayerToAnotherPlaceThanItShowed() {
+        PlacesScreen page = page();
+        page.view();
+        catalog = new PlaceCatalog(List.of(space()), List.of());
+        places("reload");
+
+        page.act("go");
+        seconds(1);
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(page.view().note()).isEqualTo("Moon is unavailable.");
+    }
+
+    private static SkyBody body(String id, String around, Double distance) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new SkyBody(
+                id,
+                id,
+                unknown,
+                unknown,
+                Optional.ofNullable(around)
+                        .map(parent -> new Orbit(
+                                parent,
+                                distance == null ? unknown : new Fact.Known<>(distance, "", Optional.empty(), true),
+                                unknown,
+                                unknown,
+                                false)),
+                Optional.empty());
     }
 
     @Test

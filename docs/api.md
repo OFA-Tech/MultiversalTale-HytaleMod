@@ -421,6 +421,7 @@ exists, the higher priority wins, then the mod that comes first in the alphabet.
 place out, sends the players there back and leaves the world's files. A world that already exists and does not say
 whose it is goes to no mod: your place is off, the world loads as it always did, and `places().problems()` says why.
 
+A problem that switched a place off names its id in `place()`; the Places page shows that place as unavailable, and only those who may reload read why.
 `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
 same right as `/places reload`.
 
