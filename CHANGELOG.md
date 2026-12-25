@@ -92,6 +92,8 @@
   passed out. `/space help stop` lets go, from either side. Not seen in game yet.
 - The Space page: `/space` shows your meters, suit gas, drift speed and the distance to your last foothold, and follows
   them while it is open. Not seen in game yet.
+- For other mods: `space()` (state, call, return, give up, share air, pull, push) and the events `Drifting`,
+  `PassedOut`, `EmergencyCalled`, `Rescued` and `GaveUp`.
 - Return points: where a player left an ordinary world is kept until they are back in one, also while they are offline.
 - Other mods can add places with `places().register`. A world stays with the mod and id it was made for, so a mod
   added later never takes it over.

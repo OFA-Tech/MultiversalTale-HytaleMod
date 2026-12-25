@@ -34,6 +34,9 @@ listeners must be safe for that.
 | `RoomFilled`, `RoomOpened`, `RoomEmptied` | the room of one Air Maker | the thread of a player's world |
 | `PlaceEntering` (can be cancelled) | a player is about to travel to a place. See [Places](#places) | a thread of its own for each listener |
 | `PlaceEntered`, `PlaceLeft` | a player is in a place now, however they got there, or is not any more, also on leaving the server. Told within seconds | our timer thread |
+| `Drifting`, `EmergencyCalled` | a player starts to float; a call for help was heard by somebody | the player's world; the caller's command or `space().call` |
+| `Rescued` | another player gave this one air, or took hold of them | the thread that asked |
+| `PassedOut`, `GaveUp` | a player passes out from a danger (again after joining or a restart, if still out); a lost player dies by their own choice | the player's world |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 
 `PlaceChanged` never comes if this mod is loaded after the server has started.
@@ -394,6 +397,12 @@ It needs `ofatech.multiversaltale.travel`, or for one place
 told which of our dangers they are not protected from. A call takes them anyway if it comes 1 to 30 seconds later and
 the player has been more than 3 blocks from where they were asked, and either came back or calls from there. How often
 you call makes no difference, so standing in a portal is never an answer. The player can also use `/places go`.
+
+## Space
+
+`space()` is for players out in space: `state` gives what their `/space` page shows, and `call`, `returnHome`, `giveUp`,
+`shareAir` and `pull` do what the `/space` commands do. No permission is checked, so your mod decides who may use them.
+`push` adds speed to a floating player, without gas, and takes nobody above 20 blocks/s.
 
 ## Using it from another mod
 

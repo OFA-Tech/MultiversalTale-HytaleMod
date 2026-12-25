@@ -40,7 +40,12 @@ class DriftModuleTest {
 
     DriftModuleTest() {
         places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space(), moon()), List.of()));
-        module = new DriftModule(places, everyTick -> turn = everyTick, open());
+        module = new DriftModule(
+                places,
+                everyTick -> turn = everyTick,
+                open(),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         module.setup(null);
     }
 
@@ -410,7 +415,12 @@ class DriftModuleTest {
         if (restarted != null) {
             restarted.saveKept();
         }
-        DriftModule next = new DriftModule(places, everyTick -> turn = everyTick, open());
+        DriftModule next = new DriftModule(
+                places,
+                everyTick -> turn = everyTick,
+                open(),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         next.setup(null);
         next.keepIn(store);
         restarted = next;

@@ -76,9 +76,22 @@ class CallModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting =
-                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
-        calls = new CallModule(turns::add, places, drifting, dangers, data, clock, source -> markers = source);
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> tick = everyTick,
+                new OpenBodies(places, null, null),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        calls = new CallModule(
+                turns::add,
+                places,
+                drifting,
+                dangers,
+                data,
+                clock,
+                source -> markers = source,
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(CallDisplay.class, display);

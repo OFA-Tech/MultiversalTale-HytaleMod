@@ -6,10 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.ofatech.multiversaltale.api.SpaceApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.RescueModule.Answer;
+import net.ofatech.multiversaltale.domain.event.DomainEvent;
+import net.ofatech.multiversaltale.domain.event.Drifting;
+import net.ofatech.multiversaltale.domain.event.EmergencyCalled;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Rescued;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
@@ -19,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
+import net.ofatech.multiversaltale.domain.model.space.SpaceState;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -47,6 +53,8 @@ class RescueModuleTest {
     private CallModule calls;
     private DriftModule drifting;
     private RescueModule rescue;
+    private DangerModule dangers;
+    private Dangers registry;
 
     /** A player floating in open space in a suit. */
     private static final class Someone {
@@ -71,16 +79,13 @@ class RescueModuleTest {
     @BeforeEach
     void start() {
         Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
-        DangerModule dangers = new DangerModule(
-                new PlaceExposure(places, SettledAir.of(places)),
-                turns::add,
-                new Dangers(new RecordingLog()),
-                NoZones.make(),
-                events);
-        drifting = new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
+        registry = new Dangers(new RecordingLog());
+        dangers = new DangerModule(
+                new PlaceExposure(places, SettledAir.of(places)), turns::add, registry, NoZones.make(), events);
+        drifting = new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null), events);
         calls = new CallModule(
-                turns::add, places, drifting, dangers, new FakePlayerData(), new FakeClock(), source -> {});
-        rescue = new RescueModule(turns::add, drifting, calls, dangers);
+                turns::add, places, drifting, dangers, new FakePlayerData(), new FakeClock(), source -> {}, events);
+        rescue = new RescueModule(turns::add, drifting, calls, dangers, events);
         Capabilities none = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -239,6 +244,51 @@ class RescueModuleTest {
             }
         };
         return command.execute(context).value().text().orElseThrow();
+    }
+
+    @Test
+    void otherModsHearOfADriftACallAndARescue() {
+        List<DomainEvent> heard = new ArrayList<>();
+        events.subscribe(DomainEvent.class, heard::add);
+        Someone cora = new Someone(1);
+        tick.take(cora.floating, 1 / 30.0);
+        ticks(1);
+        assertThat(heard).containsExactly(new Drifting(cora.id()));
+
+        heard.clear();
+        call(ben);
+        rescue.pull(ana.id(), ben.id());
+        rescue.shareAir(ana.id(), ben.id());
+        second();
+        assertThat(heard)
+                .containsExactly(
+                        new EmergencyCalled(ben.id()),
+                        new Rescued(ben.id(), ana.id()),
+                        new Rescued(ben.id(), ana.id()));
+    }
+
+    @Test
+    void otherModsCanAskPushAndRescueThroughTheApi() {
+        SpaceModule screens = new SpaceModule(
+                turns::add, drifting, dangers, registry, calls, (player, screen) -> {}, (player, key) -> key);
+        SpaceApi api = new SpaceApiService(screens, drifting, calls, rescue, null, null);
+
+        SpaceState state = api.state(ana.id());
+        assertThat(state.gasPercent()).hasValue(66);
+        assertThat(state.speed()).hasValue(0);
+
+        api.push(ana.id(), new Vec(3, 0, 0));
+        api.push(ana.id(), new Vec(1, 0, 0));
+        api.push(ana.id(), new Vec(Double.NaN, 0, 0));
+        ticks(1);
+        assertThat(ana.floating.moving).isEqualTo(new Vec(4, 0, 0));
+        api.push(ana.id(), new Vec(500, 0, 0));
+        ticks(1);
+        assertThat(ana.floating.moving.length()).isEqualTo(20);
+
+        ticks(1);
+        assertThat(api.call(ben.id(), SpaceApi.To.NEAR)).isTrue();
+        assertThat(api.pull(ana.id(), ana.id())).isFalse();
     }
 
     private void call(Someone who) {

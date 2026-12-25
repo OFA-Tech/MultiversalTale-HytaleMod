@@ -7,9 +7,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Rescued;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 
@@ -33,8 +35,11 @@ public final class RescueModule implements FeatureModule {
     private final Map<PlayerId, Double> coming = new ConcurrentHashMap<>();
 
     private Subscription leaving = () -> {};
+    private final EventPublisher events;
 
-    public RescueModule(Bodies bodies, DriftModule drifting, CallModule calls, DangerModule dangers) {
+    public RescueModule(
+            Bodies bodies, DriftModule drifting, CallModule calls, DangerModule dangers, EventPublisher events) {
+        this.events = events;
         this.bodies = bodies;
         this.drifting = drifting;
         this.calls = calls;
@@ -96,6 +101,7 @@ public final class RescueModule implements FeatureModule {
             return Answer.NOT_CALLING;
         }
         drifting.tow(to, from);
+        events.publish(new Rescued(to, from));
         return Answer.PULLING;
     }
 
@@ -142,6 +148,7 @@ public final class RescueModule implements FeatureModule {
             suit = suit.afterBreathing(amount);
             body.keepGas(suit.gas());
             coming.merge(to, amount, Double::sum);
+            events.publish(new Rescued(to, player));
         }
         suits.put(player, suit);
     }

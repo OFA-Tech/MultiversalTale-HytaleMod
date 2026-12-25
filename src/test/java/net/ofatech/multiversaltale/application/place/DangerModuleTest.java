@@ -259,6 +259,8 @@ class DangerModuleTest {
 
     @Test
     void leavingTheServerNeitherHealsNorHarmsAndTheWarningIsShownAgain() {
+        List<String> fainted = new java.util.ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.PassedOut.class, e -> fainted.add("out"));
         settings.speed(Danger.PRESSURE, 1);
         start(settings);
         seconds(5);
@@ -271,6 +273,8 @@ class DangerModuleTest {
 
         seconds(4);
         assertThat(body.afflictions).containsExactly(Affliction.PASSED_OUT);
+        seconds(2);
+        assertThat(fainted).containsExactly("out");
     }
 
     @Test

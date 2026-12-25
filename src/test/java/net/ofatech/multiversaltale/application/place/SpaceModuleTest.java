@@ -39,9 +39,22 @@ class SpaceModuleTest {
         Dangers registry = new Dangers(new RecordingLog());
         DangerModule dangers = new DangerModule(
                 new PlaceExposure(places, SettledAir.of(places)), turns::add, registry, NoZones.make(), events);
-        DriftModule drifting = new DriftModule(places, everyTick -> {}, new OpenBodies(places, null, null));
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> {},
+                new OpenBodies(places, null, null),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         CallModule calls = new CallModule(
-                turns::add, places, drifting, dangers, new FakePlayerData(), new FakeClock(), source -> {});
+                turns::add,
+                places,
+                drifting,
+                dangers,
+                new FakePlayerData(),
+                new FakeClock(),
+                source -> {},
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         space = new SpaceModule(
                 turns::add,
                 drifting,

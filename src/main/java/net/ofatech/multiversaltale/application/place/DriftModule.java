@@ -10,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.Drifting;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -21,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.model.space.WayBack;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
@@ -89,8 +91,13 @@ public final class DriftModule implements FeatureModule {
     private final Map<PlayerId, Arrival> arriving = new ConcurrentHashMap<>();
 
     private volatile Log log;
+    private final EventPublisher events;
 
-    public DriftModule(Places places, Floating floating, OpenBodies open) {
+    /** Speed other mods add, taken up on the next tick so that the tick does not write over it. */
+    private final Map<PlayerId, Vec> pushes = new ConcurrentHashMap<>();
+
+    public DriftModule(Places places, Floating floating, OpenBodies open, EventPublisher events) {
+        this.events = events;
         this.open = open;
         this.places = places;
         this.floating = floating;
@@ -120,6 +127,7 @@ public final class DriftModule implements FeatureModule {
             shut.remove(player);
             told.remove(player);
             speeds.leave(player);
+            pushes.remove(player);
             stopTowing(player);
         });
     }
@@ -146,6 +154,7 @@ public final class DriftModule implements FeatureModule {
         }
         if (!space || !body.canFloat()) {
             boolean flew = flights.remove(body.player()) != null;
+            pushes.remove(body.player());
             towed.remove(body.player());
             if (flew) {
                 body.stop();
@@ -188,8 +197,15 @@ public final class DriftModule implements FeatureModule {
                                 planet -> planet.position().equals(pull.centre()) && closed.contains(planet.place())))
                 .toList();
         now = now.pulled(Pull.total(pulls, position).times(seconds));
+        Vec push = pushes.remove(body.player());
+        if (push != null) {
+            now = now.withSpeed(new Drift(position, now.speed()).boosted(push).speed(), position);
+        }
         now = tow(body.player(), feet, now);
         flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
+        if (before == null) {
+            events.publish(new Drifting(body.player()));
+        }
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
     }
@@ -363,6 +379,13 @@ public final class DriftModule implements FeatureModule {
                 : home(player)
                         .flatMap(home -> WayBack.inTheWay(vec(flight.at()), home, flight.pulls()))
                         .flatMap(pull -> open.name(flight.at().world(), pull.centre()));
+    }
+
+    /** Adds to the speed of a floating player on the next tick; nothing for anyone else. */
+    void push(PlayerId player, Vec change) {
+        if (Double.isFinite(change.length()) && flights.containsKey(player)) {
+            pushes.merge(player, change, Vec::plus);
+        }
     }
 
     /** Takes effect on the next tick. */

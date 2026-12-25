@@ -10,11 +10,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.GaveUp;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.space.Stranded;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -43,8 +45,10 @@ public final class GiveUpModule implements FeatureModule {
     private volatile Combat combat = player -> false;
     private volatile OtherMovement otherMovement = player -> false;
     private Subscription leaving = () -> {};
+    private final EventPublisher events;
 
-    public GiveUpModule(Bodies bodies, DriftModule drifting, DangerModule dangers, Clock clock) {
+    public GiveUpModule(Bodies bodies, DriftModule drifting, DangerModule dangers, Clock clock, EventPublisher events) {
+        this.events = events;
         this.bodies = bodies;
         this.drifting = drifting;
         this.dangers = dangers;
@@ -103,6 +107,15 @@ public final class GiveUpModule implements FeatureModule {
         return Answer.OK;
     }
 
+    /** Without the question: whoever calls this has asked the player already. */
+    Answer now(PlayerId player) {
+        Answer answer = allowed(player);
+        if (answer == Answer.OK) {
+            dying.add(player);
+        }
+        return answer;
+    }
+
     private Answer allowed(PlayerId player) {
         if (!stranded(player)) {
             return Answer.NOT_STRANDED;
@@ -125,6 +138,7 @@ public final class GiveUpModule implements FeatureModule {
         }
         if (dying.remove(player) && allowed(player) == Answer.OK) {
             body.die();
+            events.publish(new GaveUp(player));
         }
     }
 

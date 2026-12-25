@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.EmergencyCalled;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -19,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
@@ -59,6 +61,7 @@ public final class CallModule implements FeatureModule {
     private volatile CallDisplay display;
     private volatile Groups groups = player -> Set.of();
     private Subscription leaving = () -> {};
+    private final EventPublisher events;
 
     public CallModule(
             Bodies bodies,
@@ -67,7 +70,9 @@ public final class CallModule implements FeatureModule {
             DangerModule dangers,
             PlayerData data,
             Clock clock,
-            CallMarkers markers) {
+            CallMarkers markers,
+            EventPublisher events) {
+        this.events = events;
         this.bodies = bodies;
         this.places = places;
         this.drifting = drifting;
@@ -190,6 +195,7 @@ public final class CallModule implements FeatureModule {
         }
         open.put(caller, new Open(clock.now(), to));
         to.forEach(player -> shown.received(player, call.get()));
+        events.publish(new EmergencyCalled(caller));
         return true;
     }
 

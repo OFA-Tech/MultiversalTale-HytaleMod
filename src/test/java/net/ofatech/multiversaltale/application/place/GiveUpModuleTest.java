@@ -57,9 +57,13 @@ class GiveUpModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting =
-                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
-        giveUp = new GiveUpModule(turns::add, drifting, dangers, clock);
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> tick = everyTick,
+                new OpenBodies(places, null, null),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        giveUp = new GiveUpModule(turns::add, drifting, dangers, clock, events);
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(Combat.class, (Combat) player -> fighting);
         offered.put(OtherMovement.class, (OtherMovement) player -> movesOtherwise);
@@ -79,6 +83,8 @@ class GiveUpModuleTest {
 
     @Test
     void aStrandedPlayerIsAskedAndThenDiesOnce() {
+        List<String> gone = new java.util.ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.GaveUp.class, e -> gone.add("gave up"));
         seconds(10);
 
         assertThat(giveUp.ask(body.player())).isEqualTo(Answer.OK);
@@ -95,6 +101,7 @@ class GiveUpModuleTest {
         assertThat(giveUp.stranded(body.player())).isFalse();
         seconds(20);
         assertThat(body.deaths).isEqualTo(1);
+        assertThat(gone).containsExactly("gave up");
     }
 
     @Test

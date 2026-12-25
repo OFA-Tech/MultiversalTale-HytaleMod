@@ -77,7 +77,9 @@ class SuitModuleTest {
                         places,
                         new PlaceWorlds(
                                 places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), clock),
-                        (who, node) -> true));
+                        (who, node) -> true),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         SuitModule suits = new SuitModule(
                 exposure,
                 air,

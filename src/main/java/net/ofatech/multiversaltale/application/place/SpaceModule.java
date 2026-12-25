@@ -2,8 +2,11 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
@@ -12,8 +15,9 @@ import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
-import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
+import net.ofatech.multiversaltale.domain.model.space.SpaceState;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceScreen;
@@ -74,25 +78,35 @@ public final class SpaceModule implements FeatureModule {
         display.open(player, screen);
     }
 
+    SpaceState state(PlayerId player) {
+        Map<String, Double> meters = new HashMap<>();
+        dangers.now(player).forEach((id, meter) -> meters.put(id, meter.level()));
+        Optional<Drift> drift = drifting.drift(player);
+        Optional<Vec> home = drifting.home(player);
+        return new SpaceState(
+                Map.copyOf(meters),
+                calls.gasPercent(player),
+                drift.isEmpty()
+                        ? OptionalDouble.empty()
+                        : OptionalDouble.of(drift.get().speed().length()),
+                drift.isEmpty() || home.isEmpty()
+                        ? OptionalDouble.empty()
+                        : OptionalDouble.of(
+                                home.get().minus(drift.get().position()).length()));
+    }
+
     private List<String> lines(PlayerId player) {
+        SpaceState now = state(player);
         List<String> lines = new ArrayList<>();
-        Map<String, DangerNow> now = dangers.now(player);
         for (Danger danger : registry.all()) {
-            DangerNow meter = now.get(danger.id());
-            if (meter != null) {
-                lines.add(translations.text(player, danger.title()) + " " + Math.round(meter.level() * 100) + "%");
+            Double level = now.meters().get(danger.id());
+            if (level != null) {
+                lines.add(translations.text(player, danger.title()) + " " + Math.round(level * 100) + "%");
             }
         }
-        calls.gasPercent(player).ifPresent(gas -> lines.add(line(player, "suit.gas", gas)));
-        drifting.drift(player)
-                .map(Drift::speed)
-                .ifPresent(speed -> lines.add(line(player, "suit.speed", Math.round(speed.length() * 10) / 10.0)));
-        drifting.drift(player)
-                .ifPresent(drift -> drifting.home(player)
-                        .ifPresent(home -> lines.add(line(
-                                player,
-                                "suit.distance",
-                                Math.round(home.minus(drift.position()).length())))));
+        now.gasPercent().ifPresent(gas -> lines.add(line(player, "suit.gas", gas)));
+        now.speed().ifPresent(speed -> lines.add(line(player, "suit.speed", Math.round(speed * 10) / 10.0)));
+        now.distance().ifPresent(far -> lines.add(line(player, "suit.distance", Math.round(far))));
         return lines.isEmpty()
                 ? List.of(translations.text(player, "multiversaltale.space.nothing"))
                 : List.copyOf(lines);

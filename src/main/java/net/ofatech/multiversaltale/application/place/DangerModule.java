@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.DangerEnded;
 import net.ofatech.multiversaltale.domain.event.DangerStarted;
+import net.ofatech.multiversaltale.domain.event.PassedOut;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
@@ -73,6 +74,8 @@ public final class DangerModule implements FeatureModule {
     private static final String PASSED_OUT = "passedOut";
 
     private final Map<PlayerId, Map<Danger, Stage>> shown = new ConcurrentHashMap<>();
+
+    private final Set<PlayerId> out = ConcurrentHashMap.newKeySet();
     private volatile PlaceSettings settings;
     private volatile DangerRatings ratings = (player, danger) -> Rating.NORMAL;
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
@@ -244,6 +247,7 @@ public final class DangerModule implements FeatureModule {
                 state.owesEnd = false;
             }
             latest.remove(player);
+            out.remove(player);
             Map<Danger, Stage> before = shown.remove(player);
             if (before != null) {
                 before.forEach((danger, stage) -> {
@@ -429,6 +433,11 @@ public final class DangerModule implements FeatureModule {
     private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir) {
         PlayerId player = body.player();
         keep(player, next);
+        if (!next.passedOut()) {
+            out.remove(player);
+        } else if (out.add(player)) {
+            events.publish(new PassedOut(player));
+        }
         body.suffer(afflictions(dangers, next));
 
         Map<Danger, Stage> stages = new HashMap<>();

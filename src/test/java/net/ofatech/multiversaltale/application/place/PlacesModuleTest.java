@@ -193,10 +193,29 @@ class PlacesModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        DriftModule drifting =
-                new DriftModule(places, everyTick -> tick = everyTick, new OpenBodies(places, null, null));
-        GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
-        CallModule calls = new CallModule(turns::add, places, drifting, dangers, data, clock, openCalls -> {});
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> tick = everyTick,
+                new OpenBodies(places, null, null),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        GiveUpModule givingUp = new GiveUpModule(
+                turns::add,
+                drifting,
+                dangers,
+                clock,
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        CallModule calls = new CallModule(
+                turns::add,
+                places,
+                drifting,
+                dangers,
+                data,
+                clock,
+                openCalls -> {},
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
         PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log, clock);
         Hands hands = new Hands();

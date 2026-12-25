@@ -16,7 +16,12 @@ public record Drift(Vec position, Vec speed) {
     static final double TOP_SPEED = 20;
 
     public Drift pushed(Vec look) {
-        Vec next = speed.plus(look.withLength(PUSH));
+        return boosted(look.withLength(PUSH));
+    }
+
+    /** As a push, by any amount. */
+    public Drift boosted(Vec change) {
+        Vec next = speed.plus(change);
         double limit = Math.max(TOP_SPEED, speed.length());
         return new Drift(position, next.length() > limit ? next.withLength(limit) : next);
     }
