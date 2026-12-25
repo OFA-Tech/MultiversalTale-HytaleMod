@@ -1,6 +1,6 @@
 # Space stations
 
-Date: 2026-12-25. Status: **proposed, not approved. Nothing is built.** It builds on
+Date: 2026-12-25. Status: **approved by the owner on 2026-12-25** with every recommendation under "Decisions for the owner". Being built. It builds on
 [places and the Moon](2026-12-24-places-and-moon-design.md), [open space](2026-12-24-open-space-design.md) and
 [rooms that hold air](2026-12-24-rooms-that-hold-air-design.md).
 
@@ -149,6 +149,8 @@ stations that move with an orbit; stations above other planets; a station's own 
 air used up by breathing; a station as a call group.
 
 ## Decisions for the owner
+
+All six are approved as recommended (2026-12-25).
 
 1. **May players travel to their station before ships exist?** Today only admins reach open space. Recommendation: yes, for
    whoever has the travel permission for open space, which admins still grant.
