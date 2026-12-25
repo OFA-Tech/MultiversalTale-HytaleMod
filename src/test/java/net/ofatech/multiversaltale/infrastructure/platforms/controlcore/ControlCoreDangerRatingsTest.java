@@ -65,6 +65,36 @@ class ControlCoreDangerRatingsTest {
         assertThat(log.lines).anyMatch(line -> line.startsWith("ERROR"));
     }
 
+    @Test
+    void aSourceThatAnswersNonsenseIsPassedOverAndNotAskedForEver() {
+        int[] asked = {0};
+        offered.add((player, danger) -> {
+            asked[0]++;
+            return null;
+        });
+        offered.add(new Source(Rating.WEAK));
+
+        for (int i = 0; i < 7; i++) {
+            assertThat(rating()).isEqualTo(Rating.WEAK);
+        }
+        assertThat(asked[0]).isEqualTo(5);
+    }
+
+    @Test
+    void aFirstSourceThatIsOffThrowsOrSaysNothingLeavesTheNextToAnswer() {
+        offered.add((player, danger) -> java.util.Optional.empty());
+        offered.add((player, danger) -> {
+            throw new IllegalStateException("broken");
+        });
+        offered.add((player, danger) -> null);
+        offered.add(new Source(Rating.WEAK));
+
+        // The last rounds find the broken ones switched off.
+        for (int i = 0; i < 8; i++) {
+            assertThat(rating()).isEqualTo(Rating.WEAK);
+        }
+    }
+
     private Rating rating() {
         return ratings.rating(PLAYER, "x:y");
     }

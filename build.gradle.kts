@@ -141,6 +141,19 @@ tasks.named<Jar>("jar") {
     archiveVersion.set(prop("version"))
 }
 
+// HelixCore's classes are its own: a copy of our stubs in the jar would stand in front of them.
+val checkJar by tasks.registering {
+    group = "verification"
+    description = "Fails if the jar holds a HelixCore class"
+    val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    inputs.file(jar)
+    doLast {
+        val theirs = zipTree(jar.get()).matching { include("net/ofatech/helixcore/**") }.files
+        check(theirs.isEmpty()) { "The jar holds HelixCore classes: ${theirs.map { it.name }}" }
+    }
+}
+tasks.named("check") { dependsOn(checkJar) }
+
 publishing {
     publications {
         create<MavenPublication>("mod") {

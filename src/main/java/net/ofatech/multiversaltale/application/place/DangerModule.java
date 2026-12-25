@@ -361,14 +361,9 @@ public final class DangerModule implements FeatureModule {
                                 .anyMatch(danger -> danger.id().equals(id)
                                         && counts.test(danger)
                                         // A zone does act on who is stronger: it feeds their power.
-                                        && Exposure.takes(
-                                                        rating.apply(danger) == Rating.IMMUNE
-                                                                ? Rating.IMMUNE
-                                                                : Rating.NORMAL,
-                                                        suit,
-                                                        danger,
-                                                        registry.speed(now, danger))
-                                                > 0));
+                                        // The suit first, so that other mods are not asked for nothing.
+                                        && Exposure.takes(Rating.NORMAL, suit, danger, registry.speed(now, danger)) > 0
+                                        && rating.apply(danger) != Rating.IMMUNE));
         Map<Danger, Double> added = new HashMap<>();
         for (Danger danger : dangers) {
             if (counts.test(danger)) {

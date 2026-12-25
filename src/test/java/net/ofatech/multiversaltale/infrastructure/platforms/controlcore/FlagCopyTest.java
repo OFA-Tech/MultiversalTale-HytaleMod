@@ -43,11 +43,11 @@ class FlagCopyTest {
     }
 
     @Test
-    void itIsReadAgainAfterASecondOnceAndTheLastAnswerStandsMeanwhile() {
+    void itIsReadAgainAfterHalfASecondOnceAndTheLastAnswerStandsMeanwhile() {
         ask();
         run();
         has = name -> false;
-        pass(Duration.ofMillis(999));
+        pass(Duration.ofMillis(499));
         ask();
         assertThat(aside).isEmpty();
 
@@ -61,12 +61,26 @@ class FlagCopyTest {
     }
 
     @Test
-    void aReadThatNeverComesBackStopsCountingAfterTenSeconds() {
+    void aCopyReadMoreThanTwoSecondsAgoIsNoAnswer() {
+        has = name -> false;
+        ask();
+        run();
+        has = name -> true;
+        pass(Duration.ofMinutes(5));
+
+        assertThat(ask()).isEmpty();
+        run();
+
+        assertThat(ask()).contains(true);
+    }
+
+    @Test
+    void aReadThatDoesNotComeBackKeepsTheLastAnswerForTwoSecondsOnly() {
         ask();
         run();
         pass(Duration.ofSeconds(1));
         ask();
-        pass(Duration.ofMillis(9_999));
+        pass(Duration.ofSeconds(1));
         assertThat(ask()).contains(true);
 
         pass(Duration.ofMillis(1));
@@ -75,12 +89,26 @@ class FlagCopyTest {
         assertThat(aside).hasSize(1);
     }
 
+    /** A turn comes about once a second, a little early or late, and the read ends a little after it. */
     @Test
-    void anOlderOrGoneHelixCoreGivesNoAnswerAndIsLoggedOnce() {
+    void somebodyWhoStaysAlwaysGetsAnAnswerAfterTheFirst() {
+        ask();
+        run();
+        for (int turn : new int[] {999, 999, 1001, 999, 999, 1200, 900, 999, 999, 999}) {
+            pass(Duration.ofMillis(turn));
+            assertThat(ask()).contains(true);
+            pass(Duration.ofMillis(20));
+            run();
+            pass(Duration.ofMillis(-20));
+        }
+    }
+
+    @Test
+    void aBrokenHelixCoreGivesNoAnswerAndIsLoggedOnce() {
         ask();
         run();
         has = name -> {
-            throw new NoSuchMethodError("flags");
+            throw new IllegalStateException("flags");
         };
         for (int i = 0; i < 3; i++) {
             pass(Duration.ofSeconds(1));
@@ -88,6 +116,23 @@ class FlagCopyTest {
             run();
             assertThat(ask()).isEmpty();
         }
+        assertThat(reads).isEqualTo(4);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+    }
+
+    @Test
+    void aHelixCoreThatDoesNotFitIsNotAskedAgain() {
+        has = name -> {
+            throw new NoSuchMethodError("flags");
+        };
+        for (int i = 0; i < 3; i++) {
+            ask();
+            run();
+            pass(Duration.ofSeconds(1));
+            assertThat(ask()).isEmpty();
+            run();
+        }
+        assertThat(reads).isEqualTo(1);
         assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
     }
 

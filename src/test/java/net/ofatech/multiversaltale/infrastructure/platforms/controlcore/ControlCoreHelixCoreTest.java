@@ -28,7 +28,7 @@ class ControlCoreHelixCoreTest {
     private boolean closed;
 
     @Test
-    void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() {
+    void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() throws InterruptedException {
         var subscription =
                 ControlCoreHelixCore.offers(api(), () -> {}, new RecordingLog()).start();
 
@@ -41,7 +41,20 @@ class ControlCoreHelixCoreTest {
         links.getFirst().start().accept(context());
 
         assertThat(offered).hasSize(2);
+        // HelixCore's classes are not here, which is as one that does not fit.
+        assertThat(((net.ofatech.multiversaltale.api.SeasonCalendar) offered.get(1)).seasons())
+                .isEmpty();
+        var before = helixThreads();
+        ((ProgressSource) offered.getFirst())
+                .reached(new net.ofatech.multiversaltale.domain.model.PlayerId(UUID.randomUUID()), "first");
+        var started = helixThreads();
+        started.removeAll(before);
+        assertThat(started).hasSize(1);
         stops.forEach(Runnable::run);
+        for (Thread thread : started) {
+            thread.join(2000);
+            assertThat(thread.isAlive()).isFalse();
+        }
         var after = ((ProgressSource) offered.getFirst())
                 .reached(new net.ofatech.multiversaltale.domain.model.PlayerId(UUID.randomUUID()), "boss");
         assertThat(after).isEmpty();
@@ -64,6 +77,31 @@ class ControlCoreHelixCoreTest {
                         () -> links.getFirst().start().accept(context()))
                 .isInstanceOf(NoSuchMethodError.class);
         assertThat(offered).isEmpty();
+    }
+
+    @Test
+    void aCalendarThatDoesNotFitIsAskedOnceAndSaidOnce() {
+        RecordingLog log = new RecordingLog();
+        int[] asked = {0};
+        var calendar = ControlCoreHelixCore.untilItDoesNotFit(
+                () -> {
+                    asked[0]++;
+                    throw new NoSuchMethodError("seasons");
+                },
+                log);
+
+        for (int i = 0; i < 3; i++) {
+            assertThat(calendar.seasons()).isEmpty();
+        }
+
+        assertThat(asked[0]).isEqualTo(1);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+    }
+
+    private static java.util.Set<Thread> helixThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().equals("MultiversalTale-HelixCore"))
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     private LinksApi api() {

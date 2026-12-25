@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -19,17 +20,23 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
  */
 final class FlagCopy implements ProgressSource {
 
-    private static final long FRESH = Duration.ofSeconds(1).toNanos();
-    private static final long STUCK = Duration.ofSeconds(10).toNanos();
+    /** Under a turn's second, so that somebody who stays has a fresh copy at every turn. */
+    private static final long AGAIN = Duration.ofMillis(500).toNanos();
+
+    /** An older copy is no answer: nobody may have asked for a long time, and the flag set since. */
+    private static final long STALE = Duration.ofSeconds(2).toNanos();
+
+    private record Read(boolean set, long at) {}
 
     private final Predicate<String> has;
     private final Executor aside;
     private final LongSupplier nanos;
     private final Log log;
     private final Failures failures = new Failures();
-    private final Map<String, Boolean> read = new ConcurrentHashMap<>();
+    private final Map<String, Read> read = new ConcurrentHashMap<>();
     private final Map<String, Long> asked = new ConcurrentHashMap<>();
-    private final Map<String, Long> waiting = new ConcurrentHashMap<>();
+    private final Set<String> waiting = ConcurrentHashMap.newKeySet();
+    private volatile boolean gone;
 
     FlagCopy(Predicate<String> has, Executor aside, LongSupplier nanos, Log log) {
         this.has = has;
@@ -41,13 +48,12 @@ final class FlagCopy implements ProgressSource {
     /** The server has one set of flags, so the player does not matter. */
     @Override
     public Optional<Boolean> reached(PlayerId player, String name) {
-        long now = nanos.getAsLong();
-        Long since = waiting.get(name);
-        if (since != null) {
-            return now - since >= STUCK ? Optional.empty() : Optional.ofNullable(read.get(name));
+        if (gone) {
+            return Optional.empty();
         }
+        long now = nanos.getAsLong();
         Long last = asked.get(name);
-        if ((last == null || now - last >= FRESH) && waiting.putIfAbsent(name, now) == null) {
+        if ((last == null || now - last >= AGAIN) && waiting.add(name)) {
             asked.put(name, now);
             try {
                 aside.execute(() -> read(name));
@@ -57,13 +63,18 @@ final class FlagCopy implements ProgressSource {
                 return Optional.empty();
             }
         }
-        return Optional.ofNullable(read.get(name));
+        Read copy = read.get(name);
+        return copy == null || now - copy.at() > STALE ? Optional.empty() : Optional.of(copy.set());
     }
 
     private void read(String name) {
         try {
-            read.put(name, has.test(name));
-        } catch (RuntimeException | LinkageError | StackOverflowError | AssertionError e) {
+            read.put(name, new Read(has.test(name), nanos.getAsLong()));
+        } catch (LinkageError e) {
+            // It will not fit a second later either.
+            gone = true;
+            log.error("HelixCore does not fit, so its flags are not asked again: zones waiting for one do nothing", e);
+        } catch (RuntimeException | StackOverflowError | AssertionError e) {
             read.remove(name);
             failures.report(log, "flags", "HelixCore's flags cannot be read, so zones waiting for one do nothing", e);
         } finally {

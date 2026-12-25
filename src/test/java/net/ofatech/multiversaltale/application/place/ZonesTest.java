@@ -228,6 +228,8 @@ class ZonesTest {
         seconds(3);
 
         assertThat(messenger.textsTo(body.player())).isEmpty();
+        // Nothing another mod says could bring it back.
+        assertThat(ratingsAsked).isEmpty();
     }
 
     @Test

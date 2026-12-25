@@ -291,11 +291,12 @@ context.offer(DangerRating.class, 0, new DangerRating() {
 });
 ```
 
-The first source with something to say counts: the higher link priority, then the mod id first in the alphabet. If none
-says anything, or it fails, the rating is Normal. A place's details mark a danger with the player's rating, so it is asked
-for those too. Otherwise it is asked only while the danger reaches the player, on the thread of
-their world, at most once a second, so answer from memory. A source that throws or takes over 10 ms five calls in a row
-is not asked again until its mod is loaded again or the server restarts.
+The first source with something to say counts: the higher link priority, then the mod id first in the alphabet. A source
+that throws counts as not there, so the next one is asked; if none answers, the rating is Normal. It is asked on the
+thread of the player's world, so answer from memory: at most once a second while the danger reaches the player, once more
+in that second just before `exposed` when the answer was stronger, and when the player looks at a place's details, which
+mark the dangers there. A source that throws or takes over 10 ms five calls in a row is not asked again until its mod is
+loaded again or the server restarts.
 
 With HelixCore there, MultiversalTale itself answers `until` with HelixCore's flags: `"until": "mymod_hydra_dead"` ends
 a zone once that flag is set. A HelixCore calendar with seasons also decides the season in the main world. Admins can

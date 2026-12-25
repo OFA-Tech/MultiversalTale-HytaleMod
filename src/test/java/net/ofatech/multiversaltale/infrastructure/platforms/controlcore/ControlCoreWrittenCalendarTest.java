@@ -107,6 +107,14 @@ class ControlCoreWrittenCalendarTest {
         assertThat(calendar.seasons()).isEqualTo(SECOND);
     }
 
+    @Test
+    void anEmptyCalendarDoesNotWinOverOneWithSeasons() {
+        offered.add(new Calendar(List.of()));
+        offered.add(new Other());
+
+        assertThat(calendar.seasons()).isEqualTo(SECOND);
+    }
+
     /** Asks like ControlCore: one that fails is left out and named. */
     private record Offers(List<SeasonCalendar> offered) implements LinksApi {
 

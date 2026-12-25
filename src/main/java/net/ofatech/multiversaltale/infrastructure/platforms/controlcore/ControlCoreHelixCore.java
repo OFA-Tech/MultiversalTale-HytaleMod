@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinkContext;
@@ -40,6 +41,21 @@ final class ControlCoreHelixCore {
         };
     }
 
+    static SeasonCalendar untilItDoesNotFit(SeasonCalendar calendar, Log log) {
+        AtomicBoolean gone = new AtomicBoolean();
+        return () -> {
+            if (!gone.get()) {
+                try {
+                    return calendar.seasons();
+                } catch (LinkageError e) {
+                    gone.set(true);
+                    log.error("HelixCore does not fit, so its calendar is not asked again", e);
+                }
+            }
+            return List.of();
+        };
+    }
+
     private static void start(LinkContext link, Log log) {
         ExecutorService aside = Executors.newSingleThreadExecutor(work -> {
             Thread thread = new Thread(work, "MultiversalTale-HelixCore");
@@ -49,7 +65,7 @@ final class ControlCoreHelixCore {
         // Only this lambda's body names HelixCore, through a class of its own.
         link.offer(
                 ProgressSource.class, 0, new FlagCopy(name -> HelixCoreCalls.has(name), aside, System::nanoTime, log));
-        link.offer(SeasonCalendar.class, 0, () -> HelixCoreCalls.seasons());
+        link.offer(SeasonCalendar.class, 0, untilItDoesNotFit(() -> HelixCoreCalls.seasons(), log));
         link.onStop(aside::shutdownNow);
     }
 }
