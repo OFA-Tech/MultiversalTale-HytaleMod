@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -54,6 +55,22 @@ class ControlCoreSuitDisplayTest {
                                 0),
                         List.of("warning", ID, "Suit gas almost empty | Gas 10%", ToastLevel.ERROR, 0),
                         List.of("clearWarning", ID));
+    }
+
+    @Test
+    void theBodyInTheWayIsNamedInTheText() {
+        display.show(
+                ANA,
+                new SuitStatus(
+                        Note.IN_THE_WAY,
+                        80,
+                        OptionalDouble.empty(),
+                        OptionalInt.empty(),
+                        Optional.of("multiversaltale.places.moon.name")));
+
+        assertThat(calls.getFirst().get(2))
+                .isEqualTo(english.get("multiversaltale.places.moon.name")
+                        + " is in the way. Go around it first | Gas 80%");
     }
 
     @Test
