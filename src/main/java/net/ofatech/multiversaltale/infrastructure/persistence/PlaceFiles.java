@@ -118,7 +118,10 @@ public final class PlaceFiles implements PlaceSource {
                         .flatMap(entry -> entry.place().stream())
                         .toList(),
                 sky,
-                List.copyOf(problems));
+                List.copyOf(problems),
+                entries.values().stream()
+                        .flatMap(entry -> entry.main().stream())
+                        .findFirst());
     }
 
     private static String whatHappensTo(String extra) {
@@ -129,7 +132,7 @@ public final class PlaceFiles implements PlaceSource {
 
     private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
         PlaceSheetReader reader = new PlaceSheetReader(sheet, setByAdmin);
-        return new Entry(reader.place(), reader.body());
+        return new Entry(reader.place(), reader.main(), reader.body());
     }
 
     private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
@@ -295,5 +298,5 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** What one file gives. */
-    private record Entry(Optional<PlaceSheet> place, SkyBody body) {}
+    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body) {}
 }

@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 
 /** Checks one place sheet. Every message starts with the field that is wrong. Fields we do not know are kept. */
 final class PlaceSheetReader {
@@ -51,6 +52,18 @@ final class PlaceSheetReader {
     private static final Set<String> SKY_FIELDS =
             Set.of("id", "name", "place", "radius", "axisTilt", "orbit", "seasons", "sources");
 
+    /** What the main world may say about itself, although it is not one of the places. */
+    private static final Set<String> MAIN_FIELDS = Set.of(
+            "gravity",
+            "pressure",
+            "air",
+            "airDensity",
+            "temperatureMin",
+            "temperatureMax",
+            "sunlight",
+            "dayLength",
+            "radiation");
+
     static final Set<String> ORBIT_FIELDS = Set.of("around", "distance", "period", "tilt", "facesParent");
 
     private final JsonObject sheet;
@@ -80,11 +93,22 @@ final class PlaceSheetReader {
         if (!flag(sheet, "place", "place", true)) {
             sheet.keySet()
                     .forEach(field -> check(
-                            SKY_FIELDS.contains(field) || !FIELDS.contains(field),
+                            SKY_FIELDS.contains(field)
+                                    || !FIELDS.contains(field)
+                                    || isMain() && MAIN_FIELDS.contains(field),
                             field + " does not belong in a file with \"place\": false"));
             return Optional.empty();
         }
         return Optional.of(readPlace());
+    }
+
+    /** The values of the main world; empty in every other file. */
+    Optional<PlaceSheet> main() {
+        return !flag(sheet, "place", "place", true) && isMain() ? Optional.of(sheet(id(), "", "")) : Optional.empty();
+    }
+
+    private boolean isMain() {
+        return SkyEvent.MAIN_WORLD.equals(id());
     }
 
     /** Fields we do not know, as JSON text. Complete once both the place and the body were read. */
@@ -132,6 +156,10 @@ final class PlaceSheetReader {
         String id = id();
         JsonObject world = object(sheet.get("world"), "world");
         keepUnknown(world, Set.of("terrain", "weather"), "world.");
+        return sheet(id, text(world, "terrain", "world.terrain"), text(world, "weather", "world.weather"));
+    }
+
+    private PlaceSheet sheet(String id, String terrain, String weather) {
         Fact<Double> coldest = number("temperatureMin", "K", false);
         Fact<Double> hottest = number("temperatureMax", "K", false);
         if (coldest instanceof Fact.Known<Double> min && hottest instanceof Fact.Known<Double> max) {
@@ -140,8 +168,8 @@ final class PlaceSheetReader {
         return new PlaceSheet(
                 id,
                 text(sheet, "name", "name"),
-                text(world, "terrain", "world.terrain"),
-                text(world, "weather", "world.weather"),
+                terrain,
+                weather,
                 number("gravity", "m/s2", true),
                 number("pressure", "Pa", false),
                 air(),

@@ -32,6 +32,7 @@ public final class Places {
     private boolean allModsStarted;
     private volatile Map<String, PlaceSheet> byWorld = Map.of();
     private volatile Map<String, SkyBody> bodies = Map.of();
+    private volatile Optional<PlaceSheet> main = Optional.empty();
     private volatile Map<String, String> mods = Map.of();
     private volatile List<PlaceCatalog.Problem> problems = List.of();
 
@@ -130,7 +131,8 @@ public final class Places {
         owners.disputed(disputed);
         List<PlaceCatalog.Problem> all = new ArrayList<>(loaded.problems());
         all.addAll(refused);
-        PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all));
+        PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main());
+        main = now.main();
         mods = byMod;
         byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));
         bodies = now.sky().stream().collect(Collectors.toUnmodifiableMap(SkyBody::id, body -> body));
@@ -206,6 +208,11 @@ public final class Places {
 
     public Optional<PlaceSheet> get(String id) {
         return byWorld.values().stream().filter(place -> place.id().equals(id)).findFirst();
+    }
+
+    /** What is true of the server's main world. It is told, and changes nothing there: it is not one of the places. */
+    public Optional<PlaceSheet> main() {
+        return main;
     }
 
     /** The sun, planet or moon with this id. */

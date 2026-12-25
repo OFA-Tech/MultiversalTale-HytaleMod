@@ -95,7 +95,9 @@ public final class WorldsModule implements FeatureModule {
     /** What is there at the first look is not news. */
     private void changes() {
         Set<String> present = new HashSet<>();
-        for (PlaceSheet place : places.all()) {
+        List<PlaceSheet> told = new ArrayList<>(places.all());
+        places.main().ifPresent(told::add);
+        for (PlaceSheet place : told) {
             present.add(place.id());
             if (!place.equals(sheets.put(place.id(), place)) && looked) {
                 events.publish(new PlaceChanged(place.id()));

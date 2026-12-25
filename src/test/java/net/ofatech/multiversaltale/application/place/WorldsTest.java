@@ -76,6 +76,56 @@ class WorldsTest {
     }
 
     @Test
+    void theMainWorldTellsItsOwnValuesAndNoOtherWorldGetsThem() {
+        catalog.set(withMain(9.81));
+        places.reload();
+        ours = false;
+
+        assertThat(service.at("default").gravity()).isEqualTo(known(9.81));
+        assertThat(service.at("lobby").gravity()).isInstanceOf(Fact.Unknown.class);
+        assertThat(service.at(MOON).gravity()).isEqualTo(known(1.62));
+    }
+
+    @Test
+    void aChangedValueOfTheMainWorldIsTold() {
+        catalog.set(withMain(9.81));
+        places.reload();
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> true, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        scheduler.runAll();
+
+        catalog.set(withMain(5));
+        places.reload();
+        scheduler.runAll();
+
+        assertThat(said).containsExactly("changed multiversaltale:earth");
+    }
+
+    private static PlaceCatalog withMain(double gravity) {
+        PlaceCatalog usual = catalog(1.62);
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet main = new PlaceSheet(
+                "multiversaltale:earth",
+                "name",
+                "",
+                "",
+                known(gravity),
+                unknown,
+                new Fact.Unknown<>("?"),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.of());
+        return new PlaceCatalog(usual.places(), usual.sky(), usual.problems(), Optional.of(main));
+    }
+
+    @Test
     void anotherWorldGivesItsTimeAndUnknownForTheRest() {
         clocks.times.put("lobby", NOON);
         clocks.times.put(MOON, NOON);

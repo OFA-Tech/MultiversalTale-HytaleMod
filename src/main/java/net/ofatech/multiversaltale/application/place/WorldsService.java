@@ -47,9 +47,9 @@ public final class WorldsService implements WorldsApi {
         Optional<Vec> toSun = time.map(Sun::at);
         // An open world of this name that we did not make is somebody else's.
         Optional<PlaceSheet> sheet = places.in(world).filter(place -> time.isEmpty() || ownWorlds.made(world));
-        Optional<String> place = worlds.main().filter(world::equals).isPresent()
-                ? Optional.of(SkyEvent.MAIN_WORLD)
-                : sheet.map(PlaceSheet::id);
+        boolean main = worlds.main().filter(world::equals).isPresent();
+        Optional<String> place = main ? Optional.of(SkyEvent.MAIN_WORLD) : sheet.map(PlaceSheet::id);
+        Optional<PlaceSheet> values = main ? places.main() : sheet;
         Optional<String> circles =
                 place.flatMap(places::body).flatMap(SkyBody::orbit).map(Orbit::around);
         List<String> moons = place.map(id -> places.bodies().stream()
@@ -69,15 +69,15 @@ public final class WorldsService implements WorldsApi {
                 toSun,
                 circles,
                 moons,
-                of(sheet, PlaceSheet::gravity),
-                of(sheet, PlaceSheet::pressure),
-                of(sheet, PlaceSheet::air),
-                of(sheet, PlaceSheet::airDensity),
-                of(sheet, PlaceSheet::temperatureMin),
-                of(sheet, PlaceSheet::temperatureMax),
-                of(sheet, PlaceSheet::sunlight),
-                of(sheet, PlaceSheet::dayLength),
-                of(sheet, PlaceSheet::radiation));
+                of(values, PlaceSheet::gravity),
+                of(values, PlaceSheet::pressure),
+                of(values, PlaceSheet::air),
+                of(values, PlaceSheet::airDensity),
+                of(values, PlaceSheet::temperatureMin),
+                of(values, PlaceSheet::temperatureMax),
+                of(values, PlaceSheet::sunlight),
+                of(values, PlaceSheet::dayLength),
+                of(values, PlaceSheet::radiation));
     }
 
     private static <T> Fact<T> of(Optional<PlaceSheet> sheet, Function<PlaceSheet, Fact<T>> value) {

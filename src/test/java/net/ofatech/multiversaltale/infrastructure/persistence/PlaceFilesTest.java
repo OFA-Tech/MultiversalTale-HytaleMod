@@ -592,6 +592,52 @@ class PlaceFilesTest {
     }
 
     @Test
+    void theShippedEarthSaysWhatTheMainWorldIsByTheGamesOwnRules() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        PlaceSheet main = loaded.main().orElseThrow();
+        assertThat(main.id()).isEqualTo("multiversaltale:earth");
+        assertThat(rule(main.gravity())).isEqualTo(9.81);
+        assertThat(rule(main.pressure())).isEqualTo(101_325.0);
+        assertThat(rule(main.air())).containsOnly(Map.entry("O2", 0.21), Map.entry("N2", 0.78));
+        assertThat(rule(main.airDensity())).isEqualTo(1.2);
+        assertThat(rule(main.dayLength())).isEqualTo(1.0);
+        for (Fact<Double> none :
+                List.of(main.temperatureMin(), main.temperatureMax(), main.sunlight(), main.radiation())) {
+            assertThat(none).isEqualTo(new Fact.Unknown<Double>("Hytale has no such thing"));
+        }
+        assertThat(loaded.places()).extracting(PlaceSheet::id).doesNotContain(main.id());
+        assertThat(loaded.problems()).isEmpty();
+    }
+
+    @Test
+    void anAdminsValueForTheMainWorldIsTold() throws IOException {
+        admin("earth.json", "{ \"gravity\": { \"value\": 5, \"unit\": \"m/s2\", \"rule\": \"ours\" } }");
+
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(rule(loaded.main().orElseThrow().gravity())).isEqualTo(5.0);
+        assertThat(loaded.problems()).isEmpty();
+    }
+
+    @Test
+    void onlyTheEarthMayGiveValuesWithoutBeingAPlace() throws IOException {
+        admin("sun.json", "{ \"gravity\": { \"value\": 274, \"unit\": \"m/s2\", \"rule\": \"ours\" } }");
+
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .anyMatch(reason -> reason.contains("gravity does not belong"));
+    }
+
+    private static <T> T rule(Fact<T> fact) {
+        Fact.Known<T> known = (Fact.Known<T>) fact;
+        assertThat(known.gameRule()).as("a game rule").isTrue();
+        return known.value();
+    }
+
+    @Test
     void anUnknownSizeGivesNoLimits() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
         SkyBody sun = body(loaded, "multiversaltale:sun");

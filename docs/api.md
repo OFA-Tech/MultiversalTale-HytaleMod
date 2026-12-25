@@ -33,6 +33,10 @@ ids you have seen, from `places().list()`.
 
 ## Worlds
 
+The main world has no place sheet of its own, so `worlds().at(world)` answers for it with Hytale's own rules, marked
+as game rules: gravity 9.81 m/s2, air to breathe at 101325 Pa, air density 1.2 kg/m3 and a day of 1. Temperature,
+sunlight and radiation are unknown, because Hytale has no such thing. These values only tell; they change nothing there.
+
 `worlds().at(world)` tells what is known about a world by its name, from any thread, and never loads or changes it: the
 place it is, its time, whether the sun is up and where it is, what it goes around, what goes around it, and the values
 of its place sheet. A value nobody gives says why it is unknown. A world that is not open has no time and no sun.
