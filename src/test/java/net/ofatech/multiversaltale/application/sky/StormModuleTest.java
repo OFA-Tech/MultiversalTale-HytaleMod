@@ -10,12 +10,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
@@ -600,11 +604,23 @@ class StormModuleTest {
     }
 
     @Test
-    void aSecondStartLeavesNoSweeperBehind() {
-        module.start(context);
+    void aSecondStartLeavesNoSweeperOrListenerBehind() {
+        AtomicInteger open = new AtomicInteger();
+        MultiversalTaleEvents counting = new MultiversalTaleEvents() {
+            @Override
+            public <E extends DomainEvent> Subscription subscribe(Class<E> type, Consumer<? super E> listener) {
+                open.incrementAndGet();
+                return open::decrementAndGet;
+            }
+        };
+        ModuleContext again = new ModuleContext(context.capabilities(), null, counting, scheduler, new RecordingLog());
+
+        module.start(again);
+        module.start(again);
         module.shutdown();
 
         assertThat(scheduler.entries).allMatch(entry -> entry.cancelled);
+        assertThat(open).hasValue(0);
     }
 
     @Test
