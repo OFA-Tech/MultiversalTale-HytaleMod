@@ -22,6 +22,12 @@ class PlaceServiceTest {
     private final PlaceService service = new PlaceService(places, worlds, null, (player, node) -> false, null);
 
     @Test
+    void noOtherModAddsAPlaceUnderOurId() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.register("multiversaltale", 0, "{}"))
+                .hasMessage("the mod id multiversaltale is ours");
+    }
+
+    @Test
     void listsThePlacesAndSaysWhyOneCannotBeOpened() {
         worlds.open(places.get("test:fog").orElseThrow());
 

@@ -7,6 +7,7 @@ import java.util.Optional;
 import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.api.SkyEventHandle;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.ModIds;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.sky.MoonNow;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
@@ -78,6 +79,7 @@ public final class SkyService implements SkyApi {
 
     @Override
     public SkyEventHandle addEvent(String modId, int priority, SkyEvent event) {
+        ModIds.refuseOurs(modId);
         Subscription added = entries.events().add(modId, priority, event);
         return new SkyEventHandle() {
             @Override
@@ -99,11 +101,13 @@ public final class SkyService implements SkyApi {
 
     @Override
     public SkyEventHandle addEvent(String modId, int priority, String json) {
+        ModIds.refuseOurs(modId);
         return addEvent(modId, priority, entries.event(json));
     }
 
     @Override
     public Subscription addWeatherKind(String modId, int priority, WeatherKind kind) {
+        ModIds.refuseOurs(modId);
         return entries.kinds().add(modId, priority, kind);
     }
 
@@ -114,6 +118,7 @@ public final class SkyService implements SkyApi {
 
     @Override
     public Subscription addSeasons(String modId, int priority, SeasonSet set) {
+        ModIds.refuseOurs(modId);
         return entries.seasons().add(modId, priority, set);
     }
 }

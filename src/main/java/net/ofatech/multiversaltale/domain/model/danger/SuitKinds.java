@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.ModIds;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -80,6 +81,9 @@ public final class SuitKinds {
     private static String refusal(String modId, SuitKind kind) {
         if (modId == null || modId.isBlank()) {
             return "the mod id needs a text";
+        }
+        if (ModIds.OURS.equals(modId)) {
+            return ModIds.REFUSED;
         }
         if (kind == null || kind.item() == null || kind.item().isBlank() || kind.slot() == null) {
             return "it needs an item and a slot";

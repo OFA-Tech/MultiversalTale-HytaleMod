@@ -345,6 +345,31 @@ class SkyModelTest {
     }
 
     @Test
+    void rareKeepsOneEclipseForEachCrossingAndSoSomeMoonsAreTotal() {
+        SkyModel rare = model(Month.FIVE, EclipseRate.RARE);
+        List<Eclipse> solar = eclipses(rare, EclipseKind.SOLAR, 14_920);
+        List<Eclipse> lunar = eclipses(rare, EclipseKind.LUNAR, 14_920);
+
+        // The 82nd solar one is at day 14883.5, so the range ends a little after it.
+        assertThat(solar).hasSize(82);
+        assertThat(lunar).hasSize(82).anyMatch(Eclipse::total);
+        for (List<Eclipse> some : List.of(solar, lunar)) {
+            for (int i = 1; i < some.size(); i++) {
+                assertThat(some.get(i).middle() - some.get(i - 1).middle()).isGreaterThan(100);
+            }
+        }
+    }
+
+    @Test
+    void rareKeepsTheEarlierOfTwoMeetingsAsNearToTheCrossing() {
+        // With 64 days a year the new moons at 13.5 and 18.5 are both 2.5 days from the crossing at day 16.
+        SkyModel model = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(64), EclipseRate.RARE), LIMITS);
+
+        assertThat(model.eclipseAt(EclipseKind.SOLAR, 13.5)).isPresent();
+        assertThat(model.eclipseAt(EclipseKind.SOLAR, 18.5)).isEmpty();
+    }
+
+    @Test
     void rareCountsTheNextCrossingAsANewRunInAVeryShortYear() {
         SkyModel model = new SkyModel(new SkyRules(Month.FIVE, false, OptionalInt.of(11), EclipseRate.RARE), LIMITS);
 

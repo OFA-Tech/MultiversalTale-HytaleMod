@@ -20,6 +20,13 @@ class SuitKindsTest {
     private final SuitKinds kinds = new SuitKinds(log);
 
     @Test
+    void noOtherModAddsASuitUnderOurId() {
+        kinds.register("multiversaltale", 0, suit("Other_Suit", Map.of(), 1));
+
+        assertThat(kinds.of("Other_Suit")).isEmpty();
+    }
+
+    @Test
     void everySuitIsInTheSharedTableWhereAdminsSeeTwoModsWithOneItem() {
         Map<String, SuitKind> puts = new LinkedHashMap<>();
         Map<String, SuitKind> chosen = new HashMap<>();

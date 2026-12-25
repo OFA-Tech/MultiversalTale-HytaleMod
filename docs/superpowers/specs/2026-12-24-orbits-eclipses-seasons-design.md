@@ -146,7 +146,7 @@ eclipses"** on Balanced chooses the month and the eclipses together **[owner]**:
 
 | Choice | With our own pictures | With Hytale's five pictures |
 |---|---|---|
-| **Like the real world (default)** | 29 days, the line stands still | 5 days, only the first eclipse of each run |
+| **Like the real world (default)** | 29 days, the line stands still | 5 days, only the most central eclipse of each run |
 | **More eclipses** | 9 days, the line turns fast | 5 days, the line turns fast |
 
 Worked out over 400 years with their leap days, waits in real hours:
@@ -164,7 +164,8 @@ The longest eclipse, from start to end in real minutes: solar 2.0, 3.5 and 11.4 
 - **29 days hide nothing:** every eclipse that the angles give is shown. The page says "about as often as in reality".
 - **The fast line is a game rule,** and the page says so: every third month has one eclipse of each kind.
 - **5 days with "Like the real world" is a game rule too [call].** So many new moons fit into the time near the line that there would be many
-  eclipses in a row. Only the first of each run counts. The others are hidden everywhere: no sky, no notice, no event, and not in
+  eclipses in a row. Of each run only the one nearest the crossing counts, the earlier
+  of two as near (changed 2026-12-25 on the lead's decision, so that total lunar eclipses come). The others are hidden everywhere: no sky, no notice, no event, and not in
   `sky().next`. A run belongs to one crossing, whichever day the server was started on.
 - The year, the date and the seasons are the same in all of them. The setting Real is not touched.
 - With 5 days the month waits on the leap day, because Hytale's pictures start again every year. With our own pictures it does not wait.

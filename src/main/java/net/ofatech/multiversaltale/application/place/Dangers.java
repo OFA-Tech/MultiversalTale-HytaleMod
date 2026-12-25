@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.api.DangersApi;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.sky.SkyList;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.ModIds;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -47,7 +48,16 @@ public final class Dangers implements DangersApi {
     }
 
     @Override
-    public synchronized Subscription register(String modId, int priority, Danger danger) {
+    public Subscription register(String modId, int priority, Danger danger) {
+        ModIds.refuseOurs(modId);
+        return add(modId, priority, danger);
+    }
+
+    void registerOurs() {
+        Danger.OURS.forEach(danger -> add(ModIds.OURS, 0, danger));
+    }
+
+    private synchronized Subscription add(String modId, int priority, Danger danger) {
         String refusal = refusal(danger, settingKeys);
         if (refusal != null) {
             throw new IllegalArgumentException(danger.id() + " is refused: " + refusal);

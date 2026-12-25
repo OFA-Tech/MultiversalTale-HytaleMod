@@ -250,7 +250,8 @@ by Hytale's own number. The rule itself goes when the mod is shut down.
 
 For admins. With the defaults (Balanced, a year of 365 days, "Moon and eclipses" on real, a game day of 48 minutes) a
 solar and a lunar eclipse each come about every 146 hours of the world's clock, never more than 149 hours apart; the
-first ones after about 63 and 65 hours. With "more", about every 12 hours.
+first ones after about 75 and 73 hours. Of the new or full moons near each crossing of the orbits only the nearest one
+counts, so with the defaults every lunar eclipse that comes by itself is total. With "more", about every 12 hours.
 
 A shorter year on real can lock the 5-day month of Hytale's moon against the orbit. A year of 8 days never has a solar
 eclipse, and one of 10 or 14 days never a lunar one. Some lengths wait thousands of days: 10, 15, 20, 25, 30 or 40 days
@@ -395,7 +396,8 @@ When a world cannot open, or a place has no safe spot to arrive at, trips there 
 
 `places().register(modId, priority, sheet)` adds a place from the JSON text of a place sheet, the same text as a file
 in `places/`. A wrong sheet is refused and the message starts with the field. Ids starting with `multiversaltale` are
-ours. An id has at most 64 characters and `modId` no control characters. The `modId` is only what the caller says, not
+ours. An id has at most 64 characters and `modId` no control characters. Every method here that takes a `modId` refuses
+`multiversaltale`: our own entries have no switch. The `modId` is only what the caller says, not
 proof of who calls. Register in your setup, before Hytale opens saved worlds; its terrain and weather come from your
 asset pack.
 Admins change your place with `places/<mod>.<name>.json`.

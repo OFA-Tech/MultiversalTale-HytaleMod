@@ -62,6 +62,13 @@ class AddonDangerTest {
             events);
 
     @Test
+    void noOtherModAddsADangerUnderOurId() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> registry.register(
+                        "multiversaltale", 0, net.ofatech.multiversaltale.domain.model.danger.Danger.AIR))
+                .hasMessage("the mod id multiversaltale is ours");
+    }
+
+    @Test
     void anAddonsDangerHarmsAsStrongAsItsSourcesSay() {
         registry.register("mymod", 0, TOXIN);
         settings.speed(TOXIN, 1);

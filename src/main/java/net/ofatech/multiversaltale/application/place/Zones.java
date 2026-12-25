@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.api.ZonesApi;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.sky.SkyList;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.ModIds;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Zone;
@@ -91,6 +92,7 @@ public final class Zones implements ZonesApi {
 
     @Override
     public Subscription register(String modId, int priority, String zone) {
+        ModIds.refuseOurs(modId);
         Zone read = files.zone(zone);
         Subscription entry = added.add(modId, priority, read);
         return () -> {

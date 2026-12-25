@@ -205,7 +205,7 @@ class SkyPanelTest {
     @Test
     void thePageSaysWhetherHowOftenEclipsesComeIsAGameRule() {
         assertThat(line("Eclipses: "))
-                .isEqualTo("Eclipses: a game rule, only the first of each run is seen (month of 5 days).");
+                .isEqualTo("Eclipses: a game rule, of each run only the most central is seen (month of 5 days).");
 
         settings.moreEclipses = true;
         assertThat(line("Eclipses: ")).isEqualTo("Eclipses: a game rule, far more than in reality (month of 5 days).");

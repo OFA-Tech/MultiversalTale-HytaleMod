@@ -148,7 +148,7 @@ public final class DangerModule implements FeatureModule {
 
     @Override
     public void setup(ModuleContext context) {
-        Danger.OURS.forEach(danger -> registry.register(MOD, 0, danger));
+        registry.registerOurs();
         bodies.everySecond(this::turn);
         booted = context.events().subscribe(ServerStarted.class, event -> zones.allModsStarted());
         log = context.log();

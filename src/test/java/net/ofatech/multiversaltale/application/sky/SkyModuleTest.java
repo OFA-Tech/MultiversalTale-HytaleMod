@@ -69,6 +69,19 @@ class SkyModuleTest {
                     new net.ofatech.multiversaltale.fakes.FakeCrops()));
 
     @Test
+    void noOtherModAddsToTheSkyUnderOurId() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sky.addEvent(
+                        "multiversaltale", 0, (net.ofatech.multiversaltale.domain.model.sky.SkyEvent) null))
+                .hasMessage("the mod id multiversaltale is ours");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sky.addEvent("multiversaltale", 0, "{}"))
+                .hasMessage("the mod id multiversaltale is ours");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sky.addWeatherKind("multiversaltale", 0, null))
+                .hasMessage("the mod id multiversaltale is ours");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sky.addSeasons("multiversaltale", 0, null))
+                .hasMessage("the mod id multiversaltale is ours");
+    }
+
+    @Test
     void theReloadTellsWhatIsWrongWithTheSkyFiles() {
         start();
         files.problems = List.of(new PlaceCatalog.Problem("sky_events/a.json", "not readable"));

@@ -23,7 +23,8 @@
 - Meteors fall on the Moon about once a Moon day (on Balanced). They are for show: they hurt nobody and break nothing
   unless an admin switches that on. Mars starts with no weather. Not seen in game yet.
 - The moon turns red only when a lunar eclipse is total; in a partial one it is only dimmed, and so is the daylight on
-  the Moon. Not seen in game yet.
+  the Moon. With the default settings every lunar eclipse that comes by itself is total, about every 146 hours of the
+  world's clock. Not seen in game yet.
 - While weather may hurt players, one meteor in four lands within 8 blocks of a player, with the same mark 5 seconds
   ahead. Not seen in game yet.
 - "Our own moon pictures", a setting that is off until an admin switches it on: eight moons of our own, the true phase,

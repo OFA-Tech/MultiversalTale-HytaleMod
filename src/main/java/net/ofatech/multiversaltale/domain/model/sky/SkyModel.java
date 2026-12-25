@@ -20,6 +20,9 @@ public final class SkyModel {
 
     private static final long FIRST_DAY = LocalDate.of(1, 1, 1).toEpochDay();
     private static final double SECONDS_PER_DAY = 86_400;
+    /** Degrees; distances closer than this are a tie. */
+    private static final double SAME = 1e-9;
+
     private static final double FOUR_HUNDRED_YEARS = 146_097;
 
     /** Hytale draws one a night and starts again every new year. */
@@ -209,11 +212,16 @@ public final class SkyModel {
                 kind == EclipseKind.LUNAR && away < limits.orElseThrow().total()));
     }
 
+    /** When rare, only the meeting nearest each crossing counts; of two as near, the earlier one. */
     private boolean comes(EclipseKind kind, long meeting) {
         return isClose(kind, meeting)
                 && !(rules.eclipses() == EclipseRate.RARE
-                        && isClose(kind, meeting - 1)
-                        && crossing(kind, meeting - 1) == crossing(kind, meeting));
+                        && (isAsNear(kind, meeting - 1, meeting, SAME) || isAsNear(kind, meeting + 1, meeting, -SAME)));
+    }
+
+    private boolean isAsNear(EclipseKind kind, long other, long meeting, double leeway) {
+        return crossing(kind, other) == crossing(kind, meeting)
+                && distance(kind, other) < distance(kind, meeting) + leeway;
     }
 
     private boolean isClose(EclipseKind kind, long meeting) {

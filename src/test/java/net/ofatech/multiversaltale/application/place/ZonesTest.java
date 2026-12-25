@@ -80,6 +80,13 @@ class ZonesTest {
     private Duration settle = Duration.ZERO;
 
     @Test
+    void noOtherModAddsAZoneUnderOurId() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> net.ofatech.multiversaltale.fakes.NoZones.make().register("multiversaltale", 0, "{}"))
+                .hasMessage("the mod id multiversaltale is ours");
+    }
+
+    @Test
     void aZoneActsInItsBoxAndOnItsEdgeButNotBeyond() {
         start();
         zones.register("mymod", 0, zone("mymod:swamp", ""));
