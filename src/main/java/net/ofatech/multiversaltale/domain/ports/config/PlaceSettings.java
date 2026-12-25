@@ -76,6 +76,11 @@ public interface PlaceSettings {
     /** Whether players may travel to places and back while they are in a fight. */
     boolean travelInFights();
 
+    /** Puts a player who drifts off back where they last stood. */
+    default boolean safeReturn() {
+        return false;
+    }
+
     /** How many stations a player may own at once. */
     default int stationLimit() {
         return 1;

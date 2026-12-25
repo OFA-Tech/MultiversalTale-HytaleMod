@@ -25,6 +25,9 @@ public interface FloatingBody {
     /** Has to be called every tick to keep the player moving like this. */
     void move(Vec speed);
 
+    /** Puts the player there, standing still. */
+    void moveTo(Spot spot);
+
     /** Gives the player back to Hytale's own movement. */
     void stop();
 }

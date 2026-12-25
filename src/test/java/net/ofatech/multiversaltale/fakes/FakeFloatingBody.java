@@ -56,6 +56,14 @@ public final class FakeFloatingBody implements FloatingBody {
         moving = speed;
     }
 
+    public Spot movedTo;
+
+    @Override
+    public void moveTo(Spot spot) {
+        movedTo = spot;
+        position = new Vec(spot.x(), spot.y(), spot.z());
+    }
+
     @Override
     public void stop() {
         moving = null;

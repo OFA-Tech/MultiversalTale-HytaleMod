@@ -2,6 +2,8 @@
 
 Status: approved by the owner with the recommendations below, 2026-12-25. Built: facts for every body and the worlds
 Titan, Europa, Callisto, Mercury and Io. Not seen in game. The text below is as proposed.
+The jump described as missing under "Read first" has been connected since.
+
 Owner decisions 8 (the whole real solar system) and 21 (sourced values, else unknown).
 
 ## Read first: our places have no low-gravity jump

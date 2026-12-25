@@ -89,6 +89,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:call-wait",
                         "multiversaltale:travel-in-fights",
                         "multiversaltale:survivor-wait",
+                        "multiversaltale:safe-return",
                         "multiversaltale:station-limit",
                         "multiversaltale:station-iron",
                         "multiversaltale:station-copper",
@@ -104,6 +105,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.callReach()).isEqualTo(512);
         assertThat(settings.callWait()).isEqualTo(60);
         assertThat(settings.survivorWait()).isEqualTo(10);
+        assertThat(settings.safeReturn()).isFalse();
         assertThat(settings.stationLimit()).isEqualTo(1);
         assertThat(settings.stationIron()).isEqualTo(40);
         assertThat(settings.stationCopper()).isEqualTo(20);

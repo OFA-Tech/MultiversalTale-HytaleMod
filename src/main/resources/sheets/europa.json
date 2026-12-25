@@ -5,12 +5,12 @@
   "gravity": {"value": 1.31, "unit": "m/s2", "source": "jpl-phys", "note": "worked out: GM / radius squared"},
   "pressure": {"value": 0, "unit": "Pa", "rule": "Almost none. We count it as none"},
   "air": {"unknown": "Too thin to matter"},
-  "temperatureMin": {"unknown": "No source we may ship was found yet"},
-  "temperatureMax": {"unknown": "No source we may ship was found yet"},
+  "temperatureMin": {"value": 50, "unit": "K", "source": "nasa-europa", "note": "icy patches at the poles"},
+  "temperatureMax": {"value": 140, "unit": "K", "source": "nasa-europa", "note": "dark ground at the equator"},
   "sunlight": {"value": 50.26, "unit": "W/m2", "source": "nssdc-jupiter", "note": "at Jupiter's distance"},
   "dayLength": {"value": 3.525463, "unit": "earth days", "rule": "It always faces its planet, so we take the orbit as the day"},
   "radiation": {"unknown": "No source we may ship was found yet"},
   "radius": {"value": 1560.8, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:jupiter", "distance": {"value": 671100, "unit": "km", "source": "jpl-elem"}, "period": {"value": 3.525463, "unit": "earth days", "source": "jpl-elem"}, "facesParent": true},
-  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
+  "sources": {"nasa-europa": {"url": "https://science.nasa.gov/mission/europa-clipper/mission-faq/", "checked": "2026-12-25"}, "jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
 }

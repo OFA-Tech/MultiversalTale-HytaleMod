@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -23,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.model.space.WayBack;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
@@ -52,6 +54,16 @@ public final class DriftModule implements FeatureModule {
     private final Map<PlayerId, Spot> footholds = new ConcurrentHashMap<>();
 
     private final OpenBodies open;
+
+    /** With the safe return, how far from where they last stood a player may drift. */
+    private static final double RETURN_AT = 16;
+
+    private static final double SETTLE_SECONDS = 2;
+
+    private volatile BooleanSupplier safeReturn = () -> false;
+
+    /** Seconds since a player was put back and has not stood yet. */
+    private final Map<PlayerId, Double> settling = new ConcurrentHashMap<>();
 
     /** What happens at a planet or moon; trips and messages belong to the places module. */
     interface Landing {
@@ -114,6 +126,10 @@ public final class DriftModule implements FeatureModule {
         this.indoors = indoors;
     }
 
+    void returnWhen(BooleanSupplier on) {
+        this.safeReturn = on;
+    }
+
     void landWith(Landing landing) {
         this.landing = landing;
     }
@@ -127,6 +143,7 @@ public final class DriftModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(this::keepIn);
         log = context.log();
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> returnWhen(found::safeReturn));
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             // First, so that a landing that ends meanwhile sees that they are gone.
@@ -135,6 +152,7 @@ public final class DriftModule implements FeatureModule {
             told.remove(player);
             speeds.leave(player);
             pushes.remove(player);
+            settling.remove(player);
             stopTowing(player);
         });
     }
@@ -173,6 +191,30 @@ public final class DriftModule implements FeatureModule {
             return;
         }
         Vec position = vec(feet);
+        Double waited = settling.remove(body.player());
+        if (waited != null && !body.standing() && waited + seconds < SETTLE_SECONDS) {
+            // Their own game still reports the old speed; floating now would send them off again.
+            settling.put(body.player(), waited + seconds);
+            return;
+        }
+        Spot foothold = footholds.get(body.player());
+        Flight drifted = flights.get(body.player());
+        if (safeReturn.getAsBoolean()
+                && !towed.containsKey(body.player())
+                && foothold != null
+                && foothold.world().equals(feet.world())
+                && drifted != null
+                && crossedOut(vec(foothold), drifted, position, seconds)) {
+            // Forgotten until they stand again, so a block that is gone does not call them back for ever.
+            footholds.remove(body.player());
+            flights.remove(body.player());
+            pushes.remove(body.player());
+            speeds.put(body.player(), Vec.ZERO);
+            body.stop();
+            body.moveTo(foothold);
+            settling.put(body.player(), 0.0);
+            return;
+        }
         Flight before = flights.get(body.player());
         Course now = before == null
                 ? new Course(
@@ -215,6 +257,14 @@ public final class DriftModule implements FeatureModule {
         }
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
+    }
+
+    /** Whether they drifted over the line since the last tick; a teleport over it does not count. */
+    private static boolean crossedOut(Vec foothold, Flight last, Vec position, double seconds) {
+        return vec(last.at()).minus(foothold).length() <= RETURN_AT
+                && position.minus(foothold).length() > RETURN_AT
+                && position.minus(vec(last.at())).length()
+                        <= last.course().speed().length() * seconds * 2 + 1;
     }
 
     /** The player keeps up with whoever pulls them, until the grip is lost. */

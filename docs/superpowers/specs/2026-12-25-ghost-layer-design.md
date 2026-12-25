@@ -1,6 +1,11 @@
-# Ghost layer design (proposed, 2026-12-25)
+# Ghost layer design (2026-12-25)
 
-Not approved. Nothing is built. Ghosts and living players share one world; a ghost watches (owner decision 4) and the
+Approved by the owner on 2026-12-25; nothing is built yet. Off by default; a ghost can come back to life at any time;
+32 blocks from the death spot and at most 10 minutes; no ghost after a kill by a player or inside someone else's claim;
+the living cannot read ghost chat. It may ship before ControlCore can block commands for ghosts, switched off, with a
+warning about other mods' commands. The text below is as proposed.
+
+Ghosts and living players share one world; a ghost watches (owner decision 4) and the
 living do not see it. Everything about Hytale below was read in the 0.8.3 source and assets, not run.
 
 ## What Hytale already has

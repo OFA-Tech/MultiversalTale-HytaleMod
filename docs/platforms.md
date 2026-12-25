@@ -51,8 +51,8 @@ implement it in `platforms/hytale/`, and bind it in `HytalePlatform.bind`.
 ## Integrating another mod
 
 Ports for other mods are named after the capability, never after the mod.
-A feature asks `Capabilities.find(<port>.class)` and does not care which mod provides it. No optional mod
-is integrated yet.
+A feature asks `Capabilities.find(<port>.class)` and does not care which mod provides it. Two optional mods are
+integrated: HelixCore and TechnicalCore.
 
 ### Steps
 

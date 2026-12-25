@@ -53,6 +53,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
+    private final Setting<Boolean> safeReturn;
     private final Setting<Integer> stationLimit;
     private final Setting<Integer> stationIron;
     private final Setting<Integer> stationCopper;
@@ -180,6 +181,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 "settings.survivor_wait.desc",
                                                 "Minutes a player has to survive in space before they may go back without losing anything."))
                                 .inCategory(category))
+                .value();
+        safeReturn = settings.register(SettingDefinition.server(MOD, "safe-return", SettingType.bool(), false)
+                        .named(text("settings.safe_return", "Safe return instead of drifting"))
+                        .describedAs(
+                                text(
+                                        "settings.safe_return.desc",
+                                        "A player who gets 16 blocks away from where they last stood in space is put back there."))
+                        .inCategory(category))
                 .value();
         stationLimit = settings.register(SettingDefinition.server(MOD, "station-limit", SettingType.integer(1, 10), 1)
                         .named(text("settings.station_limit", "Space station: how many each"))
@@ -458,6 +467,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public List<String> leakyBlocks() {
         return leakyBlocks.get();
+    }
+
+    @Override
+    public boolean safeReturn() {
+        return safeReturn.get();
     }
 
     @Override

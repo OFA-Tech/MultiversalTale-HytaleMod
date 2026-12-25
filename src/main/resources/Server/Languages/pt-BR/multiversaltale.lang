@@ -399,3 +399,5 @@ settings.station_copper.desc = Barras de cobre que uma estação espacial custa.
 settings.station_limit = Estação espacial: quantas cada um
 settings.station_limit.desc = Quantas estações espaciais um jogador pode ter.
 menu.station.claim = Quem pode construir segue esta página. Uma mudança à mão na proteção é desfeita.
+settings.safe_return = Volta segura em vez de ficar à deriva
+settings.safe_return.desc = Quem se afasta 16 blocos de onde pisou pela última vez no espaço volta para esse lugar.

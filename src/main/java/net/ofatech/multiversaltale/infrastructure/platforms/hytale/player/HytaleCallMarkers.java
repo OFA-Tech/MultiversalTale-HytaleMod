@@ -4,11 +4,15 @@ import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.math.vector.Transform;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.events.AddWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.worldmap.WorldMapManager.MarkerProvider;
 import com.hypixel.hytale.server.core.universe.world.worldmap.markers.MapMarkerBuilder;
+import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
@@ -45,9 +49,16 @@ public final class HytaleCallMarkers implements CallMarkers {
                         .build());
             }
         };
-        events.registerGlobal(
-                AddWorldEvent.class,
-                (AddWorldEvent event) ->
-                        event.getWorld().getWorldMapManager().addMarkerProvider("multiversaltale_calls", provider));
+        onEveryWorld(
+                add -> events.registerGlobal(
+                        AddWorldEvent.class, (AddWorldEvent event) -> add.accept(event.getWorld())),
+                () -> Universe.get().getWorlds().values(),
+                (World world) -> world.getWorldMapManager().addMarkerProvider("multiversaltale_calls", provider));
+    }
+
+    /** Worlds added later, and those already there when the mod is loaded into a running server. */
+    static <W> void onEveryWorld(Consumer<Consumer<W>> onAdded, Supplier<Collection<W>> loaded, Consumer<W> add) {
+        onAdded.accept(add);
+        loaded.get().forEach(add);
     }
 }

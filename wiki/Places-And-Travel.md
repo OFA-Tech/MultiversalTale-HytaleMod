@@ -12,7 +12,7 @@ gravity is low, up to 20 blocks.
 | Place | Gravity (m/s2) | Pressure (Pa) | Coldest (K) | Hottest (K) | Sunlight (W/m2) | Day (Earth days) |
 |---|---|---|---|---|---|---|
 | Callisto | 1.24 | 0 | unknown | unknown | 50.26 | 16.69044 |
-| Europa | 1.31 | 0 | unknown | unknown | 50.26 | 3.525463 |
+| Europa | 1.31 | 0 | 50 | 140 | 50.26 | 3.525463 |
 | Io | 1.8 | 0 | unknown | unknown | 50.26 | 1.762732 |
 | Mars | 3.73 | 636 | 184 | 242 | 586.2 | 1.0275 |
 | Mercury | 3.7 | 5e-10 | 93 | 703 | 9082.7 | 175.94 |
@@ -72,6 +72,7 @@ mod.
 - https://science.nasa.gov/saturn/moons/enceladus/ (read 2026-12-25)
 - https://science.nasa.gov/saturn/moons/titan/facts/ (read 2026-12-25)
 - https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=Ceres&phys-par=1 (read 2026-12-25)
+- https://science.nasa.gov/mission/europa-clipper/mission-faq/ (read 2026-12-25)
 - https://ssd.jpl.nasa.gov/sats/elem/ (read 2026-12-25)
 - https://ssd.jpl.nasa.gov/sats/phys_par/ (read 2026-12-25)
 - https://www.jpl.nasa.gov/news/nasa-curiosity-first-mars-age-measurement-and-human-exploration-help (read 2026-12-25)

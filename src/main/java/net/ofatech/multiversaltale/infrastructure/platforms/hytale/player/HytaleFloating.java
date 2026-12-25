@@ -17,6 +17,7 @@ import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.EntityModule;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
 import com.hypixel.hytale.server.core.modules.splitvelocity.VelocityConfig;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -100,7 +101,7 @@ public final class HytaleFloating implements Floating {
                 @Nonnull ArchetypeChunk<EntityStore> chunk,
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
-            turn.take(new HytaleFloatingBody(seconds, index, chunk, store), seconds);
+            turn.take(new HytaleFloatingBody(seconds, index, chunk, store, commands), seconds);
         }
     }
 
@@ -112,8 +113,15 @@ public final class HytaleFloating implements Floating {
         private final Store<EntityStore> store;
         private final PlayerRef player;
         private final Velocity velocity;
+        private final CommandBuffer<EntityStore> commands;
 
-        HytaleFloatingBody(double seconds, int index, ArchetypeChunk<EntityStore> chunk, Store<EntityStore> store) {
+        HytaleFloatingBody(
+                double seconds,
+                int index,
+                ArchetypeChunk<EntityStore> chunk,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {
+            this.commands = commands;
             this.seconds = seconds;
             this.index = index;
             this.chunk = chunk;
@@ -185,6 +193,18 @@ public final class HytaleFloating implements Floating {
             }
             // Until the next tick the pull goes on, so on average half a tick of it has to be made up for.
             set(speed.plus(new Vec(0, PULL * seconds / 2, 0)), KEEP);
+        }
+
+        @Override
+        public void moveTo(Spot spot) {
+            set(Vec.ZERO, null);
+            var rotation = chunk.getComponent(index, TransformComponent.getComponentType())
+                    .getRotation();
+            commands.addComponent(
+                    chunk.getReferenceTo(index),
+                    Teleport.getComponentType(),
+                    Teleport.createForPlayer(
+                            store.getExternalData().getWorld(), new Vector3d(spot.x(), spot.y(), spot.z()), rotation));
         }
 
         @Override

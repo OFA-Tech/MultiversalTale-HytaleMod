@@ -519,6 +519,69 @@ class DriftModuleTest {
     }
 
     @Test
+    void theSafeReturnPutsWhoeverDriftsOffBackOnce() {
+        module.returnWhen(() -> true);
+        body.canFloat = false;
+        body.standing = true;
+        ticks(1);
+        body.canFloat = true;
+        body.standing = false;
+        body.ownSpeed = new Vec(3, 0, 0);
+        body.position = new Vec(15.5, 0, 0);
+        ticks(1);
+        assertThat(body.movedTo).isNull();
+
+        body.position = new Vec(16.2, 0, 0);
+        ticks(1);
+        assertThat(body.position).isEqualTo(Vec.ZERO);
+        ticks(30);
+        assertThat(body.moving).isNull();
+
+        // The block is gone: they drift on and are not called back again.
+        body.movedTo = null;
+        ticks(600);
+        assertThat(body.position.x()).isGreaterThan(16.2);
+        assertThat(body.movedTo).isNull();
+    }
+
+    @Test
+    void theSafeReturnLeavesATripToAnotherStationAlone() {
+        module.returnWhen(() -> true);
+        body.canFloat = false;
+        body.standing = true;
+        ticks(1);
+        // Moved far away, and not yet standing there.
+        body.canFloat = true;
+        body.standing = false;
+        body.position = new Vec(500, 0, 0);
+        ticks(5);
+        assertThat(body.movedTo).isNull();
+
+        // The same while already floating.
+        body.position = new Vec(1, 0, 0);
+        ticks(5);
+        body.position = new Vec(900, 0, 0);
+        ticks(5);
+        assertThat(body.movedTo).isNull();
+    }
+
+    @Test
+    void withoutTheSafeReturnTheyDriftOn() {
+        body.canFloat = false;
+        body.standing = true;
+        ticks(1);
+        body.canFloat = true;
+        body.standing = false;
+        body.ownSpeed = new Vec(3, 0, 0);
+        body.position = new Vec(15.5, 0, 0);
+        ticks(1);
+        body.position = new Vec(16.2, 0, 0);
+        ticks(1);
+
+        assertThat(body.movedTo).isNull();
+    }
+
+    @Test
     void thereIsWeightInsideARoomWithAir() {
         module.weightWhere(spot -> spot.x() < 0);
         body.position = new Vec(-1, 0, 0);

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
 - Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
 - Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;
   the log names another mod's place that relied on it.
@@ -12,8 +13,8 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
-- Where no air holds the heat and the night temperature is unknown, shade is as cold as the sunlit side: Europa,
-  Callisto and Io no longer stop being cold when you step out of the sun
+- Where no air holds the heat and the night temperature is unknown, shade is as cold as the sunlit side:
+  Callisto and Io no longer stop being cold when you step out of the sun. Europa has its temperatures.
 - Five more places: Titan (thick, cold air nobody can breathe), Europa and Callisto (ice), Mercury and Io (lava in the
   low ground). The Places page also lists the rest of the solar system with its sourced values; nobody can go there and
   those values change nothing.

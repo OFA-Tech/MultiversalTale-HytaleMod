@@ -1,6 +1,6 @@
 # Celestial events that addons add
 
-Status: proposed, 2026-12-25. Nothing of this is built.
+Status: approved by the owner and built, 2026-12-25; not seen in game. We ship no event of our own. The text below is as proposed.
 
 ## What exists already
 

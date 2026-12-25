@@ -85,9 +85,6 @@ Before the first push: ControlCore 0.27.0 must be released. The workflows check 
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`; it becomes the release notes.
 3. Push the tag `vX.Y.Z`.
 
-When ControlCore gets a call that records a History entry, record sky events started or stopped by hand there; until then
-they are only in the server log.
-
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
 publishes the jar, sources and javadoc to GitHub Packages, and attaches the mod jar to a GitHub
 Release. Versions below 1.0.0 are marked as pre-releases.
