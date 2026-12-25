@@ -1,0 +1,143 @@
+# Planet weather (decision 23)
+
+Status: **draft for the lead**, 2026-12-24. Nothing is built. **[source]** = read in Hytale or ControlCore code or assets,
+not run. **[game]** = only the game can tell.
+
+## What a player sees
+
+A storm rolls over, green light moves across a night sky, a whirlwind crosses the plain, a stone falls and leaves a hole.
+The chat warns before anything that can hurt. A roof or a full room keeps them safe.
+
+## The model: a kind of weather is a sky event that can also do something
+
+Planet weather is **not** a second system. An entry is a `SkyEvent` with one new value, `kind`, naming what it does while
+it is shown. The kinds are ours or an addon's; an entry without one only changes the sky, as today.
+
+Reused as built: the clash rule, weather forced and put back, the one-hour notice and each player's switch, start and
+stop with rights and History, the Places page, `/places sky`, admin files, `/places reload`, `SkyEventStarted` and
+`SkyEventEnded`, and the API. New: a moment `ANY_TIME` (once a game day at a time drawn from the world's seed, taken with
+`chance`), the sheet field, the kinds and their effects.
+
+### The sheet
+
+```json
+"planetWeather": [ { "kind": "multiversaltale:meteors", "everyDays": 20, "minutes": 60, "strength": 1 } ]
+```
+
+`everyDays` is the average gap in game days (1 to 1000), `strength` 0.1 to 3 scales how often it strikes, not how hard one
+hit is. The main world has no sheet: its entries are sky event files like any other. Admins change both.
+
+**Weather fits the place.** Each kind says whether it needs air. Storm, tornado and aurora need a pressure of at least
+100 Pa (a game rule; Mars passes, the Moon does not). A sheet that asks for one where there is no air, or where pressure
+is unknown, is kept and reported as a problem, and that entry does nothing. Meteor crashes need nothing.
+
+### Who gets the sky
+
+One world has one weather, so one rule, unchanged: started by hand, then `rank`, then id. Ranks: eclipses 100, tornado 50,
+meteors 40, storm 10, aurora 5. The loser does nothing at all, so a storm under an eclipse neither shows nor hurts.
+A fixed weather of an admin, or one another mod set, is never overwritten. While it hides our event, **the event does no
+harm and breaks nothing**: nobody is hurt by weather they cannot see.
+
+**A forced weather covers the whole world**, not a region [source]. A storm is a storm everywhere in that world.
+
+## The four kinds
+
+| Kind | Sky | Players | Creatures | Blocks |
+|---|---|---|---|---|
+| Aurora | night colours | nothing | nothing | nothing |
+| Storm (rain, sand, snow) | Hytale's storm weathers | lightning near a player: a marked spot, 3 s later damage within 3 blocks | nothing | nothing, and no fire: claims do not cover fire |
+| Tornado | storm sky, a moving column | pushed and damaged within 6 blocks of its path | nothing | leaves and plants on the path |
+| Meteors | streaks | crashes 24 to 64 blocks from a player: marked spot, 5 s later damage within 4 blocks | nothing | a small crater of at most 30 blocks |
+
+One hit takes at most a quarter of full health, at most once in 5 seconds per player.
+
+**Protection.** Under a roof (the same test as for crops: whatever keeps rain off) or in a full room, nothing hits a
+player. Glass is therefore no roof. A meteor hits the highest block of its column, so it can break an unclaimed roof if
+block damage is on; the player below is still not hurt by that strike.
+
+## Block damage
+
+Only through `blockChanges()` as `BlockActor.nature("ofatech.multiversaltale")`, on the world's thread [source]:
+
+- ControlCore refuses claims unless an admin set `nature-in-claims` (off by default), refuses blocks with content, asks
+  other mods' guards, and limits us to 16 changes a tick. **Our own limit is 8 a tick**; the rest of a crater waits.
+- We only break natural blocks from a list (soil, grass, sand, gravel, stone, leaves, plants). Anything a player would
+  build with beyond these is never touched. Natural stone used in a wall can be: a claim is what protects a build.
+- Our own switch `weather-breaks-blocks`, **recommended off**. Off means crashes and tornadoes still warn and hurt, and
+  leave nothing. ControlCore's `nature-changes-blocks` also turns it off.
+- `Blocks.Busy` waits a tick; any other refusal drops that block. A crash is never retried later.
+
+**What a crash leaves, and why it cannot be farmed.** With block damage on: the crater and at its floor 1 to 3 blocks of
+Hytale ore (mostly iron, rarely better). Limits, all server-wide: at most one crash with ore per real hour, at most 12 a
+real day, whatever the player count or time commands; a crash started by hand leaves no ore. The count is saved, so a
+restart does not reset it. Craters do not fill and ore does not regrow.
+
+## Warnings and fairness
+
+- A kind that can hurt always warns: the one-hour notice (about 2 real minutes on Balanced), and if started by hand or
+  joined mid-event, a chat line at once, with 60 seconds before the first hit. Each strike then has its marked spot and
+  sound. A player's notice switch hides the chat line of harmless kinds only.
+- **No harm for 30 seconds after arriving or logging in**, or after respawning.
+- The dead, the invulnerable and creative players are left alone, as with dangers.
+
+## When nobody is there, and when things stop
+
+- No player within 96 blocks: no strikes, no block changes. Nothing is made up later.
+- We never load a chunk. A strike that would land in an unloaded one is skipped.
+- Restart: what comes is worked out again from seed and time, as eclipses are; a start by hand is forgotten; forced
+  weather is not saved [source]; craters stay.
+- A place closing or a mod being removed ends the event (`SkyEventEnded`) and its strikes.
+
+## Admins and addons
+
+- Each kind has a switch in ControlCore's panel, so on screen, by command and by API, with History [source]. Harmful kinds
+  ship **off**, like dangers. A single entry is switched off with `"enabled": false`.
+- Start and stop: the sky's own, `ofatech.multiversaltale.sky.run`, written into History. Starting takes an entry.
+- Read: `sky().now(world)`, `next`, the two events. New event `WeatherStruck` (world, kind, spot), after a hit.
+- Add: `sky().addWeatherKind(modId, priority, kind)`: an id, whether it needs air, and `strike(world, spot)` called on
+  the world's thread while its event is shown and a player is near. It does its own effect with its own code; blocks must
+  go through `blockChanges()`, which we cannot force on another mod. A kind that throws (also an `Error`) or takes over
+  10 ms five times in a row is switched off until a restart, is logged once, and **only that kind** stops; its sky stays.
+
+## What Hytale can show
+
+| Thing | Mark | Fallback |
+|---|---|---|
+| Forced weather per world; storm, sand and snow storm weathers exist | [source] | - |
+| Particles and sounds at a spot by name (`Explosion_Big`, `Lightning`, thunder, wind) | [source] | - |
+| Damage to a player, and the roof test | [source], both used by us already | - |
+| No meteor, tornado or aurora asset in the game | [source] | we ship our own |
+| Particles seen from 64 blocks | [game] | crash closer, 16 to 32 blocks |
+| A falling streak before a crash | [game] | marked spot and sound only |
+| A tornado column of moving particles reads as a tornado | [game] | storm sky and wind, called a whirlwind, no column |
+| Pushing a player by setting velocity feels right | [game] | damage and slow only |
+| An aurora from sky colours in a weather asset | [game] | a tinted night sky |
+
+`ExplosionUtils` breaks blocks itself, past the claims [source], so it is used only for show or not at all.
+
+## Build order
+
+1. **Smallest first step: the sheet field, `ANY_TIME`, the air rule, per-kind switches, and aurora and storm as sky only.**
+   No harm, no blocks, no new API. It proves frequency and clashes in game.
+2. Lightning: warnings, grace time, roof, damage.
+3. Meteors without blocks, then craters and ore.
+4. Tornado.
+5. `addWeatherKind`.
+
+## Tests before code
+
+Air rule per kind and sheet; bad sheet values; `ANY_TIME` same result after restart; clash with an eclipse and with a
+fixed weather, including no harm while hidden; no harm under a roof, in a room, in the grace time or with nobody near;
+limits per tick, per hour and per day, also after a restart; a refused block change; a failing kind stops alone.
+
+## Decisions that change how players play
+
+| # | Question | Recommendation |
+|---|---|---|
+| W1 | Do harmful kinds ship on? | Off, like dangers |
+| W2 | Block damage by default? | Off: unclaimed builds are common |
+| W3 | Ore in craters? | Yes, with the two server-wide limits; only where block damage is on |
+| W4 | Are creatures hurt? | No: it would kill villagers and pets and drop free loot |
+| W5 | Harm while another weather hides the event? | No |
+| W6 | Which kinds in the main world by default? | Aurora only; Hytale has its own storms, and ours would cover the whole world |
+| W7 | Glass greenhouses against lightning? | No roof, the same rule as for crops |
