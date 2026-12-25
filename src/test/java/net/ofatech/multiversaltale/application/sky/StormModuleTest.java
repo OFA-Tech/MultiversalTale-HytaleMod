@@ -1302,7 +1302,7 @@ class StormModuleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"switch", "stopped", "ended", "reopened", "next column"})
+    @CsvSource({"switch", "stopped", "ended", "reopened", "next column", "run out"})
     void leavesHandedOverAreNotTakenOnceThatIsNoLongerWanted(String why) {
         stripping();
         worlds.queued = true;
@@ -1312,6 +1312,14 @@ class StormModuleTest {
             case "stopped" -> module.shutdown();
             case "ended" -> shown = Optional.empty();
             case "reopened" -> worlds.openings.put("default", 2L);
+            case "run out" -> {
+                // It reaches unloaded ground, and the next one of this world starts later.
+                body.loaded = false;
+                seconds(1);
+                body.loaded = true;
+                clock.now = clock.now.plusSeconds(40);
+                turns.forEach(turn -> turn.accept(body));
+            }
             default -> {
                 // Nobody sees it for a while, so another one starts.
                 clock.now = clock.now.plusSeconds(10);
