@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
@@ -72,6 +73,7 @@ class StormModuleTest {
     private long nanos;
     private FakeSkyWorlds worlds;
     private boolean modRuns = true;
+    private long started = 1;
     private boolean pruneFails;
     private final RecordingLog moduleLog = new RecordingLog();
     private StormModule module;
@@ -127,6 +129,7 @@ class StormModuleTest {
                 kinds,
                 worlds,
                 events::publish,
+                world -> started,
                 new ModLookup() {
                     @Override
                     public boolean isLoaded(String modId) {
@@ -1492,11 +1495,20 @@ class StormModuleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ended", "reopened", "restarted", "switch", "unloaded"})
+    @CsvSource({"ended", "again", "reopened", "restarted", "switch", "unloaded", "main", "off", "breaks", "kind"})
     void aMarkedStrikeOfAnotherModDoesNotOutliveWhatItWasMarkedUnder(String why) {
-        showing(hail().hurtsPlayers());
+        if (why.equals("off")) {
+            onStrike = () -> {
+                throw new AssertionError("broken");
+            };
+        }
+        settings.weatherBreaksBlocks = true;
+        showing(why.equals("breaks") ? hail().hurtsPlayers().breaksBlocks() : hail().hurtsPlayers());
         seconds(61);
         chance = 1;
+        assertThat(scheduler.entries)
+                .filteredOn(one -> one.period == null && !one.cancelled)
+                .hasSize(1);
         switch (why) {
             case "ended" -> shown = Optional.empty();
             case "reopened" -> worlds.openings.put("default", 2L);
@@ -1509,6 +1521,17 @@ class StormModuleTest {
                 later();
             }
             case "switch" -> settings.weatherHurts = false;
+            case "breaks" -> settings.weatherBreaksBlocks = false;
+            case "kind" -> settings.offKinds.add("mymod:hail");
+            case "again" -> started = 2;
+            case "main" -> worlds.main = "default";
+            case "off" -> {
+                WeatherKind kind = kinds.find("mymod:hail").orElseThrow();
+                for (int i = 0; i < 5; i++) {
+                    kinds.call(kind, () -> kind.strike().strike("default", body.head));
+                }
+                struckByMod.clear();
+            }
             default -> {
                 modRuns = false;
                 scheduler.entries.stream()
@@ -1550,6 +1573,74 @@ class StormModuleTest {
         assertThat(struckByMod).isEmpty();
         seconds(12);
         assertThat(struckByMod).isNotEmpty();
+    }
+
+    @Test
+    void theDeadCountAsNotLookedAtForTenSeconds() {
+        showing(hail().hurtsPlayers());
+        FakeBody other = new FakeBody(body.head);
+        worlds.players.put("default", List.of(body.player(), other.player()));
+        for (int i = 0; i < 65; i++) {
+            seconds(1, other);
+            clock.now = clock.now.minusSeconds(1);
+            seconds(1);
+        }
+        other.dead = true;
+        struckByMod.clear();
+
+        for (int i = 0; i < 8; i++) {
+            seconds(1, other);
+            clock.now = clock.now.minusSeconds(1);
+            seconds(1);
+        }
+        assertThat(struckByMod).isEmpty();
+
+        for (int i = 0; i < 12; i++) {
+            seconds(1, other);
+            clock.now = clock.now.minusSeconds(1);
+            seconds(1);
+        }
+        assertThat(struckByMod).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"elsewhere", "long ago"})
+    void aLookElsewhereOrLongAgoDoesNotCount(String look) {
+        showing(hail().hurtsPlayers());
+        seconds(65);
+        FakeBody other =
+                new FakeBody(look.equals("elsewhere") ? new Spot("Home", 0, 70, 0) : new Spot("default", 500, 70, 500));
+        other.canBeHurt = false;
+        seconds(1, other);
+        if (look.equals("long ago")) {
+            seconds(30);
+        }
+        worlds.players.put("default", List.of(body.player(), other.player()));
+        struckByMod.clear();
+
+        seconds(6);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void ofTwoWithTheSamePriorityTheFirstStays() {
+        WeatherKind first = hail().build();
+        kinds.add("mymod", 0, first);
+        kinds.add("mymod", 0, hail().build());
+
+        assertThat(kinds.find("mymod:hail")).containsSame(first);
+        assertThat(kinds.of("mymod")).containsExactly(first);
+    }
+
+    @Test
+    void theSweepNeverThrowsAsARepeatingTaskThatThrowsIsNotRunAgain() {
+        seconds(1);
+        clock.now = null;
+
+        scheduler.entries.stream()
+                .filter(one -> one.period != null && !one.cancelled)
+                .forEach(one -> assertThatCode(one.work::run).doesNotThrowAnyException());
     }
 
     @Test

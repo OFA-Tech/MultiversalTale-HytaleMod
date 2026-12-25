@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -167,6 +168,9 @@ public final class StormModule implements FeatureModule {
     /** A turn stays registered with the game, so it has to know whether it is still ours. */
     private volatile int run;
 
+    /** Tells one showing of a weather from the next one of the same kind. */
+    private final ToLongFunction<String> since;
+
     public StormModule(
             SkyRunner sky,
             Places places,
@@ -193,6 +197,7 @@ public final class StormModule implements FeatureModule {
                 entries.kinds(),
                 worlds,
                 events,
+                sky::shownSince,
                 mods);
     }
 
@@ -209,7 +214,9 @@ public final class StormModule implements FeatureModule {
             WeatherKinds kinds,
             SkyWorlds worlds,
             EventPublisher events,
+            ToLongFunction<String> since,
             ModLookup mods) {
+        this.since = since;
         this.kinds = kinds;
         this.worlds = worlds;
         this.events = events;
@@ -233,13 +240,14 @@ public final class StormModule implements FeatureModule {
             craters.start(context);
             stopListening();
             int ours = ++run;
+            // Before the turns, which may need it at once.
+            scheduler = context.scheduler();
             bodies.everySecond(body -> {
                 if (ours == run) {
                     turn(body);
                 }
             });
             // The game may look at a player once more after they left, so this does not count on that event.
-            scheduler = context.scheduler();
             sweeping = scheduler.schedule(SECOND, SECOND, this::sweep);
             left = context.events()
                     .subscribe(PlayerLeft.class, event -> forget(event.player().id()));
@@ -280,13 +288,18 @@ public final class StormModule implements FeatureModule {
     }
 
     private void sweep() {
-        Instant now = clock.now();
-        stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
-        looked.values().removeIf(one -> now.isAfter(one.at.plus(AWAY)));
+        try {
+            Instant now = clock.now();
+            stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
+            looked.values().removeIf(one -> now.isAfter(one.at.plus(AWAY)));
+        } catch (Throwable e) {
+            failures.report(log, "forget", "The players who are away could not be forgotten", e);
+        }
         // Here and not on a world's thread: asking Hytale for its plugins there can freeze with an unload.
         // Each on its own, and nothing gets out: a repeating task that throws does not run again.
         try {
             kinds.prune(mods::runs);
+            failures.worked("prune");
         } catch (Throwable e) {
             failures.report(log, "prune", "The weather kinds of unloaded mods could not be taken out", e);
         }
@@ -303,8 +316,13 @@ public final class StormModule implements FeatureModule {
         Spot head = body.head();
         String world = head.world();
         PlayerId player = body.player();
-        looked.put(player, new Looked(world, clock.now()));
-        listed.remove(player);
+        if (body.dead()) {
+            // Not looked at: they rise somewhere else, where nothing has been told them yet.
+            looked.remove(player);
+        } else {
+            looked.put(player, new Looked(world, clock.now()));
+            listed.remove(player);
+        }
         String kind = shown.apply(world).orElse("");
         Optional<WeatherKind> added = kinds.find(kind);
         if (added.isPresent()) {
@@ -418,7 +436,7 @@ public final class StormModule implements FeatureModule {
                 || !stay.kind.equals(kind)
                 || now.isAfter(stay.seen.plus(AWAY))
                 || teleported.isPresent() && !teleported.equals(stay.teleported)) {
-            stay = new Stay(world, kind);
+            stay = new Stay(world, kind, now);
             stays.put(player, stay);
         }
         stay.seen = now;
@@ -466,8 +484,9 @@ public final class StormModule implements FeatureModule {
             Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
             int ours = run;
             long opening = worlds.opening(world);
+            long showing = since.applyAsLong(world);
             // Queued: a game's turn over its players is no place for another mod to change them.
-            Runnable strike = () -> worlds.run(world, () -> call(ours, opening, kind, at));
+            Runnable strike = () -> worlds.run(world, () -> call(ours, opening, showing, kind, at));
             if (!kind.hurts()) {
                 strike.run();
             } else if (body.show(LivingBody.Sign.MARK, at)) {
@@ -483,11 +502,12 @@ public final class StormModule implements FeatureModule {
                 && !(harmful && worlds.main().filter(world::equals).isPresent());
     }
 
-    private void call(int ours, long opening, WeatherKind kind, Spot at) {
+    private void call(int ours, long opening, long showing, WeatherKind kind, Spot at) {
         String world = at.world();
         if (ours != run
                 || worlds.opening(world) != opening
                 || !shown.apply(world).equals(Optional.of(kind.id()))
+                || since.applyAsLong(world) != showing
                 || kinds.find(kind.id()).orElse(null) != kind
                 || !callable(kind, world)
                 || kind.hurts() && (somebodyUnseen(world) || somebodyWaits(at))) {
@@ -691,7 +711,9 @@ public final class StormModule implements FeatureModule {
         private Instant hit = Instant.EPOCH;
         private Instant next = Instant.EPOCH;
 
-        private Stay(String world, String kind) {
+        /** Seen from the start: the sweep may meet it before anything else is set. */
+        private Stay(String world, String kind, Instant seen) {
+            this.seen = seen;
             this.world = world;
             this.kind = kind;
         }

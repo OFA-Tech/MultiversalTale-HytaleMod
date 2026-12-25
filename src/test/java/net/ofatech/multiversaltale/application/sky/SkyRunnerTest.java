@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -1185,6 +1186,7 @@ class SkyRunnerTest {
                 entries.kinds(),
                 worlds,
                 events::publish,
+                world -> 0,
                 modId -> true);
         storms.start(context);
 
@@ -1231,5 +1233,71 @@ class SkyRunnerTest {
         at(3.301);
         worlds.run();
         assertThat(worlds.forced.get(MAIN)).isEqualTo(kept);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3.0, 3.001", "3.3, 3.301"})
+    void aWeatherChangeThatThrewIsTriedAgain(double when, double later) {
+        night("test:a", WEATHER);
+        worlds.open.add(MAIN);
+        if (when > 3.0) {
+            at(3.0);
+        }
+        worlds.onForce = () -> {
+            throw new IllegalStateException("not now");
+        };
+        at(when);
+
+        at(later);
+
+        assertThat(worlds.forced.get(MAIN)).isEqualTo(when > 3.0 ? null : WEATHER);
+    }
+
+    @Test
+    void aWeatherThatCannotBeSetIsNotTriedForEver() {
+        night("test:a", WEATHER);
+        worlds.open.add(MAIN);
+        Runnable[] fail = new Runnable[1];
+        fail[0] = () -> {
+            worlds.onForce = fail[0];
+            throw new IllegalStateException("never");
+        };
+        worlds.onForce = fail[0];
+
+        for (int i = 0; i < 20; i++) {
+            at(3.0 + i * 0.001);
+        }
+
+        assertThat(worlds.forces).isEqualTo(5);
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("could not be changed"))
+                .hasSize(1);
+    }
+
+    @Test
+    void aChangeThatWaitsForAWorldThatClosedIsForgotten() {
+        night("test:a", WEATHER);
+        worlds.open.add(MAIN);
+        worlds.queued = true;
+        at(3.0);
+        worlds.drop();
+        worlds.open.remove(MAIN);
+        at(3.001);
+
+        worlds.open.add(MAIN);
+        worlds.queued = false;
+        at(3.002);
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+    }
+
+    @Test
+    void badInputThroughTheApiIsRefusedByName() {
+        SkyService sky = new SkyService(entries, runner);
+        var kind = hail().build();
+
+        assertThatThrownBy(() -> sky.addWeatherKind(null, 0, kind)).hasMessageContaining("modId");
+        assertThatThrownBy(() -> sky.addWeatherKind("mymod", 0, null)).hasMessageContaining("kind");
+        assertThatThrownBy(() -> sky.addWeatherKind("other", 0, kind)).hasMessageContaining("mymod:hail");
     }
 }

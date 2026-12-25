@@ -16,6 +16,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -110,6 +111,10 @@ public final class SkyRunner implements FeatureModule {
 
     private final Set<String> unknown = ConcurrentHashMap.newKeySet();
     private final Map<String, Show> unshown = new ConcurrentHashMap<>();
+    /** How often a weather that will not change is tried. */
+    private static final int TRIES = 5;
+
+    private final AtomicLong showings = new AtomicLong();
     private final Set<String> missing = ConcurrentHashMap.newKeySet();
     private final Map<String, SeasonNow> seasonSeen = new HashMap<>();
     // Read by the crop rule on a world's thread, so it may not wait for our lock.
@@ -389,6 +394,12 @@ public final class SkyRunner implements FeatureModule {
         return mine != null && now != null && now.weather().equals(Optional.of(mine.weather()))
                 ? mine.kind()
                 : Optional.empty();
+    }
+
+    /** A number that changes each time our weather is set anew in a world. */
+    long shownSince(String world) {
+        Mine mine = ours.get(world);
+        return mine == null ? 0 : mine.number();
     }
 
     boolean startedByHand(String world) {
@@ -876,39 +887,58 @@ public final class SkyRunner implements FeatureModule {
 
     /** Takes our weather back and shows the wanted one, never touching one that somebody else set. */
     private void weather(String world, Optional<SkyEvent> event, boolean byHand, Runnable hidden) {
-        unshown.put(world, new Show(event, byHand, hidden));
+        unshown.put(world, new Show(event, byHand, hidden, 0));
         worlds.weather(world, weather -> show(world, weather));
     }
 
     /** The newest change not yet made: a hand-over to a world can be lost, so the look each second tries it too. */
     private void show(String world, SkyWorlds.Weather weather) {
         Show show = unshown.remove(world);
-        if (show != null) {
-            Optional<SkyEvent> event = show.event();
-            Optional<String> wanted = event.flatMap(SkyEvent::weather);
-            Mine mine = ours.remove(world);
-            if (mine != null && weather.forced().equals(Optional.of(mine.weather()))) {
-                weather.force(weather.configured());
-            }
-            wanted.filter(id -> !stopped).ifPresent(id -> {
-                if (!weather.exists(id)) {
-                    if (unknown.add(id)) {
-                        log.warn("There is no weather " + id + ", so its sky event changes nothing in the sky");
-                    }
-                } else if (fixed(world, weather)) {
-                    show.hidden().run();
-                } else {
-                    weather.force(wanted);
-                    ours.put(
-                            world,
-                            new Mine(
-                                    id,
-                                    event.orElseThrow().id(),
-                                    event.orElseThrow().kind(),
-                                    show.byHand()));
-                }
-            });
+        if (show == null) {
+            return;
         }
+        String what = "weather of " + world;
+        try {
+            show(world, weather, show);
+            failures.worked(what);
+        } catch (Throwable e) {
+            failures.report(log, what, "The weather of " + world + " could not be changed", e);
+            if (show.failed() + 1 < TRIES) {
+                // Unless something newer is wanted by now.
+                unshown.putIfAbsent(world, show.again());
+            }
+        }
+    }
+
+    private void show(String world, SkyWorlds.Weather weather, Show show) {
+        Optional<SkyEvent> event = show.event();
+        Optional<String> wanted = event.flatMap(SkyEvent::weather);
+        Mine mine = ours.get(world);
+        if (mine != null && weather.forced().equals(Optional.of(mine.weather()))) {
+            weather.force(weather.configured());
+        }
+        // Only now: what could not be taken back stays ours.
+        ours.remove(world);
+        wanted.filter(id -> !stopped).ifPresent(id -> {
+            if (!weather.exists(id)) {
+                if (unknown.add(id)) {
+                    log.warn("There is no weather " + id + ", so its sky event changes nothing in the sky");
+                }
+            } else if (fixed(world, weather)) {
+                show.hidden().run();
+            } else {
+                // Noted first, so that a change that throws half way is still known to be ours.
+                ours.put(
+                        world,
+                        new Mine(
+                                id,
+                                event.orElseThrow().id(),
+                                event.orElseThrow().kind(),
+                                show.byHand(),
+                                showings.incrementAndGet()));
+                weather.force(wanted);
+            }
+        });
     }
 
     /** Empty while the main world has no time yet. */
@@ -971,9 +1001,14 @@ public final class SkyRunner implements FeatureModule {
         return places.in(world).filter(place -> ownWorlds.made(world)).map(PlaceSheet::id);
     }
 
-    private record Show(Optional<SkyEvent> event, boolean byHand, Runnable hidden) {}
+    private record Show(Optional<SkyEvent> event, boolean byHand, Runnable hidden, int failed) {
 
-    private record Mine(String weather, String event, Optional<String> kind, boolean byHand) {}
+        private Show again() {
+            return new Show(event, byHand, hidden, failed + 1);
+        }
+    }
+
+    private record Mine(String weather, String event, Optional<String> kind, boolean byHand, long number) {}
 
     private static final class Sky {
 

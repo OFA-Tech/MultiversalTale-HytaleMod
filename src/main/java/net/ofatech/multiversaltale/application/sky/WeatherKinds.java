@@ -75,7 +75,8 @@ public final class WeatherKinds {
                 .filter(one -> one.modId.equals(modId))
                 .map(one -> one.kind.id())
                 .distinct()
-                .map(id -> find(id).orElseThrow())
+                // One taken out meanwhile is left out: nothing of ours is thrown at the asking mod.
+                .flatMap(id -> find(id).stream())
                 .toList();
     }
 
