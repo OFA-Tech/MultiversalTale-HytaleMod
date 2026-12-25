@@ -43,6 +43,8 @@ import org.junit.jupiter.api.Test;
 
 class SkyRunnerTest {
 
+    private ModuleContext context;
+
     private static final String MAIN = "default";
     private static final String WEATHER = "MT_Test";
 
@@ -103,7 +105,8 @@ class SkyRunnerTest {
                 return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
             }
         };
-        runner.start(new ModuleContext(capabilities, null, events, scheduler, log));
+        context = new ModuleContext(capabilities, null, events, scheduler, log);
+        runner.start(context);
         clocks.times.put(MAIN, SkyModel.time(2.5));
         worlds.players.put(MAIN, List.of(admin));
     }
@@ -1017,5 +1020,19 @@ class SkyRunnerTest {
     @Test
     void noWorldShowsAsAnUnknownOne() {
         assertThat(runner.shownKind(null)).isEmpty();
+    }
+
+    @Test
+    void theTurnIsCancelledByShutdownAndByASecondStart() {
+        long running =
+                scheduler.entries.stream().filter(entry -> !entry.cancelled).count();
+
+        runner.start(context);
+        assertThat(scheduler.entries.stream().filter(entry -> !entry.cancelled).count())
+                .isEqualTo(running);
+
+        runner.shutdown();
+        assertThat(scheduler.entries.stream().filter(entry -> !entry.cancelled).count())
+                .isEqualTo(running - 1);
     }
 }

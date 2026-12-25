@@ -459,7 +459,7 @@ Our folder and owner file are now written before Hytale makes a new world.
       marked spots can be seen and lightning with thunder strikes them; standing there takes a quarter of full health.
 - [ ] Under a solid roof or in a full room nothing hits; under glass it does.
 - [ ] A player in Creative mode is never hit.
-- [ ] Watch one sunrise and one sunset in the main world with `/places sky` open: "(the sun is not up now)" at the solar
+- [ ] Watch one sunrise and one sunset in the main world with `/places sky` open: "(no sunlight now)" at the solar
       eclipse goes and comes when the light does (about 4:01 and 17:34), and on the Moon burning starts and stops with it.
       The log has no "sunlight cannot be read".
 - [ ] Stand under glass in a storm with hurting on: lightning still hits. Under a solid roof it does not.

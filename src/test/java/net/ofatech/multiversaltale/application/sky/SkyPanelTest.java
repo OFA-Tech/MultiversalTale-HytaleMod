@@ -118,7 +118,7 @@ class SkyPanelTest {
     void itSaysBeforehandThatTheSunOrMoonIsNotUp() {
         // Midnight: no sun. Noon: no moon.
         at(3.0);
-        assertThat(line("Solar eclipse")).endsWith("(the sun is not up now)");
+        assertThat(line("Solar eclipse")).endsWith("(no sunlight now)");
         assertThat(line("Lunar eclipse")).doesNotContain("not up");
 
         at(3.5);
@@ -249,7 +249,7 @@ class SkyPanelTest {
         clocks.sunset = 17.57;
 
         at(3 + 18.0 / 24);
-        assertThat(line("Solar eclipse")).endsWith("(the sun is not up now)");
+        assertThat(line("Solar eclipse")).endsWith("(no sunlight now)");
 
         at(4 + 4.4 / 24);
         assertThat(line("Solar eclipse")).doesNotContain("not up");

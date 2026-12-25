@@ -43,7 +43,7 @@ sunlight and radiation are unknown, because Hytale has no such thing. These valu
 `worlds().at(world)` tells what is known about a world by its name, from any thread, and never loads or changes it: the
 place it is, its time, whether the sun gives light (the same day as the events above), where the
 sun is (the direction of the drawn sun, which is above the horizon from about 4:48 to 19:12: from about 4:01 to 4:48
-there is light with the sun still under it, and from about 17:34 to 19:12 it is night with the sun still drawn above it), what it goes around, what goes around it, and the values
+there is light with the sun still under it, and from about 17:34 to 19:12 it is night with the sun still drawn above it; where Hytale's sunlight cannot be read, day is the drawn sun's time, 4:48 to 19:12), what it goes around, what goes around it, and the values
 of its place sheet. A value nobody gives says why it is unknown. A world that is not open has no time and no sun.
 
 `place()` is empty for a world that is neither the main world nor a place of ours. A place with no moon has a `place()`
@@ -64,7 +64,8 @@ it changes no block unless craters are on (below). A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
 room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport, as the server records it (not how far somebody moved). A mod that sets a
-player's position directly, without Hytale's teleport, does not restart that minute.
+player's position directly, without Hytale's teleport, does not restart that minute. Getting out of
+bed does restart it, because Hytale records it as a teleport.
 A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event with a `kind`, from a file, an
 entry or a mod's code, must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. With `multiversaltale:weather-breaks-blocks` on (off by default) a meteor leaves a crater of at most 30 natural

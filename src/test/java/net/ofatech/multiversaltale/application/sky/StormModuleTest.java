@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -596,5 +597,27 @@ class StormModuleTest {
         seconds(1);
 
         assertThat(looks).isOne();
+    }
+
+    @Test
+    void aSecondStartLeavesNoSweeperBehind() {
+        module.start(context);
+        module.shutdown();
+
+        assertThat(scheduler.entries).allMatch(entry -> entry.cancelled);
+    }
+
+    @Test
+    void joiningStartsTheMinuteAgainEvenIfALastTurnBroughtTheOldStayBack() {
+        seconds(61);
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "Ana")));
+        seconds(1);
+
+        events.publish(new PlayerJoined(new PlayerInfo(body.player(), "Ana")));
+        seconds(1);
+
+        // The first, the one to the leaving connection, and the returned player's own.
+        assertThat(messenger.textsTo(body.player())).hasSize(3);
+        assertThat(body.struck).isZero();
     }
 }

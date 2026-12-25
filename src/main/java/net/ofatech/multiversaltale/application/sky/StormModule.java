@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.PlaceExposure;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -93,6 +94,7 @@ public final class StormModule implements FeatureModule {
 
     private PlaceSettings settings;
     private Subscription left = () -> {};
+    private Subscription joined = () -> {};
     private ScheduledTask sweeping = () -> {};
     /** A turn stays registered with the game, so it has to know whether it is still ours. */
     private volatile int run;
@@ -144,6 +146,7 @@ public final class StormModule implements FeatureModule {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
             craters.start(context);
+            stopListening();
             int ours = ++run;
             bodies.everySecond(body -> {
                 if (ours == run) {
@@ -156,6 +159,11 @@ public final class StormModule implements FeatureModule {
                     .subscribe(
                             PlayerLeft.class,
                             event -> stays.remove(event.player().id()));
+            // A last turn after leaving may have warned the old connection: the new one has to be told itself.
+            joined = context.events()
+                    .subscribe(
+                            PlayerJoined.class,
+                            event -> stays.remove(event.player().id()));
         });
     }
 
@@ -166,11 +174,16 @@ public final class StormModule implements FeatureModule {
     @Override
     public void shutdown() {
         run++;
-        sweeping.cancel();
-        left.close();
+        stopListening();
         craters.stop();
         stays.clear();
         strikes.clear();
+    }
+
+    private void stopListening() {
+        sweeping.cancel();
+        left.close();
+        joined.close();
     }
 
     private void sweep() {

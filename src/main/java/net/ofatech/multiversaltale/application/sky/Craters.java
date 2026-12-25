@@ -90,6 +90,7 @@ public final class Craters {
                             settings = found;
                             blocks = nature;
                             running = true;
+                            digging.cancel();
                             digging = context.scheduler().schedule(BETWEEN, BETWEEN, this::dig);
                         }));
     }

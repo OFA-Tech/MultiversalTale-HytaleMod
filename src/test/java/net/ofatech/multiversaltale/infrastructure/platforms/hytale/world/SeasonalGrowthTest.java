@@ -60,7 +60,7 @@ class SeasonalGrowthTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"100, 10", "0.01, 0.2"})
+    @CsvSource({"100, 10", "0.01, 0.2", "5, 10", "0.1, 0.2"})
     void theFactorStaysWithinItsLimits(double season, double grown) {
         assertThat(growth.of(2, () -> season)).isEqualTo(grown);
     }

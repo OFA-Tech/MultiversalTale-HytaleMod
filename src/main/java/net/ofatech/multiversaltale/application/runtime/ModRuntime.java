@@ -40,7 +40,9 @@ public final class ModRuntime {
     private final ComponentIndex index;
     private final Injector injector;
     private final CapabilityRegistry capabilities = new CapabilityRegistry();
-    private boolean cleaningUp;
+    /** The thread that is shutting down, while it does. */
+    private volatile Thread cleaner;
+
     private Error putOff;
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<FeatureModule> modules = new ArrayList<>();
@@ -110,12 +112,27 @@ public final class ModRuntime {
     }
 
     public void shutdown() {
-        cleaningUp = true;
-        if (api != null) {
-            MultiversalTaleApiProvider.unregister(api);
-            api = null;
+        cleaner = Thread.currentThread();
+        try {
+            cleanUp();
+        } finally {
+            cleaner = null;
         }
-        scheduled.forEach(ScheduledTask::cancel);
+        Error serious = putOff;
+        putOff = null;
+        if (serious != null) {
+            throw serious;
+        }
+    }
+
+    /** Every item by itself: one that throws never skips the rest. */
+    private void cleanUp() {
+        if (api != null) {
+            MultiversalTaleApi registered = api;
+            api = null;
+            guarded("withdraw the API", () -> MultiversalTaleApiProvider.unregister(registered));
+        }
+        scheduled.forEach(task -> guarded("cancel a task", task::cancel));
         scheduled.clear();
         shutdownTasks.forEach(task -> guarded("run task " + task.getClass().getSimpleName(), task::run));
         shutdownTasks.clear();
@@ -123,17 +140,11 @@ public final class ModRuntime {
         modules.clear();
         reversed(releaseActions).forEach(action -> guarded("release a mod platform", action));
         releaseActions.clear();
-        capabilities.clear();
-        subscriptions.forEach(Subscription::close);
+        guarded("forget the capabilities", capabilities::clear);
+        subscriptions.forEach(subscription -> guarded("close a subscription", subscription::close));
         subscriptions.clear();
         if (bus != null) {
-            bus.clear();
-        }
-        cleaningUp = false;
-        Error serious = putOff;
-        putOff = null;
-        if (serious != null) {
-            throw serious;
+            guarded("clear the listeners", bus::clear);
         }
     }
 
@@ -197,7 +208,7 @@ public final class ModRuntime {
             // Also what another mod's code throws, so that the other modules still get their turn.
             log.error("Failed to " + action, e);
         } catch (OutOfMemoryError | InternalError e) {
-            if (!cleaningUp) {
+            if (Thread.currentThread() != cleaner) {
                 throw e;
             }
             log.error("Failed to " + action, e);

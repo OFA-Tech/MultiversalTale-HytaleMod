@@ -6,6 +6,7 @@
 - Storms and auroras: a place's sheet can ask for them (`planetWeather`), and the main world has a rare aurora at night.
   Nothing is broken, and nothing hurts unless lightning is switched on (below). Admins switch each kind off. Other mods can read the weather a world is
   made to show and hear it change. Not seen in game yet.
+- Season growth of crops stays within 0.1 to 5 times Hytale's own.
 - Day and night for other mods and on the Places page now follow Hytale's sunlight, so it is never called night while the
   sun can still burn.
 - Meteors: a sheet can ask for `multiversaltale:meteors`. Streaks fall under the place's own sky and hurt only with the
@@ -16,7 +17,9 @@
   in game yet.
 - Lightning: with `multiversaltale:weather-hurts-players` on (off by default), a storm marks spots near players and
   strikes them 3 seconds later for a quarter of full health, which armour does not lower. A roof (not glass) or a full room protects. Nobody is hit
-  in their first minute in a storm, and they are warned; a teleport starts that warning again. Not seen in game yet.
+  in their first minute in a storm or under meteors, and they are warned; a teleport starts that warning again, and so does
+  getting out of bed or joining. A strike that is more than 1.5 seconds late is dropped. A sky event with a kind needs a
+  weather. Not seen in game yet.
 - Other mods can read gravity, air and day length of the main world too, marked as game rules.
 - Place sheets: one file per place, where every value has a unit and a source or is marked unknown. A wrong file turns
   off only its own place. A field we do not know is kept and named in the log and by `/places reload`, and the place

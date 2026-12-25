@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.sky.EntryChange;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -51,6 +52,19 @@ class JsonSkyFilesTest {
         event("moon.json", "{ \"id\": \"test:moon\", \"weather\": " + weather + " }");
 
         assertThat(changed(ORIGINAL).weather()).isEmpty();
+    }
+
+    @Test
+    void aFileCannotTakeTheWeatherFromAnEntryWithAKind() throws IOException {
+        SkyEvent storm = SkyEvent.builder("test:moon", "Moon", SkyMoment.FULL_MOON)
+                .kind(PlanetWeather.STORM)
+                .weather("Red_Sky")
+                .build();
+        event("moon.json", "{ \"id\": \"test:moon\", \"weather\": null }");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> changed(storm))
+                .withMessage("an event with a kind needs a weather");
     }
 
     @Test

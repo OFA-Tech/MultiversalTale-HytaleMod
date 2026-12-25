@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -45,6 +46,7 @@ public final class ClockModule implements FeatureModule {
     private final Set<String> logged = new HashSet<>();
     private final Set<String> stopped = new HashSet<>();
     private Subscription changes = () -> {};
+    private ScheduledTask turning = () -> {};
 
     public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks) {
         this.places = places;
@@ -56,13 +58,14 @@ public final class ClockModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
             Runnable turn = () -> turn(settings, context.log());
-            context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
+            turning = context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
             changes = settings.onRealismChange(turn);
         });
     }
 
     @Override
     public void shutdown() {
+        turning.cancel();
         changes.close();
     }
 

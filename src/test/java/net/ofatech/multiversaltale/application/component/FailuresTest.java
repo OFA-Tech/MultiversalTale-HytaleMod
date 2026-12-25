@@ -7,14 +7,21 @@ import org.junit.jupiter.api.Test;
 
 class FailuresTest {
 
-    private final Failures failures = new Failures();
+    private long seconds;
+    private final Failures failures = new Failures(() -> seconds * 1_000_000_000L);
 
     @Test
-    void runningOutOfMemoryIsAlwaysNews() {
+    void runningOutOfMemoryIsNewsOnceAMinuteForEachKindWhoeverHasIt() {
         OutOfMemoryError error = new OutOfMemoryError("heap");
 
         assertThat(failures.news("a", error)).isTrue();
-        assertThat(failures.news("a", error)).isTrue();
+        seconds = 59;
+        assertThat(failures.news("a", error)).isFalse();
+        assertThat(failures.news("b", error)).isFalse();
+        assertThat(failures.news("b", new InternalError("x"))).isTrue();
+        seconds = 60;
+        assertThat(failures.news("b", error)).isTrue();
+        assertThat(failures.news("a", error)).isFalse();
     }
 
     @Test
@@ -30,6 +37,7 @@ class FailuresTest {
         assertThat(failures.news("a", new StackOverflowError())).isTrue();
         assertThat(failures.news("a", new StackOverflowError())).isFalse();
         assertThat(failures.news("b", new InternalError("x"))).isTrue();
+        seconds = 60;
         assertThat(failures.news("b", new InternalError("x"))).isTrue();
     }
 

@@ -221,12 +221,55 @@ class ModRuntimeTest {
     }
 
     @Test
-    void runningOutOfMemoryWhileRunningIsNotHeldBack() {
+    void aCancelThatThrowsSkipsNothing() {
+        platform.mods.loaded.add(TestModPlatforms.WORKING);
+        platform.mods.loaded.add(TestModPlatforms.SETTINGS);
+        runtime.setup();
+        runtime.start();
+        // The first cancel of a shutdown is one of the runtime's own; one inside a module's shutdown follows.
+        platform.scheduler.cancelThrows = new AssertionError("cancel");
+
+        runtime.shutdown();
+
+        assertThat(platform.scheduler.entries).allMatch(entry -> entry.cancelled);
+        assertThat(platform.playerData.flushes).isEqualTo(1);
+    }
+
+    @Test
+    void anotherThreadsTaskRunningOutOfMemoryDuringShutdownIsNotTheShutdownsError() {
+        List<Throwable> there = new ArrayList<>();
+        platform.mods.loaded.add(TestModPlatforms.WORKING);
+        runtime.setup();
+        runtime.start();
+        // The runtime's own tasks are scheduled after the modules'.
+        var task = platform.scheduler.entries.getLast();
+        TestModPlatforms.releasing = () -> {
+            TestModPlatforms.releasing = () -> {};
+            platform.playerData.flushThrows = new OutOfMemoryError("elsewhere");
+            Thread other = new Thread(task.work);
+            other.setUncaughtExceptionHandler((thread, e) -> there.add(e));
+            other.start();
+            try {
+                other.join();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            platform.playerData.flushThrows = null;
+        };
+
+        runtime.shutdown();
+
+        assertThat(there).hasSize(1);
+    }
+
+    @Test
+    void runningOutOfMemoryWhileRunningIsLeftToTheScheduler() {
         runtime.setup();
         runtime.start();
         OutOfMemoryError error = new OutOfMemoryError("test");
         platform.playerData.flushThrows = error;
 
+        // The fake runs the bare task; the real scheduler logs it there and keeps the task.
         assertThatThrownBy(platform.scheduler::runAll).isSameAs(error);
         platform.playerData.flushThrows = null;
     }

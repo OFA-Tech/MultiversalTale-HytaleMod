@@ -23,6 +23,9 @@ public final class FakeScheduler implements Scheduler {
 
     public final List<Entry> entries = new CopyOnWriteArrayList<>();
 
+    /** Thrown once by the next cancel. */
+    public Error cancelThrows;
+
     @Override
     public ScheduledTask schedule(Duration initialDelay, Duration period, Runnable work) {
         return add(new Entry(initialDelay, period, work));
@@ -39,6 +42,13 @@ public final class FakeScheduler implements Scheduler {
 
     private ScheduledTask add(Entry entry) {
         entries.add(entry);
-        return () -> entry.cancelled = true;
+        return () -> {
+            entry.cancelled = true;
+            Error thrown = cancelThrows;
+            cancelThrows = null;
+            if (thrown != null) {
+                throw thrown;
+            }
+        };
     }
 }

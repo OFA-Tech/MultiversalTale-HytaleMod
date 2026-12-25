@@ -53,6 +53,7 @@ import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -133,6 +134,8 @@ public final class SkyRunner implements FeatureModule {
 
     private Log log;
 
+    private ScheduledTask turning = () -> {};
+
     public SkyRunner(
             SkyEntries entries,
             Places places,
@@ -174,7 +177,8 @@ public final class SkyRunner implements FeatureModule {
                 guard("the seasons", () -> years(written));
                 guard("the crop switch", () -> seasonCrops = found.seasonCrops());
             }
-            context.scheduler().schedule(SECOND, SECOND, this::turn);
+            turning.cancel();
+            turning = context.scheduler().schedule(SECOND, SECOND, this::turn);
         });
         // Last: growth asks at once, and it only reads what is worked out above.
         guard("crop growth", () -> crops.follow(this::growth));
@@ -184,6 +188,7 @@ public final class SkyRunner implements FeatureModule {
     public void shutdown() {
         // Set first: weather already queued for a world looks at it there, before it is forced.
         stopped = true;
+        guard("stopping the sky's turn", turning::cancel);
         guard("giving crop growth back", crops::release);
         Set<String> worlds = new LinkedHashSet<>(ours.keySet());
         synchronized (this) {
