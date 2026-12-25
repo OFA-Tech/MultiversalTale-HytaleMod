@@ -314,6 +314,10 @@ proof of who calls. Register in your setup, before Hytale opens saved worlds; it
 asset pack.
 Admins change your place with `places/<mod>.<name>.json`.
 A sheet may give `airDensity` in `kg/m3`; without it `worlds().at(world)` says it is unknown.
+`pressure` decides where heat and cold come from. Below 100 Pa a body in the sun is as hot as `sunlight` makes it, and in
+shade it has `temperatureMin`. From 100 Pa up to 6.3 kPa there is still no air to live in, but enough to hold a
+temperature: `temperatureMax` in the sun, `temperatureMin` otherwise, and `sunlight` is not used. An unknown value adds
+no danger.
 
 A world stays with the mod and id it was made for, also while that mod is away. Another mod giving the same id, or
 another id with the same world name (`a_b:c` and `a:b_c`), is off and `places().problems()` says why. While no world

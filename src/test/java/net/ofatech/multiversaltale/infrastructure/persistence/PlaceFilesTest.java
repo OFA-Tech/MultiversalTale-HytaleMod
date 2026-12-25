@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -390,6 +392,27 @@ class PlaceFilesTest {
 
         assertThat(loaded.places()).hasSize(1);
         assertThat(loaded.problems()).isEmpty();
+    }
+
+    @Test
+    void theShippedMoonAndOpenSpaceKeepTheirHeatAndCold() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        for (String id : List.of("multiversaltale:moon", "multiversaltale:open_space")) {
+            PlaceSheet place = shipped(loaded, id);
+            for (boolean inSun : List.of(true, false)) {
+                Exposure here = Exposure.of(
+                        place.pressure(),
+                        Air.of(place.pressure(), place.air()),
+                        place.temperatureMin(),
+                        place.temperatureMax(),
+                        place.sunlight(),
+                        place.radiation(),
+                        inSun);
+                assertThat(here.strength(Danger.HEAT) > 0.9).as(id).isEqualTo(inSun);
+                assertThat(here.strength(Danger.COLD) > 0.9).as(id).isEqualTo(!inSun);
+            }
+        }
     }
 
     @Test

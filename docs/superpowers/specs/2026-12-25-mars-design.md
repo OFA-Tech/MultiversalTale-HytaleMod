@@ -1,6 +1,6 @@
 # Mars
 
-Date: 2026-12-25. Status: **proposed, nothing built.** Owner decision 8: the real solar system, starting with the Moon and
+Date: 2026-12-25. Status: **approved by the lead on 2026-12-25,** with the answers under "Decided". Owner decision 8: the real solar system, starting with the Moon and
 Mars. It builds on [places and the Moon](2026-12-24-places-and-moon-design.md) and
 [orbits](2026-12-24-orbits-eclipses-seasons-design.md). **[call]** is a proposal; **[choice N]** is listed at the end.
 
@@ -86,16 +86,21 @@ The sheet loads with every value sourced; a moon circling the wrong body is refu
 point; suit and air as on the Moon; cold at day and night and no heat; no season on Mars, seasons on Earth unchanged; the
 jump and day numbers for the three settings.
 
-## Choices
+## Decided (lead, 2026-12-25)
 
-1. **Temperature where there is thin air (100 Pa up to 6.3 kPa).** Recommendation: use the sheet's day value in the sun and
-   its night value otherwise. Mars then has mild cold by day and stronger cold at night, and no heat. The Moon is unchanged.
-   The other choice, leaving it, keeps the false heat.
-2. **Seasons on Mars.** Recommendation: none for now; the page shows tilt and year. Only the main world, or a sheet that
-   names a season set, gets seasons (this changes the approved "10 degrees" rule). Crops cannot grow in the open there.
-   The other choice is a real Mars year of 687 days (about 550 real hours), which needs a year length per place.
-3. **The two moons in the sky.** Recommendation: facts only, not drawn. Hytale draws one moon, opposite the Sun. Phobos
-   crosses the real sky from west to east about every 11 hours, and Deimos is a point of light.
-4. **Dust storm.** Recommendation: a second step after Mars itself, harmless as above. The other choice adds slowing as a
-   game rule.
-5. **Weather shipped on Mars.** Recommendation: none, as on the Moon. Admins add it.
+1. **Thin air (100 Pa up to 6.3 kPa):** the sheet's day value in the sun, its night value otherwise. The Moon, open space and
+   the main world keep their numbers. The author's guide says what this range means for another mod's sheet.
+2. **No seasons on Mars for now.** The rule becomes: the main world, or a sheet that names a season set. A sheet of another
+   mod that loses its seasons by this is listed where admins see it.
+3. **Phobos and Deimos:** facts only.
+4. **Dust storm:** a second step, under decision 23. Poor sight only: no harm, no push, no slowing. Own switch and names.
+5. **No weather shipped on Mars,** the dust storm included. Admins add it.
+
+The page tells players that Mars is reached like the Moon, by permission, until ships exist. Block and weather ids are
+looked up in Hytale's own assets, and a test or build check fails on one that does not exist, if that works without the game.
+
+Order: thin air; season rule; sheets, ground, sky and texts; sky files of the Moon and open space; dust storm.
+
+## Later
+
+A real Mars year of 687 days, with seasons.

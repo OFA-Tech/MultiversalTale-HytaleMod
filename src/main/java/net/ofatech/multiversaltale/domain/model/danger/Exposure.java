@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 
 /** How strong each danger is at one spot, from 0 to 1. What is unknown is no danger. */
 public record Exposure(Map<Danger, Double> strengths) {
@@ -38,6 +39,7 @@ public record Exposure(Map<Danger, Double> strengths) {
             Fact<Double> pressure,
             Air air,
             Fact<Double> shade,
+            Fact<Double> day,
             Fact<Double> sunlight,
             Fact<Double> radiation,
             boolean inSun) {
@@ -51,8 +53,11 @@ public record Exposure(Map<Danger, Double> strengths) {
         // With air around, the air decides the temperature and not the sunlight alone, so nothing is said about it.
         if (noPressure(pressure)) {
             strengths.put(Danger.PRESSURE, 1.0);
-            if ((inSun ? sunlight : shade) instanceof Fact.Known<Double> source) {
-                double kelvin = inSun ? sunTemperature(source.value()) : source.value();
+            // Some air, although too little for a body: it holds the temperature, so the sun alone no longer sets it.
+            boolean thin = PlanetWeather.hasAir(pressure);
+            Fact<Double> inTheSun = thin ? day : sunlight;
+            if ((inSun ? inTheSun : shade) instanceof Fact.Known<Double> source) {
+                double kelvin = inSun && !thin ? sunTemperature(source.value()) : source.value();
                 strengths.put(Danger.COLD, share((COLD_STARTS - kelvin) / (COLD_STARTS - COLD_STRONGEST)));
                 strengths.put(Danger.HEAT, share((kelvin - HEAT_STARTS) / (HEAT_STRONGEST - HEAT_STARTS)));
             }

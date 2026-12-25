@@ -33,6 +33,7 @@ public final class PlaceExposure {
                         here.pressure(),
                         here.air(),
                         place.temperatureMin(),
+                        place.temperatureMax(),
                         place.sunlight(),
                         place.radiation(),
                         inSun(place, head, body)))
@@ -54,6 +55,7 @@ public final class PlaceExposure {
                 place.pressure(),
                 Air.of(place.pressure(), place.air()),
                 place.temperatureMin(),
+                place.temperatureMax(),
                 place.sunlight(),
                 place.radiation(),
                 inSun);
