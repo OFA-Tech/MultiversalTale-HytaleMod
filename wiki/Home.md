@@ -1,0 +1,31 @@
+# MultiversalTale
+
+**MultiversalTale** is a Hytale framework mod for worlds, planets and space.
+
+> **In development. Not released. Not tested in game yet.** The rules are covered by unit tests, but nobody has played
+> any of it. Expect faults. Needs Hytale server **0.8.3** (any 0.8.x) and
+> [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) **0.27.0** or newer.
+
+## What is built
+
+| Feature | In short |
+|---|---|
+| [Places and travel](Places-And-Travel) | The Moon, Mars, five more worlds and open space, with a way back |
+| [Open space](Open-Space) | Drifting, thrusters, emergency calls and rescue |
+| [Suits and dangers](Suits-And-Dangers) | No air, no pressure, cold, heat, radiation |
+| [Rooms with air](Rooms-With-Air) | Close a room, run an Air Maker, take the suit off |
+| [Sky and seasons](Sky-And-Seasons) | Eclipses, moon phases, seasons, crops |
+| [Planet weather](Planet-Weather) | Storms, auroras, meteors, tornados, dust storms |
+
+## Planned, not built
+
+Space stations and a ghost layer are approved designs. Ships come later.
+
+## Where to start
+
+| You are | Read |
+|---|---|
+| Running a server | [Installing](Installing), [Settings](Settings), [Commands and permissions](Commands-And-Permissions) |
+| Playing | [For players](For-Players), [Screens](Screens) |
+| Writing a mod | [For mod authors](For-Mod-Authors) |
+| Stuck | [Troubleshooting](Troubleshooting) |

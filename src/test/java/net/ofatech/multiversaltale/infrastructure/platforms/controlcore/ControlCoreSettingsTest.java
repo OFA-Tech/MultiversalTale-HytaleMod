@@ -34,6 +34,27 @@ class ControlCoreSettingsTest {
     private final ControlCoreSettings settings = new ControlCoreSettings(api());
 
     @Test
+    void theWikiListsEverySettingWithItsDefault() throws java.io.IOException {
+        List<String> expected = registered.stream()
+                .map(setting -> "`" + setting.id() + "` " + written(setting.defaultValue()))
+                .toList();
+        List<String> wiki = java.nio.file.Files.readAllLines(java.nio.file.Path.of("wiki/Settings.md")).stream()
+                .filter(line -> line.contains("| `multiversaltale:"))
+                .map(line -> line.split(" \\| "))
+                .map(cells -> cells[1] + " " + cells[2])
+                .toList();
+
+        assertThat(wiki).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    private static String written(Object value) {
+        if (value instanceof Boolean on) {
+            return on ? "on" : "off";
+        }
+        return value instanceof List<?> list && list.isEmpty() ? "none" : String.valueOf(value);
+    }
+
+    @Test
     void everyDangerHasAServerSwitchThatShipsOffAndASpeed() {
         assertThat(registered)
                 .extracting(setting -> setting.id().toString())

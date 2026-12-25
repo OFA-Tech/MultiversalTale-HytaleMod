@@ -1,0 +1,18 @@
+# Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "You may not travel to places yet" | An admin gives `ofatech.multiversaltale.travel` |
+| Nothing harms anybody | Dangers are off by default. See [Settings](Settings) |
+| A place is greyed out or says why it cannot open | Run `/places reload` with the reload permission and read what it says |
+| The sky does not show an event | The world has a fixed weather |
+| No craters or lightning | Both switches are off by default |
+
+## A world does not load
+
+The log says that `GameplayConfig` names an unknown `MT_Jumps_...`. Open `universe/worlds/<world>/config.json`, change
+the line to `"GameplayConfig": "Default"` and start again.
+
+## Report a fault
+
+Open an issue at <https://github.com/OFA-Tech/MultiversalTale-HytaleMod/issues> with the server log.

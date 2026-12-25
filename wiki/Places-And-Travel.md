@@ -1,0 +1,78 @@
+# Places and travel
+
+Each place has its own world, made when it is first needed. A trip moves you only when the other side is ready and a
+safe spot is found. A trip that fails leaves you where you are. Travel is refused in a fight. Going back needs no permission. A fight also
+stops the way back.
+
+A day on another place has its own length. A Moon day lasts 4 real hours on the default setting. You jump higher where
+gravity is low, up to 20 blocks.
+
+## Places you can visit
+
+| Place | Gravity (m/s2) | Pressure (Pa) | Coldest (K) | Hottest (K) | Sunlight (W/m2) | Day (Earth days) |
+|---|---|---|---|---|---|---|
+| Callisto | 1.24 | 0 | unknown | unknown | 50.26 | 16.69044 |
+| Europa | 1.31 | 0 | unknown | unknown | 50.26 | 3.525463 |
+| Io | 1.8 | 0 | unknown | unknown | 50.26 | 1.762732 |
+| Mars | 3.73 | 636 | 184 | 242 | 586.2 | 1.0275 |
+| Mercury | 3.7 | 5e-10 | 93 | 703 | 9082.7 | 175.94 |
+| Moon | 1.62 | 3e-10 | 95 | 390 | 1361.0 | 29.53 |
+| Open Space | unknown | 0 | 116 | unknown | 1361.0 | unknown |
+| Titan | 1.35 | 162000 | 94 | 94 | 14.82 | 15.945448 |
+
+## Facts only
+
+The Places page also shows these. Nobody can go there and the values change nothing.
+
+| Place | Gravity (m/s2) | Pressure (Pa) | Coldest (K) | Hottest (K) | Sunlight (W/m2) | Day (Earth days) |
+|---|---|---|---|---|---|---|
+| Ceres | 0.28 | unknown | unknown | unknown | unknown | unknown |
+| Deimos | unknown | unknown | unknown | unknown | unknown | unknown |
+| Earth | 9.81 | 101325 | unknown | unknown | unknown | 1 |
+| Enceladus | 0.11 | unknown | 72 | 72 | unknown | unknown |
+| Ganymede | 1.43 | unknown | 90 | 160 | unknown | unknown |
+| Jupiter | 25.92 | unknown | 165 | 165 | unknown | unknown |
+| Neptune | 11.27 | unknown | 72 | 72 | unknown | unknown |
+| Phobos | unknown | unknown | unknown | unknown | unknown | unknown |
+| Pluto | 0.62 | 1.3 | 24 | 38 | unknown | unknown |
+| Saturn | 11.19 | unknown | 134 | 134 | unknown | unknown |
+| Sun | 274.0 | unknown | 5772 | 5772 | unknown | unknown |
+| Titania | 0.36 | unknown | unknown | unknown | unknown | unknown |
+| Triton | 0.78 | unknown | 38 | 38 | unknown | unknown |
+| Uranus | 9.01 | unknown | 76 | 76 | unknown | unknown |
+| Venus | 8.87 | 9200000 | 737 | 737 | unknown | unknown |
+
+`unknown` means no source we may use was found. We do not guess.
+
+## Your own places
+
+Admins and mods add places with a JSON file. See [For mod authors](For-Mod-Authors).
+
+## Sources
+
+The numbers come from these pages of US government science agencies, mostly NASA and JPL. NASA does not endorse this
+mod.
+
+- https://heliophysicsdata.gsfc.nasa.gov (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html (read 2026-12-24)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html (read 2026-12-24)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html (read 2026-12-24)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html (read 2026-12-25)
+- https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html (read 2026-12-25)
+- https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/ (read 2026-12-25)
+- https://science.nasa.gov/mercury/facts/ (read 2026-12-25)
+- https://science.nasa.gov/neptune/moons/triton/ (read 2026-12-25)
+- https://science.nasa.gov/saturn/moons/enceladus/ (read 2026-12-25)
+- https://science.nasa.gov/saturn/moons/titan/facts/ (read 2026-12-25)
+- https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=Ceres&phys-par=1 (read 2026-12-25)
+- https://ssd.jpl.nasa.gov/sats/elem/ (read 2026-12-25)
+- https://ssd.jpl.nasa.gov/sats/phys_par/ (read 2026-12-25)
+- https://www.jpl.nasa.gov/news/nasa-curiosity-first-mars-age-measurement-and-human-exploration-help (read 2026-12-25)
+- https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/ (read 2026-12-24)

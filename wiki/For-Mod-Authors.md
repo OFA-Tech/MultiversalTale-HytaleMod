@@ -1,0 +1,42 @@
+# For mod authors
+
+The full guide is [docs/api.md](https://github.com/OFA-Tech/MultiversalTale-HytaleMod/blob/feature/multiversaltale-setup/docs/api.md).
+
+## Quick start
+
+1. Build this mod and run `./gradlew publishToMavenLocal`. There is no release yet.
+2. Add `compileOnly("net.ofatech:multiversaltale:0.1.0")` to your build.
+3. Name `OFATech:MultiversalTale` in your manifest, as a dependency or an optional one.
+4. Use the API:
+
+```java
+MultiversalTaleApi.find().ifPresent(api -> api.events().subscribe(PlayerJoined.class, event -> {}));
+```
+
+## What the API gives
+
+| Call | Use |
+|---|---|
+| `get()` | `MultiversalTaleApi` |
+| `rooms()` | `RoomsApi` |
+| `sky()` | `SkyApi` |
+| `dangers()` | `DangersApi` |
+| `suits()` | `SuitsApi` |
+| `zones()` | `ZonesApi` |
+| `places()` | `PlacesApi` |
+| `worlds()` | `WorldsApi` |
+| `space()` | `SpaceApi` |
+| `events()` | Listen to what happens |
+
+## Events
+
+`DangerEnded`, `DangerStarted`, `DayStarted`, `Drifting`, `EmergencyCalled`, `GaveUp`, `MoonPhaseChanged`, `NightStarted`, `PassedOut`, `PlaceChanged`, `PlaceEntered`, `PlaceEntering`, `PlaceLeft`, `PlayerJoined`, `PlayerLeft`, `Rescued`, `RoomEmptied`, `RoomFilled`, `RoomOpened`, `SeasonChanged`, `SkyEventEnded`, `SkyEventStarted`, `WeatherStruck`, `WorldWeatherChanged`
+
+## What your mod can offer
+
+`AirMaker`, `AirTight`, `CanMove`, `DangerRating`, `DangerSource`, `GroupSource`, `ProgressSource`, `SeasonCalendar`
+
+## Rules
+
+- Your ids start with your mod's id. `multiversaltale` is ours and is refused.
+- Answer fast. A slow or failing service is left alone for a while or switched off.

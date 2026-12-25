@@ -1,0 +1,11 @@
+# Open space
+
+In open space nothing stops you. You keep your speed and direction.
+
+- **Thrusters.** Hold the Thruster Control to push or brake. Each push uses 10 seconds of suit gas. It asks first when
+  only enough is left to get back.
+- **The Moon** pulls you. Drift into it and you arrive on it, if you may travel there.
+- **Emergency call.** It sends your position, speed and gas to your group or to players nearby.
+- **Rescue.** Within 4 blocks you can give a floating player air, or pull one who called or passed out.
+- **Survivor's return.** Stay alive for 10 minutes and you can go back without losing anything.
+- **Give up.** If you cannot move for 10 seconds you may choose a normal death.
