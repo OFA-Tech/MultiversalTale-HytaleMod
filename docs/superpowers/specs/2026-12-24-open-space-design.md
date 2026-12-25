@@ -134,6 +134,18 @@ service. If HelixCore is missing, has no answer or fails, the rating is Normal. 
   decision 1. The suit takes 10 iron bars, 8 light leather
   and 10 linen scraps, and gives the hand control too. The control alone takes 2 iron bars and 1 light leather.
 
+**Suits of other mods** (approved by the lead session, 2026-12-25). `suits().register(modId, priority, suit)` takes the
+place of the service `SuitSource` named below: a suit is data, so none of the mod's code runs in a turn.
+
+- A suit is one item, the armour slot it is worn in, the cover of each danger it names, and the seconds of gas it holds.
+  The basic suit is the first entry. Each suit has the hand control's thrusters.
+- Refused, with one line in the log: a blank mod id or item, our basic suit's item, a cover outside 0 to 1, gas outside
+  0 to 86,400, and a cover of air other than 0 or 1, because Hytale's breath is on or off.
+- Gas is the item's durability, so it holds no more than the item's `MaxDurability`.
+- Two mods on one item: the higher priority wins, then the mod id that comes first in the alphabet. Of several worn suits
+  the chest one counts, then head, hands, legs.
+- A suit whose mod is gone or closed its handle protects nothing. The item and its durability stay as they are.
+
 ### Warnings
 
 Every danger has its own message, so colour is never the only sign. ControlCore's warning bar has no icons, so icons wait
