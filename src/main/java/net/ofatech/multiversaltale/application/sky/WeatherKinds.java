@@ -2,11 +2,9 @@ package net.ofatech.multiversaltale.application.sky;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -26,24 +24,31 @@ public final class WeatherKinds {
     private final Log log;
     private final LongSupplier nanos;
     private final List<Added> added = new CopyOnWriteArrayList<>();
-    /** Failed or slow calls in a row, by kind. */
-    private final Map<String, Integer> bad = new ConcurrentHashMap<>();
-    /** Kinds that are not called any more until a restart. */
-    private final Set<String> off = ConcurrentHashMap.newKeySet();
-
-    private final Failures failures = new Failures();
+    private final Failures failures;
 
     private BiConsumer<String, WeatherKind> settings = (modId, kind) -> {};
 
     public WeatherKinds(Log log, LongSupplier nanos) {
         this.log = log;
         this.nanos = nanos;
+        failures = new Failures(nanos);
     }
 
     public synchronized Subscription add(String modId, int priority, WeatherKind kind) {
+        if (modId == null || modId.isBlank()) {
+            throw new IllegalArgumentException("modId needs a text, not " + (modId == null ? "null" : "a blank one"));
+        }
+        if (kind == null) {
+            throw new IllegalArgumentException("kind needs a value, not null");
+        }
         if (OURS.equals(modId) || !kind.id().startsWith(modId + ":")) {
             throw new IllegalArgumentException(
                     kind.id() + " is refused: a kind's id starts with the adding mod's own id and a colon");
+        }
+        // Not ControlCore's clash table: it tells mods apart by their id, and both of these gave the same one.
+        if (winner(kind.id()).isPresent()) {
+            log.warn("The weather kind " + kind.id() + " was added more than once; the higher priority wins, then the"
+                    + " first");
         }
         Added one = new Added(modId, priority, kind);
         added.add(one);
@@ -53,13 +58,17 @@ public final class WeatherKinds {
 
     /** The one with the higher priority wins, then the first. */
     public Optional<WeatherKind> find(String id) {
+        return winner(id).map(one -> one.kind);
+    }
+
+    private Optional<Added> winner(String id) {
         Added found = null;
         for (Added one : added) {
             if (one.kind.id().equals(id) && (found == null || one.priority > found.priority)) {
                 found = one;
             }
         }
-        return Optional.ofNullable(found).map(one -> one.kind);
+        return Optional.ofNullable(found);
     }
 
     public List<WeatherKind> of(String modId) {
@@ -104,11 +113,12 @@ public final class WeatherKinds {
     }
 
     boolean off(String id) {
-        return off.contains(id);
+        return winner(id).map(one -> one.off).orElse(false);
     }
 
     /** Calls another mod's strike; false if it threw. Five calls in a row that throw or are slow end the kind. */
     boolean call(WeatherKind kind, Runnable strike) {
+        Optional<Added> one = winner(kind.id());
         long before = nanos.getAsLong();
         Throwable thrown = null;
         try {
@@ -117,13 +127,11 @@ public final class WeatherKinds {
             thrown = e;
             failures.report(log, "weather kind " + kind.id(), "The weather kind " + kind.id() + " failed", e);
         }
-        if (thrown == null && nanos.getAsLong() - before <= SLOW) {
-            bad.remove(kind.id());
-        } else if (bad.merge(kind.id(), 1, Integer::sum) >= STRIKES_OUT && off.add(kind.id())) {
-            String line = "The weather kind " + kind.id() + " failed or took over 10 ms " + STRIKES_OUT
-                    + " times in a row. It does not strike again until a restart; its sky stays";
-            log.warn(line);
+        boolean good = thrown == null && nanos.getAsLong() - before <= SLOW;
+        if (thrown == null) {
+            failures.worked("weather kind " + kind.id());
         }
+        one.ifPresent(added -> added.count(good, log));
         return thrown == null;
     }
 
@@ -138,11 +146,27 @@ public final class WeatherKinds {
         private final String modId;
         private final int priority;
         private final WeatherKind kind;
+        /** Failed or slow calls in a row. Kept here, so whoever takes over starts afresh. */
+        private final AtomicInteger bad = new AtomicInteger();
+
+        private volatile boolean off;
 
         private Added(String modId, int priority, WeatherKind kind) {
             this.modId = modId;
             this.priority = priority;
             this.kind = kind;
+        }
+
+        private void count(boolean good, Log log) {
+            if (good) {
+                bad.set(0);
+            } else if (bad.incrementAndGet() >= STRIKES_OUT && !off) {
+                off = true;
+                String line = "The weather kind " + kind.id() + " failed or took over 10 ms " + STRIKES_OUT
+                        + " times in a row. It does not strike again until its mod is loaded again or the server"
+                        + " restarts; its sky stays";
+                log.warn(line);
+            }
         }
     }
 }

@@ -73,6 +73,7 @@ public record WeatherKind(
         }
 
         public Builder weather(String value) {
+            Check.that(value != null, "weather needs a text, not null");
             weather = Optional.of(value);
             return this;
         }

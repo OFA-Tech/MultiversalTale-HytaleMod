@@ -294,18 +294,19 @@ public final class SkyRunner implements FeatureModule {
         if (PlanetWeather.known(weather.kind())) {
             return weather.event(place);
         }
-        Optional<WeatherKind> added = entries.kinds().find(weather.kind());
-        if (added.isEmpty()) {
-            missing(weather.kind());
-        }
+        Optional<WeatherKind> added = asked(weather.kind());
         return added.flatMap(kind -> weather.event(place, kind));
     }
 
-    /** Said once all mods have added theirs, and once per kind. */
-    private void missing(String kind) {
-        if (entries.serverStarted() && missing.add(kind)) {
+    /** Another mod's kind. That it is missing is said once all mods have added theirs, and again after it came and went. */
+    private Optional<WeatherKind> asked(String kind) {
+        Optional<WeatherKind> added = entries.kinds().find(kind);
+        if (added.isPresent()) {
+            missing.remove(kind);
+        } else if (entries.serverStarted() && missing.add(kind)) {
             log.warn("No mod added the weather kind " + kind + ", so what asks for it does not happen");
         }
+        return added;
     }
 
     private Optional<SkyEvent> fitting(SkyEvent event) {
@@ -314,9 +315,9 @@ public final class SkyRunner implements FeatureModule {
         if (kind.isEmpty() || current == null) {
             return Optional.of(event);
         }
-        Optional<WeatherKind> added = entries.kinds().find(kind.get());
+        Optional<WeatherKind> added =
+                PlanetWeather.known(kind.get()) ? entries.kinds().find(kind.get()) : asked(kind.get());
         if (added.isEmpty() && !PlanetWeather.known(kind.get())) {
-            missing(kind.get());
             return Optional.empty();
         }
         Set<String> there = event.places().stream()

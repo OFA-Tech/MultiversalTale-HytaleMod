@@ -34,7 +34,7 @@ public final class Failures {
         this(System::nanoTime);
     }
 
-    Failures(LongSupplier nanos) {
+    public Failures(LongSupplier nanos) {
         this.nanos = nanos;
     }
 

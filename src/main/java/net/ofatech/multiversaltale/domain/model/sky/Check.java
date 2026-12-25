@@ -12,6 +12,8 @@ final class Check {
     }
 
     static void id(String id, String field) {
-        that(id.matches("[a-z0-9_]+:[a-z0-9_]+"), field + " must look like mod:name, in small letters");
+        that(
+                id != null && id.matches("[a-z0-9_]+:[a-z0-9_]+"),
+                field + " must look like mod:name, in small letters, not " + id);
     }
 }

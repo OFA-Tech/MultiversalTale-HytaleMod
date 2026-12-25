@@ -67,15 +67,18 @@ public interface SkyApi {
     /**
      * Adds a kind of weather. A place has it if its sheet names its id in {@code planetWeather}. While its sky shows and a
      * player is there, {@link WeatherKind.Strike#strike} is called on the world's thread, about once in 20 seconds per player
-     * at strength 1, on the ground within 8 blocks of them.
+     * at strength 1, on the ground within 8 blocks of them. A kind that says it hurts has that spot marked first and is called
+     * 3 seconds later.
      *
      * <p>A kind that says it hurts is called only while the admin's "Weather hurts players" is on, one that says it breaks
-     * blocks only while "Weather breaks blocks" is on, and neither ever in the main world. Before a hurting kind strikes near a
+     * blocks only while "Weather breaks blocks" is on, one that says both needs both, and neither is ever called in the main
+     * world. Before a hurting kind strikes near a
      * player, that player is warned and has 60 seconds. <b>What your code really does cannot be checked</b>: say truthfully
      * what the kind does, leave creative and protected players alone, and change blocks only through ControlCore's
      * {@code blockChanges()}.
      *
-     * <p>Five calls in a row that throw or take over 10 ms switch the kind off until a restart. It goes away with your mod.
+     * <p>Five calls in a row that throw or take over 10 ms switch the kind off until its mod is loaded again or the server restarts. It goes away
+     * with your mod. Of two with one id the higher priority wins, then the first; who passes a mod id is not checked.
      *
      * @param modId your mod's id; the kind's id must start with it and a colon
      * @return close it to take the kind out again

@@ -1191,4 +1191,21 @@ class SkyRunnerTest {
 
         assertThat(cameBack).containsExactly(true);
     }
+
+    @Test
+    void aKindThatCameAndWentAndIsStillAskedForIsSaidAgain() {
+        asks(airy("test:one", 600, daily("mymod:hail")));
+        entries.allModsStarted();
+        at(2.5);
+        Subscription added = entries.kinds().add("mymod", 0, hail().build());
+        at(2.51);
+        added.close();
+
+        at(2.52);
+        at(2.53);
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("No mod added the weather kind mymod:hail"))
+                .hasSize(2);
+    }
 }

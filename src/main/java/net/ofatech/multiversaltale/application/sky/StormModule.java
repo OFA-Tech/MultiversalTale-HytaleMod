@@ -11,10 +11,12 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.PlaceExposure;
@@ -32,6 +34,7 @@ import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
+import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -52,6 +55,10 @@ public final class StormModule implements FeatureModule {
     private static final Duration BETWEEN_HITS = Duration.ofSeconds(5);
     /** A player not seen for this long was away. */
     private static final Duration AWAY = Duration.ofMillis(2500);
+    /** From the mark to the strike of another mod's kind that hurts. */
+    private static final Duration MARKED = Duration.ofSeconds(3);
+    /** Strikes not yet told of; more are not kept. */
+    private static final int UNTOLD = 1000;
 
     /** A mark not looked at this soon after its time is over; the turn comes once a second. */
     private static final Duration LATE = Duration.ofMillis(1500);
@@ -133,7 +140,12 @@ public final class StormModule implements FeatureModule {
     private final ModLookup mods;
 
     /** Told by the sweep: listeners are other mods' code. */
-    private final Queue<WeatherStruck> struck = new ConcurrentLinkedQueue<>();
+    private final Queue<WeatherStruck> struck = new LinkedBlockingQueue<>(UNTOLD);
+    /** Where each player's last turn was, whether or not anything can happen to them. */
+    private final Map<PlayerId, Looked> looked = new ConcurrentHashMap<>();
+
+    private final Failures failures = new Failures();
+    private Scheduler scheduler;
 
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
     /** By world name. */
@@ -222,17 +234,20 @@ public final class StormModule implements FeatureModule {
                 }
             });
             // The game may look at a player once more after they left, so this does not count on that event.
-            sweeping = context.scheduler().schedule(SECOND, SECOND, this::sweep);
+            scheduler = context.scheduler();
+            sweeping = scheduler.schedule(SECOND, SECOND, this::sweep);
             left = context.events()
-                    .subscribe(
-                            PlayerLeft.class,
-                            event -> stays.remove(event.player().id()));
+                    .subscribe(PlayerLeft.class, event -> forget(event.player().id()));
             // A last turn after leaving may have warned the old connection: the new one has to be told itself.
             joined = context.events()
                     .subscribe(
-                            PlayerJoined.class,
-                            event -> stays.remove(event.player().id()));
+                            PlayerJoined.class, event -> forget(event.player().id()));
         });
+    }
+
+    private void forget(PlayerId player) {
+        stays.remove(player);
+        looked.remove(player);
     }
 
     int kept() {
@@ -246,6 +261,7 @@ public final class StormModule implements FeatureModule {
         craters.stop();
         struck.clear();
         stays.clear();
+        looked.clear();
         strikes.clear();
         columns.clear();
     }
@@ -259,15 +275,20 @@ public final class StormModule implements FeatureModule {
     private void sweep() {
         Instant now = clock.now();
         stays.values().removeIf(stay -> now.isAfter(stay.seen.plus(AWAY)));
+        looked.values().removeIf(one -> now.isAfter(one.at.plus(AWAY)));
         // Here and not on a world's thread: asking Hytale for its plugins there can freeze with an unload.
+        // Each on its own, and nothing gets out: a repeating task that throws does not run again.
         try {
             kinds.prune(mods::runs);
+        } catch (Throwable e) {
+            failures.report(log, "prune", "The weather kinds of unloaded mods could not be taken out", e);
+        }
+        try {
             for (WeatherStruck one = struck.poll(); one != null; one = struck.poll()) {
                 events.publish(one);
             }
         } catch (Throwable e) {
-            // A repeating task that throws does not run again.
-            log.error("The weather of other mods could not be looked after", e);
+            failures.report(log, "weather struck", "A weather strike could not be told of", e);
         }
     }
 
@@ -275,6 +296,7 @@ public final class StormModule implements FeatureModule {
         Spot head = body.head();
         String world = head.world();
         PlayerId player = body.player();
+        looked.put(player, new Looked(world, clock.now()));
         String kind = shown.apply(world).orElse("");
         Optional<WeatherKind> added = kinds.find(kind);
         if (added.isPresent()) {
@@ -329,7 +351,7 @@ public final class StormModule implements FeatureModule {
                     body.slow();
                 }
                 if (strike(body, stay, hazard, now)) {
-                    struck.add(new WeatherStruck(world, kind, column.at));
+                    struck.offer(new WeatherStruck(world, kind, column.at));
                 }
             }
             return;
@@ -343,7 +365,7 @@ public final class StormModule implements FeatureModule {
             }
             if (strike.judged.size() == 1) {
                 body.show(hazard.struck, strike.at);
-                struck.add(new WeatherStruck(world, kind, strike.at));
+                struck.offer(new WeatherStruck(world, kind, strike.at));
                 if (hazard.struck == LivingBody.Sign.CRASH) {
                     craters.hit(strike.at);
                 }
@@ -435,8 +457,14 @@ public final class StormModule implements FeatureModule {
         if (ground.isPresent()) {
             Spot at = new Spot(world, x, ground.getAsDouble() + 1, z);
             int ours = run;
+            long opening = worlds.opening(world);
             // Queued: a game's turn over its players is no place for another mod to change them.
-            worlds.run(world, () -> call(ours, kind, at));
+            Runnable strike = () -> worlds.run(world, () -> call(ours, opening, kind, at));
+            if (!kind.hurts()) {
+                strike.run();
+            } else if (body.show(LivingBody.Sign.MARK, at)) {
+                scheduler.runLater(MARKED, strike);
+            }
         }
     }
 
@@ -447,18 +475,27 @@ public final class StormModule implements FeatureModule {
                 && !(harmful && worlds.main().filter(world::equals).isPresent());
     }
 
-    private void call(int ours, WeatherKind kind, Spot at) {
+    private void call(int ours, long opening, WeatherKind kind, Spot at) {
         String world = at.world();
         if (ours != run
+                || worlds.opening(world) != opening
                 || !shown.apply(world).equals(Optional.of(kind.id()))
                 || kinds.find(kind.id()).orElse(null) != kind
                 || !callable(kind, world)
-                || kind.hurts() && somebodyWaits(at)) {
+                || kind.hurts() && (somebodyUnseen(world) || somebodyWaits(at))) {
             return;
         }
         if (kinds.call(kind, () -> kind.strike().strike(world, at))) {
-            struck.add(new WeatherStruck(world, kind.id(), at));
+            struck.offer(new WeatherStruck(world, kind.id(), at));
         }
+    }
+
+    /** Somebody who came and has had no turn yet may stand anywhere, in their first minute. */
+    private boolean somebodyUnseen(String world) {
+        Instant now = clock.now();
+        return worlds.players(world).stream()
+                .map(looked::get)
+                .anyMatch(one -> one == null || !one.world.equals(world) || now.isAfter(one.at.plus(AWAY)));
     }
 
     /** Whether a player near this spot is still inside their first minute. */
@@ -639,6 +676,8 @@ public final class StormModule implements FeatureModule {
             this.kind = kind;
         }
     }
+
+    private record Looked(String world, Instant at) {}
 
     private record Strike(Hazard hazard, Spot at, Instant due, Set<PlayerId> judged) {
 

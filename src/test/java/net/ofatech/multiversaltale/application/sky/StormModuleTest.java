@@ -10,7 +10,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +29,7 @@ import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.event.WeatherStruck;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
@@ -70,6 +73,8 @@ class StormModuleTest {
     private long nanos;
     private FakeSkyWorlds worlds;
     private boolean modRuns = true;
+    private boolean pruneFails;
+    private final RecordingLog moduleLog = new RecordingLog();
     private StormModule module;
     private ModuleContext context;
     private int looks;
@@ -131,6 +136,9 @@ class StormModuleTest {
 
                     @Override
                     public boolean runs(Object code) {
+                        if (pruneFails) {
+                            throw new IllegalStateException("plugins");
+                        }
                         return modRuns;
                     }
                 });
@@ -141,7 +149,7 @@ class StormModuleTest {
                 return Optional.ofNullable(found).map(type::cast);
             }
         };
-        context = new ModuleContext(capabilities, null, events, scheduler, new RecordingLog());
+        context = new ModuleContext(capabilities, null, events, scheduler, moduleLog);
         module.setup(context);
         module.start(context);
     }
@@ -162,6 +170,22 @@ class StormModuleTest {
             clock.now = clock.now.plusSeconds(1);
             draws = 0;
             turns.forEach(turn -> turn.accept(who));
+            later();
+        }
+    }
+
+    private final Map<FakeScheduler.Entry, Instant> waitingSince = new HashMap<>();
+
+    private void later() {
+        for (FakeScheduler.Entry entry : scheduler.entries) {
+            if (entry.period == null && !entry.cancelled) {
+                Instant due =
+                        waitingSince.computeIfAbsent(entry, one -> clock.now).plus(entry.delay);
+                if (!clock.now.isBefore(due)) {
+                    entry.cancelled = true;
+                    entry.work.run();
+                }
+            }
         }
     }
 
@@ -1033,6 +1057,9 @@ class StormModuleTest {
         assertThat(messenger.textsTo(body.player())).containsExactly("multiversaltale.sky.added.danger");
 
         seconds(1);
+        assertThat(body.shown).contains(LivingBody.Sign.MARK);
+        assertThat(struckByMod).isEmpty();
+        seconds(3);
         assertThat(struckByMod).hasSize(1);
     }
 
@@ -1453,5 +1480,189 @@ class StormModuleTest {
         seconds(10);
 
         assertThat(worlds.waiting()).isZero();
+    }
+
+    @Test
+    void aHurtingStrikeNeverComesWhereItsMarkCouldNotBeShown() {
+        showing(hail().hurtsPlayers());
+        body.canShow = false;
+
+        seconds(90);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ended", "reopened", "restarted", "switch", "unloaded"})
+    void aMarkedStrikeOfAnotherModDoesNotOutliveWhatItWasMarkedUnder(String why) {
+        showing(hail().hurtsPlayers());
+        seconds(61);
+        chance = 1;
+        switch (why) {
+            case "ended" -> shown = Optional.empty();
+            case "reopened" -> worlds.openings.put("default", 2L);
+            case "restarted" -> {
+                module.shutdown();
+                module.start(context);
+                // Before anybody has had a turn again, which would block it for another reason.
+                later();
+                clock.now = clock.now.plusSeconds(4);
+                later();
+            }
+            case "switch" -> settings.weatherHurts = false;
+            default -> {
+                modRuns = false;
+                scheduler.entries.stream()
+                        .filter(one -> one.period != null && !one.cancelled)
+                        .forEach(one -> one.work.run());
+            }
+        }
+
+        seconds(5);
+
+        assertThat(struckByMod).isEmpty();
+    }
+
+    @Test
+    void aHurtingStrikeIsDroppedWhileSomebodyThereHasNotBeenLookedAt() {
+        showing(hail().hurtsPlayers());
+        PlayerId arriving = new FakeBody(body.head).player();
+        worlds.players.put("default", List.of(body.player(), arriving));
+
+        seconds(90);
+        assertThat(struckByMod).isEmpty();
+
+        worlds.players.put("default", List.of(body.player()));
+        seconds(4);
+        assertThat(struckByMod).isNotEmpty();
+    }
+
+    @Test
+    void somebodyLookedAtButNeverAimedAtDoesNotStopTheStrikes() {
+        showing(hail().hurtsPlayers());
+        FakeBody creative = new FakeBody(body.head);
+        creative.canBeHurt = false;
+        worlds.players.put("default", List.of(body.player(), creative.player()));
+
+        for (int i = 0; i < 70; i++) {
+            seconds(1, creative);
+            clock.now = clock.now.minusSeconds(1);
+            seconds(1);
+        }
+
+        assertThat(struckByMod).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void theHigherPriorityWinsInEitherOrder(boolean higherFirst) {
+        WeatherKind low = hail().build();
+        WeatherKind high = hail().build();
+        kinds.add("mymod", higherFirst ? 1 : 0, higherFirst ? high : low);
+        kinds.add("mymod", higherFirst ? 0 : 1, higherFirst ? low : high);
+
+        assertThat(kinds.find("mymod:hail")).containsSame(high);
+        assertThat(kindLog.lines).anyMatch(line -> line.contains("mymod:hail was added more than once"));
+    }
+
+    @Test
+    void theNextRegistrationStartsAfreshWhenASwitchedOffOneLeaves() {
+        onStrike = () -> {
+            throw new AssertionError("broken");
+        };
+        Subscription first = showing(hail());
+        List<Spot> next = new ArrayList<>();
+        kinds.add(
+                "mymod",
+                0,
+                WeatherKind.builder("mymod:hail", "Hail", (world, spot) -> next.add(spot))
+                        .build());
+        seconds(6);
+        assertThat(kinds.off("mymod:hail")).isTrue();
+
+        first.close();
+        first.close();
+        seconds(1);
+
+        assertThat(kinds.off("mymod:hail")).isFalse();
+        assertThat(next).hasSize(1);
+    }
+
+    @Test
+    void anOldSubscriptionDoesNotTakeOutANewerAdd() {
+        WeatherKind kind = hail().build();
+        Subscription old = kinds.add("mymod", 0, kind);
+        old.close();
+        kinds.add("mymod", 0, kind);
+
+        old.close();
+
+        assertThat(kinds.find("mymod:hail")).isPresent();
+    }
+
+    @Test
+    void aKindThatGoesOnFailingIsLoggedAgainAfterAMinute() {
+        int[] calls = {0};
+        onStrike = () -> {
+            if (calls[0]++ % 2 == 0) {
+                throw new AssertionError("broken");
+            }
+        };
+        showing(hail());
+        seconds(10);
+
+        nanos += Duration.ofMinutes(1).toNanos();
+        seconds(10);
+
+        assertThat(kindLog.lines)
+                .filteredOn(line -> line.contains("mymod:hail"))
+                .hasSize(2);
+    }
+
+    @Test
+    void aPruneThatKeepsThrowingStillTellsTheStrikesAndDoesNotFloodTheLog() {
+        List<WeatherStruck> published = new ArrayList<>();
+        events.subscribe(WeatherStruck.class, published::add);
+        showing(hail());
+        seconds(1);
+        pruneFails = true;
+
+        scheduler.runAll();
+        scheduler.runAll();
+
+        assertThat(published).hasSize(1);
+        assertThat(moduleLog.lines).hasSize(1);
+    }
+
+    @Test
+    void strikesNobodyHasBeenToldOfYetAreLimited() {
+        List<WeatherStruck> published = new ArrayList<>();
+        events.subscribe(WeatherStruck.class, published::add);
+        showing(hail());
+        seconds(1100);
+
+        scheduler.runAll();
+
+        assertThat(published).hasSize(1000);
+    }
+
+    @Test
+    void badInputIsRefusedByName() {
+        WeatherKind kind =
+                WeatherKind.builder("null:hail", "x", (world, spot) -> {}).build();
+        assertThatThrownBy(() -> kinds.add(null, 0, kind))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("modId");
+        assertThatThrownBy(() -> kinds.add(" ", 0, kind)).hasMessageContaining("modId");
+        assertThatThrownBy(() -> kinds.add("mymod", 0, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("kind");
+        assertThatThrownBy(() ->
+                        WeatherKind.builder(null, "x", (world, spot) -> {}).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("id");
+        assertThatThrownBy(() -> hail().weather(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("weather");
     }
 }

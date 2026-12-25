@@ -121,8 +121,9 @@ A place has it when its sheet asks for it, like ours:
 "planetWeather": [ { "kind": "mymod:dust", "everyDays": 20, "minutes": 60 } ]
 ```
 
-- The id starts with your mod's id and a colon, so no mod can replace a kind of ours or of another mod. The title is a
-  translation key or plain text.
+- The id starts with your mod's id and a colon. No kind of ours can be replaced. We do not check who passes a mod id, so
+  a mod that passes yours could add a kind in your name: of two with one id the higher priority wins, then the first, and
+  the log says so. The title is a translation key or plain text.
 - `weather(id)` is the Hytale weather shown while it lasts. Without one the sheet's is used, or the place keeps its own.
   `needsAir()` keeps it to places with air of 100 Pa or more.
 - While its sky shows, `strike(world, spot)` is called about once in 20 seconds for each player at strength 1, with a spot
@@ -131,15 +132,20 @@ A place has it when its sheet asks for it, like ours:
   code, not seen in the game). We hold no lock of ours while it runs.
 - The admin has a switch for each kind, in ControlCore's panel, named with your mod's id. A kind that says
   `hurtsPlayers()` is also only called while "Weather hurts players" is on, one that says `breaksBlocks()` only while
-  "Weather breaks blocks" is on. Both are off by default and read before each call. Neither is ever called in the main
+  "Weather breaks blocks" is on, and one that says both needs both. Both are off by default and read before each call. Neither is ever called in the main
   world.
 - Before a hurting kind strikes near a player, that player is warned and has 60 seconds, again after joining, a teleport,
-  death or a world change. No spot is aimed near somebody still in that minute. Creative and protected players are not
+  death or a world change. We keep spots 8 blocks away from players in their first minute, so a kind that reaches further
+  than that can still hit them. Creative and protected players are not
   aimed at, but you must still leave them alone: a spot can be near them.
+- A hurting kind gets the mark on the ground first, and `strike` is called 3 seconds later with that spot. Where the
+  mark cannot be shown, or the sky has ended, the world was closed or the server restarted in between, it is not called.
+  It is also dropped while somebody in that world has only just arrived. A teleport within a world in the last second
+  before a strike can be missed.
 - A call that throws is logged, at most once a minute. Five calls in a row that throw or take over 10 ms switch your kind
-  off until a restart, and only your kind: its sky and all other weather go on.
-- Closing the `Subscription`, or unloading your mod, takes the kind away within a second and ends its events. A sheet that
-  still asks for it keeps working, and the log says once that no mod added it.
+  off until your mod is loaded again or the server restarts, and only your kind: its sky and all other weather go on.
+- Closing the `Subscription`, or unloading your mod, takes the kind away within a second and ends its events; a strike may still come in that second. A sheet that
+  still asks for it keeps working, and the log says so once, and again if it came and went.
 - `sky().weatherKinds(modId)` lists what your mod added.
 
 ## Services your mod can offer
