@@ -87,6 +87,15 @@ class SkyModelTest {
     }
 
     @Test
+    void aSkyWithABodyInsideAnotherCoversNothing() {
+        SkyModel broken = new SkyModel(
+                new SkyRules(Month.FIVE, false, OptionalInt.empty(), EclipseRate.OFTEN),
+                Optional.of(new EclipseLimits(Double.NaN, Double.NaN, Double.NaN, 5.145, 0.2666, Double.NaN)));
+
+        assertThat(broken.centralSunCovered(0.5)).isZero();
+    }
+
+    @Test
     void theLongestWaitIsWorkedOutOnce() {
         assertThat(five.longestWait(EclipseKind.SOLAR)).isSameAs(five.longestWait(EclipseKind.SOLAR));
     }

@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.ConcurrentHashMap;
+import net.ofatech.sciencecore.domain.science.Calculations;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /**
  * Where the Sun, the Earth and the Moon are. All of it follows from the time alone, given in days since the first midnight of the
@@ -19,7 +21,7 @@ public final class SkyModel {
     public static final int HORIZON = 8000;
 
     private static final long FIRST_DAY = LocalDate.of(1, 1, 1).toEpochDay();
-    private static final double SECONDS_PER_DAY = 86_400;
+    private static final double SECONDS_PER_DAY = Unit.DAY.toSi(1);
     /** Degrees; distances closer than this are a tie. */
     private static final double SAME = 1e-9;
 
@@ -149,16 +151,10 @@ public final class SkyModel {
 
     /** Share of the first disc under the second, their middles this far apart. */
     private static double overlap(double first, double second, double apart) {
-        if (apart >= first + second) {
-            return 0;
-        }
-        if (apart <= Math.abs(first - second)) {
-            return Math.min(1, second * second / (first * first));
-        }
-        double one = Math.acos((apart * apart + first * first - second * second) / (2 * apart * first));
-        double two = Math.acos((apart * apart + second * second - first * first) / (2 * apart * second));
-        double lens = first * first * (one - Math.sin(2 * one) / 2) + second * second * (two - Math.sin(2 * two) / 2);
-        return lens / (Math.PI * first * first);
+        // A sheet that puts a body inside another has no discs to lay over each other.
+        return first > 0 && second > 0 && apart >= 0
+                ? Calculations.get().light().covered(first, second, apart)
+                : 0;
     }
 
     /** The next one that has not begun; empty if there is none within {@link #HORIZON}. */
