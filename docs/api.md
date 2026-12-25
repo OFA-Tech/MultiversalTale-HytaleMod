@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` |
@@ -86,6 +86,7 @@ ours. An id has at most 64 characters and `modId` no control characters. The `mo
 proof of who calls. Register in your setup, before Hytale opens saved worlds; its terrain and weather come from your
 asset pack.
 Admins change your place with `places/<mod>.<name>.json`.
+A sheet may give `airDensity` in `kg/m3`; without it `worlds().at(world)` says it is unknown.
 
 A world stays with the mod and id it was made for, also while that mod is away. Another mod giving the same id, or
 another id with the same world name (`a_b:c` and `a:b_c`), is off and `places().problems()` says why. While no world

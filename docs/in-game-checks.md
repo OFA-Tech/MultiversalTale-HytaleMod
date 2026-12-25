@@ -415,6 +415,10 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] The notice comes one game hour before, once; a player who switched their notices off gets none.
 - [ ] A stop button on a page left open does not end an event that began afterwards.
 
+- [ ] The moon line on the Places page names the moon you see in the main world, by day and at night; on the Moon it says there is none.
+- [ ] From another mod, `worlds().at` in an open place gives a sun direction that is up by day and down by night, and
+      `DayStarted` and `NightStarted` come at sunrise and sunset.
+
 ## Seasons and crops
 
 - [ ] In spring a crop under the open sky is ripe in about two thirds of the usual time; in winter it takes about twice as long.
