@@ -211,25 +211,44 @@ public final class Travel implements FeatureModule {
         }
         PlaceSheet place = found.get();
         Refusal there = from -> from.world().equals(place.worldName()) ? TripEnd.ALREADY_THERE : null;
-        return begin(
-                player,
-                Why.ASKED,
-                there,
-                trip -> entering.ask(
-                                PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
-                        .thenAccept(refused -> {
-                            if (refused.isPresent()) {
-                                refusals.put(player, refused.get());
-                                finish(trip, TripEnd.REFUSED);
-                            } else if (!trip.isOver()) {
-                                enter(trip, place);
-                            }
-                        })
-                        .exceptionally(error -> {
-                            log.error("A trip failed", error);
-                            finish(trip, TripEnd.FAILED);
-                            return null;
-                        }));
+        return begin(player, Why.ASKED, there, trip -> {
+            trip.to = placeId;
+            entering.ask(PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
+                    .thenAccept(refused -> answered(trip, refused))
+                    .exceptionally(error -> {
+                        log.error("A trip failed", error);
+                        finish(trip, TripEnd.FAILED);
+                        return null;
+                    });
+        });
+    }
+
+    /** What other mods said. The answer can take a second, so the place and the permission are looked up again. */
+    private void answered(Trip trip, Optional<String> refused) {
+        if (refused.isPresent()) {
+            // Under the same lock as finish, so a player who left meanwhile gets no reason kept.
+            synchronized (trip) {
+                if (!trip.over) {
+                    refusals.put(trip.player, refused.get());
+                }
+            }
+            finish(trip, TripEnd.REFUSED);
+            return;
+        }
+        TripEnd no = noMore(trip);
+        if (no != null) {
+            finish(trip, no);
+        } else if (!trip.isOver()) {
+            enter(trip, places.get(trip.to).orElseThrow());
+        }
+    }
+
+    /** Null while the place of this trip is still there and the player may still go to it. */
+    private TripEnd noMore(Trip trip) {
+        if (places.get(trip.to).isEmpty()) {
+            return TripEnd.UNKNOWN_PLACE;
+        }
+        return mayTravel(trip.player, trip.to) ? null : TripEnd.NOT_ALLOWED;
     }
 
     private void enter(Trip trip, PlaceSheet place) {
@@ -328,6 +347,10 @@ public final class Travel implements FeatureModule {
         PlayerId player = trip.player;
         Optional<Spot> from = movers.feet(player);
         TripEnd no = from.isEmpty() ? TripEnd.LEFT : refused(player, trip.why);
+        if (no == null && outward) {
+            // Opening the world can take half a minute.
+            no = noMore(trip);
+        }
         if (no != null) {
             return CompletableFuture.completedFuture(no);
         }
@@ -411,6 +434,8 @@ public final class Travel implements FeatureModule {
         private Scheduler.ScheduledTask limit = () -> {};
         private boolean moving;
         private boolean over;
+        /** The place an outward trip goes to. */
+        private String to;
 
         private Trip(PlayerId player, Why why) {
             this.player = player;

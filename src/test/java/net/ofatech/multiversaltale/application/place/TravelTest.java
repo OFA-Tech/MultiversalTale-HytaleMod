@@ -9,8 +9,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -21,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -61,6 +65,9 @@ class TravelTest {
     private boolean fighting;
     private Floating.Turn tick;
     private Travel travel;
+    /** Set to hold the answer of other mods back until the test gives it. */
+    private CompletableFuture<Optional<String>> answer;
+
     private TeleportRequests.Rule teleports;
     private boolean guarding;
     private final FakeMessenger messenger = new FakeMessenger();
@@ -101,7 +108,13 @@ class TravelTest {
                 clock,
                 scheduler,
                 new RecordingLog(),
-                events);
+                new EventAsker() {
+                    @Override
+                    public <E extends DomainEvent> CompletableFuture<Optional<String>> ask(
+                            Class<E> type, Supplier<E> event, Function<E, Optional<String>> reason) {
+                        return answer != null ? answer : events.ask(type, event, reason);
+                    }
+                });
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
@@ -644,6 +657,72 @@ class TravelTest {
 
         assertThat(travel.back(player).join()).isEqualTo(TripEnd.ARRIVED);
         assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void anAnswerThatComesAfterThePlayerLeftIsForgotten() {
+        answer = new CompletableFuture<>();
+        var trip = go("test:moon");
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+
+        answer.complete(Optional.of("Sealed"));
+
+        assertThat(trip).isCompletedWithValue(TripEnd.LEFT);
+        assertThat(travel.refusal(player)).isEmpty();
+    }
+
+    @Test
+    void aPlaceThatWentAwayWhileOtherModsWereAskedIsNotOpened() {
+        answer = new CompletableFuture<>();
+        var trip = go("test:moon");
+        sheets =
+                sheets.stream().filter(sheet -> !sheet.id().equals("test:moon")).toList();
+        places.reload();
+
+        answer.complete(Optional.empty());
+
+        assertThat(trip).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+        assertThat(openings).isZero();
+        stayedHome();
+    }
+
+    @Test
+    void aPermissionTakenAwayWhileOtherModsWereAskedStopsTheTrip() {
+        answer = new CompletableFuture<>();
+        var trip = go("test:moon");
+        allowed = false;
+
+        answer.complete(Optional.empty());
+
+        assertThat(trip).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(openings).isZero();
+        stayedHome();
+    }
+
+    @Test
+    void aPlaceThatWentAwayWhileItsWorldOpenedTakesNobody() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+        sheets =
+                sheets.stream().filter(sheet -> !sheet.id().equals("test:moon")).toList();
+        places.reload();
+
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+        stayedHome();
+    }
+
+    @Test
+    void aPermissionTakenAwayWhileTheWorldOpenedStopsTheTrip() {
+        opening = new CompletableFuture<>();
+        var trip = go("test:moon");
+        allowed = false;
+
+        opening.complete(null);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        stayedHome();
     }
 
     private CompletableFuture<TripEnd> go(String place) {
