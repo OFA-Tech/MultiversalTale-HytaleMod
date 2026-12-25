@@ -29,6 +29,10 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Text category;
 
     private final Setting<String> realism;
+    private final Setting<Boolean> skyEvents;
+    private final Setting<Boolean> skyNotices;
+    private final Setting<Integer> yearDays;
+    private final Setting<String> moonAndEclipses;
     private final Setting<Integer> callReach;
     private final Setting<Integer> callWait;
     private final Setting<Boolean> travelInFights;
@@ -51,6 +55,33 @@ public final class ControlCoreSettings implements PlaceSettings {
                                         "settings.realism.desc",
                                         "How long a day lasts on other places. Real: as in reality, a Moon day takes almost 24 hours. Balanced: shorter, a Moon day takes 4 hours. Off: as in the ordinary world."))
                         .inCategory(category))
+                .value();
+        skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
+                        .named(text("settings.sky_events", "Sky events"))
+                        .describedAs(text("settings.sky_events.desc", "Eclipses and other events show in the sky."))
+                        .inCategory(category))
+                .value();
+        skyNotices = settings.register(SettingDefinition.server(MOD, "sky-notices", SettingType.bool(), true)
+                        .named(text("settings.sky_notices", "Sky events: notice"))
+                        .describedAs(
+                                text("settings.sky_notices.desc", "Players are told one game hour before an event."))
+                        .inCategory(category))
+                .value();
+        yearDays = settings.register(SettingDefinition.server(MOD, "year-days", SettingType.integer(0, 364), 0)
+                        .named(text("settings.year_days", "Length of the year"))
+                        .describedAs(text(
+                                "settings.year_days.desc",
+                                "Days in a year on Balanced. 0 is the real year of 365 days, else 8 to 364."))
+                        .inCategory(category))
+                .value();
+        moonAndEclipses = settings.register(
+                        SettingDefinition.server(MOD, "moon-eclipses", SettingType.choice("real", "more"), "real")
+                                .named(text("settings.moon_eclipses", "Moon and eclipses"))
+                                .describedAs(
+                                        text(
+                                                "settings.moon_eclipses.desc",
+                                                "Balanced only. real: eclipses come about as often as in reality. more: many more of them."))
+                                .inCategory(category))
                 .value();
         callReach = settings.register(SettingDefinition.server(MOD, "call-reach", SettingType.integer(16, 10_000), 512)
                         .named(text("settings.call_reach", "Emergency call: reach"))
@@ -161,7 +192,33 @@ public final class ControlCoreSettings implements PlaceSettings {
 
     @Override
     public Subscription onRealismChange(Runnable listener) {
-        return realism.onChange(change -> listener.run())::close;
+        // All that changes how long a month or a year is.
+        List<Subscription> all = List.of(
+                realism.onChange(change -> listener.run())::close,
+                yearDays.onChange(change -> listener.run())::close,
+                moonAndEclipses.onChange(change -> listener.run())::close);
+        return () -> all.forEach(Subscription::close);
+    }
+
+    @Override
+    public boolean skyEvents() {
+        return skyEvents.get();
+    }
+
+    @Override
+    public boolean skyNotices() {
+        return skyNotices.get();
+    }
+
+    @Override
+    public int yearDays() {
+        int days = yearDays.get();
+        return days == 0 ? 0 : Math.max(8, days);
+    }
+
+    @Override
+    public boolean moreEclipses() {
+        return moonAndEclipses.get().equals("more");
     }
 
     @Override

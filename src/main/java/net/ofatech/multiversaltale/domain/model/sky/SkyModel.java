@@ -39,6 +39,11 @@ public final class SkyModel {
         return time.toLocalDate().toEpochDay() - FIRST_DAY + time.toLocalTime().toSecondOfDay() / SECONDS_PER_DAY;
     }
 
+    /** The other way round from {@link #days}. */
+    public static LocalDateTime time(double day) {
+        return LocalDate.ofEpochDay(FIRST_DAY).atStartOfDay().plusSeconds(Math.round(day * SECONDS_PER_DAY));
+    }
+
     /** How much of the year is over, from 0 to just below 1. */
     public double yearPart(double day) {
         double years = years(day);

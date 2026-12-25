@@ -76,6 +76,7 @@ public final class FakePlatform implements Platform {
         binder.bind(WorldIds.class, new FakeWorldIds());
         binder.bind(WorldOwners.class, WorldOwners.NONE);
         binder.bind(WorldClocks.class, new FakeWorldClocks());
+        binder.bind(net.ofatech.multiversaltale.domain.ports.game.SkyWorlds.class, new FakeSkyWorlds());
         binder.bind(PlaceSource.class, () -> new PlaceCatalog(List.of(), List.of()));
         binder.bind(SkyFiles.class, new FakeSkyFiles());
     }

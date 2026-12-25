@@ -17,6 +17,10 @@ public final class FakePlaceSettings implements PlaceSettings {
     public final List<Runnable> listeners = new ArrayList<>();
     public final List<Runnable> realismListeners = new ArrayList<>();
     public Realism realism = Realism.BALANCED;
+    public boolean skyEvents = true;
+    public boolean skyNotices = true;
+    public int yearDays;
+    public boolean moreEclipses;
     public int callReach = 512;
     public int callWait = 60;
     public boolean travelInFights;
@@ -62,6 +66,26 @@ public final class FakePlaceSettings implements PlaceSettings {
     public Subscription onRealismChange(Runnable listener) {
         realismListeners.add(listener);
         return () -> realismListeners.remove(listener);
+    }
+
+    @Override
+    public boolean skyEvents() {
+        return skyEvents;
+    }
+
+    @Override
+    public boolean skyNotices() {
+        return skyNotices;
+    }
+
+    @Override
+    public int yearDays() {
+        return yearDays;
+    }
+
+    @Override
+    public boolean moreEclipses() {
+        return moreEclipses;
     }
 
     @Override

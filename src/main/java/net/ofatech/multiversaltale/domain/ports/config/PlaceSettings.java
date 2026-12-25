@@ -20,6 +20,16 @@ public interface PlaceSettings {
     double speed(Danger danger);
 
     /** How far a call to everyone nearby goes, in blocks. */
+    boolean skyEvents();
+
+    boolean skyNotices();
+
+    /** Zero for the real year, else a shorter one of 8 to 364 days. */
+    int yearDays();
+
+    /** The choice "More eclipses": a month of 9 days, and on 5 days the fast line. */
+    boolean moreEclipses();
+
     int callReach();
 
     /** Seconds between two emergency calls of one player. */

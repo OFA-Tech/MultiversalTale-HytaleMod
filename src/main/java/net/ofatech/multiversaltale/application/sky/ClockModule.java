@@ -6,7 +6,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.Set;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -16,7 +15,6 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
-import net.ofatech.multiversaltale.domain.model.sky.Month;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
@@ -55,7 +53,7 @@ public final class ClockModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
-            Runnable turn = () -> turn(settings.realism(), context.log());
+            Runnable turn = () -> turn(settings, context.log());
             context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
             changes = settings.onRealismChange(turn);
         });
@@ -66,9 +64,9 @@ public final class ClockModule implements FeatureModule {
         changes.close();
     }
 
-    private synchronized void turn(Realism realism, Log log) {
-        // shortcut: always Hytale's own moon pictures, ask the settings once ours exist.
-        Optional<SkyRules> sky = SkyRules.of(realism, false, Month.TWENTY_NINE, OptionalInt.empty());
+    private synchronized void turn(PlaceSettings settings, Log log) {
+        Realism realism = settings.realism();
+        Optional<SkyRules> sky = SkySettings.rules(settings);
         for (PlaceSheet place : places.all()) {
             try {
                 turn(place, realism, sky, log);

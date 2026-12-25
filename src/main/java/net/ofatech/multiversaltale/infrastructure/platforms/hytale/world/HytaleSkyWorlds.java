@@ -1,0 +1,92 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
+
+import com.hypixel.hytale.builtin.weather.resources.WeatherResource;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.mapping.Ids;
+
+public final class HytaleSkyWorlds implements SkyWorlds {
+
+    private final Log log;
+
+    public HytaleSkyWorlds(Log log) {
+        this.log = log;
+    }
+
+    @Override
+    public Optional<String> main() {
+        return Optional.ofNullable(Universe.get().getDefaultWorld()).map(World::getName);
+    }
+
+    @Override
+    public long seed() {
+        World main = Universe.get().getDefaultWorld();
+        return main == null ? 0 : main.getWorldConfig().getSeed();
+    }
+
+    @Override
+    public Collection<PlayerId> players(String name) {
+        World world = Universe.get().getWorld(name);
+        return world == null
+                ? List.of()
+                : world.getPlayerRefs().stream()
+                        .map(player -> Ids.player(player).id())
+                        .toList();
+    }
+
+    @Override
+    public void weather(String name, Consumer<SkyWorlds.Weather> work) {
+        World world = Universe.get().getWorld(name);
+        if (world == null || !world.isAlive()) {
+            return;
+        }
+        world.execute(() -> {
+            try {
+                work.accept(new Forced(world));
+            } catch (RuntimeException e) {
+                log.error("The weather of " + name + " could not be set", e);
+            }
+        });
+    }
+
+    private record Forced(World world) implements SkyWorlds.Weather {
+
+        @Override
+        public Optional<String> forced() {
+            int index = resource().getForcedWeatherIndex();
+            return index == com.hypixel.hytale.server.core.asset.type.weather.config.Weather.UNKNOWN_ID
+                    ? Optional.empty()
+                    : Optional.ofNullable(com.hypixel.hytale.server.core.asset.type.weather.config.Weather.getAssetMap()
+                                    .getAsset(index))
+                            .map(com.hypixel.hytale.server.core.asset.type.weather.config.Weather::getId);
+        }
+
+        @Override
+        public Optional<String> configured() {
+            return Optional.ofNullable(world.getWorldConfig().getForcedWeather());
+        }
+
+        @Override
+        public boolean exists(String id) {
+            return com.hypixel.hytale.server.core.asset.type.weather.config.Weather.getAssetMap()
+                            .getAsset(id)
+                    != null;
+        }
+
+        @Override
+        public void force(Optional<String> id) {
+            resource().setForcedWeather(id.orElse(null));
+        }
+
+        private WeatherResource resource() {
+            return world.getEntityStore().getStore().getResource(WeatherResource.getResourceType());
+        }
+    }
+}

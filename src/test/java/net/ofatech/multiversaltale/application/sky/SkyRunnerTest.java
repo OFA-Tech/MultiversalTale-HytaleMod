@@ -1,0 +1,351 @@
+package net.ofatech.multiversaltale.application.sky;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
+import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
+import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class SkyRunnerTest {
+
+    private static final String MAIN = "default";
+    private static final String WEATHER = "MT_Test";
+
+    private final PlayerId admin = new PlayerId(java.util.UUID.fromString("00000000-0000-0000-0000-000000000001"));
+    private final PlayerId guest = new PlayerId(java.util.UUID.fromString("00000000-0000-0000-0000-000000000002"));
+    private final RecordingLog log = new RecordingLog();
+    private final FakeClock clock = new FakeClock();
+    private final FakeWorldClocks clocks = new FakeWorldClocks();
+    private final FakeMessenger messenger = new FakeMessenger();
+    private final FakeScheduler scheduler = new FakeScheduler();
+    private final FakePlaceSettings settings = new FakePlaceSettings();
+    private final DomainEventBus events = new DomainEventBus(log);
+    private final FakeSkyWorlds worlds = new FakeSkyWorlds(MAIN, WEATHER, "MT_Other", "Admins_Rain", "Saved_Snow");
+    private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
+    private final List<String> said = new ArrayList<>();
+    private SkyRunner runner;
+
+    @BeforeEach
+    void setUp() {
+        entries.start(new SkyTables() {
+            private final Table<SkyEvent> eventTable = new Table<>(SkyEvent::id);
+            private final Table<SeasonSet> seasonTable = new Table<>(SeasonSet::id);
+
+            @Override
+            public EntryTable<SkyEvent> events() {
+                return eventTable;
+            }
+
+            @Override
+            public EntryTable<SeasonSet> seasons() {
+                return seasonTable;
+            }
+        });
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
+        events.subscribe(SkyEventStarted.class, e -> said.add("+" + e.event().id() + (e.byHand() ? " by hand" : "")));
+        events.subscribe(SkyEventEnded.class, e -> said.add("-" + e.event().id() + " " + e.why()));
+        runner = new SkyRunner(
+                entries,
+                places,
+                world -> true,
+                clocks,
+                worlds,
+                messenger,
+                (player, key) -> key.endsWith("sky.soon") || key.endsWith("sky.hidden") ? key + " {event}" : key,
+                (player, permission) -> player.equals(admin) && permission.equals(SkyRunner.RUN),
+                events);
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
+            }
+        };
+        runner.start(new ModuleContext(capabilities, null, events, scheduler, log));
+        clocks.times.put(MAIN, SkyModel.time(2.5));
+        worlds.players.put(MAIN, List.of(admin));
+    }
+
+    private void at(double day) {
+        clocks.main = SkyModel.time(day);
+        scheduler.runAll();
+    }
+
+    /** A night event: the night of day 3 runs from 2.8 to 3.2. */
+    private Subscription night(String id, String weather) {
+        SkyEvent.Builder event = SkyEvent.builder(id, id, SkyMoment.NIGHT).weather(weather);
+        return entries.events().add("test", 0, event.build());
+    }
+
+    @Test
+    void anEventShowsItsWeatherAndPutsItBack() {
+        night("test:a", WEATHER);
+
+        at(3.0);
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+        at(3.01);
+        at(3.3);
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+        assertThat(said).containsExactly("+test:a", "-test:a OVER");
+        assertThat(worlds.forces).isEqualTo(2);
+    }
+
+    @Test
+    void aFixedWeatherStaysAndPlayersHearThatTheEventIsHidden() {
+        night("test:a", WEATHER);
+        worlds.forced.put(MAIN, "Admins_Rain");
+
+        at(3.0);
+        at(3.3);
+
+        assertThat(worlds.forced).containsEntry(MAIN, "Admins_Rain");
+        assertThat(worlds.forces).isZero();
+        assertThat(messenger.textsTo(admin)).containsExactly("multiversaltale.sky.hidden test:a");
+        assertThat(said).containsExactly("+test:a", "-test:a OVER");
+    }
+
+    @Test
+    void aWeatherSetWhileTheEventRunsIsNotOverwritten() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        worlds.forced.put(MAIN, "Admins_Rain");
+        at(3.1);
+        at(3.3);
+
+        assertThat(worlds.forced).containsEntry(MAIN, "Admins_Rain");
+    }
+
+    @Test
+    void afterwardsTheWorldHasTheWeatherOfItsConfigurationAgain() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        worlds.configured.put(MAIN, "Saved_Snow");
+        at(3.3);
+
+        assertThat(worlds.forced).containsEntry(MAIN, "Saved_Snow");
+    }
+
+    @Test
+    void anEventThatTakesOverShowsItsOwnWeather() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        SkyEvent louder = SkyEvent.builder("test:b", "test:b", SkyMoment.NIGHT)
+                .weather("MT_Other")
+                .rank(5)
+                .build();
+        entries.events().add("test", 0, louder);
+        at(3.1);
+
+        assertThat(worlds.forced).containsEntry(MAIN, "MT_Other");
+        assertThat(said).containsExactly("+test:a", "-test:a REPLACED", "+test:b");
+    }
+
+    @Test
+    void aWeatherTheGameDoesNotHaveIsLoggedOnceAndTheEventStillRuns() {
+        night("test:a", "Gone");
+
+        at(3.0);
+        at(4.0);
+
+        assertThat(worlds.forces).isZero();
+        assertThat(said).startsWith("+test:a", "-test:a OVER", "+test:a");
+        assertThat(log.lines.stream().filter(line -> line.contains("Gone"))).hasSize(1);
+    }
+
+    @Test
+    void takingTheEntryOutPutsTheWeatherBack() {
+        Subscription added = night("test:a", WEATHER);
+        at(3.0);
+
+        added.close();
+        at(3.01);
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
+    }
+
+    @Test
+    void stoppingTheModPutsTheWeatherBack() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        runner.shutdown();
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+    }
+
+    @Test
+    void switchedOffEndsTheEventAndStartsNone() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        settings.skyEvents = false;
+        at(3.01);
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
+        assertThat(runner.start(admin, MAIN, "test:a").isFailure()).isTrue();
+    }
+
+    @Test
+    void withRealismOffNothingHappens() {
+        night("test:a", WEATHER);
+        settings.realism = Realism.OFF;
+
+        at(3.0);
+
+        assertThat(said).isEmpty();
+        assertThat(worlds.forces).isZero();
+    }
+
+    @Test
+    void anAdminStartsAndStopsByHandAndTheLogSaysWho() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:hand", "test:hand", SkyMoment.NEVER)
+                                .minutes(600)
+                                .weather(WEATHER)
+                                .build());
+        at(2.5);
+
+        assertThat(runner.start(admin, MAIN, "test:hand").isSuccess()).isTrue();
+        at(2.51);
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+
+        assertThat(runner.stop(admin, MAIN).isSuccess()).isTrue();
+        at(2.52);
+
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+        assertThat(said).containsExactly("+test:hand by hand", "-test:hand STOPPED");
+        assertThat(log.lines.stream().filter(line -> line.contains(admin.toString())))
+                .hasSize(2);
+    }
+
+    @Test
+    void withoutTheRightNothingStartsOrStops() {
+        night("test:a", WEATHER);
+        at(3.0);
+
+        assertThat(runner.start(guest, MAIN, "test:a").isFailure()).isTrue();
+        assertThat(runner.stop(guest, MAIN).isFailure()).isTrue();
+        at(3.01);
+
+        assertThat(said).containsExactly("+test:a");
+    }
+
+    @Test
+    void anEventThatIsNotForThisWorldDoesNotStart() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:moon", "m", SkyMoment.NIGHT)
+                                .places("multiversaltale:moon")
+                                .build());
+        at(2.5);
+
+        assertThat(runner.start(admin, MAIN, "test:moon").isFailure()).isTrue();
+        assertThat(runner.start(admin, "no_such_world", "test:moon").isFailure())
+                .isTrue();
+        assertThat(runner.start(admin, MAIN, "test:none").isFailure()).isTrue();
+        assertThat(runner.stop(admin, MAIN).isFailure()).isTrue();
+    }
+
+    @Test
+    void playersHearOfAnEventOneGameHourBefore() {
+        night("test:a", WEATHER);
+
+        at(2.7);
+        assertThat(messenger.textsTo(admin)).isEmpty();
+        at(2.77);
+        at(2.78);
+        at(3.0);
+
+        assertThat(messenger.textsTo(admin)).containsExactly("multiversaltale.sky.soon test:a");
+    }
+
+    @Test
+    void thereIsNoNoticeWhenNoticesAreOffOrTheEventAsksForNone() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:quiet", "q", SkyMoment.NIGHT)
+                                .warn(false)
+                                .build());
+        at(2.77);
+        assertThat(messenger.textsTo(admin)).isEmpty();
+
+        night("test:a", WEATHER);
+        settings.skyNotices = false;
+        at(2.78);
+
+        assertThat(messenger.textsTo(admin)).isEmpty();
+    }
+
+    @Test
+    void aWorldThatIsNotLoadedIsLeftAlone() {
+        night("test:a", WEATHER);
+        clocks.times.remove(MAIN);
+
+        at(3.0);
+
+        assertThat(said).isEmpty();
+    }
+
+    private static final class Table<T> implements EntryTable<T> {
+
+        private final Map<String, T> all = new LinkedHashMap<>();
+        private final java.util.function.Function<T, String> id;
+
+        Table(java.util.function.Function<T, String> id) {
+            this.id = id;
+        }
+
+        @Override
+        public Subscription put(String modId, int priority, T entry) {
+            all.put(id.apply(entry), entry);
+            return () -> all.remove(id.apply(entry));
+        }
+
+        @Override
+        public Collection<T> all() {
+            return List.copyOf(all.values());
+        }
+    }
+}

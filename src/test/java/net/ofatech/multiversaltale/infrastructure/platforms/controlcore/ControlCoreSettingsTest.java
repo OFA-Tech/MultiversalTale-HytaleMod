@@ -46,6 +46,10 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger",
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:realism",
+                        "multiversaltale:sky-events",
+                        "multiversaltale:sky-notices",
+                        "multiversaltale:year-days",
+                        "multiversaltale:moon-eclipses",
                         "multiversaltale:call-reach",
                         "multiversaltale:call-wait",
                         "multiversaltale:travel-in-fights",
@@ -110,7 +114,8 @@ class ControlCoreSettingsTest {
         List.copyOf(listeners).forEach(listener -> listener.accept(null));
         subscription.close();
 
-        assertThat(told).hasValue(1);
+        // The fake hears all three: the realism, the length of the year and the eclipses.
+        assertThat(told).hasValue(3);
         assertThat(listeners).isEmpty();
     }
 
