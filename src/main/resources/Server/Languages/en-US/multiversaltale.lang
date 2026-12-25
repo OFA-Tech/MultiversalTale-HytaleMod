@@ -281,3 +281,7 @@ sky.added.danger = {event}: this weather is dangerous here. You have one minute 
 sky.soon_added = {event} begins in one game hour. It is dangerous: take cover.
 links.helixcore = Link with HelixCore
 links.helixcore.desc = A zone ends when HelixCore has set the flag its "until" names, and HelixCore's calendar decides the season in the main world.
+places.rating.immune = immune
+places.rating.resistant = resistant
+places.rating.weak = weak
+places.rating.stronger = stronger

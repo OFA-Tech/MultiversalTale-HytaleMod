@@ -281,3 +281,7 @@ sky.added.danger = {event}: este clima é perigoso aqui. Você tem um minuto par
 sky.soon_added = {event} começa em uma hora do jogo. É perigoso: procure abrigo.
 links.helixcore = Vínculo com HelixCore
 links.helixcore.desc = Uma zona termina quando o HelixCore ativou a marca que o "until" dela nomeia, e o calendário do HelixCore decide a estação do mundo principal.
+places.rating.immune = imune
+places.rating.resistant = resistente
+places.rating.weak = fraco
+places.rating.stronger = fica mais forte

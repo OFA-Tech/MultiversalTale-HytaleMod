@@ -24,6 +24,7 @@ import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -37,6 +38,7 @@ import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.Groups;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -65,6 +67,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /** The Places page and /places, with the real English texts. */
 class PlacesModuleTest {
+
+    private final java.util.Map<String, Rating> ratings = new java.util.HashMap<>();
 
     private static final Map<String, String> ENGLISH = Lang.read("en-US");
     private static final String MOON = "multiversaltale:moon";
@@ -234,6 +238,7 @@ class PlacesModuleTest {
 
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
+        offered.put(DangerRatings.class, (DangerRatings) (who, danger) -> ratings.getOrDefault(danger, Rating.NORMAL));
         offered.put(ReturnStore.class, new Store());
         offered.put(Combat.class, (Combat) who -> fighting);
         offered.put(Groups.class, (Groups) who -> group);
@@ -671,6 +676,23 @@ class PlacesModuleTest {
         ana.suit = Optional.of(Suit.basic(600));
         seconds(1);
         assertThat(details(page).dangers()).isEqualTo(ENGLISH.get("multiversaltale.places.dangers.none"));
+    }
+
+    @Test
+    void aDangerThisPlayerStandsUpToDifferentlyIsMarkedAndNotHidden() {
+        settings.speed(Danger.AIR, 1);
+        settings.speed(Danger.PRESSURE, 1);
+        settings.speed(Danger.COLD, 1);
+        ratings.put(Danger.AIR.id(), Rating.IMMUNE);
+        ratings.put(Danger.PRESSURE.id(), Rating.STRONGER);
+        ratings.put(Danger.COLD.id(), Rating.RESISTANT);
+        ratings.put(Danger.HEAT.id(), Rating.WEAK);
+
+        assertThat(details(page()).dangers())
+                .contains("no air (immune)")
+                .contains("no pressure (stronger)")
+                .contains("cold (resistant)")
+                .contains("heat (weak) (off on this server)");
     }
 
     @Test

@@ -292,7 +292,8 @@ context.offer(DangerRating.class, 0, new DangerRating() {
 ```
 
 The first source with something to say counts: the higher link priority, then the mod id first in the alphabet. If none
-says anything, or it fails, the rating is Normal. It is asked only while the danger reaches the player, on the thread of
+says anything, or it fails, the rating is Normal. A place's details mark a danger with the player's rating, so it is asked
+for those too. Otherwise it is asked only while the danger reaches the player, on the thread of
 their world, at most once a second, so answer from memory. A source that throws or takes over 10 ms five calls in a row
 is not asked again until its mod is loaded again or the server restarts.
 

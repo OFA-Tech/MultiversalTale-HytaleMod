@@ -40,6 +40,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
@@ -99,6 +100,7 @@ public final class PlacesModule implements FeatureModule {
     private final Map<PlayerId, Suit> suits = new ConcurrentHashMap<>();
 
     private volatile PlaceSettings settings;
+    private volatile DangerRatings ratings = (player, danger) -> Rating.NORMAL;
     private Subscription leaving = () -> {};
     private Subscription booted = () -> {};
 
@@ -159,6 +161,7 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
     }
 
     @Override
@@ -419,7 +422,7 @@ public final class PlacesModule implements FeatureModule {
                         place.dayLength(),
                         value -> text(player, "places.days").replace("{n}", number(value))),
                 fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
-        String dangers = dangers(player, place, true);
+        String dangers = dangers(player, place, true, true);
         if (permissions.has(player, RELOAD)) {
             // Admins need it to help a player who was refused.
             facts = Stream.concat(
@@ -477,6 +480,10 @@ public final class PlacesModule implements FeatureModule {
 
     /** The dangers there that the player's suit does not stop fully. */
     private String dangers(PlayerId player, PlaceSheet place, boolean withSwitchedOff) {
+        return dangers(player, place, withSwitchedOff, false);
+    }
+
+    private String dangers(PlayerId player, PlaceSheet place, boolean withSwitchedOff, boolean rated) {
         PlaceSettings now = settings;
         Map<Danger, Double> factors = exposure.worst(place)
                 .factors(danger -> Rating.NORMAL, suits.getOrDefault(player, Suit.NONE), danger -> 1);
@@ -484,8 +491,17 @@ public final class PlacesModule implements FeatureModule {
                 .filter(danger -> factors.get(danger) > 0)
                 .filter(danger -> withSwitchedOff || isOn(now, danger))
                 .map(danger -> translations.text(player, danger.title())
+                        + (rated ? mark(player, danger) : "")
                         + (isOn(now, danger) ? "" : " (" + text(player, "places.danger.off") + ")"))
                 .collect(Collectors.joining(", "));
+    }
+
+    /** Says how the player stands up to it, if not as most do. */
+    private String mark(PlayerId player, Danger danger) {
+        Rating rating = ratings.rating(player, danger.id());
+        return rating == Rating.NORMAL
+                ? ""
+                : " (" + text(player, "places.rating." + rating.name().toLowerCase(Locale.ROOT)) + ")";
     }
 
     private static boolean isOn(PlaceSettings settings, Danger danger) {
