@@ -20,7 +20,7 @@ public final class FakeSkyWorlds implements SkyWorlds {
     public final Map<String, String> configured = new HashMap<>();
     public final Map<String, Collection<PlayerId>> players = new HashMap<>();
     private final Set<String> known;
-    private final String main;
+    public String main;
     public int forces;
     public final Map<String, Long> openings = new HashMap<>();
     public final List<String> open = new ArrayList<>();

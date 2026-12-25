@@ -64,6 +64,10 @@ public final class StormModule implements FeatureModule {
     private static final Duration NEXT_COLUMN = Duration.ofSeconds(30);
     /** A column this young harms nobody: it may have started on top of somebody else than who it was made for. */
     private static final Duration YOUNG = Duration.ofSeconds(10);
+    /** Leaves and plants a column takes in one step, and in all its life. */
+    private static final int LEAVES_A_STEP = 4;
+
+    private static final int LEAVES = 200;
     /** Turns come once a second, give or take. */
     private static final Duration STEP = Duration.ofMillis(900);
 
@@ -352,6 +356,7 @@ public final class StormModule implements FeatureModule {
             double from = random.getAsDouble() * 2 * Math.PI;
             double aside = (random.getAsDouble() * 2 - 1) * PASSES_WITHIN;
             column.born = now;
+            column.taken = 0;
             column.x = head.x() + Math.cos(from) * FROM;
             column.z = head.z() + Math.sin(from) * FROM;
             double toX = head.x() - Math.sin(from) * aside - column.x;
@@ -375,6 +380,13 @@ public final class StormModule implements FeatureModule {
         column.at = body.show(LivingBody.Sign.WHIRL, at) ? at : null;
         if (column.at == null) {
             return null;
+        }
+        if (!now.isBefore(column.born.plus(YOUNG))) {
+            column.taken += craters.strip(
+                    at,
+                    HAZARDS.get(PlanetWeather.TORNADO).reach,
+                    Math.min(LEAVES_A_STEP, LEAVES - column.taken),
+                    body::ground);
         }
         for (double ahead : MARKED_AHEAD) {
             double markX = x + column.dx * ahead;
@@ -417,6 +429,7 @@ public final class StormModule implements FeatureModule {
         private double dx;
         private double dz;
         private Spot at;
+        private int taken;
     }
 
     /** One player's time under such a weather without a break. */

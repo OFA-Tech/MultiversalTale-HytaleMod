@@ -273,4 +273,4 @@ death.tornado = ¡Te ha atrapado un tornado!
 settings.weather_hurts = El clima daña a los jugadores
 settings.weather_hurts.desc = Los rayos, los meteoros y los tornados pueden alcanzar a los jugadores.
 settings.weather_breaks = El clima rompe bloques
-settings.weather_breaks.desc = Los meteoros dejan pequeños cráteres con algo de mineral. Salvo que el terreno esté reclamado, la piedra lisa y la tierra de una construcción también pueden romperse, incluso la piedra hecha en un horno.
+settings.weather_breaks.desc = Los meteoros dejan pequeños cráteres con algo de mineral. Salvo que el terreno esté reclamado, la piedra lisa y la tierra de una construcción también pueden romperse, incluso la piedra hecha en un horno. Los tornados arrancan hojas y plantas silvestres, y no distinguen un seto puesto por un jugador de uno silvestre.

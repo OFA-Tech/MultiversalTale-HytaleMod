@@ -17,6 +17,9 @@ public final class Crater {
                     + "|Volcanic|Lime)"
                     + "|Plant_(Grass|Leaves|Bush)_\\w+");
 
+    /** Leaves and wild plants, all of them natural; a berry bush is picked like a crop. */
+    private static final Pattern FOLIAGE = Pattern.compile("Plant_(Grass|Leaves|Bush(?!_Berry))_\\w+");
+
     /** The squared radius of each layer, from the top. */
     private static final int[] LAYERS = {4, 2, 1};
 
@@ -24,6 +27,11 @@ public final class Crater {
 
     public static boolean natural(String blockId) {
         return NATURAL.matcher(blockId).matches();
+    }
+
+    /** What a tornado may take. */
+    public static boolean foliage(String blockId) {
+        return FOLIAGE.matcher(blockId).matches();
     }
 
     /** The blocks of the crater under this spot, which is the air above the ground; top first, at most 30. */

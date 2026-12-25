@@ -149,7 +149,8 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
 3. Meteors without blocks, then craters and ore. **Meteors, with and without blocks, are built, not seen in game**, with lightning's
    rate (one spot per player every 20 s on average at strength 1). They keep the place's own sky; no shipped sheet asks
    for them yet.
-4. Tornado, in two parts. **4a, without blocks** (plan below). 4b, leaves and plants on the path, waits for the lead.
+4. Tornado, in two parts. **4a, without blocks** (plan below). 4b, leaves and plants on the path, **built, not seen in
+   game** (limits below).
 5. `addWeatherKind`.
 
 ## Plan for 4a (lead, 2026-12-25)
@@ -164,6 +165,16 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
   **The column moves at 0.8.** Within 6 blocks of it a player is slowed to 85% (walking 1.40), so a walker in the middle
   is out of reach within 12 s in every direction. Our frostbite slows to 50% (0.83): no tornado slowing on top of it.
 - **No push.** We cannot make sure a push respects walls, cliff edges, claims and rooms: damage and slowing only.
+
+## 4b (lead, 2026-12-25)
+
+- Only with `weather-breaks-blocks` on, read before every block, through ControlCore's nature path. Never in the main
+  world, and not while the main world is unknown.
+- Only `Plant_Leaves_*`, `Plant_Grass_*` and `Plant_Bush_*` but berry bushes. A player's hedge cannot be told apart.
+- Within 6 blocks of the column where it is now, in loaded ground, after its first 10 s. No drops, no ore.
+- At most 4 a step (one a second) and 200 for one column. Refused or busy blocks are left; nothing is queued.
+- Finding them: 8 random spots a step, only the top of each (the height and the block above it), so at most 16 block
+  reads and 8 height reads a second in a world, and nothing under a roof.
 
 ## Tests before code
 

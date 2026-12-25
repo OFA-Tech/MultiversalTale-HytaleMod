@@ -8,8 +8,9 @@
   made to show and hear it change. Not seen in game yet.
 - Tornados: a sheet can ask for `multiversaltale:tornado`. A column starts near one player, one for each world, and crosses
   slowly under a storm sky; with weather
-  hurting switched on it slows and hurts players near it, after the same warning as lightning. No block changes and no
-  push. No shipped place asks for it yet. Not seen in game.
+  hurting switched on it slows and hurts players near it, after the same warning as lightning. No push. With
+  `multiversaltale:weather-breaks-blocks` on it also strips leaves and wild plants, hedges included unless claimed, never
+  in the main world. No shipped place asks for it yet. Not seen in game.
 - Season growth of crops stays within 0.1 to 5 times Hytale's own.
 - Day and night for other mods and on the Places page now follow Hytale's sunlight, so it is never called night while the
   sun can still burn.

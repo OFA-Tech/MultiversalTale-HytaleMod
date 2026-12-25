@@ -63,7 +63,10 @@ A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:auror
 they stood and goes 96 blocks at 0.8 blocks a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
 Under the lightning switch and rules, nobody is slowed or hurt in its first 10 seconds. After that
 a player within 6 blocks of it is slowed to 85% (not while they have frostbite) and takes a quarter of full health
-at most every 5 seconds. Nothing pushes and no block changes. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
+at most every 5 seconds. Nothing pushes. With `multiversaltale:weather-breaks-blocks` on, a column older than 10 seconds
+takes leaves and wild plants from the top of the ground within 6 blocks of it: at most 4 a second and 200 for one column,
+through the same guarded change as craters, with no drops and never in the main world. A hedge a player built cannot be
+told from a wild one, so it can go too unless the land is claimed. `multiversaltale:meteors` needs no air and keeps the place's own sky: streaks fall 24 to 64
 blocks from a player and crash 5 seconds later, hurting within 4 blocks under the same switch and rules as lightning;
 it changes no block unless craters are on (below). A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and

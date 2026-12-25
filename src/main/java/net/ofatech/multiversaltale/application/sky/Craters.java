@@ -8,11 +8,13 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
 import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.Failures;
@@ -39,6 +41,8 @@ public final class Craters {
     private static final int WAITING = 4;
     /** A crater refused this often before anything broke lies in a claim. */
     private static final int GIVE_UP = 5;
+    /** Spots a tornado looks at in one step, two blocks each at most. */
+    private static final int SPOTS = 8;
 
     private static final Duration BETWEEN = Duration.ofMillis(100);
     /** ControlCore asks for this after a refusal. */
@@ -115,6 +119,58 @@ public final class Craters {
         running = false;
         digging.cancel();
         jobs.clear();
+    }
+
+    /**
+     * A tornado's column stands here, on the thread of that world: looks at a few random spots within its reach and
+     * takes at most {@code most} leaves or wild plants from their top. A few spots and only the top, so that it costs
+     * little and never reaches under a roof. What is refused is left; nothing waits for later.
+     *
+     * @return how many blocks were taken
+     */
+    int strip(Spot column, double reach, int most, BiFunction<Double, Double, OptionalDouble> ground) {
+        String world = column.world();
+        int taken = 0;
+        try {
+            if (!running || worlds.main().map(world::equals).orElse(true)) {
+                return 0;
+            }
+            for (int spot = 0; spot < SPOTS && taken < most; spot++) {
+                double angle = random.getAsDouble() * 2 * Math.PI;
+                double far = reach * Math.sqrt(random.getAsDouble());
+                double x = Math.floor(column.x() + Math.cos(angle) * far);
+                double z = Math.floor(column.z() + Math.sin(angle) * far);
+                if (Math.hypot(x + 0.5 - column.x(), z + 0.5 - column.z()) > reach) {
+                    continue;
+                }
+                OptionalDouble top = ground.apply(x, z);
+                if (top.isEmpty()) {
+                    continue;
+                }
+                // Grass stands on the ground; leaves are the top themselves.
+                for (int up = 1; up >= 0; up--) {
+                    // Read before every block.
+                    if (!settings.weatherBreaksBlocks()) {
+                        return taken;
+                    }
+                    Spot block = new Spot(world, x, top.getAsDouble() + up, z);
+                    if (!names.at(block).map(Crater::foliage).orElse(false)) {
+                        continue;
+                    }
+                    NatureBlocks.Changed changed = blocks.remove(block);
+                    if (changed == NatureBlocks.Changed.OFF || changed == NatureBlocks.Changed.NOT_LOADED) {
+                        return taken;
+                    }
+                    if (changed == NatureBlocks.Changed.DONE) {
+                        taken++;
+                    }
+                    break;
+                }
+            }
+        } catch (Throwable e) {
+            failures.report(log, "tornado " + world, "A tornado could not take leaves in " + world, e);
+        }
+        return taken;
     }
 
     /** A meteor crashed here, on the thread of that world. */

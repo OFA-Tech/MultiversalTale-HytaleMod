@@ -65,6 +65,7 @@ class StormModuleTest {
     private int looks;
     private final FakeScheduler scheduler = new FakeScheduler();
     private final List<Spot> broken = new ArrayList<>();
+    private String standing = "Soil_Dirt";
     private final NatureBlocks blocks = new NatureBlocks() {
         @Override
         public Changed remove(Spot block) {
@@ -85,10 +86,10 @@ class StormModuleTest {
     void start() {
         settings.weatherHurts = true;
         places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
-        FakeSkyWorlds worlds = new FakeSkyWorlds();
+        FakeSkyWorlds worlds = new FakeSkyWorlds("Home");
         worlds.open.add("default");
         Craters craters =
-                new Craters(world -> false, worlds, block -> Optional.of("Soil_Dirt"), now -> false, clock, () -> 0);
+                new Craters(world -> false, worlds, block -> Optional.of(standing), now -> false, clock, () -> 0);
         module = new StormModule(
                 world -> {
                     looks++;
@@ -641,6 +642,43 @@ class StormModuleTest {
         assertThat(body.struck).isZero();
     }
     /** Stands where the column is. */
+    @Test
+    void aTornadoTakesNoLeavesWhileItIsYoungThenFourAStepAndTwoHundredInAll() {
+        settings.weatherBreaksBlocks = true;
+        standing = "Plant_Leaves_Oak";
+        tornado();
+
+        // The first turn makes the column.
+        seconds(10);
+        assertThat(broken).isEmpty();
+        seconds(1);
+        assertThat(broken).hasSize(4);
+        seconds(1);
+        assertThat(broken).hasSize(8);
+        seconds(60);
+        assertThat(broken).hasSize(200);
+        // The next column starts afresh.
+        seconds(110);
+        assertThat(broken.size()).isGreaterThan(200);
+    }
+
+    @Test
+    void leavesGoWhetherOrNotTheTornadoMayHurtButNotOnceTheEventEnds() {
+        settings.weatherBreaksBlocks = true;
+        settings.weatherHurts = false;
+        standing = "Plant_Leaves_Oak";
+        tornado();
+        seconds(12);
+        int taken = broken.size();
+        assertThat(taken).isPositive();
+
+        shown = Optional.empty();
+        seconds(5);
+        scheduler.runAll();
+
+        assertThat(broken).hasSize(taken);
+    }
+
     private void follow(int count) {
         for (int i = 0; i < count; i++) {
             if (!body.columns.isEmpty()) {

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -104,6 +105,129 @@ class CratersTest {
         context = new ModuleContext(
                 capabilities, null, new DomainEventBus(new RecordingLog()), scheduler, new RecordingLog());
         craters.start(context);
+    }
+
+    private int strip(int most) {
+        return craters.strip(new Spot("default", 10.4, 65, 10.4), 6, most, (x, z) -> OptionalDouble.of(64));
+    }
+
+    /** Leaves in a world that is not the main one. */
+    private void leaves() {
+        worlds.main = "Home";
+        ground = "Plant_Leaves_Oak";
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Plant_Leaves_Oak, true",
+        "Plant_Grass_Lush_Short, true",
+        "Plant_Bush_Green, true",
+        "Plant_Bush_Berry_Red, false",
+        "Plant_Crop_Wheat_Block, false",
+        "Plant_Sapling_Oak, false",
+        "Plant_Seeds_Wheat, false",
+        "Soil_Dirt, false",
+        "Soil_Dirt_Tilled, false",
+        "Soil_Leaves, false",
+        "Soil_Grass, false",
+        "Rock_Stone, false",
+        "Wood_Oak_Trunk, false",
+        "Furniture_Village_Chest_Small, false",
+        "Empty, false"
+    })
+    void aTornadoTakesOnlyLeavesAndWildPlants(String block, boolean taken) {
+        leaves();
+        ground = block;
+
+        assertThat(strip(4) > 0).isEqualTo(taken);
+        assertThat(removed.isEmpty()).isEqualTo(!taken);
+        assertThat(placed).isEmpty();
+        assertThat(counted).isEmpty();
+    }
+
+    @Test
+    void aTornadoTakesAtMostWhatItIsAllowedAndOnlyOnTop() {
+        leaves();
+
+        assertThat(strip(3)).isEqualTo(3);
+        assertThat(removed).hasSize(3).allSatisfy(at -> assertThat(at.y()).isBetween(64.0, 65.0));
+        assertThat(strip(0)).isZero();
+    }
+
+    @Test
+    void aTornadoStaysWithinItsReach() {
+        leaves();
+        // Far out on the first spot, so that rounding to the block could leave the reach.
+        for (int i = 0; i < 100; i++) {
+            rolls.add(i % 8 / 8.0);
+            rolls.add(0.999999);
+        }
+
+        for (int i = 0; i < 6; i++) {
+            strip(4);
+        }
+
+        assertThat(removed)
+                .isNotEmpty()
+                .allSatisfy(at -> assertThat(Math.hypot(at.x() + 0.5 - 10.4, at.z() + 0.5 - 10.4))
+                        .isLessThanOrEqualTo(6));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"main", "no main", "switch", "stopped", "unloaded"})
+    void aTornadoTakesNothingThen(String why) {
+        leaves();
+        switch (why) {
+            case "main" -> worlds.main = "default";
+            case "no main" -> worlds.mainUnloaded = true;
+            case "switch" -> settings.weatherBreaksBlocks = false;
+            case "stopped" -> craters.stop();
+            default -> loaded = false;
+        }
+
+        assertThat(strip(4)).isZero();
+        assertThat(asked).isZero();
+    }
+
+    @Test
+    void theSwitchIsReadBeforeEveryBlockATornadoTakes() {
+        leaves();
+        onRemove = () -> settings.weatherBreaksBlocks = false;
+
+        assertThat(strip(4)).isOne();
+        assertThat(asked).isOne();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"BUSY", "REFUSED"})
+    void whatATornadoIsRefusedIsNotTriedAgainLater(NatureBlocks.Changed refusal) {
+        leaves();
+        answer = refusal;
+
+        assertThat(strip(4)).isZero();
+        int tried = asked;
+        ticks(50);
+
+        assertThat(asked).isEqualTo(tried).isPositive();
+        assertThat(removed).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OFF", "NOT_LOADED"})
+    void aTornadoAsksNoMoreOnceNothingCanChange(NatureBlocks.Changed refusal) {
+        leaves();
+        answer = refusal;
+
+        assertThat(strip(4)).isZero();
+        assertThat(asked).isOne();
+    }
+
+    @Test
+    void aBlockThatThrowsUnderATornadoIsNoTurnsProblem() {
+        leaves();
+        throwsIn = "default";
+
+        assertThat(strip(4)).isZero();
     }
 
     private void ticks(int count) {

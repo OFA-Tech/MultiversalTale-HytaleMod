@@ -9,7 +9,13 @@ Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts
 
 - [ ] A column is seen about 40 blocks off and crosses slowly, with marks on the ground ahead of it; no gaps in it.
 - [ ] Walking gets you away from it, also while slowed; within 6 blocks of it you are slowed and, after the minute, hurt
-  for a quarter at most every 5 seconds. A roof or a full room protects. Nothing is pushed and no block changes.
+  for a quarter at most every 5 seconds. A roof or a full room protects. Nothing is pushed; with weather-breaks-blocks off no block changes.
+- [ ] With `multiversaltale:weather-breaks-blocks` on, outside the main world: after 10 seconds leaves and wild grass
+  under the column go, a few each second, with no drops. Note how it looks, and what hangs or falls when the leaves or
+  the soil-standing plants around go (vines, leaves that lost their support: do they drop items?).
+- [ ] Crops, saplings, berry bushes, trunks, soil and stone stay; so do plants under a roof or in a claim. Note plants
+  under a glass roof.
+- [ ] In the main world, with the switch off, after the event ends: nothing breaks.
 - [ ] Start in its middle and walk, in any direction, also the column's own: you are out of reach within about 12 seconds.
 - [ ] A second player standing where a column appears is neither slowed nor hurt for 10 seconds.
 - [ ] With frostbite, the column does not slow you further; you can still get away (frostbite alone is very close to the
