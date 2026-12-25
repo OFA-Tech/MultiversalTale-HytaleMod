@@ -48,7 +48,7 @@ public final class PlaceWorlds {
         // There before the opener runs, so that isOpening can answer without this lock.
         CompletableFuture<Boolean> opened = new CompletableFuture<>();
         opening.put(place.id(), opened);
-        Failure attempt = now();
+        int reloads = places.reloads();
         ask(place).whenComplete((done, error) -> {
             if (error == null) {
                 unavailable.remove(place.id());
@@ -58,7 +58,7 @@ public final class PlaceWorlds {
             Throwable cause =
                     error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
             unavailable.put(place.id(), cause.getMessage() == null ? cause.toString() : cause.getMessage());
-            failed.put(place.id(), attempt);
+            failed.put(place.id(), remember(reloads));
             log.error("The world of " + place.id() + " could not open", cause);
             opened.complete(false);
         });
@@ -76,12 +76,13 @@ public final class PlaceWorlds {
     }
 
     void foundNoSafeSpot(PlaceSheet place) {
-        noSafeSpot.put(place.id(), now());
+        noSafeSpot.put(place.id(), remember(places.reloads()));
         log.warn("No safe spot to arrive at in " + place.id());
     }
 
-    private Failure now() {
-        return new Failure(clock.now().plus(REMEMBERED), places.reloads());
+    /** For ten seconds from now, unless the sheets were read again since that reload count. */
+    private Failure remember(int reloads) {
+        return new Failure(clock.now().plus(REMEMBERED), reloads);
     }
 
     private boolean isRemembered(Map<String, Failure> failures, PlaceSheet place) {

@@ -143,6 +143,32 @@ class PlaceWorldsTest {
     }
 
     @Test
+    void anOpeningThatTakesLongToFailIsRememberedFromThenOn() {
+        CompletableFuture<Void> slow = new CompletableFuture<>();
+        answer = slow;
+        worlds.open(MOON);
+        clock.now = clock.now.plusSeconds(25);
+        slow.completeExceptionally(new IllegalStateException("disk full"));
+
+        worlds.open(MOON);
+
+        assertThat(asked).hasSize(1);
+    }
+
+    @Test
+    void aReloadWhileAWorldIsOpeningForgetsItsFailure() {
+        CompletableFuture<Void> slow = new CompletableFuture<>();
+        answer = slow;
+        worlds.open(MOON);
+        places.reload();
+        slow.completeExceptionally(new IllegalStateException("disk full"));
+
+        worlds.open(MOON);
+
+        assertThat(asked).hasSize(2);
+    }
+
+    @Test
     void aReloadForgetsTheFailure() {
         answer = CompletableFuture.failedFuture(new IllegalStateException("disk full"));
         worlds.open(MOON);
