@@ -38,7 +38,43 @@ public record PlaceSheet(
         Fact<Double> radiation,
         boolean floating,
         List<Body> bodies,
-        Map<String, String> extras) {
+        Map<String, String> extras,
+        Fact<Double> airDensity) {
+
+    public PlaceSheet(
+            String id,
+            String name,
+            String terrain,
+            String weather,
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Map<String, Double>> air,
+            Fact<Double> temperatureMin,
+            Fact<Double> temperatureMax,
+            Fact<Double> sunlight,
+            Fact<Double> dayLength,
+            Fact<Double> radiation,
+            boolean floating,
+            List<Body> bodies,
+            Map<String, String> extras) {
+        this(
+                id,
+                name,
+                terrain,
+                weather,
+                gravity,
+                pressure,
+                air,
+                temperatureMin,
+                temperatureMax,
+                sunlight,
+                dayLength,
+                radiation,
+                floating,
+                bodies,
+                extras,
+                new Fact.Unknown<>("no source gives it"));
+    }
 
     public PlaceSheet(
             String id,

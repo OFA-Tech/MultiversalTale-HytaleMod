@@ -59,7 +59,12 @@ class SuitModuleTest {
         Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
         PlaceAir air = SettledAir.of(places);
         PlaceExposure exposure = new PlaceExposure(places, air);
-        DangerModule dangers = new DangerModule(exposure, turns::add, new Dangers(new RecordingLog()));
+        DangerModule dangers = new DangerModule(
+                exposure,
+                turns::add,
+                new Dangers(new RecordingLog()),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         SuitModule suits =
                 new SuitModule(exposure, air, turns::add, action -> press = action, drifting, dangers, clock);

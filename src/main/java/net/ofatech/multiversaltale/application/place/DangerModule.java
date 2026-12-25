@@ -9,11 +9,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.DangerEnded;
+import net.ofatech.multiversaltale.domain.event.DangerStarted;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
 import net.ofatech.multiversaltale.domain.model.danger.Meters;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Stage;
@@ -50,7 +53,15 @@ public final class DangerModule implements FeatureModule {
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
     private Subscription leaving = () -> {};
 
-    public DangerModule(PlaceExposure exposure, Bodies bodies, Dangers registry) {
+    private final Map<PlayerId, Map<String, DangerNow>> latest = new ConcurrentHashMap<>();
+    private final net.ofatech.multiversaltale.domain.ports.event.EventPublisher events;
+
+    public DangerModule(
+            PlaceExposure exposure,
+            Bodies bodies,
+            Dangers registry,
+            net.ofatech.multiversaltale.domain.ports.event.EventPublisher events) {
+        this.events = events;
         this.exposure = exposure;
         this.bodies = bodies;
         this.registry = registry;
@@ -60,9 +71,10 @@ public final class DangerModule implements FeatureModule {
     public void setup(ModuleContext context) {
         Danger.OURS.forEach(danger -> registry.register(MOD, 0, danger));
         bodies.everySecond(this::turn);
-        leaving = context.events()
-                .subscribe(
-                        PlayerLeft.class, event -> shown.remove(event.player().id()));
+        leaving = context.events().subscribe(PlayerLeft.class, event -> {
+            shown.remove(event.player().id());
+            latest.remove(event.player().id());
+        });
     }
 
     @Override
@@ -86,6 +98,10 @@ public final class DangerModule implements FeatureModule {
         registry.stop();
     }
 
+    Map<String, DangerNow> now(PlayerId player) {
+        return latest.getOrDefault(player, Map.of());
+    }
+
     boolean passedOut(PlayerId player) {
         return meters.getOrDefault(player, Meters.EMPTY).passedOut();
     }
@@ -97,6 +113,7 @@ public final class DangerModule implements FeatureModule {
         }
         if (body.dead()) {
             update(registry.all(), body, Meters.EMPTY, false);
+            latest.remove(body.player());
             return;
         }
         List<Danger> dangers = registry.all();
@@ -104,10 +121,23 @@ public final class DangerModule implements FeatureModule {
         Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
         update(dangers, body, step.meters(), air > 0);
+        remember(body.player(), dangers, step.meters(), factors);
         if (air > 0 && air != 1) {
             body.addBreath(HYTALE_BREATH * (1 - air));
         }
         step.harm().forEach(body::hurt);
+    }
+
+    private void remember(PlayerId player, List<Danger> dangers, Meters meters, Map<Danger, Double> factors) {
+        Map<String, DangerNow> found = new HashMap<>();
+        for (Danger danger : dangers) {
+            double level = meters.of(danger);
+            double speed = Math.max(0, factors.getOrDefault(danger, 0.0));
+            if (level > 0 || speed > 0) {
+                found.put(danger.id(), new DangerNow(meters.stage(danger), level, speed));
+            }
+        }
+        latest.put(player, Map.copyOf(found));
     }
 
     private Map<Danger, Double> factors(List<Danger> dangers, LivingBody body, PlaceSettings now) {
@@ -156,12 +186,19 @@ public final class DangerModule implements FeatureModule {
             before.forEach((danger, stage) -> {
                 if (stage != Stage.NONE && !stages.containsKey(danger)) {
                     warnings.show(player, danger, Stage.NONE);
+                    events.publish(new DangerEnded(player, danger.id()));
                 }
             });
         }
         stages.forEach((danger, stage) -> {
-            if (stage != (before == null ? Stage.NONE : before.getOrDefault(danger, Stage.NONE))) {
+            Stage last = before == null ? Stage.NONE : before.getOrDefault(danger, Stage.NONE);
+            if (stage != last) {
                 warnings.show(player, danger, stage);
+                if (last == Stage.NONE) {
+                    events.publish(new DangerStarted(player, danger.id()));
+                } else if (stage == Stage.NONE) {
+                    events.publish(new DangerEnded(player, danger.id()));
+                }
             }
         });
     }

@@ -37,6 +37,7 @@ final class PlaceSheetReader {
             "sunlight",
             "dayLength",
             "radiation",
+            "airDensity",
             "floating",
             "bodies",
             "place",
@@ -151,7 +152,8 @@ final class PlaceSheetReader {
                 number("radiation", "mSv/day", false),
                 flag(sheet, "floating", "floating", false),
                 bodies(),
-                extras());
+                extras(),
+                number("airDensity", "kg/m3", false));
     }
 
     static boolean flag(JsonObject parent, String key, String field, boolean missing) {

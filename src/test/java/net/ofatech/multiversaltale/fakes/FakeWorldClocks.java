@@ -49,6 +49,13 @@ public final class FakeWorldClocks implements WorldClocks {
         return Optional.ofNullable(times.get(world));
     }
 
+    public final Map<String, net.ofatech.multiversaltale.domain.model.place.Vec> suns = new HashMap<>();
+
+    @Override
+    public Optional<net.ofatech.multiversaltale.domain.model.place.Vec> toSun(String world) {
+        return Optional.ofNullable(suns.get(world));
+    }
+
     @Override
     public void setDay(String world, OptionalDouble seconds) {
         if (world.equals(broken)) {

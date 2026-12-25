@@ -67,7 +67,11 @@ class TravelTest {
     void start() {
         places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
         DangerModule dangers = new DangerModule(
-                new PlaceExposure(places, SettledAir.of(places)), turns::add, new Dangers(new RecordingLog()));
+                new PlaceExposure(places, SettledAir.of(places)),
+                turns::add,
+                new Dangers(new RecordingLog()),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DriftModule drifting = new DriftModule(places, everyTick -> tick = everyTick);
         GiveUpModule givingUp = new GiveUpModule(turns::add, drifting, dangers, clock);
         ReturnPoints points = new ReturnPoints(places, turns::add, world -> world.startsWith("test_"));

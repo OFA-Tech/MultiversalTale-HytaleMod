@@ -1,0 +1,95 @@
+package net.ofatech.multiversaltale.application.place;
+
+import com.google.auto.service.AutoService;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import net.ofatech.multiversaltale.application.component.FeatureModule;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.domain.event.DayStarted;
+import net.ofatech.multiversaltale.domain.event.NightStarted;
+import net.ofatech.multiversaltale.domain.event.PlaceChanged;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+
+/** Tells other mods when a day or a night starts and when a place changes. */
+@AutoService(FeatureModule.class)
+public final class WorldsModule implements FeatureModule {
+
+    private static final Duration SECOND = Duration.ofSeconds(1);
+
+    private final Places places;
+    private final OwnWorlds ownWorlds;
+    private final WorldClocks clocks;
+    private final SkyWorlds worlds;
+    private final EventPublisher events;
+    private final Map<String, Boolean> days = new HashMap<>();
+    private final Map<String, PlaceSheet> sheets = new HashMap<>();
+    private final Set<String> broken = new HashSet<>();
+    private Scheduler.ScheduledTask task = () -> {};
+    private Log log;
+
+    public WorldsModule(
+            Places places, OwnWorlds ownWorlds, WorldClocks clocks, SkyWorlds worlds, EventPublisher events) {
+        this.places = places;
+        this.ownWorlds = ownWorlds;
+        this.clocks = clocks;
+        this.worlds = worlds;
+        this.events = events;
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        log = context.log();
+        task = context.scheduler().schedule(SECOND, SECOND, this::turn);
+    }
+
+    @Override
+    public void shutdown() {
+        task.cancel();
+    }
+
+    private void turn() {
+        for (PlaceSheet place : places.all()) {
+            PlaceSheet before = sheets.put(place.id(), place);
+            if (before != null && !before.equals(place)) {
+                events.publish(new PlaceChanged(place.id()));
+            }
+        }
+        List<String> names = new ArrayList<>();
+        worlds.main().ifPresent(names::add);
+        places.all().forEach(place -> names.add(place.worldName()));
+        days.keySet().retainAll(names);
+        boolean main = worlds.main().isPresent();
+        for (int i = 0; i < names.size(); i++) {
+            String world = names.get(i);
+            try {
+                Optional<Vec> sun = main && i == 0 || ownWorlds.made(world) ? clocks.toSun(world) : Optional.empty();
+                if (sun.isEmpty()) {
+                    days.remove(world);
+                    continue;
+                }
+                boolean day = sun.get().y() > 0;
+                Boolean before = days.put(world, day);
+                if (before != null && before != day) {
+                    events.publish(day ? new DayStarted(world) : new NightStarted(world));
+                }
+            } catch (RuntimeException e) {
+                if (broken.add(world)) {
+                    log.error("The sun of " + world + " could not be read", e);
+                }
+            }
+        }
+    }
+}

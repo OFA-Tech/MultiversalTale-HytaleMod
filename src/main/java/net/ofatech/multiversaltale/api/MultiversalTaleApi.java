@@ -41,4 +41,6 @@ public interface MultiversalTaleApi {
     DangersApi dangers();
 
     PlacesApi places();
+
+    WorldsApi worlds();
 }

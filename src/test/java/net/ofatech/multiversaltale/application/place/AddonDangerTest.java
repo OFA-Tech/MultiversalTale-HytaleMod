@@ -55,7 +55,9 @@ class AddonDangerTest {
                             new Rooms(places, new FakeClock()),
                             new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
             everySecond -> turn = everySecond,
-            registry);
+            registry,
+            new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                    new net.ofatech.multiversaltale.fakes.RecordingLog()));
 
     @Test
     void anAddonsDangerHarmsAsStrongAsItsSourcesSay() {

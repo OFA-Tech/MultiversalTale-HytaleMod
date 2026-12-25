@@ -160,12 +160,13 @@ class ModRuntimeTest {
         runtime.setup();
         runtime.start();
 
-        assertThat(platform.scheduler.entries).hasSize(1);
+        // The save of player data, and the look at sunrises and changed places.
+        assertThat(platform.scheduler.entries).hasSize(2);
         platform.scheduler.runAll();
         assertThat(platform.playerData.flushes).isEqualTo(1);
 
         runtime.shutdown();
-        assertThat(platform.scheduler.entries.getFirst().cancelled).isTrue();
+        assertThat(platform.scheduler.entries).allMatch(entry -> entry.cancelled);
         assertThat(platform.playerData.flushes).isEqualTo(2);
     }
 }

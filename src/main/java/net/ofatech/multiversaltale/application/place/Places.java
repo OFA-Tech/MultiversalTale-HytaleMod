@@ -214,6 +214,10 @@ public final class Places {
     }
 
     /** Empty in worlds that are not a place of ours. */
+    public Collection<SkyBody> bodies() {
+        return bodies.values();
+    }
+
     public Optional<PlaceSheet> in(String world) {
         return Optional.ofNullable(byWorld.get(world));
     }

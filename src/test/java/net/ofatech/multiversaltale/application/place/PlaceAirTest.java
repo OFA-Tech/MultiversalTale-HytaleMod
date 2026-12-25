@@ -215,7 +215,12 @@ class PlaceAirTest {
         registry.register("mymod", 0, smoke);
         registry.register("mymod", 0, noise);
         List<Consumer<LivingBody>> turns = new ArrayList<>();
-        DangerModule module = new DangerModule(exposure, turns::add, registry);
+        DangerModule module = new DangerModule(
+                exposure,
+                turns::add,
+                registry,
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
         DangerSources everywhere = (danger, player, spot) -> List.of(1.0);
         EntryTable<Danger> table = AddonDangerTest.table(new HashMap<>());
         List<Danger> warned = new ArrayList<>();

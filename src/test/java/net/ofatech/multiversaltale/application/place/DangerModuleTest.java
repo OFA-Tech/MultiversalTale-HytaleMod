@@ -43,7 +43,8 @@ class DangerModuleTest {
     private final DangerModule module = new DangerModule(
             new PlaceExposure(places, SettledAir.of(places)),
             everySecond -> turn = everySecond,
-            new Dangers(new RecordingLog()));
+            new Dangers(new RecordingLog()),
+            events);
 
     @Test
     void everyDangerShipsOff() {
@@ -227,6 +228,41 @@ class DangerModuleTest {
         ModuleContext context = new ModuleContext(capabilities, null, events, null, null);
         module.setup(context);
         module.start(context);
+    }
+
+    @Test
+    void otherModsCanReadAPlayersDangersAndHearThemStartAndEnd() {
+        List<String> said = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerStarted.class, e -> said.add("+" + e.danger()));
+        events.subscribe(net.ofatech.multiversaltale.domain.event.DangerEnded.class, e -> said.add("-" + e.danger()));
+        settings.speed(Danger.PRESSURE, 2);
+        start(settings);
+
+        seconds(1);
+
+        net.ofatech.multiversaltale.domain.model.danger.DangerNow pressure =
+                module.now(body.player()).get(Danger.PRESSURE.id());
+        assertThat(pressure.speed()).isEqualTo(2);
+        assertThat(pressure.level()).isGreaterThan(0);
+        assertThat(module.now(body.player())).containsOnlyKeys(Danger.PRESSURE.id());
+        assertThat(said).containsExactly("+" + Danger.PRESSURE.id());
+
+        body.head = AT_HOME;
+        seconds(100);
+
+        assertThat(module.now(body.player())).isEmpty();
+        assertThat(said).containsExactly("+" + Danger.PRESSURE.id(), "-" + Danger.PRESSURE.id());
+    }
+
+    @Test
+    void aPlayerWhoLeftHasNoDangersToRead() {
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        seconds(1);
+
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "name")));
+
+        assertThat(module.now(body.player())).isEmpty();
     }
 
     private static PlaceSheet space() {

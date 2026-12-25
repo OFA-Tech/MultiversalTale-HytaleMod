@@ -1,0 +1,168 @@
+package net.ofatech.multiversaltale.application.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.DayStarted;
+import net.ofatech.multiversaltale.domain.event.NightStarted;
+import net.ofatech.multiversaltale.domain.event.PlaceChanged;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.place.WorldDetails;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class WorldsTest {
+
+    private static final String MOON = "test_moon";
+    private static final LocalDateTime NOON = LocalDateTime.of(1, 1, 2, 12, 0);
+
+    private final AtomicReference<PlaceCatalog> catalog = new AtomicReference<>(catalog(1.62));
+    private final Places places = Places.withoutOwners(catalog::get);
+    private final FakeWorldClocks clocks = new FakeWorldClocks();
+    private final FakeSkyWorlds worlds = new FakeSkyWorlds("default");
+    private final List<String> said = new ArrayList<>();
+    private boolean ours = true;
+    private final WorldsService service = new WorldsService(places, world -> ours, clocks, worlds, null);
+
+    @Test
+    void anOpenPlaceTellsItsSheetItsTimeAndWhereItStands() {
+        clocks.times.put(MOON, NOON);
+        clocks.suns.put(MOON, new Vec(0, 1, 0));
+
+        WorldDetails moon = service.at(MOON);
+
+        assertThat(moon.place()).contains("test:moon");
+        assertThat(moon.time()).contains(NOON);
+        assertThat(moon.daytime()).contains(true);
+        assertThat(moon.toSun()).contains(new Vec(0, 1, 0));
+        assertThat(moon.circles()).contains("multiversaltale:earth");
+        assertThat(moon.moons()).isEmpty();
+        assertThat(moon.gravity()).isEqualTo(known(1.62));
+        assertThat(moon.airDensity()).isInstanceOf(Fact.Unknown.class);
+    }
+
+    @Test
+    void aClosedPlaceStillTellsItsSheetButNoTime() {
+        WorldDetails moon = service.at(MOON);
+
+        assertThat(moon.gravity()).isEqualTo(known(1.62));
+        assertThat(moon.time()).isEmpty();
+        assertThat(moon.daytime()).isEmpty();
+        assertThat(moon.toSun()).isEmpty();
+    }
+
+    @Test
+    void theMainWorldIsTheEarthWithItsMoonAndNoSheet() {
+        clocks.times.put("default", NOON);
+        clocks.suns.put("default", new Vec(1, -0.1, 0));
+
+        WorldDetails main = service.at("default");
+
+        assertThat(main.place()).contains("multiversaltale:earth");
+        assertThat(main.daytime()).contains(false);
+        assertThat(main.moons()).containsExactly("test:moon");
+        assertThat(main.gravity()).isInstanceOf(Fact.Unknown.class);
+    }
+
+    @Test
+    void anotherWorldGivesItsTimeAndUnknownForTheRest() {
+        clocks.times.put("lobby", NOON);
+        clocks.times.put(MOON, NOON);
+        ours = false;
+
+        for (String world : List.of("lobby", MOON)) {
+            WorldDetails other = service.at(world);
+            assertThat(other.place()).isEmpty();
+            assertThat(other.time()).contains(NOON);
+            assertThat(other.moons()).isEmpty();
+            assertThat(other.gravity()).isInstanceOf(Fact.Unknown.class);
+        }
+    }
+
+    @Test
+    void sunriseSunsetAndAChangedSheetAreToldOnce() {
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(DayStarted.class, e -> said.add("day " + e.world()));
+        events.subscribe(NightStarted.class, e -> said.add("night " + e.world()));
+        events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> ours, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        clocks.suns.put("default", new Vec(0, 1, 0));
+        clocks.suns.put(MOON, new Vec(0, -1, 0));
+
+        scheduler.runAll();
+        assertThat(said).isEmpty();
+
+        clocks.suns.put("default", new Vec(0, -1, 0));
+        clocks.suns.put(MOON, new Vec(0, 1, 0));
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(said).containsExactly("night default", "day " + MOON);
+
+        said.clear();
+        catalog.set(catalog(1.7));
+        places.reload();
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(said).containsExactly("changed test:moon");
+
+        // A world that closed and opened again starts fresh.
+        said.clear();
+        clocks.suns.remove(MOON);
+        scheduler.runAll();
+        clocks.suns.put(MOON, new Vec(0, -1, 0));
+        scheduler.runAll();
+        assertThat(said).isEmpty();
+    }
+
+    private static <T> Fact<T> known(T value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+
+    private static PlaceCatalog catalog(double gravity) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet moon = new PlaceSheet(
+                "test:moon",
+                "name",
+                "terrain",
+                "weather",
+                known(gravity),
+                unknown,
+                new Fact.Unknown<>("?"),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.of());
+        SkyBody earth = body("multiversaltale:earth", "multiversaltale:sun");
+        return new PlaceCatalog(List.of(moon), List.of(earth, body("test:moon", "multiversaltale:earth")), List.of());
+    }
+
+    private static SkyBody body(String id, String around) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new SkyBody(
+                id,
+                "name",
+                unknown,
+                unknown,
+                Optional.of(new Orbit(around, unknown, unknown, unknown, false)),
+                Optional.empty());
+    }
+}
