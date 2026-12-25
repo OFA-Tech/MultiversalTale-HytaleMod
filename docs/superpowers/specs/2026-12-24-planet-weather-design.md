@@ -62,7 +62,7 @@ harm and breaks nothing**: nobody is hurt by weather they cannot see.
 | Aurora | night colours | nothing | nothing | nothing |
 | Storm (rain, sand, snow) | Hytale's storm weathers | lightning near a player: a marked spot, 3 s later damage within 3 blocks | nothing | nothing, and no fire: claims do not cover fire |
 | Tornado | storm sky, a moving column | slowed and damaged within 6 blocks of its path | nothing | leaves and plants on the path |
-| Meteors | streaks | crashes 24 to 64 blocks from a player: marked spot, 5 s later damage within 4 blocks | nothing | a small crater of at most 30 blocks |
+| Meteors | streaks | crashes 24 to 64 blocks from a player (while they can hurt, one in four within 8): marked spot, 5 s later damage within 4 blocks | nothing | a small crater of at most 30 blocks |
 
 One hit takes at most a quarter of full health, at most once in 5 seconds per player.
 

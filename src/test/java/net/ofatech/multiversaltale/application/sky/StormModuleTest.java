@@ -499,7 +499,7 @@ class StormModuleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 3.9, true", "0, 4.1, false", "0.99999, 3.9, true"})
+    @CsvSource({"0.5, 3.9, true", "0.5, 4.1, false", "0.99999, 3.9, true"})
     void aMeteorCrashesFarOffFiveSecondsAfterItsMarkAndHurtsWithinFour(double draw, double beside, boolean hurts) {
         shown = Optional.of(PlanetWeather.METEORS);
         roll = draw;
@@ -510,8 +510,8 @@ class StormModuleTest {
         assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR);
         chance = 1;
 
-        // 24 blocks away at the least and 64 at the most; walked, not jumped.
-        double way = 24 + draw * 40 - beside;
+        // A far one: 24 blocks away at the least and 64 at the most; walked, not jumped.
+        double way = 24 + (draw - 0.25) / 0.75 * 40 - beside;
         for (int i = 0; i < 4; i++) {
             move(Math.cos(draw * 2 * Math.PI) * way / 4, 0);
             seconds(1);
@@ -522,6 +522,24 @@ class StormModuleTest {
         assertThat(body.shown).containsExactly(LivingBody.Sign.METEOR, LivingBody.Sign.CRASH);
         assertThat(body.struck).isEqualTo(hurts ? 0.25 : 0);
         assertThat(body.struckBy).isEqualTo(hurts ? "multiversaltale.death.meteor" : null);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, 0, 0", "true, 0.2, 6.4", "true, 0.25, 24", "true, 0.625, 44", "false, 0, 24", "false, 0.2, 32"})
+    void aQuarterOfTheMeteorsLandCloseAndOnlyWhileTheyCanHurt(boolean harm, double draw, double far) {
+        settings.weatherHurts = harm;
+        shown = Optional.of(PlanetWeather.METEORS);
+        roll = draw;
+        List<Double> marked = new ArrayList<>();
+        body.terrain = (x, z) -> {
+            marked.add(Math.hypot(x, z));
+            return 69;
+        };
+        seconds(harm ? 61 : 1);
+        chance = 1;
+        seconds(1);
+
+        assertThat(marked).isNotEmpty().allSatisfy(at -> assertThat(at).isCloseTo(far, within(1e-6)));
     }
 
     @Test

@@ -77,6 +77,11 @@ public final class StormModule implements FeatureModule {
 
     private static final double HARM = 0.25;
 
+    /** While they can hurt, this share of meteors lands close, at most this far. */
+    private static final double CLOSE_SHARE = 0.25;
+
+    private static final double CLOSE = 8;
+
     /** A tornado's column, in blocks and blocks a second; players walk at 1.65 and run at 5.5. */
     private static final double FROM = 40;
 
@@ -441,6 +446,13 @@ public final class StormModule implements FeatureModule {
                 z = head.z() + (second * 2 - 1) * hazard.farthest;
             } else {
                 double far = hazard.nearest + first * (hazard.farthest - hazard.nearest);
+                if (harm && hazard.coming == LivingBody.Sign.METEOR) {
+                    // One draw for both, so that with harm off every meteor lands where it always did.
+                    far = first < CLOSE_SHARE
+                            ? first / CLOSE_SHARE * CLOSE
+                            : hazard.nearest
+                                    + (first - CLOSE_SHARE) / (1 - CLOSE_SHARE) * (hazard.farthest - hazard.nearest);
+                }
                 x = head.x() + Math.cos(second * 2 * Math.PI) * far;
                 z = head.z() + Math.sin(second * 2 * Math.PI) * far;
             }

@@ -581,6 +581,8 @@ Where and who: main world, Moon and other places; admin with `ofatech.multiversa
       appear far off, and 5 seconds later an explosion with a sound. Both are seen from 64 blocks.
 - [ ] With hurting on: a warning, a full minute, and standing on the mark takes a quarter of health; under a roof it does not.
 - [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.
+- [ ] With hurting on, under a long shower: about one mark in four is within 8 blocks of you, the rest far off; walking
+      off a close one in its 5 seconds is enough. With hurting off none comes close.
 - [ ] Compare the drawn mark with the real reach: 3 blocks for lightning, 4 for a meteor, and 1 more in height.
 - [ ] Watch the falling streak: it falls towards the mark, fast enough, and lands when the crash comes after 5 seconds.
 - [ ] Wear armour under lightning or a meteor: one piece loses durability with each hit.

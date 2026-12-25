@@ -18,6 +18,8 @@
   unless an admin switches that on. Mars starts with no weather. Not seen in game yet.
 - The moon turns red only when a lunar eclipse is total; in a partial one it is only dimmed, and so is the daylight on
   the Moon. Not seen in game yet.
+- While weather may hurt players, one meteor in four lands within 8 blocks of a player, with the same mark 5 seconds
+  ahead. Not seen in game yet.
 - "Our own moon pictures", a setting that is off until an admin switches it on: eight moons of our own, the true phase,
   and a month of 29 days (9 with "More eclipses") on Balanced. Not seen in game yet.
 - Danger meters and drift speed are kept over a server restart. Not seen in game yet.

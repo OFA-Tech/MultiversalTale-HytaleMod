@@ -24,7 +24,8 @@ are respected.
 
 With `multiversaltale:weather-hurts-players` on (off by default), storms strike marked spots with lightning and meteors crash onto marked spots. A hit takes
 a quarter of full health, which armour does not lower; a solid roof or a full room protects. Not seen in game yet. Each hit wears one piece of armour.
-Meteors land 24 to 64 blocks from a player and hurt within 4, so they are mostly for show.
+Meteors land 24 to 64 blocks from a player and hurt within 4, so they are mostly for show; while weather may hurt, one
+in four lands within 8 blocks instead.
 A strike without its mark does not happen: if the mark's particle is missing, the log says so once.
 
 ## Building
