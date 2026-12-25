@@ -133,6 +133,7 @@ places.fact.day = Day
 places.fact.radiation = Radiation
 places.days = {n} Earth days
 places.unknown = unknown
+places.jump = Higher jumps, normal falling
 places.own_rule = our own rule
 places.set_by_server = set by this server
 travel.waiting = Getting the other side ready. You can keep playing

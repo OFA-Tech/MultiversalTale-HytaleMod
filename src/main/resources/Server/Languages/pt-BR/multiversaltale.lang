@@ -133,6 +133,7 @@ places.fact.day = Dia
 places.fact.radiation = Radiação
 places.days = {n} dias terrestres
 places.unknown = desconhecido
+places.jump = Pulos mais altos, queda normal
 places.own_rule = regra nossa
 places.set_by_server = definido por este servidor
 travel.waiting = Preparando o outro lado. Você pode continuar jogando

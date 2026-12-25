@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
@@ -693,6 +694,15 @@ class PlacesModuleTest {
                 .contains("no pressure (stronger)")
                 .contains("cold (resistant)")
                 .contains("heat (weak) (off on this server)");
+    }
+
+    @Test
+    void theMoonsPageSaysWhatItsGravityDoes() {
+        PlacesScreen page = page();
+        assertThat(details(page).facts()).contains("Higher jumps, normal falling");
+
+        settings.realism = Realism.OFF;
+        assertThat(details(page()).facts()).doesNotContain("Higher jumps, normal falling");
     }
 
     @Test

@@ -24,6 +24,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.FakeWorldJumps;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -38,6 +39,7 @@ class ClockModuleTest {
     private static final LocalDateTime FULL = LocalDateTime.of(1, 1, 2, 0, 0);
 
     private final FakeWorldClocks clocks = new FakeWorldClocks();
+    private final FakeWorldJumps jumps = new FakeWorldJumps();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeScheduler scheduler = new FakeScheduler();
     private final RecordingLog log = new RecordingLog();
@@ -96,6 +98,30 @@ class ClockModuleTest {
         scheduler.runAll();
         assertThat(clocks.days.get(MOON)).isEqualTo(OptionalDouble.empty());
         assertThat(clocks.times.get(MOON)).isEqualTo(before);
+    }
+
+    @Test
+    void aPlaceWithAWeakerPullGetsAFasterJumpAndTheMainWorldIsNeverTouched() {
+        open(MOON);
+        open(MARS);
+        start();
+
+        assertThat(jumps.scales.get(MOON)).isCloseTo(Math.sqrt(9.80665 / 1.62), within(1e-9));
+        assertThat(jumps.scales.get(MARS)).isEqualTo(1);
+        assertThat(jumps.scales).containsOnlyKeys(MOON, MARS);
+
+        settings.realism = Realism.OFF;
+        scheduler.runAll();
+        assertThat(jumps.scales.get(MOON)).isEqualTo(1);
+    }
+
+    @Test
+    void aWorldThatIsNotOursKeepsItsJump() {
+        ours.remove(MOON);
+        open(MOON);
+        start();
+
+        assertThat(jumps.scales).isEmpty();
     }
 
     @Test
@@ -327,7 +353,7 @@ class ClockModuleTest {
                 return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
             }
         };
-        module = new ClockModule(places, ours::contains, clocks);
+        module = new ClockModule(places, ours::contains, clocks, jumps);
         module.start(new ModuleContext(capabilities, null, null, scheduler, log));
         scheduler.runAll();
     }
@@ -338,7 +364,7 @@ class ClockModuleTest {
                 "name",
                 "terrain",
                 "weather",
-                UNKNOWN,
+                id.equals("test:moon") ? known(1.62) : UNKNOWN,
                 UNKNOWN,
                 new Fact.Unknown<>("?"),
                 UNKNOWN,

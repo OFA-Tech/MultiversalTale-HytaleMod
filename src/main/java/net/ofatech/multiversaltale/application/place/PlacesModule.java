@@ -34,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -423,6 +424,15 @@ public final class PlacesModule implements FeatureModule {
                         value -> text(player, "places.days").replace("{n}", number(value))),
                 fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
         String dangers = dangers(player, place, true, true);
+        PlaceSettings now = settings;
+        // Without settings nothing scales a jump, as in ClockModule.
+        if (now != null
+                && PlaceRules.of(place.gravity(), place.dayLength(), now.realism())
+                                .speedScale()
+                        > 1) {
+            facts = Stream.concat(facts.stream(), Stream.of(text(player, "places.jump")))
+                    .toList();
+        }
         if (permissions.has(player, RELOAD)) {
             // Admins need it to help a player who was refused.
             facts = Stream.concat(

@@ -1,0 +1,118 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
+
+import com.hypixel.hytale.assetstore.AssetUpdateQuery;
+import com.hypixel.hytale.assetstore.RawAsset;
+import com.hypixel.hytale.assetstore.codec.ContainedAssetCodec;
+import com.hypixel.hytale.protocol.MovementSettings;
+import com.hypixel.hytale.server.core.asset.type.gameplay.GameplayConfig;
+import com.hypixel.hytale.server.core.entity.entities.player.movement.MovementConfig;
+import com.hypixel.hytale.server.core.entity.entities.player.movement.MovementManager;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import java.util.List;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+
+/** Not seen in game. */
+final class HytaleJumpRules implements HytaleJumps.Game {
+
+    private static final String HYTALES = "Default";
+
+    private final Log log;
+
+    HytaleJumpRules(Log log) {
+        this.log = log;
+    }
+
+    @Override
+    public HytaleJumps.Numbers normal() {
+        int index =
+                GameplayConfig.getAssetMap().getAsset(HYTALES).getPlayerConfig().getMovementConfigIndex();
+        MovementConfig movement = MovementConfig.getAssetMap().getAsset(index);
+        return new HytaleJumps.Numbers(
+                movement.getId(),
+                movement.getJumpForce(),
+                movement.getMinFallSpeedToEngageRoll(),
+                movement.getMaxFallSpeedRollFullMitigation(),
+                movement.getMaxFallSpeedToEngageRoll());
+    }
+
+    @Override
+    public boolean load(String id, String movementParent, String movementJson, String rulesJson) {
+        String pack = "OFA-TECH:MultiversalTale";
+        // The movement file first: the rules name it.
+        return MovementConfig.getAssetStore()
+                        .loadBuffersWithKeys(
+                                pack, List.of(raw(id, movementParent, movementJson)), AssetUpdateQuery.DEFAULT, false)
+                        .getFailedToLoadKeys()
+                        .isEmpty()
+                && GameplayConfig.getAssetStore()
+                        .loadBuffersWithKeys(
+                                pack, List.of(raw(id, HYTALES, rulesJson)), AssetUpdateQuery.DEFAULT, false)
+                        .getFailedToLoadKeys()
+                        .isEmpty();
+    }
+
+    private static RawAsset<String> raw(String id, String parent, String json) {
+        return new RawAsset<>(null, id, parent, 0, json.toCharArray(), null, ContainedAssetCodec.Mode.NONE);
+    }
+
+    @Override
+    public void use(String name, String id, boolean changed) {
+        World world = Universe.get().getWorld(name);
+        if (world == null || world == Universe.get().getDefaultWorld()) {
+            return;
+        }
+        world.execute(() -> {
+            try {
+                String now = world.getWorldConfig().getGameplayConfig();
+                if (now.equals(id) && !changed) {
+                    return;
+                }
+                if (!now.equals(id)) {
+                    // Rules somebody else gave this world stay.
+                    if (!now.equals(HYTALES)) {
+                        log.warn("The world " + name + " has the rules " + now + ", so its jump is left as it is");
+                        return;
+                    }
+                    world.getWorldConfig().setGameplayConfig(id);
+                    world.getWorldConfig().markChanged();
+                }
+                world.getPlayerRefs().forEach(this::tell);
+            } catch (Throwable e) {
+                log.error("The jump of " + name + " could not be set", e);
+            }
+        });
+    }
+
+    /**
+     * Only the jump and the landing speeds the client knows, in what the player has now and in what Hytale goes back to: a reset would
+     * also take away the speed or flight another mod gave.
+     */
+    private void tell(PlayerRef player) {
+        var ref = player.getReference();
+        if (ref == null || !ref.isValid()) {
+            return;
+        }
+        var store = ref.getStore();
+        MovementManager movement = store.getComponent(ref, MovementManager.getComponentType());
+        if (movement == null || movement.getSettings() == null) {
+            return;
+        }
+        int index = store.getExternalData()
+                .getWorld()
+                .getGameplayConfig()
+                .getPlayerConfig()
+                .getMovementConfigIndex();
+        MovementConfig rules = MovementConfig.getAssetMap().getAsset(index);
+        put(movement.getSettings(), rules);
+        put(movement.getDefaultSettings(), rules);
+        movement.update(player.getPacketHandler());
+    }
+
+    private static void put(MovementSettings settings, MovementConfig rules) {
+        settings.jumpForce = rules.getJumpForce();
+        settings.minFallSpeedToEngageRoll = rules.getMinFallSpeedToEngageRoll();
+        settings.maxFallSpeedToEngageRoll = rules.getMaxFallSpeedToEngageRoll();
+    }
+}

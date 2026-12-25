@@ -526,6 +526,10 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] Travel there with a suit: low hills of red sand over red sandstone, nothing growing, no creatures
 - [ ] The sky: hazy butterscotch by day, a smaller sun, a bluish dusk, dark with stars at night, no moon drawn
 - [ ] Jumps are about 5.7 blocks and a full jump hurts nobody; a day lasts about 49 minutes
+- [ ] Moon on Balanced: a jump is about 13 blocks, a full jump hurts nobody, falling looks as usual, and the page says "Higher jumps, normal falling"
+- [ ] The same numbers after travel there and back, death, respawn, rejoin, a teleport and a change of game mode; the main world jumps as always
+- [ ] With HelixCore giving a speed or flight trait: the jump stays the same, is not doubled, and the trait stays
+- [ ] Change realism to Off while somebody stands on the Moon: within a minute the jump is normal, and nothing else about their movement changed
 - [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
 - [ ] From the Moon to Mars and then back: you return to where you first left the main world
 

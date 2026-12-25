@@ -24,9 +24,10 @@ import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
-/** Gives every place the length of its day, and keeps the Moon's clock in step with the moon in the sky. */
+/** Gives every place its jump and the length of its day, and keeps the Moon's clock in step with the moon in the sky. */
 @AutoService(FeatureModule.class)
 public final class ClockModule implements FeatureModule {
 
@@ -48,7 +49,10 @@ public final class ClockModule implements FeatureModule {
     private Subscription changes = () -> {};
     private ScheduledTask turning = () -> {};
 
-    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks) {
+    private final WorldJumps jumps;
+
+    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks, WorldJumps jumps) {
+        this.jumps = jumps;
         this.places = places;
         this.ownWorlds = ownWorlds;
         this.clocks = clocks;
@@ -88,6 +92,10 @@ public final class ClockModule implements FeatureModule {
         if (now.isEmpty() || !ownWorlds.made(world)) {
             return;
         }
+        // Before the sky: the jump does not depend on it.
+        jumps.set(
+                world,
+                PlaceRules.of(place.gravity(), place.dayLength(), realism).speedScale());
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
             clocks.setDay(world, OptionalDouble.empty());
             letGo(world);
