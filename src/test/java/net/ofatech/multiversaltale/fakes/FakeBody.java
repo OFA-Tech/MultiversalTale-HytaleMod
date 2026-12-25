@@ -21,6 +21,7 @@ public final class FakeBody implements LivingBody {
     /** Run once, when the head is next asked for. */
     public Runnable onHead = () -> {};
 
+    public java.util.OptionalLong teleported = java.util.OptionalLong.empty();
     public boolean headInAir = true;
     public boolean dead;
     public boolean blockInReach;
@@ -57,6 +58,11 @@ public final class FakeBody implements LivingBody {
         onHead = () -> {};
         first.run();
         return head;
+    }
+
+    @Override
+    public java.util.OptionalLong lastTeleport() {
+        return teleported;
     }
 
     @Override

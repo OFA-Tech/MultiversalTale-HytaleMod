@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -257,35 +258,6 @@ class StormModuleTest {
         assertThat(body.struck).isZero();
     }
 
-    @ParameterizedTest
-    @CsvSource({"100, 0", "-26, 0", "0, 26"})
-    void whoJumpsFartherThanAnyoneMovesGetsTheWholeWarningAgain(double sideways, double up) {
-        seconds(61);
-        move(sideways, up);
-        seconds(59);
-
-        assertThat(body.struck).isZero();
-        assertThat(messenger.textsTo(body.player())).hasSize(2);
-    }
-
-    @Test
-    void fallingAndFastMountsAreNoJump() {
-        for (int i = 0; i < 20; i++) {
-            move(14, i < 10 ? -90 : 0);
-            seconds(1);
-        }
-        // A late turn: twice the way in twice the time.
-        clock.now = clock.now.plusSeconds(1);
-        move(48, 0);
-        seconds(1);
-        // Two turns close together still allow a whole second's way.
-        clock.now = clock.now.plusMillis(100);
-        move(14, 0);
-        turns.forEach(turn -> turn.accept(body));
-
-        assertThat(messenger.textsTo(body.player())).hasSize(1);
-    }
-
     @Test
     void aLaterPlayerIsNotHitByTheOldMarkOfAnother() {
         seconds(61);
@@ -478,13 +450,35 @@ class StormModuleTest {
         assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
     }
 
-    @ParameterizedTest
-    @CsvSource({"25, 0, true", "24.9, 0, false", "0, 25, true", "20, 15, true", "18, 12, false", "18, -300, false"})
-    void aTeleportIsAWayOf25BlocksOrMoreInASecondWithoutTheFall(double aside, double up, boolean again) {
-        seconds(2);
-        move(aside, up);
-        seconds(1);
+    @Test
+    void aTeleportStartsTheMinuteAgain() {
+        seconds(61);
+        body.teleported = OptionalLong.of(7);
+        seconds(59);
 
-        assertThat(messenger.textsTo(body.player())).hasSize(again ? 2 : 1);
+        assertThat(body.struck).isZero();
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @Test
+    void onlyANewTeleportCounts() {
+        body.teleported = OptionalLong.of(7);
+        seconds(30);
+        assertThat(messenger.textsTo(body.player())).hasSize(1);
+
+        body.teleported = OptionalLong.of(8);
+        seconds(30);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @Test
+    void howFarSomebodyMovedSaysNothing() {
+        for (int i = 0; i < 5; i++) {
+            move(100, 40);
+            seconds(1);
+        }
+
+        assertThat(messenger.textsTo(body.player())).hasSize(1);
     }
 }

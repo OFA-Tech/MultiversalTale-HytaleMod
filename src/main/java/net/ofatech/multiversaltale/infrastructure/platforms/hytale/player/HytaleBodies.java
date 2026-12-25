@@ -29,6 +29,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entity.teleport.TeleportRecord;
 import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
 import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
 import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
@@ -282,6 +283,15 @@ public final class HytaleBodies implements Bodies {
             }
             var source = new Damage.EnvironmentSource(death);
             DamageSystems.executeDamage(entity, commands, new Damage(source, cause, (float) (health.getMax() * share)));
+        }
+
+        @Override
+        public java.util.OptionalLong lastTeleport() {
+            // Hytale writes this for every Teleport component: commands, warps, portals, respawns, other mods.
+            TeleportRecord record = commands.getComponent(entity, TeleportRecord.getComponentType());
+            return record == null || record.getLastTeleport() == null
+                    ? java.util.OptionalLong.empty()
+                    : java.util.OptionalLong.of(record.getLastTeleport().timestampNanos());
         }
 
         @Override

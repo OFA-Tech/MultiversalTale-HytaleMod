@@ -140,7 +140,7 @@ restart does not reset it. It uses the real clock: a clock set back gives no new
    reading the weather.** No harm, no blocks. It proves frequency and clashes in game.
 2. Lightning: warnings, grace time, roof, damage. **Built, not seen in game.** One spot per player every 20 s on
    average at strength 1, within 8 blocks of them. The warning comes at once, whether the event was due or not.
-   A way of 25 blocks or more within a second (a teleport) starts the minute again; falling does not count.
+   A teleport, as Hytale records it on the player (`TeleportRecord`), starts the minute again; how far somebody moved does not count (lead, 2026-12-25).
 3. Meteors without blocks, then craters and ore. **Meteors without blocks are built, not seen in game**, with lightning's
    rate (one spot per player every 20 s on average at strength 1). They keep the place's own sky; no shipped sheet asks
    for them yet.

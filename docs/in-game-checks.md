@@ -470,3 +470,6 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A storm in a place with its own sky really covers that sky, and the place's sky returns afterwards.
 - [ ] Wear armour under lightning or a meteor: one piece loses durability with each hit.
 - [ ] A launch pad with a high speed, and a strong knockback (Toad Rhino): note whether the storm warning comes again.
+- [ ] In a storm with hurting on, each of these brings the warning once more, and only once: `/tp`, a warp, a ControlCore
+      teleport request, a teleporter block, a respawn. Walking, a mount, a glider and a launch pad do not. Note what
+      waking up in a bed does.

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,9 +44,6 @@ public final class StormModule implements FeatureModule {
 
     /** The chance of a new spot per second and player, at a sheet's strength 1. */
     private static final double CHANCE = 1.0 / 20;
-
-    /** This many blocks or more in a second, the fall left out, is a teleport. The fastest mount sprints about 13. */
-    private static final double JUMP = 25;
 
     private static final double HARM = 0.25;
 
@@ -163,17 +161,18 @@ public final class StormModule implements FeatureModule {
             return;
         }
         Instant now = clock.now();
+        OptionalLong teleported = body.lastTeleport();
         Stay stay = stays.get(player);
         if (stay == null
                 || !stay.world.equals(world)
                 || stay.hazard != hazard
                 || now.isAfter(stay.seen.plus(AWAY))
-                || jumped(stay, head, now)) {
+                || teleported.isPresent() && !teleported.equals(stay.teleported)) {
             stay = new Stay(world, hazard);
             stays.put(player, stay);
         }
         stay.seen = now;
-        stay.head = head;
+        stay.teleported = teleported;
         if (!harm) {
             stay.warned = null;
         } else if (stay.warned == null) {
@@ -228,15 +227,6 @@ public final class StormModule implements FeatureModule {
         }
     }
 
-    /** Falling never counts, however fast. */
-    private static boolean jumped(Stay stay, Spot head, Instant now) {
-        double seconds = Math.max(1, Duration.between(stay.seen, now).toMillis() / 1000.0);
-        double dx = head.x() - stay.head.x();
-        double dy = Math.max(0, head.y() - stay.head.y());
-        double dz = head.z() - stay.head.z();
-        return Math.sqrt(dx * dx + dy * dy + dz * dz) >= JUMP * seconds;
-    }
-
     private double strength(String world, String kind) {
         return places.in(world).stream()
                 .flatMap(place -> place.planetWeather().stream())
@@ -264,7 +254,7 @@ public final class StormModule implements FeatureModule {
         private final String world;
         private final Hazard hazard;
         private Instant seen;
-        private Spot head;
+        private OptionalLong teleported = OptionalLong.empty();
         /** Since when this player can be hurt, and so knows of the danger; null while they cannot. */
         private Instant warned;
 

@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -12,6 +13,9 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 public interface LivingBody extends SuitWearer {
 
     Spot head();
+
+    /** Says when the server last teleported this player; only a change of it means anything. Empty if never. */
+    OptionalLong lastTeleport();
 
     /** Whether the head is in neither a liquid nor a block. Says nothing about the place's air. */
     boolean headInAir();
