@@ -1,0 +1,95 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.ofatech.multiversaltale.api.DangerRating;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.danger.Rating;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import org.junit.jupiter.api.Test;
+
+class ControlCoreDangerRatingsTest {
+
+    private static final PlayerId PLAYER = new PlayerId(UUID.randomUUID());
+
+    private final RecordingLog log = new RecordingLog();
+    private final List<DangerRating> offered = new ArrayList<>();
+    private final ControlCoreDangerRatings ratings =
+            new ControlCoreDangerRatings(new ControlCoreDangerSourcesTest.Offers(offered), log, () -> this.nanos);
+    private long nanos;
+
+    @Test
+    void theFirstWithSomethingToSayCountsAndOtherwiseItIsNormal() {
+        assertThat(rating()).isEqualTo(Rating.NORMAL);
+        offered.add(new Source(null));
+        assertThat(rating()).isEqualTo(Rating.NORMAL);
+        offered.add(new Source(Rating.WEAK));
+        offered.add(new Source(Rating.IMMUNE));
+        assertThat(rating()).isEqualTo(Rating.WEAK);
+    }
+
+    @Test
+    void onlyTheOneWhoRatedStrongerIsToldOfTheExposure() {
+        Source quiet = new Source(null);
+        Source stronger = new Source(Rating.STRONGER);
+        Source later = new Source(Rating.STRONGER);
+        offered.addAll(List.of(quiet, stronger, later));
+
+        ratings.exposed(PLAYER, "x:y", 0.5);
+
+        assertThat(stronger.told).containsExactly(0.5);
+        assertThat(quiet.told).isEmpty();
+        assertThat(later.told).isEmpty();
+    }
+
+    @Test
+    void aBrokenOrSlowSourceLeavesTheRatingNormalAndIsNotAskedForEver() {
+        Source slow = new Source(Rating.IMMUNE);
+        slow.takes = Duration.ofMillis(11);
+        offered.add(slow);
+        for (int i = 0; i < 5; i++) {
+            rating();
+        }
+        assertThat(rating()).isEqualTo(Rating.NORMAL);
+        assertThat(slow.asked).isEqualTo(5);
+
+        offered.set(0, (player, danger) -> {
+            throw new NoClassDefFoundError("gone");
+        });
+        assertThat(rating()).isEqualTo(Rating.NORMAL);
+        assertThat(log.lines).anyMatch(line -> line.startsWith("ERROR"));
+    }
+
+    private Rating rating() {
+        return ratings.rating(PLAYER, "x:y");
+    }
+
+    private final class Source implements DangerRating {
+
+        private final Rating answer;
+        private final List<Double> told = new ArrayList<>();
+        private Duration takes = Duration.ZERO;
+        private int asked;
+
+        private Source(Rating answer) {
+            this.answer = answer;
+        }
+
+        @Override
+        public Optional<Rating> rating(PlayerId player, String danger) {
+            asked++;
+            nanos += takes.toNanos();
+            return Optional.ofNullable(answer);
+        }
+
+        @Override
+        public void exposed(PlayerId player, String danger, double strength) {
+            told.add(strength);
+        }
+    }
+}

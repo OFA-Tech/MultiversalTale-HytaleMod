@@ -53,7 +53,12 @@ spotless {
     }
 }
 
+// The few HelixCore types we call. Compile only, so they are never in the jar.
+val stubs: SourceSet = sourceSets.create("stubs")
+
 dependencies {
+    compileOnly(stubs.output)
+
     compileOnly("com.google.auto.service:auto-service-annotations:1.1.1")
     annotationProcessor("com.google.auto.service:auto-service:1.1.1")
 

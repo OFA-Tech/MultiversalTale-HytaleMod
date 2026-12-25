@@ -41,6 +41,15 @@ class ArchitectureTest {
             List.of(ModCommand.class, ModEventHandler.class, FeatureModule.class, ModTask.class, ModPlatform.class);
 
     // These classes need a running server, so only their calls can be checked here.
+    /** Another mod's classes load only if it is there, so one class names them and only its link touches it. */
+    @ArchTest
+    static final ArchRule onlyOneClassNamesHelixCore = noClasses()
+            .that()
+            .doNotHaveSimpleName("HelixCoreFlags")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("net.ofatech.helixcore..");
+
     @ArchTest
     static final ArchRule theSchedulerAsksItsLockWhetherItIsInATurn = methods()
             .that()

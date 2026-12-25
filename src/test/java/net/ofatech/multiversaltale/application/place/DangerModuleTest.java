@@ -134,6 +134,18 @@ class DangerModuleTest {
     }
 
     @Test
+    void whoeverNeedsNoAirGetsHytalesBreathBack() {
+        settings.speed(Danger.AIR, 1);
+        rating = net.ofatech.multiversaltale.domain.model.danger.Rating.IMMUNE;
+        start(settings);
+
+        seconds(1);
+
+        assertThat(body.breath).isCloseTo(0.06, within(1e-9));
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
     void leavingThePlaceEmptiesTheMetersAndClearsTheWarnings() {
         allOn();
         start(settings);
@@ -207,6 +219,9 @@ class DangerModuleTest {
         assertThat(body.harm).isEmpty();
     }
 
+    private net.ofatech.multiversaltale.domain.model.danger.Rating rating =
+            net.ofatech.multiversaltale.domain.model.danger.Rating.NORMAL;
+
     private void allOn() {
         for (Danger danger : Danger.OURS) {
             settings.speed(danger, 1);
@@ -230,6 +245,9 @@ class DangerModuleTest {
         if (found != null) {
             offered.put(PlaceSettings.class, found);
         }
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.DangerRatings.class,
+                (net.ofatech.multiversaltale.domain.ports.game.DangerRatings) (player, danger) -> rating);
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {

@@ -275,6 +275,30 @@ player is in such a zone and its danger can do something to them: not in creativ
 memory; a call that never returns holds the world. A source that throws or takes over 10 ms five calls in a row is not
 asked again until its mod is loaded again or the server restarts.
 
+## Ratings
+
+A mod with races or powers offers `DangerRating` as a link and says how a player stands up to a danger: immune (the meter
+never fills), resistant (half speed), normal, weak (double) or stronger. **Stronger** does not fill the meter either;
+instead `exposed` tells you each second how strong the danger is on the player, and what that gives is yours to decide.
+
+```java
+context.offer(DangerRating.class, 0, new DangerRating() {
+    public Optional<Rating> rating(PlayerId player, String danger) {
+        return vacuumBorn(player) && danger.equals("multiversaltale:pressure")
+                ? Optional.of(Rating.IMMUNE)
+                : Optional.empty();
+    }
+});
+```
+
+The first source with something to say counts: the higher link priority, then the mod id first in the alphabet. If none
+says anything, or it fails, the rating is Normal. It is asked only while the danger reaches the player, on the thread of
+their world, at most once a second, so answer from memory. A source that throws or takes over 10 ms five calls in a row
+is not asked again until its mod is loaded again or the server restarts.
+
+With HelixCore there, MultiversalTale itself answers `until` with HelixCore's flags: `"until": "mymod_hydra_dead"` ends
+a zone once that flag is set. Admins can switch this link off with the others.
+
 ## Places
 
 When a world cannot open, or a place has no safe spot to arrive at, trips there get the same answer from memory for

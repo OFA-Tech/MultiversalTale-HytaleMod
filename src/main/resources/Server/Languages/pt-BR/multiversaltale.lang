@@ -279,3 +279,5 @@ settings.weather_added = Clima: {name} (mod {mod})
 settings.weather_added.desc = Adicionado pelo mod {mod}. Não é possível verificar o que ele faz de verdade com jogadores e blocos.
 sky.added.danger = {event}: este clima é perigoso aqui. Você tem um minuto para se abrigar.
 sky.soon_added = {event} começa em uma hora do jogo. É perigoso: procure abrigo.
+links.helixcore = Vínculo com HelixCore
+links.helixcore.desc = Uma zona termina quando o HelixCore ativou a marca que o "until" dela nomeia.

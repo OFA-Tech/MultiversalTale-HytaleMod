@@ -167,7 +167,17 @@ class ControlCoreDangerSourcesTest {
 
         @Override
         public <S, R> Optional<R> askFirst(Class<S> service, Function<? super S, ? extends R> question) {
-            throw new UnsupportedOperationException();
+            for (Object offer : offered) {
+                try {
+                    R answer = question.apply(service.cast(offer));
+                    if (answer != null) {
+                        return Optional.of(answer);
+                    }
+                } catch (RuntimeException e) {
+                    // Passed over.
+                }
+            }
+            return Optional.empty();
         }
 
         @Override

@@ -30,8 +30,10 @@ import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
+import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
@@ -47,8 +49,6 @@ public final class DangerModule implements FeatureModule {
 
     private static final String MOD = "multiversaltale";
 
-    private static final Function<Danger, Rating> RATINGS = danger -> Rating.NORMAL;
-
     private static final long KEPT = java.time.Duration.ofMinutes(1).toNanos();
 
     private final Dangers registry;
@@ -62,6 +62,7 @@ public final class DangerModule implements FeatureModule {
     private final Set<PlayerId> died = ConcurrentHashMap.newKeySet();
     private final Map<PlayerId, Long> respawned = new ConcurrentHashMap<>();
     private Subscription booted = () -> {};
+    private Subscription helixCore = () -> {};
 
     /**
      * Kept while a player is offline, so logging out neither heals nor harms.
@@ -71,6 +72,7 @@ public final class DangerModule implements FeatureModule {
 
     private final Map<PlayerId, Map<Danger, Stage>> shown = new ConcurrentHashMap<>();
     private volatile PlaceSettings settings;
+    private volatile DangerRatings ratings = (player, danger) -> Rating.NORMAL;
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
     private Subscription leaving = () -> {};
     private Subscription joining = () -> {};
@@ -121,8 +123,10 @@ public final class DangerModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(DangerWarnings.class).ifPresent(found -> warnings = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
         context.capabilities().find(DangerSources.class).ifPresent(registry::sources);
         context.capabilities().find(ProgressSources.class).ifPresent(zones::sources);
+        context.capabilities().find(HelixCoreOffers.class).ifPresent(offers -> helixCore = offers.start());
         context.capabilities().find(ZoneTables.class).ifPresent(tables -> zones.start(tables.zones()));
         context.capabilities()
                 .find(DangerTables.class)
@@ -136,6 +140,7 @@ public final class DangerModule implements FeatureModule {
     @Override
     public void shutdown() {
         booted.close();
+        helixCore.close();
         zones.stop();
         leaving.close();
         joining.close();
@@ -267,7 +272,8 @@ public final class DangerModule implements FeatureModule {
             respawned.put(body.player(), nanos.getAsLong());
         }
         List<Danger> dangers = registry.all();
-        Map<Danger, Double> factors = factors(dangers, body, now);
+        Acting acting = acting(dangers, body, now);
+        Map<Danger, Double> factors = acting.factors();
         if (state.owesEnd()) {
             // The zones may have noted this player again after the leave had cleared them.
             zones.forget(body.player());
@@ -281,7 +287,8 @@ public final class DangerModule implements FeatureModule {
         if (state.owesEnd()) {
             return;
         }
-        if (air > 0 && air != 1) {
+        if (air > 0 && air != 1 || acting.needsNoAir()) {
+            // Hytale knows nothing of ratings, so who needs no air here gets back what it takes.
             body.addBreath(HYTALE_BREATH * (1 - air));
         }
         step.harm().forEach(body::hurt);
@@ -299,19 +306,48 @@ public final class DangerModule implements FeatureModule {
         latest.put(player, Map.copyOf(found));
     }
 
-    private Map<Danger, Double> factors(List<Danger> dangers, LivingBody body, PlaceSettings now) {
+    /** How fast each danger acts on a player now; needsNoAir says the air is bad and their rating spares them. */
+    private record Acting(Map<Danger, Double> factors, boolean needsNoAir) {}
+
+    private Acting acting(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         boolean allOff = dangers.stream().allMatch(danger -> registry.speed(now, danger) == 0);
         if (allOff || !body.canBeHurt()) {
             zones.left(body.player());
-            return Map.of();
+            return new Acting(Map.of(), false);
         }
+        PlayerId player = body.player();
         Suit suit = body.suit().orElse(Suit.NONE);
-        return exposure.of(body)
-                .plus(fromOtherMods(dangers, body, suit, now))
-                .factors(RATINGS, suit, danger -> registry.speed(now, danger));
+        // Once a turn and only for what is here: other mods are asked.
+        Map<Danger, Rating> asked = new HashMap<>();
+        Function<Danger, Rating> rating =
+                danger -> asked.computeIfAbsent(danger, unused -> ratings.rating(player, danger.id()));
+        Exposure here = exposure.of(body).plus(fromOtherMods(dangers, body, suit, rating, now));
+        boolean needsNoAir = false;
+        Map<Danger, Rating> applied = new HashMap<>();
+        for (Danger danger : dangers) {
+            double reaches =
+                    here.strength(danger) * Exposure.takes(Rating.NORMAL, suit, danger, registry.speed(now, danger));
+            if (reaches <= 0) {
+                continue;
+            }
+            Rating found = rating.apply(danger);
+            applied.put(danger, found);
+            if (found == Rating.STRONGER) {
+                // Not how fast the meter would fill: what the power has to work with.
+                ratings.exposed(player, danger.id(), Math.min(1, here.strength(danger) * (1 - suit.cover(danger))));
+            }
+            needsNoAir |= danger.equals(Danger.AIR) && Exposure.takes(found, suit, danger, 1) == 0;
+        }
+        return new Acting(
+                here.factors(
+                        danger -> applied.getOrDefault(danger, Rating.NORMAL),
+                        suit,
+                        danger -> registry.speed(now, danger)),
+                needsNoAir);
     }
 
-    private Map<Danger, Double> fromOtherMods(List<Danger> dangers, LivingBody body, Suit suit, PlaceSettings now) {
+    private Map<Danger, Double> fromOtherMods(
+            List<Danger> dangers, LivingBody body, Suit suit, Function<Danger, Rating> rating, PlaceSettings now) {
         Spot head = body.head();
         boolean keptOut = exposure.keptOut(body.player(), head);
         Predicate<Danger> counts = danger -> registry.speed(now, danger) > 0 && !(keptOut && danger.stoppedByRooms());
@@ -324,8 +360,11 @@ public final class DangerModule implements FeatureModule {
                         id -> dangers.stream()
                                 .anyMatch(danger -> danger.id().equals(id)
                                         && counts.test(danger)
+                                        // A zone does act on who is stronger: it feeds their power.
                                         && Exposure.takes(
-                                                        RATINGS.apply(danger),
+                                                        rating.apply(danger) == Rating.IMMUNE
+                                                                ? Rating.IMMUNE
+                                                                : Rating.NORMAL,
                                                         suit,
                                                         danger,
                                                         registry.speed(now, danger))

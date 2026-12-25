@@ -63,7 +63,10 @@ public final class Zones implements ZonesApi {
     private volatile boolean failed;
     private volatile List<PlaceCatalog.Problem> unread = List.of();
 
-    private record Off(Zone zone, String reason) {}
+    private record Off(Zone zone, String reason, Instant since) {}
+
+    /** An answer copied from another mod is one turn late, which is nothing to write about. */
+    private static final Duration LATE = Duration.ofSeconds(2);
 
     public Zones(
             Log log,
@@ -239,7 +242,13 @@ public final class Zones implements ZonesApi {
         }
         Optional<Boolean> answer = ask.apply(zone.until().get());
         if (answer.isEmpty()) {
-            off(zone, "nobody answers whether " + zone.until().get() + " is reached");
+            Off before = found.get(zone.id());
+            Instant since = before == null || !before.zone().equals(zone) ? clock.now() : before.since();
+            String reason = "nobody answers whether " + zone.until().get() + " is reached";
+            found.put(zone.id(), new Off(zone, reason, since));
+            if (!clock.now().isBefore(since.plus(LATE))) {
+                logOnce("zone " + zone.id() + " does nothing: " + reason);
+            }
             return true;
         }
         on(zone);
@@ -253,7 +262,7 @@ public final class Zones implements ZonesApi {
     }
 
     private void off(Zone zone, String reason) {
-        found.put(zone.id(), new Off(zone, reason));
+        found.put(zone.id(), new Off(zone, reason, clock.now()));
         logOnce("zone " + zone.id() + " does nothing: " + reason);
     }
 
