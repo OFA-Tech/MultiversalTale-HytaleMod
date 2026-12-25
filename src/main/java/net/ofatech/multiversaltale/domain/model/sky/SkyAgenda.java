@@ -58,6 +58,28 @@ public final class SkyAgenda {
                 .flatMap(event -> next(event, day));
     }
 
+    boolean has(String id) {
+        return events.stream().anyMatch(event -> event.id().equals(id));
+    }
+
+    /** How long one started by hand lasts: as long as a natural one. */
+    double length(SkyEvent event, double day) {
+        if (event.minutes() > 0) {
+            return event.minutes() / 1440.0;
+        }
+        if (ofEclipses(event.when())) {
+            long first = nearest(event.when(), day);
+            // Far enough for the longest wait; a year so short that there is none gets the length of a night.
+            for (long moment = first; about(event.when(), moment) <= day + SkyModel.HORIZON; moment++) {
+                Optional<Eclipse> eclipse = model.eclipse(kind(event.when()), moment);
+                if (eclipse.isPresent()) {
+                    return eclipse.get().end() - eclipse.get().start();
+                }
+            }
+        }
+        return 2 * HALF_NIGHT;
+    }
+
     private Optional<Occurrence> next(SkyEvent event, double day) {
         double horizon = day + SkyModel.HORIZON;
         for (long moment = nearest(event.when(), day) - 1; about(event.when(), moment) <= horizon + 1; moment++) {
