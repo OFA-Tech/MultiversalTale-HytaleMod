@@ -63,9 +63,10 @@ blocks from a player and crash 5 seconds later, hurting within 4 blocks under th
 no block changes. A storm can also strike
 with lightning, only with `multiversaltale:weather-hurts-players` on (off by default): it marks a spot near a player and
 hits it 3 seconds later for a quarter of full health, which armour does not lower. A solid roof (not glass) or a full
-room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport, as the server records it (not how far somebody moved).
-A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event file or entry with a `kind`
-must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
+room protects. Nobody is hit in their first minute in a storm, nor in the minute after a teleport, as the server records it (not how far somebody moved). A mod that sets a
+player's position directly, without Hytale's teleport, does not restart that minute.
+A spot that cannot be hit within 1.5 seconds of its time is dropped. A sky event with a `kind`, from a file, an
+entry or a mod's code, must name a `weather`, or it is refused. A kind of ours needs air of 100 Pa or more, so an entry for a place without it, or with unknown pressure, does nothing
 there. A place sheet asks for weather with `planetWeather`:
 
 ```json

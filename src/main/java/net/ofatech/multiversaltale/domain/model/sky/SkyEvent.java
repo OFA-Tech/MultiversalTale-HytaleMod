@@ -70,6 +70,8 @@ public record SkyEvent(
                 when != SkyMoment.NEVER || minutes > 0,
                 "minutes must be above zero for an event that is only started by hand");
         Check.that(weather.isEmpty() || !weather.get().isBlank(), "weather needs a text");
+        // A kind is seen and struck only while its weather shows.
+        Check.that(kind.isEmpty() || weather.isPresent(), "an event with a kind needs a weather");
     }
 
     /**

@@ -690,6 +690,7 @@ class SkyRunnerTest {
                 .minutes(60)
                 .places("test:one")
                 .kind(PlanetWeather.STORM)
+                .weather(WEATHER)
                 .build();
         entries.events().add("test", 0, byFile);
 
@@ -803,6 +804,7 @@ class SkyRunnerTest {
         SkyEvent dust = SkyEvent.builder("test:dust", "test:dust", SkyMoment.NEVER)
                 .minutes(60)
                 .kind(PlanetWeather.STORM)
+                .weather(WEATHER)
                 .build();
         entries.events().add("test", 0, dust);
 

@@ -24,4 +24,14 @@ class SkyEventKindTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("kind");
     }
+
+    @Test
+    void aKindNeedsAWeatherAlsoWhenAModBuildsTheEventInCode() {
+        SkyEvent.Builder storm =
+                SkyEvent.builder("test:a", "a", SkyMoment.NEVER).minutes(1).kind(PlanetWeather.STORM);
+
+        assertThatThrownBy(storm::build)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("an event with a kind needs a weather");
+    }
 }

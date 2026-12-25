@@ -7,9 +7,9 @@ import com.hypixel.hytale.server.core.event.events.BootEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
-import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.mapping.Ids;
@@ -20,9 +20,12 @@ public final class HytaleGameEvents {
     private final EventRegistry registry;
     private final EventPublisher publisher;
 
+    private final Departures<PlayerRef> departures;
+
     public HytaleGameEvents(EventRegistry registry, EventPublisher publisher) {
         this.registry = registry;
         this.publisher = publisher;
+        departures = new Departures<>(uuid -> Universe.get().getPlayer(uuid), publisher);
     }
 
     public void register() {
@@ -46,7 +49,7 @@ public final class HytaleGameEvents {
     private void onDisconnect(PlayerDisconnectEvent event) {
         PlayerRef ref = event.getPlayerRef();
         if (ref != null) {
-            publisher.publish(new PlayerLeft(Ids.player(ref)));
+            departures.left(ref.getUuid(), ref, Ids.player(ref));
         }
     }
 }
