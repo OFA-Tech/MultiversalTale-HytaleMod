@@ -7,13 +7,14 @@ A Hytale framework for worlds, planets and space. Built on
 unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 
+Starting or stopping a sky event by hand shows in ControlCore's History with who did it.
 `/places sky` says what the sky does where you stand, with the moon's phase; admins add `start EVENT` or `stop`. Notices come one game hour before an event; after a restart inside that hour there is none.
 
 Crops under the open sky follow the seasons: faster in spring, half as fast in winter, and as always under a solid roof
 (glass lets the rain test through, so it is not one). Tree saplings and the fishing trap follow them too; berry bushes,
 mushrooms, cacti, lavender, sunflowers and tree sap do not.
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
-- Needs ControlCore **0.22.2** or newer on the server
+- Needs ControlCore **0.27.0** or newer on the server
 
 ## Building
 
@@ -24,7 +25,7 @@ mushrooms, cacti, lavender, sunflowers and tree sap do not.
 ./gradlew spotlessApply          # format the code
 ```
 
-The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (tag `v0.22.2` or later).
+The build takes ControlCore from a sibling checkout at `../ControlCore-HytaleMod` (tag `v0.27.0` or later).
 
 The first `runServer` asks you to sign in to Hytale (device code in the console) to download the server
 assets. To use the assets of your installed game instead, pass
@@ -63,9 +64,6 @@ src/main/java/net/ofatech/multiversaltale/
 
 When ControlCore gets a call that records a History entry, record sky events started or stopped by hand there; until then
 they are only in the server log.
-
-Before the next release, raise ControlCore to 0.23.0 in `gradle.properties`, `manifest.json`, this file and
-`CHANGELOG.md`: the code already needs it.
 
 `.github/workflows/release.yml` checks that the tag matches the version, builds with `-Pstrict`,
 publishes the jar, sources and javadoc to GitHub Packages, and attaches the mod jar to a GitHub

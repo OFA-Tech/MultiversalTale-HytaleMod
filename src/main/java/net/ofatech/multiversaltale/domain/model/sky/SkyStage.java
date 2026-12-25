@@ -62,12 +62,18 @@ public final class SkyStage {
 
     /** Ends what is shown. False if nothing is. */
     public boolean stop() {
-        // One started a moment ago may not have been shown yet.
-        Occurrence wanted = byHand.isEmpty() ? (shown == null ? null : shown.occurrence()) : byHand.peekFirst();
-        if (wanted == null) {
-            return false;
-        }
-        return stop(wanted);
+        Occurrence wanted = wanted();
+        return wanted != null && stop(wanted);
+    }
+
+    /** The id of the event {@link #stop()} would end. */
+    public Optional<String> stopping() {
+        return Optional.ofNullable(wanted()).map(one -> one.event().id());
+    }
+
+    // One started a moment ago may not have been shown yet.
+    private Occurrence wanted() {
+        return byHand.isEmpty() ? (shown == null ? null : shown.occurrence()) : byHand.peekFirst();
     }
 
     /** Stops what is shown, if it is still the one {@code seen} names. */

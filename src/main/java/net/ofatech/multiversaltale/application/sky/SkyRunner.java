@@ -13,6 +13,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -44,6 +45,7 @@ import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
@@ -97,6 +99,7 @@ public final class SkyRunner implements FeatureModule {
     private volatile List<CalendarSeason> written;
     private boolean calendarBroken;
     private Optional<Crops> crops = Optional.empty();
+    private Optional<SkyHistory> history = Optional.empty();
     private MoonPhase drawn;
     private volatile boolean stopped;
     // A search can walk thousands of days, so an answer is kept while it still holds.
@@ -137,6 +140,7 @@ public final class SkyRunner implements FeatureModule {
         log = context.log();
         stopped = false;
         calendar = context.capabilities().find(WrittenCalendar.class);
+        history = context.capabilities().find(SkyHistory.class);
         crops = context.capabilities().find(Crops.class);
         crops.ifPresent(found -> found.follow(this::growth));
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
@@ -185,30 +189,40 @@ public final class SkyRunner implements FeatureModule {
                     .start(agenda.get(), wanted.get(), day.get());
         }
         log.info(player + " started the sky event " + event + " in " + world);
+        history.ifPresent(found -> found.started(player, world, event));
         return Result.success();
     }
 
     /** Ends what the world's sky shows. */
     public Result<Void> stop(PlayerId player, String world) {
-        return stop(player, world, SkyStage::stop);
+        return stop(player, world, SkyStage::stopping, SkyStage::stop);
     }
 
     /** Stops only what {@code seen} names, so an old page does not stop what came after. */
     public Result<Void> stop(PlayerId player, String world, String seen) {
-        return stop(player, world, stage -> stage.stop(seen));
+        return stop(
+                player,
+                world,
+                stage -> stage.shown().map(shown -> shown.occurrence().event().id()),
+                stage -> stage.stop(seen));
     }
 
-    private Result<Void> stop(PlayerId player, String world, Predicate<SkyStage> stops) {
+    private Result<Void> stop(
+            PlayerId player, String world, Function<SkyStage, Optional<String>> named, Predicate<SkyStage> stops) {
         if (!permissions.has(player, RUN)) {
             return Result.failure(NOT_ALLOWED);
         }
+        Optional<String> event;
         synchronized (this) {
             Sky sky = skies.get(world);
+            event = sky == null ? Optional.empty() : named.apply(sky.stage);
             if (sky == null || !stops.test(sky.stage)) {
                 return Result.failure(NOTHING);
             }
         }
         log.info(player + " stopped the sky event in " + world);
+        // Outside our lock: History tells its listeners at once, and they may ask us something.
+        history.ifPresent(found -> event.ifPresent(id -> found.stopped(player, world, id)));
         return Result.success();
     }
 

@@ -20,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
@@ -50,6 +51,7 @@ class SkyRunnerTest {
     private final FakeSkyWorlds worlds = new FakeSkyWorlds(MAIN, WEATHER, "MT_Other", "Admins_Rain", "Saved_Snow");
     private final SkyEntries entries = new SkyEntries(new FakeSkyFiles(), log, clock);
     private final List<String> said = new ArrayList<>();
+    private final List<String> recorded = new ArrayList<>();
     private SkyRunner runner;
 
     @BeforeEach
@@ -71,6 +73,20 @@ class SkyRunnerTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
+                if (capability == SkyHistory.class) {
+                    SkyHistory history = new SkyHistory() {
+                        @Override
+                        public void started(PlayerId player, String world, String event) {
+                            recorded.add("started " + player.equals(admin) + " " + world + " " + event);
+                        }
+
+                        @Override
+                        public void stopped(PlayerId player, String world, String event) {
+                            recorded.add("stopped " + player.equals(admin) + " " + world + " " + event);
+                        }
+                    };
+                    return Optional.of(capability.cast(history));
+                }
                 return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
             }
         };
@@ -238,6 +254,38 @@ class SkyRunnerTest {
         assertThat(said).containsExactly("+test:hand by hand", "-test:hand STOPPED");
         assertThat(log.lines.stream().filter(line -> line.contains(admin.toString())))
                 .hasSize(2);
+    }
+
+    @Test
+    void whatAPlayerStartsOrStopsIsRecordedAndNothingElse() {
+        night("test:a", WEATHER);
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:hand", "test:hand", SkyMoment.NEVER)
+                                .minutes(600)
+                                .build());
+        at(3.0);
+        assertThat(recorded).isEmpty();
+
+        runner.start(guest, MAIN, "test:hand");
+        runner.stop(guest, MAIN);
+        runner.start(admin, MAIN, "test:none");
+        assertThat(recorded).isEmpty();
+
+        // Stopped before the next turn shows it: the entry names what was stopped, not what is on show.
+        runner.start(admin, MAIN, "test:hand");
+        runner.stop(admin, MAIN);
+        at(3.01);
+        runner.stop(admin, MAIN, "not what is shown");
+        runner.stop(admin, MAIN);
+
+        assertThat(recorded)
+                .containsExactly(
+                        "started true default test:hand",
+                        "stopped true default test:hand",
+                        "stopped true default test:a");
     }
 
     @Test

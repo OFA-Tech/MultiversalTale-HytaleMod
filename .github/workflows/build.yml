@@ -23,7 +23,7 @@ jobs:
             - uses: actions/checkout@v6
               with:
                   repository: OFA-Tech/ControlCore-HytaleMod
-                  ref: v0.22.2
+                  ref: v0.27.0
                   path: ControlCore-HytaleMod
 
             - uses: actions/setup-java@v5

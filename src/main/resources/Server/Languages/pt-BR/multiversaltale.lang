@@ -249,3 +249,5 @@ moon.full = lua cheia
 moon.waning_gibbous = gibosa minguante
 moon.last_quarter = quarto minguante
 moon.waning_crescent = lua minguante
+history.sky_started = Iniciou o evento do céu {event}
+history.sky_stopped = Parou o evento do céu {event}

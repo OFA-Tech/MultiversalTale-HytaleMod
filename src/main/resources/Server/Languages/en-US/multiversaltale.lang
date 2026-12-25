@@ -249,3 +249,5 @@ moon.full = full moon
 moon.waning_gibbous = waning gibbous
 moon.last_quarter = last quarter
 moon.waning_crescent = waning crescent
+history.sky_started = Started the sky event {event}
+history.sky_stopped = Stopped the sky event {event}

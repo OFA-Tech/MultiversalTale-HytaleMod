@@ -419,6 +419,11 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] From another mod, `worlds().at` in an open place gives a sun direction that is up by day and down by night, and
       `DayStarted` and `NightStarted` come at sunrise and sunset.
 
+## Sky events in History
+
+- [ ] Start and stop a sky event by command and by the page: History shows four entries, each with the mod, the admin and
+      the event, readable in all three languages. An event that starts on its own adds none.
+
 ## Seasons and crops
 
 - [ ] In spring a crop under the open sky is ripe in about two thirds of the usual time; in winter it takes about twice as long.
