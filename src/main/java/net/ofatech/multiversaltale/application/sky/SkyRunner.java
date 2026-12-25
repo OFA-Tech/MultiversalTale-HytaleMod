@@ -340,7 +340,7 @@ public final class SkyRunner implements FeatureModule {
         try {
             written = calendar.isPresent() ? List.copyOf(calendar.get().seasons()) : List.of();
             calendarBroken = false;
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             if (!calendarBroken) {
                 calendarBroken = true;
                 log.error("The calendar of another mod could not be read", e);
@@ -489,7 +489,7 @@ public final class SkyRunner implements FeatureModule {
         then.forEach(work -> {
             try {
                 work.run();
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 log.error("The sky could not be shown", e);
             }
         });
@@ -519,11 +519,11 @@ public final class SkyRunner implements FeatureModule {
         entries.events().all().forEach(event -> ids.addAll(event.places()));
         skies.values().forEach(sky -> ids.add(sky.place));
         for (String place : ids) {
-            worldOf(place)
-                    .filter(name -> open(name, false))
-                    .ifPresent(name -> guard(
-                            name,
-                            () -> turn(
+            guard(
+                    place,
+                    () -> worldOf(place)
+                            .filter(name -> open(name, false))
+                            .ifPresent(name -> turn(
                                     name,
                                     skies.computeIfAbsent(name, unused -> new Sky(place)),
                                     agenda,
@@ -531,10 +531,16 @@ public final class SkyRunner implements FeatureModule {
                                     then)));
         }
         // A closed world starts fresh when it opens again, with the weather of its configuration.
-        skies.keySet().removeIf(world -> {
+        skies.entrySet().removeIf(entry -> {
+            String world = entry.getKey();
             boolean closed = !open(world, true);
             if (closed) {
                 ours.remove(world);
+                entry.getValue().stage.shown().ifPresent(dropped -> {
+                    SkyStage.Reason why =
+                            day.get() < dropped.occurrence().end() ? SkyStage.Reason.STOPPED : SkyStage.Reason.OVER;
+                    then.add(() -> events.publish(new SkyEventEnded(world, dropped.event(), why)));
+                });
             }
             return closed;
         });
@@ -543,7 +549,7 @@ public final class SkyRunner implements FeatureModule {
     private boolean open(String world, boolean whenUnreadable) {
         try {
             return clocks.time(world).isPresent();
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             broken(world, e);
             return whenUnreadable;
         }
@@ -552,13 +558,14 @@ public final class SkyRunner implements FeatureModule {
     private void guard(String world, Runnable work) {
         try {
             work.run();
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             broken(world, e);
         }
     }
 
-    private void broken(String world, RuntimeException e) {
-        if (unknown.add("world " + world)) {
+    private void broken(String world, Throwable e) {
+        // Once per world, but running out of memory and the like every time.
+        if (unknown.add("world " + world) || e instanceof VirtualMachineError) {
             log.error("The sky of " + world + " could not be worked out", e);
         }
     }

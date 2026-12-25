@@ -4,6 +4,7 @@ import com.hypixel.hytale.server.core.task.TaskRegistry;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import net.ofatech.multiversaltale.application.event.Safely;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -34,15 +35,15 @@ public final class HytaleScheduler implements Scheduler {
     }
 
     private Runnable safe(Runnable work) {
-        return () -> {
-            turn.lock();
-            try {
-                work.run();
-            } catch (RuntimeException e) {
-                log.error("A scheduled task failed", e);
-            } finally {
-                turn.unlock();
-            }
-        };
+        return Safely.run(
+                () -> {
+                    turn.lock();
+                    try {
+                        work.run();
+                    } finally {
+                        turn.unlock();
+                    }
+                },
+                log);
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -13,7 +14,9 @@ import net.ofatech.multiversaltale.domain.event.SkyEventEnded;
 import net.ofatech.multiversaltale.domain.event.SkyEventStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -53,17 +56,19 @@ class SkyRunnerTest {
     private final List<String> said = new ArrayList<>();
     private final List<String> recorded = new ArrayList<>();
     private SkyRunner runner;
+    private final List<PlaceSheet> sheets = new ArrayList<>(List.of(sheet("test:one"), sheet("test:two")));
+    private Predicate<String> made = world -> true;
 
     @BeforeEach
     void setUp() {
         entries.start(new FakeSkyTables());
-        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(), List.of()));
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
         events.subscribe(SkyEventStarted.class, e -> said.add("+" + e.event().id() + (e.byHand() ? " by hand" : "")));
         events.subscribe(SkyEventEnded.class, e -> said.add("-" + e.event().id() + " " + e.why()));
         runner = new SkyRunner(
                 entries,
                 places,
-                world -> true,
+                world -> made.test(world),
                 clocks,
                 worlds,
                 messenger,
@@ -450,5 +455,91 @@ class SkyRunnerTest {
         at(3.0);
 
         assertThat(said).isEmpty();
+    }
+
+    private void twoPlacesAndTheFirstFails(Runnable failing) {
+        for (String place : List.of("one", "two")) {
+            entries.events()
+                    .add(
+                            "test",
+                            0,
+                            SkyEvent.builder("test:" + place, "test:" + place, SkyMoment.NIGHT)
+                                    .weather(WEATHER)
+                                    .places("test:" + place)
+                                    .build());
+        }
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        clocks.times.put("test_two", SkyModel.time(2.5));
+        made = world -> {
+            if (world.equals("test_one")) {
+                failing.run();
+            }
+            return true;
+        };
+    }
+
+    @Test
+    void aWorldThatCannotBeFoundDoesNotStopTheNext() {
+        twoPlacesAndTheFirstFails(() -> {
+            throw new IllegalStateException("broken");
+        });
+
+        at(3.0);
+
+        assertThat(worlds.forced).containsEntry("test_two", WEATHER);
+    }
+
+    @Test
+    void norDoesAnErrorThere() {
+        twoPlacesAndTheFirstFails(() -> {
+            throw new NoClassDefFoundError("old/Api");
+        });
+
+        at(3.0);
+
+        assertThat(worlds.forced).containsEntry("test_two", WEATHER);
+    }
+
+    @Test
+    void anErrorInQueuedWorkDoesNotStopTheRest() {
+        night("test:a", WEATHER);
+        worlds.onHandOver = () -> {
+            throw new NoClassDefFoundError("old/Api");
+        };
+
+        at(3.0);
+
+        assertThat(said).containsExactly("+test:a");
+    }
+
+    @Test
+    void aWorldThatClosesEndsItsEvent() {
+        night("test:a", WEATHER);
+        at(3.0);
+        clocks.times.remove(MAIN);
+
+        at(3.01);
+        at(3.02);
+
+        assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
+    }
+
+    private static PlaceSheet sheet(String id) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                id,
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                unknown,
+                new Fact.Unknown<>("?"),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.of());
     }
 }

@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
@@ -39,6 +40,7 @@ class DangerModuleTest {
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody body = new FakeBody(IN_SPACE);
     private Consumer<LivingBody> turn;
+    private boolean warningsFail;
     private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
     private final DangerModule module = new DangerModule(
             new PlaceExposure(places, SettledAir.of(places)),
@@ -182,6 +184,7 @@ class DangerModuleTest {
         warnings.clear();
 
         events.publish(new PlayerLeft(new PlayerInfo(body.player(), "Ana")));
+        events.publish(new PlayerJoined(new PlayerInfo(body.player(), "Ana")));
         seconds(1);
         assertThat(warnings).containsExactly("PRESSURE FIRST_SIGN");
 
@@ -214,8 +217,12 @@ class DangerModuleTest {
 
     private void start(FakePlaceSettings found) {
         Map<Class<?>, Object> offered = new HashMap<>();
-        offered.put(DangerWarnings.class, (DangerWarnings)
-                (player, danger, stage) -> warnings.add(danger.path().toUpperCase(Locale.ROOT) + " " + stage));
+        offered.put(DangerWarnings.class, (DangerWarnings) (player, danger, stage) -> {
+            if (warningsFail) {
+                throw new NoClassDefFoundError("old/Api");
+            }
+            warnings.add(danger.path().toUpperCase(Locale.ROOT) + " " + stage);
+        });
         if (found != null) {
             offered.put(PlaceSettings.class, found);
         }
@@ -225,7 +232,7 @@ class DangerModuleTest {
                 return Optional.ofNullable(offered.get(capability)).map(capability::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, events, null, null);
+        ModuleContext context = new ModuleContext(capabilities, null, events, null, new RecordingLog());
         module.setup(context);
         module.start(context);
     }
@@ -275,6 +282,59 @@ class DangerModuleTest {
         events.publish(new PlayerLeft(new PlayerInfo(body.player(), "name")));
 
         assertThat(module.now(body.player())).isEmpty();
+    }
+
+    private List<String> heard() {
+        List<String> said = new ArrayList<>();
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.DangerStarted.class,
+                e -> said.add("+" + module.now(e.player()).containsKey(e.danger())));
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.DangerEnded.class,
+                e -> said.add("-"
+                        + Optional.ofNullable(module.now(e.player()).get(e.danger()))
+                                .map(now -> now.stage().name())
+                                .orElse("gone")));
+        settings.speed(Danger.PRESSURE, 1);
+        start(settings);
+        return said;
+    }
+
+    @Test
+    void aListenerAsksAndGetsTheNewAnswer() {
+        List<String> said = heard();
+        seconds(1);
+        body.dead = true;
+        seconds(1);
+
+        assertThat(said).containsExactly("+true", "-gone");
+    }
+
+    @Test
+    void aPlayerWhoLeavesInDangerHearsItEndAndALateTurnDoesNotBringThemBack() {
+        List<String> said = heard();
+        seconds(1);
+
+        events.publish(new PlayerLeft(new PlayerInfo(body.player(), "name")));
+        seconds(1);
+
+        assertThat(said).containsExactly("+true", "-gone");
+        assertThat(module.now(body.player())).isEmpty();
+
+        events.publish(new PlayerJoined(new PlayerInfo(body.player(), "name")));
+        seconds(1);
+
+        assertThat(said).containsExactly("+true", "-gone", "+true");
+    }
+
+    @Test
+    void anEventStillGoesOutWhenTheWarningCannotBeShown() {
+        warningsFail = true;
+        List<String> said = heard();
+
+        seconds(1);
+
+        assertThat(said).containsExactly("+true");
     }
 
     private static PlaceSheet space() {

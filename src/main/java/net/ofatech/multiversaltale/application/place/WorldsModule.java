@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.event.DayStarted;
 import net.ofatech.multiversaltale.domain.event.NightStarted;
 import net.ofatech.multiversaltale.domain.event.PlaceChanged;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Sun;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
@@ -39,6 +40,7 @@ public final class WorldsModule implements FeatureModule {
     private final Set<String> broken = new HashSet<>();
     private Scheduler.ScheduledTask task = () -> {};
     private Log log;
+    private boolean looked;
 
     public WorldsModule(
             Places places, OwnWorlds ownWorlds, WorldClocks clocks, SkyWorlds worlds, EventPublisher events) {
@@ -61,12 +63,7 @@ public final class WorldsModule implements FeatureModule {
     }
 
     private void turn() {
-        for (PlaceSheet place : places.all()) {
-            PlaceSheet before = sheets.put(place.id(), place);
-            if (before != null && !before.equals(place)) {
-                events.publish(new PlaceChanged(place.id()));
-            }
-        }
+        changes();
         List<String> names = new ArrayList<>();
         worlds.main().ifPresent(names::add);
         places.all().forEach(place -> names.add(place.worldName()));
@@ -75,7 +72,9 @@ public final class WorldsModule implements FeatureModule {
         for (int i = 0; i < names.size(); i++) {
             String world = names.get(i);
             try {
-                Optional<Vec> sun = main && i == 0 || ownWorlds.made(world) ? clocks.toSun(world) : Optional.empty();
+                Optional<Vec> sun = main && i == 0 || ownWorlds.made(world)
+                        ? clocks.time(world).map(Sun::at)
+                        : Optional.empty();
                 if (sun.isEmpty()) {
                     days.remove(world);
                     continue;
@@ -85,11 +84,30 @@ public final class WorldsModule implements FeatureModule {
                 if (before != null && before != day) {
                     events.publish(day ? new DayStarted(world) : new NightStarted(world));
                 }
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 if (broken.add(world)) {
                     log.error("The sun of " + world + " could not be read", e);
                 }
             }
         }
+    }
+
+    /** What is there at the first look is not news. */
+    private void changes() {
+        Set<String> present = new HashSet<>();
+        for (PlaceSheet place : places.all()) {
+            present.add(place.id());
+            if (!place.equals(sheets.put(place.id(), place)) && looked) {
+                events.publish(new PlaceChanged(place.id()));
+            }
+        }
+        sheets.keySet().removeIf(id -> {
+            boolean removed = !present.contains(id);
+            if (removed) {
+                events.publish(new PlaceChanged(id));
+            }
+            return removed;
+        });
+        looked = true;
     }
 }

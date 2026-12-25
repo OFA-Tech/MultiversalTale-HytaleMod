@@ -19,9 +19,6 @@ public interface WorldClocks {
     /** Empty if this world is not open. */
     Optional<LocalDateTime> time(String world);
 
-    /** The direction to the sun, up being positive y; empty while the world is not open. */
-    Optional<net.ofatech.multiversaltale.domain.model.place.Vec> toSun(String world);
-
     /** @param seconds real seconds of one day, half of it light; empty for Hytale's own day */
     void setDay(String world, OptionalDouble seconds);
 

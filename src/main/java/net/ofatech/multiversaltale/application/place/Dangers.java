@@ -55,7 +55,7 @@ public final class Dangers implements DangersApi {
         String before = settingKeys.put(key, danger.id());
         try {
             offer.accept(danger);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             entry.close();
             if (before == null) {
                 settingKeys.remove(key);
@@ -104,7 +104,7 @@ public final class Dangers implements DangersApi {
     double speed(PlaceSettings settings, Danger danger) {
         try {
             return settings.speed(danger);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             if (reported.add("setting " + danger.id())) {
                 log.error("The setting of the danger " + danger.id() + " cannot be read, so it is off", e);
             }
@@ -119,7 +119,7 @@ public final class Dangers implements DangersApi {
         for (Danger danger : all()) {
             try {
                 offer.accept(danger);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 broken.add(danger.id());
                 log.error("The danger " + danger.id() + " is left out: its setting cannot be made", e);
             }

@@ -48,7 +48,7 @@ public final class DomainEventBus implements MultiversalTaleEvents, EventPublish
     private void deliver(Consumer<Object> listener, DomainEvent event) {
         try {
             listener.accept(event);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             log.error("A listener of " + event.getClass().getSimpleName() + " failed", e);
         }
     }

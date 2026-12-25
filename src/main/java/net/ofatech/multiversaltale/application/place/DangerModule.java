@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.DangerEnded;
 import net.ofatech.multiversaltale.domain.event.DangerStarted;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -28,6 +29,7 @@ import net.ofatech.multiversaltale.domain.ports.game.DangerSources;
 import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Moves every player's danger meters once a second, and does what full meters do. */
 @AutoService(FeatureModule.class)
@@ -52,6 +54,9 @@ public final class DangerModule implements FeatureModule {
     private volatile PlaceSettings settings;
     private volatile DangerWarnings warnings = (player, danger, stage) -> {};
     private Subscription leaving = () -> {};
+    private Subscription joining = () -> {};
+    private final Set<PlayerId> gone = ConcurrentHashMap.newKeySet();
+    private Log log;
 
     private final Map<PlayerId, Map<String, DangerNow>> latest = new ConcurrentHashMap<>();
     private final net.ofatech.multiversaltale.domain.ports.event.EventPublisher events;
@@ -71,10 +76,12 @@ public final class DangerModule implements FeatureModule {
     public void setup(ModuleContext context) {
         Danger.OURS.forEach(danger -> registry.register(MOD, 0, danger));
         bodies.everySecond(this::turn);
-        leaving = context.events().subscribe(PlayerLeft.class, event -> {
-            shown.remove(event.player().id());
-            latest.remove(event.player().id());
-        });
+        log = context.log();
+        leaving = context.events()
+                .subscribe(PlayerLeft.class, event -> leave(event.player().id()));
+        joining = context.events()
+                .subscribe(
+                        PlayerJoined.class, event -> gone.remove(event.player().id()));
     }
 
     @Override
@@ -94,8 +101,22 @@ public final class DangerModule implements FeatureModule {
     @Override
     public void shutdown() {
         leaving.close();
+        joining.close();
         settings = null;
         registry.stop();
+    }
+
+    private void leave(PlayerId player) {
+        gone.add(player);
+        latest.remove(player);
+        Map<Danger, Stage> before = shown.remove(player);
+        if (before != null) {
+            before.forEach((danger, stage) -> {
+                if (stage != Stage.NONE) {
+                    events.publish(new DangerEnded(player, danger.id()));
+                }
+            });
+        }
     }
 
     Map<String, DangerNow> now(PlayerId player) {
@@ -108,20 +129,21 @@ public final class DangerModule implements FeatureModule {
 
     private void turn(LivingBody body) {
         PlaceSettings now = settings;
-        if (now == null) {
+        if (now == null || gone.contains(body.player())) {
             return;
         }
         if (body.dead()) {
-            update(registry.all(), body, Meters.EMPTY, false);
             latest.remove(body.player());
+            update(registry.all(), body, Meters.EMPTY, false);
             return;
         }
         List<Danger> dangers = registry.all();
         Map<Danger, Double> factors = factors(dangers, body, now);
         Meters.Step step = meters.getOrDefault(body.player(), Meters.EMPTY).after(dangers, factors, 1);
         double air = factors.getOrDefault(Danger.AIR, 0.0);
-        update(dangers, body, step.meters(), air > 0);
+        // Before the events, so that a listener who asks gets the new answer.
         remember(body.player(), dangers, step.meters(), factors);
+        update(dangers, body, step.meters(), air > 0);
         if (air > 0 && air != 1) {
             body.addBreath(HYTALE_BREATH * (1 - air));
         }
@@ -181,11 +203,17 @@ public final class DangerModule implements FeatureModule {
         // Hytale's own breath bar and drowning show the rest.
         stages.put(Danger.AIR, noAir ? Stage.FIRST_SIGN : Stage.NONE);
         Map<Danger, Stage> before = shown.put(player, stages);
+        // shortcut: a player who leaves between here and the events still gets them, lock both if that is ever seen.
+        if (gone.contains(player)) {
+            shown.remove(player);
+            latest.remove(player);
+            return;
+        }
         if (before != null) {
             // A danger that was taken out ends its warning, and is then forgotten.
             before.forEach((danger, stage) -> {
                 if (stage != Stage.NONE && !stages.containsKey(danger)) {
-                    warnings.show(player, danger, Stage.NONE);
+                    show(player, danger, Stage.NONE);
                     events.publish(new DangerEnded(player, danger.id()));
                 }
             });
@@ -193,7 +221,7 @@ public final class DangerModule implements FeatureModule {
         stages.forEach((danger, stage) -> {
             Stage last = before == null ? Stage.NONE : before.getOrDefault(danger, Stage.NONE);
             if (stage != last) {
-                warnings.show(player, danger, stage);
+                show(player, danger, stage);
                 if (last == Stage.NONE) {
                     events.publish(new DangerStarted(player, danger.id()));
                 } else if (stage == Stage.NONE) {
@@ -201,6 +229,14 @@ public final class DangerModule implements FeatureModule {
                 }
             }
         });
+    }
+
+    private void show(PlayerId player, Danger danger, Stage stage) {
+        try {
+            warnings.show(player, danger, stage);
+        } catch (Throwable e) {
+            log.error("The warning of " + danger.id() + " could not be shown", e);
+        }
     }
 
     private static Set<Affliction> afflictions(List<Danger> dangers, Meters meters) {

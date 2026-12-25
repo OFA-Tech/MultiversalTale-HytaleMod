@@ -64,19 +64,6 @@ public final class HytaleWorldClocks implements WorldClocks {
     }
 
     @Override
-    public Optional<net.ofatech.multiversaltale.domain.model.place.Vec> toSun(String name) {
-        World world = Universe.get().getWorld(name);
-        if (world == null || !world.isAlive()) {
-            return Optional.empty();
-        }
-        var sun = world.getEntityStore()
-                .getStore()
-                .getResource(WorldTimeResource.getResourceType())
-                .getSunDirection();
-        return Optional.of(new net.ofatech.multiversaltale.domain.model.place.Vec(sun.x(), sun.y(), sun.z()));
-    }
-
-    @Override
     public void setDay(String name, OptionalDouble seconds) {
         World world = Universe.get().getWorld(name);
         if (world == null) {

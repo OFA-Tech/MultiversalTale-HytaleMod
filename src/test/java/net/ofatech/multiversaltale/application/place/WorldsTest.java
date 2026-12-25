@@ -15,7 +15,6 @@ import net.ofatech.multiversaltale.domain.event.PlaceChanged;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
-import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.place.WorldDetails;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
@@ -41,14 +40,13 @@ class WorldsTest {
     @Test
     void anOpenPlaceTellsItsSheetItsTimeAndWhereItStands() {
         clocks.times.put(MOON, NOON);
-        clocks.suns.put(MOON, new Vec(0, 1, 0));
 
         WorldDetails moon = service.at(MOON);
 
         assertThat(moon.place()).contains("test:moon");
         assertThat(moon.time()).contains(NOON);
         assertThat(moon.daytime()).contains(true);
-        assertThat(moon.toSun()).contains(new Vec(0, 1, 0));
+        assertThat(moon.toSun().orElseThrow().y()).isPositive();
         assertThat(moon.circles()).contains("multiversaltale:earth");
         assertThat(moon.moons()).isEmpty();
         assertThat(moon.gravity()).isEqualTo(known(1.62));
@@ -67,8 +65,7 @@ class WorldsTest {
 
     @Test
     void theMainWorldIsTheEarthWithItsMoonAndNoSheet() {
-        clocks.times.put("default", NOON);
-        clocks.suns.put("default", new Vec(1, -0.1, 0));
+        clocks.times.put("default", NOON.withHour(3));
 
         WorldDetails main = service.at("default");
 
@@ -103,15 +100,14 @@ class WorldsTest {
         FakeScheduler scheduler = new FakeScheduler();
         new WorldsModule(places, world -> !world.equals("default"), clocks, worlds, events)
                 .start(new ModuleContext(null, null, events, scheduler, log));
-        clocks.suns.put("default", new Vec(0, 1, 0));
-        clocks.suns.put(MOON, new Vec(0, -1, 0));
-
+        clocks.times.put("default", NOON);
+        clocks.times.put(MOON, NOON.withHour(0));
         scheduler.runAll();
         assertThat(said).isEmpty();
         assertThat(log.contains("could not be read")).isFalse();
 
-        clocks.suns.put("default", new Vec(0, -1, 0));
-        clocks.suns.put(MOON, new Vec(0, 1, 0));
+        clocks.times.put("default", NOON.withHour(0));
+        clocks.times.put(MOON, NOON);
         scheduler.runAll();
         scheduler.runAll();
         assertThat(said).containsExactly("night default", "day " + MOON);
@@ -125,11 +121,48 @@ class WorldsTest {
 
         // A world that closed and opened again starts fresh.
         said.clear();
-        clocks.suns.remove(MOON);
+        clocks.times.remove(MOON);
         scheduler.runAll();
-        clocks.suns.put(MOON, new Vec(0, -1, 0));
+        clocks.times.put(MOON, NOON.withHour(0));
         scheduler.runAll();
         assertThat(said).isEmpty();
+    }
+
+    @Test
+    void aPlaceAddedOrRemovedWhileTheServerRunsIsToldButNotTheFirstLook() {
+        DomainEventBus events = new DomainEventBus(new RecordingLog());
+        events.subscribe(PlaceChanged.class, e -> said.add("changed " + e.place()));
+        FakeScheduler scheduler = new FakeScheduler();
+        new WorldsModule(places, world -> true, clocks, worlds, events)
+                .start(new ModuleContext(null, null, events, scheduler, new RecordingLog()));
+        scheduler.runAll();
+        assertThat(said).isEmpty();
+
+        PlaceCatalog full = catalog.get();
+        catalog.set(new PlaceCatalog(List.of(), full.sky(), List.of()));
+        places.reload();
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(said).containsExactly("changed test:moon");
+
+        said.clear();
+        catalog.set(full);
+        places.reload();
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(said).containsExactly("changed test:moon");
+    }
+
+    @Test
+    void theSunIsUpFromTwelveToFiveUntilTwelveMinutesPastSeven() {
+        for (String time : List.of("04:47", "19:13", "00:00")) {
+            clocks.times.put(MOON, NOON.with(java.time.LocalTime.parse(time)));
+            assertThat(service.at(MOON).daytime()).as(time).contains(false);
+        }
+        for (String time : List.of("04:49", "19:11", "12:00")) {
+            clocks.times.put(MOON, NOON.with(java.time.LocalTime.parse(time)));
+            assertThat(service.at(MOON).daytime()).as(time).contains(true);
+        }
     }
 
     private static <T> Fact<T> known(T value) {
