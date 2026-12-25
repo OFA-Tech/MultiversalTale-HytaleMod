@@ -48,8 +48,17 @@ answering 0 until enough power for a longer run is there.
 ControlCore switches a link off after five failures in a row. A machine of your own also needs our component in its block
 file, see `AirMaker`.
 
-## Dangers
+## Crops and seasons
 
+Seasons change every block that lists Hytale's growth rule `LightLevel`: the crops, the tree saplings, the wild grass, the
+healing, mana and stamina plants, and the fishing trap. Berry bushes, mushrooms, cacti, lavender, sunflowers and tree sap
+do not list it, so seasons leave them alone. A block of your mod follows the seasons by listing that rule.
+
+A growth rule of your own with `LightLevel` as its parent must also give its `Type`. Without one it fails to load while
+we are installed, because the parent it finds is our wrapper. Give every field too: Hytale hands only `Modifier` down
+from a parent.
+
+## Dangers
 `dangers().register(modId, priority, danger)` adds a danger with its own meter, warnings and harm. Ids are
 `modId:name` in lower case and never change once released. Titles and texts are translation keys or plain text.
 `secondsToFull` is 1 to 86,400, `firstSign` 0 to 1 and `harmPerSecond` 0 to 1,000; an entry outside them is refused

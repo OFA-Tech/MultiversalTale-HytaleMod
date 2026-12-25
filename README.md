@@ -9,6 +9,9 @@ be looked at is in the [in-game checks](docs/in-game-checks.md).
 
 `/places sky` says what the sky does where you stand, with the moon's phase; admins add `start EVENT` or `stop`. Notices come one game hour before an event; after a restart inside that hour there is none.
 
+Crops under the open sky follow the seasons: faster in spring, half as fast in winter, and as always under a solid roof
+(glass lets the rain test through, so it is not one). Tree saplings and the fishing trap follow them too; berry bushes,
+mushrooms, cacti, lavender, sunflowers and tree sap do not.
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
 - Needs ControlCore **0.22.2** or newer on the server
 

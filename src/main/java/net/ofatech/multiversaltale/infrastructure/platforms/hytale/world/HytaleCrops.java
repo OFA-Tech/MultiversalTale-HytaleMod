@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.world;
 
+import com.hypixel.hytale.assetstore.AssetRegistry;
 import com.hypixel.hytale.assetstore.event.LoadedAssetsEvent;
+import com.hypixel.hytale.assetstore.event.RemovedAssetsEvent;
 import com.hypixel.hytale.assetstore.map.DefaultAssetMap;
 import com.hypixel.hytale.builtin.adventure.farming.states.FarmingBlock;
 import com.hypixel.hytale.component.CommandBuffer;
@@ -15,6 +17,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.locks.Lock;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -28,52 +31,101 @@ public final class HytaleCrops implements Crops {
     private static final String PACK = "ofatech.multiversaltale:seasons";
 
     private final Log log;
+    private final SeasonalGrowth seasonal;
     private volatile Growth growth;
     private boolean wrapping;
 
     public HytaleCrops(EventRegistry events, Log log) {
         this.log = log;
-        // Loaded again, or replaced by another pack or mod: put ours back over what is there now.
+        seasonal = new SeasonalGrowth(log);
+        // Loaded again, removed, or replaced by another pack or mod: put ours back over what is there now.
         events.register(LoadedAssetsEvent.class, GrowthModifierAsset.class, this::loaded);
+        events.register(RemovedAssetsEvent.class, GrowthModifierAsset.class, this::removed);
+    }
+
+    // Hytale holds ASSET_LOCK while it sends the events below, so it is the only lock here: a second one could
+    // deadlock.
+
+    @Override
+    public void follow(Growth follow) {
+        Lock lock = AssetRegistry.ASSET_LOCK.writeLock();
+        lock.lock();
+        try {
+            growth = follow;
+            wrap();
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
-    public synchronized void follow(Growth follow) {
-        growth = follow;
-        wrap();
-    }
-
-    @Override
-    public synchronized void release() {
-        growth = null;
-        GrowthModifierAsset.getAssetStore().removeAssetPack(PACK);
+    public void release() {
+        Lock lock = AssetRegistry.ASSET_LOCK.writeLock();
+        lock.lock();
+        try {
+            growth = null;
+            GrowthModifierAsset.getAssetStore().removeAssetPack(PACK);
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void loaded(
             LoadedAssetsEvent<String, GrowthModifierAsset, DefaultAssetMap<String, GrowthModifierAsset>> event) {
         if (event.getLoadedAssets().containsKey(RULE)) {
-            synchronized (this) {
-                if (growth != null) {
-                    wrap();
-                }
+            rewrap();
+        }
+    }
+
+    private void removed(
+            RemovedAssetsEvent<String, GrowthModifierAsset, DefaultAssetMap<String, GrowthModifierAsset>> event) {
+        if (event.getRemovedAssets().contains(RULE)) {
+            rewrap();
+        }
+    }
+
+    private void rewrap() {
+        Lock lock = AssetRegistry.ASSET_LOCK.writeLock();
+        lock.lock();
+        try {
+            if (growth != null) {
+                wrap();
             }
+        } finally {
+            lock.unlock();
         }
     }
 
     private void wrap() {
-        if (wrapping || GrowthModifierAsset.getAssetMap().getAsset(RULE) instanceof Seasonal) {
+        if (wrapping) {
             return;
         }
         wrapping = true;
         try {
             var store = GrowthModifierAsset.getAssetStore();
-            store.removeAssetPack(PACK);
-            GrowthModifierAsset below = store.getAssetMap().getAsset(RULE);
-            if (below == null) {
+            var rules = store.getAssetMap();
+            GrowthModifierAsset active = rules.getAsset(RULE);
+            if (active == null) {
                 log.warn("Hytale has no growth rule " + RULE + ", so seasons do not change crops");
                 return;
             }
-            store.loadAssets(PACK, List.of(new Seasonal(below)));
+            Seasonal ours = active instanceof Seasonal found ? found : null;
+            var step = SeasonalGrowth.step(
+                    active, ours != null, ours == null ? null : ours.below, rules.getAsset(PACK, RULE));
+            if (step == SeasonalGrowth.Step.KEEP) {
+                return;
+            }
+            if (step != SeasonalGrowth.Step.LOAD) {
+                store.removeAssetPack(PACK);
+            }
+            if (step != SeasonalGrowth.Step.TAKE_OUT) {
+                // Loading over our own entry replaces it, so what lies under it is what we wrap.
+                GrowthModifierAsset below =
+                        step == SeasonalGrowth.Step.LOAD ? rules.getAsset(PACK, RULE) : rules.getAsset(RULE);
+                if (below != null) {
+                    store.loadAssets(PACK, List.of(new Seasonal(below)));
+                }
+            }
         } catch (RuntimeException e) {
             log.error("Seasons do not change crops: Hytale's growth rule could not be replaced", e);
         } finally {
@@ -102,8 +154,21 @@ public final class HytaleCrops implements Crops {
                 boolean initialTick) {
             double hytales = below.getCurrentGrowthMultiplier(commands, section, block, x, y, z, initialTick);
             Growth follow = growth;
-            if (follow == null || !underTheSky(commands, section, x, y, z)) {
-                return hytales;
+            return follow == null
+                    ? hytales
+                    : seasonal.of(hytales, () -> season(follow, commands, section, block, x, y, z));
+        }
+
+        private double season(
+                Growth follow,
+                CommandBuffer<ChunkStore> commands,
+                Ref<ChunkStore> section,
+                Ref<ChunkStore> block,
+                int x,
+                int y,
+                int z) {
+            if (!underTheSky(commands, section, x, y, z)) {
+                return 1;
             }
             World world = commands.getExternalData().getWorld();
             FarmingBlock crop = commands.getComponent(block, FarmingBlock.getComponentType());
@@ -115,7 +180,7 @@ public final class HytaleCrops implements Crops {
             double days = grown == null
                     ? 0
                     : (now.getEpochSecond() - grown.getEpochSecond()) / (double) WorldTimeResource.SECONDS_PER_DAY;
-            return hytales * follow.of(world.getName(), days);
+            return follow.of(world.getName(), days);
         }
 
         /** Where rain reaches the block, as Hytale's water rule asks it. */

@@ -425,5 +425,10 @@ Our folder and owner file are now written before Hytale makes a new world.
 - [ ] A crop under a stone or wooden roof grows as always in winter. Under glass it follows the season.
 - [ ] Watered and fertilised crops are still faster than dry ones in every season.
 - [ ] Leave a field, let a season pass, come back: it has grown by what the seasons allow.
-- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
+- [ ] A pumpkin or melon field under the open sky follows the season, and ripens fully.
+- [ ] A field in a second world with seasons follows that world's season.
+- [ ] `/time` forward a few seasons: nothing ripens further than Hytale allows. Back again: nothing shrinks.
+- [ ] Berry bushes grow as in plain Hytale in winter; the fishing trap is slower.
+- [ ] Change and save a `LightLevel` rule file while the server runs, then remove it: crops follow the new rule and the
+      season each time, and the log shows no error.- [ ] With `multiversaltale:seasons` off, and again with the mod removed, crops grow as in plain Hytale.
 - [ ] A season or sky notice is not sent after a restart that happened inside the last hour before it.
