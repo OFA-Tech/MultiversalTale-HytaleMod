@@ -46,7 +46,7 @@ class WorldsTest {
         assertThat(moon.place()).contains("test:moon");
         assertThat(moon.time()).contains(NOON);
         assertThat(moon.daytime()).contains(true);
-        assertThat(moon.toSun().orElseThrow().y()).isPositive();
+        assertThat(moon.toSun().orElseThrow().y()).isCloseTo(0.894, org.assertj.core.api.Assertions.within(0.001));
         assertThat(moon.circles()).contains("multiversaltale:earth");
         assertThat(moon.moons()).isEmpty();
         assertThat(moon.gravity()).isEqualTo(known(1.62));

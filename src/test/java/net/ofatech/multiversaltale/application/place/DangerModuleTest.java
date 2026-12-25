@@ -316,8 +316,9 @@ class DangerModuleTest {
         seconds(1);
 
         events.publish(new PlayerLeft(new PlayerInfo(body.player(), "name")));
-        seconds(1);
+        seconds(30);
 
+        assertThat(body.harm).isEmpty();
         assertThat(said).containsExactly("+true", "-gone");
         assertThat(module.now(body.player())).isEmpty();
 

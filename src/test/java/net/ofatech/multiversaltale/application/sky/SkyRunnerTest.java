@@ -524,6 +524,17 @@ class SkyRunnerTest {
         assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
     }
 
+    @Test
+    void aWorldThatClosesAfterItsEventWasOverSaysSo() {
+        night("test:a", WEATHER);
+        at(3.0);
+        clocks.times.remove(MAIN);
+
+        at(3.3);
+
+        assertThat(said).containsExactly("+test:a", "-test:a OVER");
+    }
+
     private static PlaceSheet sheet(String id) {
         Fact<Double> unknown = new Fact.Unknown<>("?");
         return new PlaceSheet(
