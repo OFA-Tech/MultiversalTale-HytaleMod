@@ -123,13 +123,14 @@ public final class SeasonYear {
         return sum / (to - start);
     }
 
-    /** The length of the year that starts exactly at {@code day}, or 0. */
+    /** The length of a whole year that can be taken from {@code day} at once, or 0. */
     private long wholeYearFrom(double day) {
         if (day != Math.floor(day)) {
             return 0;
         }
         if (period > 0) {
-            return Math.floorMod((long) day, period) == 0 ? period : 0;
+            // Any stretch of one period counts the same as any other.
+            return period;
         }
         LocalDate date = FIRST_DAY.plusDays((long) day);
         return date.getDayOfYear() == 1 ? date.lengthOfYear() : 0;

@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 
 public final class FakeSkyWorlds implements SkyWorlds {
 
+    public boolean mainBroken;
     public final Map<String, String> forced = new HashMap<>();
     public final Map<String, String> configured = new HashMap<>();
     public final Map<String, Collection<PlayerId>> players = new HashMap<>();
@@ -49,6 +50,9 @@ public final class FakeSkyWorlds implements SkyWorlds {
 
     @Override
     public Optional<String> main() {
+        if (mainBroken) {
+            throw new IllegalStateException("no main world");
+        }
         return Optional.of(main);
     }
 

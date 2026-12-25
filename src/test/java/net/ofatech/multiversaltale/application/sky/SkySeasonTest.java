@@ -347,6 +347,18 @@ class SkySeasonTest {
     }
 
     @Test
+    void whatWasQueuedBeforeAnUnexpectedErrorStillRuns() {
+        List<String> moon = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.MoonPhaseChanged.class, e -> moon.add("changed"));
+        at(1.5);
+        worlds.mainBroken = true;
+
+        at(4.5);
+
+        assertThat(moon).containsExactly("changed");
+    }
+
+    @Test
     void eventsThatCannotBeReadDoNotStopTheSeasons() {
         at(1.5);
         tables.broken = true;
