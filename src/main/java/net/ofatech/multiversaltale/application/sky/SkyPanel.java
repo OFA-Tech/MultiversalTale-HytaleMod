@@ -53,7 +53,7 @@ public final class SkyPanel {
 
     public Part part(PlayerId player) {
         Optional<SkyRunner.Sight> found = world(player).flatMap(runner::sight);
-        if (found.isEmpty() || found.get().coming().isEmpty()) {
+        if (found.isEmpty()) {
             return new Part(List.of(), List.of());
         }
         SkyRunner.Sight sight = found.get();

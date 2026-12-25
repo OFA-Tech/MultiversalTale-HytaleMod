@@ -48,6 +48,7 @@ class SkyPanelTest {
     private String world = MAIN;
     private SkyRunner runner;
     private SkyPanel panel;
+    private Places places;
 
     @TempDir
     Path folder;
@@ -66,7 +67,7 @@ class SkyPanelTest {
                                 .minutes(600)
                                 .build());
         // The shipped sheets: without the Sun and the Moon there are no eclipses.
-        Places places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, log).load());
+        places = Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, log).load());
         runner = new SkyRunner(
                 entries,
                 places,
@@ -140,6 +141,7 @@ class SkyPanelTest {
     @Test
     void anEventIsStartedByItsIdItsShortNameOrItsTitle() {
         assertThat(panel.start(admin, "test:hand")).isEqualTo("Falling stars started.");
+        assertThat(panel.start(admin, "hand")).isEqualTo("Falling stars started.");
         assertThat(panel.start(admin, "solar_eclipse")).isEqualTo("Solar eclipse started.");
         assertThat(panel.start(admin, "falling stars")).isEqualTo("Falling stars started.");
         assertThat(panel.stop(admin)).isEqualTo("Sky event stopped.");
@@ -157,6 +159,15 @@ class SkyPanelTest {
         assertThat(panel.text(admin)).isEqualTo("This world has no sky events now.");
         assertThat(panel.part(admin).lines()).isEmpty();
         assertThat(panel.part(admin).buttons()).isEmpty();
+    }
+
+    @Test
+    void anotherPlaceIsToldOnlyItsOwnEvents() {
+        world = places.get("multiversaltale:moon").orElseThrow().worldName();
+
+        assertThat(panel.part(admin).lines())
+                .anyMatch(line -> line.startsWith("The Earth covers the Sun"))
+                .noneMatch(line -> line.startsWith("Falling stars"));
     }
 
     @Test
