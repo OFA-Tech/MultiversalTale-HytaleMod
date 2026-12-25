@@ -944,4 +944,44 @@ class SkyRunnerTest {
             assertThat(runner.nextPhase(world, MoonPhase.values()[0])).isEmpty();
         }
     }
+
+    @Test
+    void meteorsThatCanHurtAreAnnouncedAsDanger() {
+        worlds.players.put("test_one", List.of(guest));
+        settings.weatherHurts = true;
+        settings.skyNotices = false;
+        asks(airy("test:one", 0, new PlanetWeather(PlanetWeather.METEORS, 1, 60, 1, Optional.of(WEATHER))));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 500; step++) {
+            at(5 + step * 0.02);
+        }
+
+        assertThat(messenger.textsTo(guest)).isNotEmpty().allMatch(text -> text.contains("sky.soon_danger"));
+    }
+
+    @Test
+    void meteorsComeBeforeAStormAtTheSameTime() {
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM), daily(PlanetWeather.METEORS)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        at(5.0);
+
+        assertThat(runner.now("test_one").orElseThrow().event().kind()).contains(PlanetWeather.METEORS);
+    }
+
+    @Test
+    void thePlacesOwnSkyForcedOverAnotherConfiguredWeatherIsSomebodys() {
+        String own = sheet("test:one").weather();
+        worlds.forced.put("test_one", own);
+        worlds.configured.put("test_one", "Admins_Rain");
+        asks(airy("test:one", 600, daily(PlanetWeather.STORM)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+
+        for (int step = 0; step < 100; step++) {
+            at(5 + step * 0.01);
+        }
+
+        assertThat(worlds.forced).containsEntry("test_one", own);
+    }
 }

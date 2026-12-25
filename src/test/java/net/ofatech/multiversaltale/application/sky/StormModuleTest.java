@@ -454,4 +454,27 @@ class StormModuleTest {
 
         assertThat(body.shown.contains(LivingBody.Sign.METEOR)).isEqualTo(marks);
     }
+
+    @Test
+    void whoBecomesHurtableAgainUnderMeteorsGetsAFreshMinute() {
+        shown = Optional.of(PlanetWeather.METEORS);
+        seconds(2);
+        body.canBeHurt = false;
+        seconds(2);
+        body.canBeHurt = true;
+        seconds(1);
+
+        assertThat(messenger.textsTo(body.player())).hasSize(2);
+    }
+
+    @Test
+    void aLightningMarkNeverCrashesAsAMeteorWhenHurtingIsSwitchedOff() {
+        seconds(61);
+        chance = 1;
+        settings.weatherHurts = false;
+        shown = Optional.of(PlanetWeather.METEORS);
+        seconds(4);
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
+    }
 }
