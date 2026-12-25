@@ -129,6 +129,19 @@ class SkySeasonTest {
     }
 
     @Test
+    void aPlaceWhoseAxisIsTiltedHasSeasonsWithoutNamingThem() throws java.io.IOException {
+        java.nio.file.Files.writeString(
+                folder.resolve("moon.json"),
+                "{ \"axisTilt\": { \"value\": 25, \"unit\": \"degrees\", \"source\": \"nssdc-moon\" } }");
+        places.reload();
+        at(2.5);
+        clocks.times.put(moon(), SkyModel.time(2.5));
+        at(2.5);
+
+        assertThat(runner.season(moon())).isPresent();
+    }
+
+    @Test
     void cropsGrowByTheSeasonsThatPassed() {
         at(2.5);
 

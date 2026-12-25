@@ -169,6 +169,20 @@ class SkyReviewTest {
     }
 
     @Test
+    void anEventStartedByHandFollowsAChangeOfItsWeather() {
+        Subscription first = night("test:a", A);
+        at(2.5);
+        assertThat(runner.start(admin, MAIN, "test:a").isSuccess()).isTrue();
+        at(2.51);
+
+        first.close();
+        night("test:a", B);
+        at(2.52);
+
+        assertThat(worlds.forced).containsEntry(MAIN, B);
+    }
+
+    @Test
     void oneClosingWorldDoesNotSkipTheRestoreOfTheOthers() {
         night("test:a", A);
         night("test:moon", B, 0, "multiversaltale:moon");
