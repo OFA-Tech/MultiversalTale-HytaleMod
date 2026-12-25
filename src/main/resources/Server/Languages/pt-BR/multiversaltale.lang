@@ -184,6 +184,7 @@ places.days = {n} dias terrestres
 places.facts_only = Só dados: ninguém pode ir lá.
 places.unknown = desconhecido
 places.jump = Pulos mais altos, queda normal
+places.long_day = Um dia aqui é muito longo: cerca de {time} de jogo.
 places.own_rule = regra nossa
 places.set_by_server = definido por este servidor
 travel.waiting = Preparando o outro lado. Você pode continuar jogando

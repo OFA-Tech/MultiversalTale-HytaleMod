@@ -111,13 +111,8 @@ public final class ClockModule implements FeatureModule {
             letGo(world);
             return;
         }
-        boolean followsMonth = places.body(place.id())
-                .flatMap(SkyBody::orbit)
-                .filter(orbit -> orbit.facesParent() && orbit.around().equals(SkyEvent.MAIN_WORLD))
-                .isPresent();
-        double days = followsMonth
-                ? sky.get().month().days()
-                : PlaceRules.of(place.gravity(), place.dayLength(), realism).dayScale();
+        boolean followsMonth = followsMonth(places, place);
+        double days = mainDays(places, place, realism, sky.get());
         // The main world's day and night can run at different speeds, and the Moon has to keep up with both.
         double speed = followsMonth ? clocks.mainSpeed() : 0;
         double daySeconds = days * (speed > 0 ? SECONDS_PER_DAY / speed : clocks.mainDaySeconds());
@@ -136,6 +131,20 @@ public final class ClockModule implements FeatureModule {
         } else {
             letGo(world);
         }
+    }
+
+    /** How many of the main world's days one day in this place lasts. */
+    public static double mainDays(Places places, PlaceSheet place, Realism realism, SkyRules sky) {
+        return followsMonth(places, place)
+                ? sky.month().days()
+                : PlaceRules.of(place.gravity(), place.dayLength(), realism).dayScale();
+    }
+
+    private static boolean followsMonth(Places places, PlaceSheet place) {
+        return places.body(place.id())
+                .flatMap(SkyBody::orbit)
+                .filter(orbit -> orbit.facesParent() && orbit.around().equals(SkyEvent.MAIN_WORLD))
+                .isPresent();
     }
 
     private void jump(PlaceSheet place, Realism realism) {

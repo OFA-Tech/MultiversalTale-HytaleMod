@@ -6,6 +6,8 @@ stops the way back.
 
 A day on another place has its own length. A Moon day lasts 4 real hours on the default setting. You jump higher where
 gravity is low, up to 20 blocks.
+Where a day lasts two main-world days or more, the facts page says so and how long that is to play, from the
+server's own day length and realism setting. Venus says it too, though nobody can go there.
 
 ## Places you can visit
 
@@ -43,7 +45,7 @@ The Places page also shows these. Nobody can go there and the values change noth
 | Titania | 0.36 | unknown | unknown | unknown | unknown | unknown |
 | Triton | 0.78 | unknown | 38 | 38 | unknown | unknown |
 | Uranus | 9.01 | unknown | 76 | 76 | unknown | unknown |
-| Venus | 8.87 | 9200000 | 737 | 737 | unknown | unknown |
+| Venus | 8.87 | 9200000 | 737 | 737 | unknown | 116.75 |
 
 `unknown` means no source we may use was found. We do not guess.
 

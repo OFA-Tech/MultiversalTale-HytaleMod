@@ -184,6 +184,7 @@ places.days = {n} Earth days
 places.facts_only = Only facts: nobody can go there.
 places.unknown = unknown
 places.jump = Higher jumps, normal falling
+places.long_day = A day here is very long: about {time} of play.
 places.own_rule = our own rule
 places.set_by_server = set by this server
 travel.waiting = Getting the other side ready. You can keep playing

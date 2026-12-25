@@ -63,7 +63,8 @@ final class PlaceSheetReader {
             "gravity",
             "pressure",
             "temperatureMin",
-            "temperatureMax");
+            "temperatureMax",
+            "dayLength");
 
     /** What the main world may say about itself, although it is not one of the places. */
     private static final Set<String> MAIN_FIELDS = Set.of(
@@ -146,7 +147,8 @@ final class PlaceSheetReader {
                         number("gravity", "m/s2", true),
                         number("pressure", "Pa", false),
                         number("temperatureMin", "K", false),
-                        number("temperatureMax", "K", false)));
+                        number("temperatureMax", "K", false),
+                        number("dayLength", "earth days", true)));
     }
 
     private Orbit orbit(JsonObject orbit) {

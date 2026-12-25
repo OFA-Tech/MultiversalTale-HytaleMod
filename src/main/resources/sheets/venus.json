@@ -6,6 +6,7 @@
   "pressure": {"value": 9200000, "unit": "Pa", "source": "nssdc-venus", "note": "92 bar"},
   "temperatureMin": {"value": 737, "unit": "K", "source": "nssdc-venus", "note": "average; day and night hardly differ"},
   "temperatureMax": {"value": 737, "unit": "K", "source": "nssdc-venus", "note": "average"},
+  "dayLength": {"value": 116.75, "unit": "earth days", "source": "nssdc-venus", "note": "noon to noon"},
   "radius": {"value": 6051.8, "unit": "km", "source": "nssdc-venus", "note": "equator"},
   "axisTilt": {"value": 177.36, "unit": "degrees", "source": "nssdc-venus"},
   "orbit": {"around": "multiversaltale:sun", "distance": {"value": 108210000, "unit": "km", "source": "nssdc-venus", "note": "half the length of the orbit"}, "period": {"value": 224.701, "unit": "earth days", "source": "nssdc-venus"}, "tilt": {"value": 3.395, "unit": "degrees", "source": "nssdc-venus"}},

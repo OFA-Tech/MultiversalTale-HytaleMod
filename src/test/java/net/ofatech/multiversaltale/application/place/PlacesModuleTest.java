@@ -431,7 +431,8 @@ class PlacesModuleTest {
                 messenger,
                 clock,
                 (who, screen) -> opened.add(screen),
-                zones);
+                zones,
+                skyClocks);
         command = new PlacesCommand(module);
         spaceCommand = new SpaceCommand(
                 givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);
@@ -1398,6 +1399,7 @@ class PlacesModuleTest {
                                 new Fact.Known<>(25.92, "", Optional.empty(), true),
                                 new Fact.Unknown<>("?"),
                                 new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?"),
                                 new Fact.Unknown<>("?")))),
                 List.of());
         PlacesScreen screen = page();
@@ -1481,6 +1483,55 @@ class PlacesModuleTest {
             turns.forEach(turn -> turn.accept(ana));
             turns.forEach(turn -> turn.accept(friend));
         }
+    }
+
+    @Test
+    void aPlaceWithAVeryLongDaySaysHowLongItIsToPlay() {
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(new SkyBody(
+                        "test:giant",
+                        "Giant",
+                        new Fact.Unknown<>("?"),
+                        new Fact.Unknown<>("?"),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Map.of(),
+                        new SkyBody.Surface(
+                                new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?"),
+                                new Fact.Unknown<>("?"),
+                                new Fact.Known<>(116.75, "", Optional.empty(), true)))),
+                List.of());
+        PlacesScreen screen = page();
+        screen.act("reload");
+        screen.act("choose:test:giant");
+
+        assertThat(screen.view().details().orElseThrow().facts())
+                .contains("Day: 116.75 Earth days (our own rule)", "A day here is very long: about 9 h of play.");
+
+        skyClocks.mainDaySeconds = 1440;
+        screen.act("choose:test:giant");
+        assertThat(screen.view().details().orElseThrow().facts())
+                .contains("A day here is very long: about 4 h of play.");
+
+        settings.realism = Realism.OFF;
+        screen.act("choose:test:giant");
+        assertThat(screen.view().details().orElseThrow().facts()).noneMatch(fact -> fact.contains("very long"));
+    }
+
+    @Test
+    void theMoonsLongDayFollowsItsMonthAndShortDaysSayNothing() {
+        assertThat(details(page()).facts()).contains("A day here is very long: about 4 h of play.");
+
+        settings.realism = Realism.OFF;
+        assertThat(details(page()).facts()).noneMatch(fact -> fact.contains("very long"));
+
+        settings.realism = Realism.BALANCED;
+        PlacesScreen screen = page();
+        screen.act("choose:" + SPACE);
+        assertThat(details(screen).facts()).noneMatch(fact -> fact.contains("very long"));
     }
 
     private static PlaceSheet moon() {

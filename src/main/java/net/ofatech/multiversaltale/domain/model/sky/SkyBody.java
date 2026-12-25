@@ -29,10 +29,16 @@ public record SkyBody(
      * @param pressure Pa
      * @param coldest K
      * @param hottest K
+     * @param dayLength earth days; a place keeps its own in its sheet
      */
-    public record Surface(Fact<Double> gravity, Fact<Double> pressure, Fact<Double> coldest, Fact<Double> hottest) {
+    public record Surface(
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Double> coldest,
+            Fact<Double> hottest,
+            Fact<Double> dayLength) {
 
-        public static final Surface UNKNOWN = new Surface(none(), none(), none(), none());
+        public static final Surface UNKNOWN = new Surface(none(), none(), none(), none(), none());
 
         private static Fact<Double> none() {
             return new Fact.Unknown<>("the sheet does not say");

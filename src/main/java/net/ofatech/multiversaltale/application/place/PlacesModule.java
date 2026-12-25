@@ -24,8 +24,10 @@ import java.util.stream.Stream;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.CallModule.To;
+import net.ofatech.multiversaltale.application.sky.ClockModule;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.application.sky.SkyPanel;
+import net.ofatech.multiversaltale.application.sky.SkySettings;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
@@ -53,6 +55,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.sciencecore.domain.science.Unit;
 
@@ -97,6 +100,7 @@ public final class PlacesModule implements FeatureModule {
     private final Clock clock;
     private final PlacesDisplay display;
     private final Zones zones;
+    private final WorldClocks clocks;
 
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private final Map<PlayerId, Question> asked = new ConcurrentHashMap<>();
@@ -129,7 +133,8 @@ public final class PlacesModule implements FeatureModule {
             Messenger messenger,
             Clock clock,
             PlacesDisplay display,
-            Zones zones) {
+            Zones zones,
+            WorldClocks clocks) {
         this.places = places;
         this.worlds = worlds;
         this.exposure = exposure;
@@ -149,6 +154,7 @@ public final class PlacesModule implements FeatureModule {
         this.clock = clock;
         this.display = display;
         this.zones = zones;
+        this.clocks = clocks;
     }
 
     @Override
@@ -476,6 +482,13 @@ public final class PlacesModule implements FeatureModule {
                 fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
         String dangers = dangers(player, place, true, true);
         PlaceSettings now = settings;
+        if (now != null && place.dayLength() instanceof Fact.Known<Double>) {
+            double days = SkySettings.rules(now)
+                    .map(sky -> ClockModule.mainDays(places, place, now.realism(), sky))
+                    .orElse(1.0);
+            facts = Stream.concat(facts.stream(), longDay(player, days).stream())
+                    .toList();
+        }
         // Without settings nothing scales a jump, as in ClockModule.
         if (now != null
                 && PlaceRules.of(place.gravity(), place.dayLength(), now.realism())
@@ -564,17 +577,36 @@ public final class PlacesModule implements FeatureModule {
 
     private PlacesView.Details details(PlayerId player, SkyBody body) {
         SkyBody.Surface surface = body.surface();
-        return new PlacesView.Details(
-                title(player, body),
-                Stream.concat(
-                                Stream.of(
-                                        fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
-                                        fact(player, "pressure", surface.pressure(), value -> number(value) + " Pa"),
-                                        fact(player, "coldest", surface.coldest(), PlacesModule::celsius),
-                                        fact(player, "hottest", surface.hottest(), PlacesModule::celsius)),
-                                orbitFacts(player, body.id()))
-                        .toList(),
-                text(player, "places.facts_only"));
+        List<String> facts = new ArrayList<>(List.of(
+                fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
+                fact(player, "pressure", surface.pressure(), value -> number(value) + " Pa"),
+                fact(player, "coldest", surface.coldest(), PlacesModule::celsius),
+                fact(player, "hottest", surface.hottest(), PlacesModule::celsius)));
+        if (surface.dayLength() instanceof Fact.Known<Double>) {
+            facts.add(fact(
+                    player,
+                    "day",
+                    surface.dayLength(),
+                    value -> text(player, "places.days").replace("{n}", number(value))));
+            PlaceSettings now = settings;
+            if (now != null) {
+                double days = PlaceRules.of(new Fact.Unknown<>("?"), surface.dayLength(), now.realism())
+                        .dayScale();
+                facts.addAll(longDay(player, days));
+            }
+        }
+        orbitFacts(player, body.id()).forEach(facts::add);
+        return new PlacesView.Details(title(player, body), List.copyOf(facts), text(player, "places.facts_only"));
+    }
+
+    /** Said from two of the main world's days on; how long that is to play follows the server's day. */
+    private List<String> longDay(PlayerId player, double mainDays) {
+        if (mainDays < 2) {
+            return List.of();
+        }
+        double minutes = mainDays * clocks.mainDaySeconds() / 60;
+        String time = minutes < 120 ? Math.round(minutes) + " min" : Math.round(minutes / 60) + " h";
+        return List.of(text(player, "places.long_day").replace("{time}", time));
     }
 
     private <T> String fact(PlayerId player, String name, Fact<T> fact, Function<T, String> words) {

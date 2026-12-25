@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- A facts page says when a day there is very long and how long it is to play, from the server's settings. Venus now has its day length.
 - The Places page is the star map: moons come under their planet, nearest first, and a chosen body says what it goes around and how far. A place that a fault switches off stays in the list as **Unavailable**; why is now read by admins only, also for a world that did not open.
 - Ghosts, off until an admin turns them on: whoever dies stays as a ghost near the spot, unseen and unable to act, until they use **Come back to life**, `/ghost return` or the time is up. No ghost after a kill by a player (with HelixCore, also by a player's or a group's creature, summons included) or on claimed land you may not use, and none while the claims cannot be read. Other mods' commands still work for a ghost.
 - Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
