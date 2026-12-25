@@ -1,0 +1,312 @@
+package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
+
+import com.hypixel.hytale.component.ArchetypeChunk;
+import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.ComponentRegistryProxy;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.component.dependency.Dependency;
+import com.hypixel.hytale.component.dependency.Order;
+import com.hypixel.hytale.component.dependency.SystemDependency;
+import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
+import com.hypixel.hytale.event.EventRegistry;
+import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
+import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
+import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entity.damage.DeathSystems;
+import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
+import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import javax.annotation.Nonnull;
+import net.ofatech.multiversaltale.application.component.Failures;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
+import org.joml.Vector3d;
+
+/** Ghosts on Hytale's spectator mode, with our own rules asset. */
+public final class HytaleGhosts implements GhostBodies {
+
+    static final String MODE = "MT_Ghost";
+
+    private final ComponentRegistryProxy<EntityStore> registry;
+    private final EventRegistry events;
+    private final HytaleBodies bodies;
+    private final Log log;
+    private final Failures failures = new Failures();
+    private final List<Consumer<Ghost>> turns = new CopyOnWriteArrayList<>();
+
+    /** Who is in the mode now; chat is filtered off the world threads. */
+    private final Set<UUID> ghosts = ConcurrentHashMap.newKeySet();
+
+    public HytaleGhosts(
+            ComponentRegistryProxy<EntityStore> registry, EventRegistry events, HytaleBodies bodies, Log log) {
+        this.registry = registry;
+        this.events = events;
+        this.bodies = bodies;
+        this.log = log;
+    }
+
+    @Override
+    public void onDeath(Predicate<Death> becomesGhost) {
+        registry.registerSystem(new Deaths(becomesGhost));
+        events.registerAsyncGlobal(
+                PlayerChatEvent.class,
+                chat -> chat.thenApply(event -> {
+                    if (ghosts.contains(event.getSender().getUuid())) {
+                        event.setTargets(event.getTargets().stream()
+                                .filter(target -> ghosts.contains(target.getUuid()))
+                                .toList());
+                    }
+                    return event;
+                }));
+        events.registerGlobal(PlayerDisconnectEvent.class, event -> leave(event.getPlayerRef()));
+    }
+
+    @Override
+    public void everySecond(Consumer<Ghost> turn) {
+        if (turns.isEmpty()) {
+            registry.registerSystem(new Turns());
+        }
+        turns.add(turn);
+    }
+
+    @Override
+    public void atJoin(Predicate<PlayerId> wasGhost) {
+        events.registerGlobal(PlayerReadyEvent.class, event -> {
+            Ref<EntityStore> ref = event.getPlayerRef();
+            World world = ref.getStore().getExternalData().getWorld();
+            world.execute(() -> {
+                if (!ref.isValid()) {
+                    return;
+                }
+                Store<EntityStore> store = ref.getStore();
+                PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+                if (player == null || !wasGhost.test(PlayerId.of(player.getUuid()))) {
+                    return;
+                }
+                if (GameModeTypes.enter(ref, store, MODE)) {
+                    ghosts.add(player.getUuid());
+                }
+            });
+        });
+    }
+
+    @Override
+    public CompletableFuture<Boolean> revive(PlayerId id) {
+        PlayerRef player = Universe.get().getPlayer(id.value());
+        Ref<EntityStore> ref = player == null ? null : player.getReference();
+        if (ref == null || !ref.isValid()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        World world = ref.getStore().getExternalData().getWorld();
+        return CompletableFuture.supplyAsync(() -> ref.isValid() && revive(ref), world);
+    }
+
+    @Override
+    public void release() {
+        Set.copyOf(ghosts).forEach(uuid -> {
+            PlayerRef player = Universe.get().getPlayer(uuid);
+            if (player != null) {
+                leave(player);
+            }
+        });
+    }
+
+    /** Out of the mode before the player is saved, so no saved player needs our asset. */
+    private void leave(PlayerRef player) {
+        Ref<EntityStore> ref = player.getReference();
+        if (!ghosts.remove(player.getUuid()) || ref == null || !ref.isValid()) {
+            return;
+        }
+        World world = ref.getStore().getExternalData().getWorld();
+        Runnable out = () -> {
+            if (ref.isValid() && MODE.equals(GameModeTypes.getCurrentTypeId(ref, ref.getStore()))) {
+                GameModeTypes.exit(ref, ref.getStore());
+            }
+        };
+        if (world.isInThread()) {
+            out.run();
+        } else {
+            world.execute(out);
+        }
+    }
+
+    /** On the world's thread. */
+    private boolean revive(Ref<EntityStore> ref) {
+        Store<EntityStore> store = ref.getStore();
+        PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+        if (player == null
+                || !MODE.equals(GameModeTypes.getCurrentTypeId(ref, store))
+                || !GameModeTypes.exit(ref, store)) {
+            return false;
+        }
+        ghosts.remove(player.getUuid());
+        World world = store.getExternalData().getWorld();
+        world.getDeathConfig()
+                .getRespawnController()
+                .respawnPlayer(world, ref, store)
+                .whenCompleteAsync(
+                        (done, failed) -> {
+                            if (failed != null) {
+                                failures.report(log, "respawn", "A ghost could not be respawned", failed);
+                            }
+                            // Whatever the respawn did, a ghost that ends must not be left without air.
+                            bodies.revived(player.getUuid());
+                        },
+                        world);
+        return true;
+    }
+
+    private static Spot spot(Store<EntityStore> store, Vector3d at) {
+        return new Spot(store.getExternalData().getWorld().getName(), at.x(), at.y(), at.z());
+    }
+
+    private final class Deaths extends DeathSystems.OnDeathSystem {
+
+        private final Predicate<Death> becomesGhost;
+
+        Deaths(Predicate<Death> becomesGhost) {
+            this.becomesGhost = becomesGhost;
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return Query.and(PlayerRef.getComponentType(), TransformComponent.getComponentType());
+        }
+
+        @Nonnull
+        @Override
+        public Set<Dependency<EntityStore>> getDependencies() {
+            return Set.of(new SystemDependency<>(Order.BEFORE, DeathSystems.PlayerDeathScreen.class));
+        }
+
+        @Override
+        public void onComponentAdded(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull DeathComponent death,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            try {
+                // A world that sets its own mode on death, such as hardcore, keeps its rules.
+                if (store.getExternalData().getWorld().getGameModeTypeOnDeath() != null) {
+                    return;
+                }
+                PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+                Vector3d at = store.getComponent(ref, TransformComponent.getComponentType())
+                        .getPosition();
+                boolean byPlayer = death.getDeathInfo() != null
+                        && death.getDeathInfo().getSource() instanceof Damage.EntitySource source
+                        && source.getRef().isValid()
+                        && store.getComponent(source.getRef(), PlayerRef.getComponentType()) != null;
+                UUID uuid = player.getUuid();
+                if (!becomesGhost.test(new Death(PlayerId.of(uuid), spot(store, at), byPlayer))) {
+                    ghosts.remove(uuid);
+                    return;
+                }
+                // Before Hytale's own system, which would open the respawn screen.
+                death.setShowDeathMenu(false);
+                commands.run(later -> {
+                    if (!ref.isValid()) {
+                        return;
+                    }
+                    bodies.haunting(uuid, true);
+                    try {
+                        if (GameModeTypes.enterOnDeath(ref, later, MODE)) {
+                            ghosts.add(uuid);
+                            return;
+                        }
+                    } finally {
+                        bodies.haunting(uuid, false);
+                    }
+                    // Another mod refused the mode: an ordinary respawn, or they would lie there with no screen.
+                    DeathComponent.respawn(later, ref);
+                });
+            } catch (Throwable e) {
+                failures.report(log, "ghost", "A death could not be turned into a ghost", e);
+            }
+        }
+    }
+
+    private final class Turns extends DelayedEntitySystem<EntityStore> {
+
+        Turns() {
+            super(1);
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return Query.and(PlayerRef.getComponentType(), TransformComponent.getComponentType());
+        }
+
+        @Override
+        public boolean isParallel(int chunkSize, int taskCount) {
+            return false;
+        }
+
+        @Override
+        public void tick(
+                float seconds,
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            Ref<EntityStore> ref = chunk.getReferenceTo(index);
+            if (!MODE.equals(GameModeTypes.getCurrentTypeId(ref, store))) {
+                return;
+            }
+            PlayerRef player = chunk.getComponent(index, PlayerRef.getComponentType());
+            TransformComponent transform = chunk.getComponent(index, TransformComponent.getComponentType());
+            ghosts.add(player.getUuid());
+            Ghost ghost = new Ghost() {
+                @Override
+                public PlayerId player() {
+                    return PlayerId.of(player.getUuid());
+                }
+
+                @Override
+                public Spot at() {
+                    return spot(store, transform.getPosition());
+                }
+
+                @Override
+                public void moveTo(Spot to) {
+                    commands.addComponent(
+                            ref,
+                            Teleport.getComponentType(),
+                            Teleport.createForPlayer(new Vector3d(to.x(), to.y(), to.z()), transform.getRotation()));
+                }
+
+                @Override
+                public void revive() {
+                    commands.run(later -> {
+                        if (ref.isValid()) {
+                            HytaleGhosts.this.revive(ref);
+                        }
+                    });
+                }
+            };
+            try {
+                turns.forEach(turn -> turn.accept(ghost));
+            } catch (Throwable e) {
+                failures.report(log, "ghost turn", "A ghost's turn failed", e);
+            }
+        }
+    }
+}

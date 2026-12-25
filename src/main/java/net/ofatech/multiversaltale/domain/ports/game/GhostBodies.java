@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -13,6 +14,15 @@ public interface GhostBodies {
 
     /** Called once a second for each ghost, on the thread of its world. */
     void everySecond(Consumer<Ghost> turn);
+
+    /** A player who joins and was a ghost when they left is put back into it. */
+    void atJoin(Predicate<PlayerId> wasGhost);
+
+    /** Ends this player's ghost through Hytale's own respawn; false if they are none. From any thread. */
+    CompletableFuture<Boolean> revive(PlayerId player);
+
+    /** Takes every online ghost out of the mode without a respawn; they are put back at their next join. */
+    void release();
 
     record Death(PlayerId player, Spot at, boolean byPlayer) {}
 

@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -58,6 +59,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleBreathing;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleCallMarkers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleFloating;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleGhosts;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMovers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
@@ -113,7 +115,11 @@ public final class HytalePlatform implements Platform {
         binder.bind(ModLookup.class, new HytaleModLookup());
         SuitKinds suits = new SuitKinds(log);
         binder.bind(SuitKinds.class, suits);
-        binder.bind(Bodies.class, new HytaleBodies(plugin.getEntityStoreRegistry(), suits, log));
+        HytaleBodies bodies = new HytaleBodies(plugin.getEntityStoreRegistry(), suits, log);
+        binder.bind(Bodies.class, bodies);
+        binder.bind(
+                GhostBodies.class,
+                new HytaleGhosts(plugin.getEntityStoreRegistry(), plugin.getEventRegistry(), bodies, log));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry(), suits));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
         binder.bind(Movers.class, new HytaleMovers(plugin.getEventRegistry()));

@@ -31,6 +31,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
+import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
 import com.hypixel.hytale.server.core.modules.entity.teleport.TeleportRecord;
 import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
 import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
@@ -85,6 +86,7 @@ public final class HytaleBodies implements Bodies {
     private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
 
     private final List<Consumer<PlayerId>> revived = new CopyOnWriteArrayList<>();
+    private final Set<UUID> haunting = ConcurrentHashMap.newKeySet();
     private final Failures failures = new Failures();
     private final Log log;
     private final SuitKinds suits;
@@ -117,6 +119,20 @@ public final class HytaleBodies implements Bodies {
             registry.registerSystem(new Revivals());
         }
         revived.add(listener);
+    }
+
+    /** Set while this player's death is turned into a ghost. */
+    void haunting(UUID player, boolean now) {
+        if (now) {
+            haunting.add(player);
+        } else {
+            haunting.remove(player);
+        }
+    }
+
+    void revived(UUID player) {
+        PlayerId id = PlayerId.of(player);
+        revived.forEach(one -> one.accept(id));
     }
 
     private final class Revivals extends RefChangeSystem<EntityStore, DeathComponent> {
@@ -154,9 +170,9 @@ public final class HytaleBodies implements Bodies {
                 @Nonnull CommandBuffer<EntityStore> commands) {
             try {
                 PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
-                if (player != null) {
-                    PlayerId id = PlayerId.of(player.getUuid());
-                    revived.forEach(one -> one.accept(id));
+                // Becoming a ghost also removes the death; that player has not come back.
+                if (player != null && !haunting.contains(player.getUuid())) {
+                    revived(player.getUuid());
                 }
             } catch (Throwable e) {
                 // Nothing gets out: this runs inside Hytale's own change of the player.
@@ -276,7 +292,9 @@ public final class HytaleBodies implements Bodies {
 
         @Override
         public boolean dead() {
-            return chunk.getArchetype().contains(DeathComponent.getComponentType());
+            // A ghost counts as dead: no dangers, gas, drift or calls.
+            return chunk.getArchetype().contains(DeathComponent.getComponentType())
+                    || HytaleGhosts.MODE.equals(GameModeTypes.getCurrentTypeId(chunk.getReferenceTo(index), store));
         }
 
         @Override

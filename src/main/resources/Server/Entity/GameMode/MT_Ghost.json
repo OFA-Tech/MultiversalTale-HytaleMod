@@ -1,0 +1,5 @@
+{
+  "Parent": "Spectator",
+  "NoClip": false,
+  "HudComponents": ["Chat", "Notifications", "KillFeed", "InputBindings", "EventTitle"]
+}
