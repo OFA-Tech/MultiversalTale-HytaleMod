@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.ghost.GhostCommand;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
@@ -27,6 +28,8 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
+import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
@@ -236,6 +239,38 @@ class TravelTest {
 
         assertThat(ghosts.isGhost(player)).isFalse();
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void theButtonBringsAGhostBackAndSaysSoOnce() {
+        settings.ghosts = true;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        MenuModule menu = new MenuModule(null, null, null, null, (who, key) -> key, ghosts);
+
+        assertThat(menu.comeBack(player)).isEqualTo("multiversaltale.ghost.back");
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(menu.comeBack(player)).isEqualTo("multiversaltale.ghost.none");
+    }
+
+    @Test
+    void theCommandBringsAGhostBack() {
+        settings.ghosts = true;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        GhostCommand command = new GhostCommand(ghosts, (who, key) -> key);
+        CommandContext context = new CommandContext() {
+            @Override
+            public CommandSender sender() {
+                return CommandSender.of(new PlayerInfo(player, "Ana"));
+            }
+
+            @Override
+            public Optional<Object> arg(String name) {
+                return Optional.of("return");
+            }
+        };
+
+        assertThat(command.execute(context).value().text()).contains("multiversaltale.ghost.back");
+        assertThat(ghosts.isGhost(player)).isFalse();
     }
 
     @Test
