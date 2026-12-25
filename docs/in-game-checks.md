@@ -723,7 +723,9 @@ switch that danger on and run `/places reload`.
       "(immune)" and is still listed.
 - [ ] Both load orders: HelixCore is not in our manifest, so start once with HelixCore loaded before MultiversalTale and
       once after it (the server log names the order). Both times the link is on and a flag ends a zone.
-- [ ] With a HelixCore that lacks the calendar or the flags: the links screen shows the link as failed, with the reason.
+- [ ] With a HelixCore that lacks the calendar or the flags, as its `main` does today: the links screen shows the link as
+      failed, with the reason, and the log has `Link multiversaltale:helixcore could not start` with a
+      `NoSuchMethodError` or `NoClassDefFoundError`. Test everything else with HelixCore's `feat/several-groups` build.
 
 ### The emergency call
 
