@@ -690,7 +690,14 @@ class PlaceFilesTest {
         assertThat(loaded.places())
                 .extracting(PlaceSheet::id)
                 .containsExactlyInAnyOrder(
-                        "multiversaltale:moon", "multiversaltale:mars", "multiversaltale:open_space");
+                        "multiversaltale:moon",
+                        "multiversaltale:mars",
+                        "multiversaltale:mercury",
+                        "multiversaltale:io",
+                        "multiversaltale:europa",
+                        "multiversaltale:callisto",
+                        "multiversaltale:titan",
+                        "multiversaltale:open_space");
     }
 
     @Test
@@ -749,6 +756,37 @@ class PlaceFilesTest {
     }
 
     @Test
+    void theFiveNewWorldsShipWithTheirValuesAndGround() {
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems()).isEmpty();
+        // Ground, sky, pressure Pa, gravity m/s2, sunlight W/m2, day length in Earth days.
+        Map<String, List<Object>> expected = new LinkedHashMap<>();
+        expected.put("titan", List.of("MT_Titan", "MT_Titan_Sky", 162000.0, 1.35, 14.82, 15.945448));
+        expected.put("europa", List.of("MT_Ice", "MT_Open_Space_Sky", 0.0, 1.31, 50.26, 3.525463));
+        expected.put("callisto", List.of("MT_Ice", "MT_Open_Space_Sky", 0.0, 1.24, 50.26, 16.69044));
+        expected.put("mercury", List.of("MT_Moon", "MT_Open_Space_Sky", 5.0e-10, 3.7, 9082.7, 175.94));
+        expected.put("io", List.of("MT_Io", "MT_Open_Space_Sky", 0.0, 1.8, 50.26, 1.762732));
+        expected.forEach((name, values) -> {
+            PlaceSheet place = shipped(loaded, "multiversaltale:" + name);
+            assertThat(List.<Object>of(
+                            place.terrain(),
+                            place.weather(),
+                            known(place.pressure()).value(),
+                            known(place.gravity()).value(),
+                            known(place.sunlight()).value(),
+                            known(place.dayLength()).value()))
+                    .as(name)
+                    .isEqualTo(values);
+        });
+        assertThat(known(shipped(loaded, "multiversaltale:callisto").radiation())
+                        .value())
+                .isEqualTo(0.1);
+        assertThat(shipped(loaded, "multiversaltale:europa").radiation()).isInstanceOf(Fact.Unknown.class);
+        assertThat(shipped(loaded, "multiversaltale:io").radiation()).isInstanceOf(Fact.Unknown.class);
+    }
+
+    @Test
     void theRestOfTheSolarSystemShipsAsFactsOnly() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 
@@ -756,19 +794,14 @@ class PlaceFilesTest {
         // Gravity m/s2, pressure Pa, coldest K, hottest K; -1 is unknown. NASA and JPL, see the sheets.
         Map<String, List<Double>> expected = new LinkedHashMap<>();
         expected.put("sun", List.of(274.0, -1.0, 5772.0, 5772.0));
-        expected.put("mercury", List.of(3.7, -1.0, 93.0, 703.0));
         expected.put("venus", List.of(8.87, 9200000.0, 737.0, 737.0));
         expected.put("jupiter", List.of(25.92, -1.0, 165.0, 165.0));
         expected.put("saturn", List.of(11.19, -1.0, 134.0, 134.0));
         expected.put("uranus", List.of(9.01, -1.0, 76.0, 76.0));
         expected.put("neptune", List.of(11.27, -1.0, 72.0, 72.0));
         expected.put("pluto", List.of(0.62, 1.3, 24.0, 38.0));
-        expected.put("io", List.of(1.8, -1.0, -1.0, -1.0));
-        expected.put("europa", List.of(1.31, -1.0, -1.0, -1.0));
         expected.put("ganymede", List.of(1.43, -1.0, 90.0, 160.0));
-        expected.put("callisto", List.of(1.24, -1.0, -1.0, -1.0));
         expected.put("enceladus", List.of(0.11, -1.0, 72.0, 72.0));
-        expected.put("titan", List.of(1.35, 162000.0, 94.0, 94.0));
         expected.put("titania", List.of(0.36, -1.0, -1.0, -1.0));
         expected.put("triton", List.of(0.78, -1.0, 38.0, 38.0));
         expected.put("ceres", List.of(0.28, -1.0, -1.0, -1.0));

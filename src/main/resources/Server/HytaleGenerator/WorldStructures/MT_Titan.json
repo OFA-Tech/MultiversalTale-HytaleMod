@@ -1,0 +1,14 @@
+{
+  "Type": "NoiseRange",
+  "Biomes": [],
+  "DefaultBiome": "MT_Titan",
+  "DefaultTransitionDistance": 32,
+  "MaxBiomeEdgeDistance": 32,
+  "Density": { "Type": "Constant", "Value": 0 },
+  "Framework": [
+    {
+      "Type": "DecimalConstants",
+      "Entries": [{ "Name": "Base", "Value": 100 }]
+    }
+  ]
+}

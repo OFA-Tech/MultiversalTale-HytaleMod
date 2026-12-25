@@ -1,0 +1,70 @@
+{
+  "Name": "MT_Titan",
+  "Terrain": {
+    "Type": "DAOTerrain",
+    "Density": {
+      "Type": "Sum",
+      "Inputs": [
+        {
+          "Type": "CurveMapper",
+          "Curve": {
+            "Type": "Manual",
+            "Points": [
+              { "In": -40, "Out": 1 },
+              { "In": 40, "Out": -1 }
+            ]
+          },
+          "Inputs": [{ "Type": "BaseHeight", "BaseHeightName": "Base", "Distance": true }]
+        },
+        {
+          "Type": "Normalizer",
+          "FromMin": -1,
+          "FromMax": 1,
+          "ToMin": -0.25,
+          "ToMax": 0.25,
+          "Inputs": [
+            {
+              "Type": "SimplexNoise2D",
+              "Lacunarity": 2,
+              "Persistence": 0.4,
+              "Scale": 160,
+              "Octaves": 3,
+              "Seed": "MT_Titan_Hills"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "MaterialProvider": {
+    "Type": "Solidity",
+    "Solid": {
+      "Type": "Queue",
+      "Queue": [
+        {
+          "Type": "SimpleHorizontal",
+          "TopY": 1,
+          "BottomY": 0,
+          "Material": { "Type": "Constant", "Material": { "Solid": "Rock_Bedrock" } }
+        },
+        {
+          "Type": "SpaceAndDepth",
+          "LayerContext": "DEPTH_INTO_FLOOR",
+          "MaxExpectedDepth": 4,
+          "Layers": [
+            {
+              "Type": "ConstantThickness",
+              "Thickness": 4,
+              "Material": { "Type": "Constant", "Material": { "Solid": "Soil_Sand_Ashen" } }
+            }
+          ]
+        },
+        { "Type": "Constant", "Material": { "Solid": "Rock_Sandstone" } }
+      ]
+    },
+    "Empty": { "Type": "Constant", "Material": { "Solid": "Empty" } }
+  },
+  "Props": [],
+  "EnvironmentProvider": { "Type": "Constant", "Environment": "Env_Void" },
+  "TintProvider": { "Type": "Constant", "Color": "#9a6a2f" }
+}

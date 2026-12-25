@@ -62,9 +62,11 @@ class ExposureTest {
         "636, false, 0.568, 0",
         "6200, true, 0.198, 0",
         "6265, true, 0.198, 0",
-        "6266, true, 0, 0"
+        "6266, true, 0.198, 0",
+        "162000, false, 0.568, 0"
     })
-    void inThinAirTheSheetsDayAndNightValuesAreTheTemperature(double pascal, boolean inSun, double cold, double heat) {
+    void inAirNobodyCanBreatheTheSheetsDayAndNightValuesAreTheTemperature(
+            double pascal, boolean inSun, double cold, double heat) {
         Exposure here =
                 Exposure.of(known(pascal), Air.NOT_BREATHABLE, known(184), known(242), SUNLIGHT, UNKNOWN, inSun);
 
@@ -86,6 +88,13 @@ class ExposureTest {
         assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
                         .strength(Danger.PRESSURE))
                 .isEqualTo(strength);
+    }
+
+    @Test
+    void airNobodyCanBreatheWithAnUnknownPressureSaysNothingAboutTheTemperature() {
+        Exposure here = Exposure.of(UNKNOWN, Air.NOT_BREATHABLE, known(94), known(94), SUNLIGHT, UNKNOWN, false);
+
+        assertThat(here.strength(Danger.COLD)).isZero();
     }
 
     @Test

@@ -175,6 +175,15 @@ Where and who: Moon and Mars; `ofatech.multiversaltale.travel` and `ofatech.mult
 
 Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 
+- [ ] Go to Titan, Europa, Callisto, Mercury and Io from the Places page, each with the basic suit. Each opens, you
+      arrive standing on ground, **Back** works, and the ground and sky look as named: Titan orange haze over dark sand;
+      Europa and Callisto ice under a black sky; Mercury the Moon's ground; Io yellow-dark ground with lava in low places.
+- [ ] Io: walk next to a lava pool without touching it and take no harm. Look whether lava flows where it should not and
+      whether a second arrival at the same place is still on dry ground.
+- [ ] Titan without a suit: the air runs out and the cold harms you; there is no pressure warning.
+- [ ] Jumps: about 16 blocks on Titan and Europa, 17 on Callisto, 12 on Io, 6 on Mercury; landing from your own jump
+      does not hurt.
+- [ ] Record server start time, memory and the `worlds` folder's size with none, one, three and all of our worlds saved.
 - [ ] The Places page lists the planets and moons after the places, with their names in all three languages; the list
       scrolls to the last one. Choosing Jupiter shows its values with their source, says nobody can go there, and **Go**
       stays grey.

@@ -3,7 +3,7 @@
 A Hytale framework for worlds, planets and space. Built on
 [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its architecture.
 
-**Status: early development.** The Moon, Mars, open space, travel, the space suit and rooms that hold air are built and covered by
+**Status: early development.** The Moon, Mars, Titan, Europa, Callisto, Mercury, Io, open space, travel, the space suit and rooms that hold air are built and covered by
 unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 

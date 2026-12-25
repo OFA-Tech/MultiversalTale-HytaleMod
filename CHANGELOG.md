@@ -11,8 +11,10 @@
   of another mod that hangs no longer stops our timers.
 
 ### Added
-- The Places page also lists the rest of the solar system (planets, the larger moons, Ceres and Pluto) with their sourced
-  values. Nobody can go there; the values change nothing.
+- Five more places: Titan (thick, cold air nobody can breathe), Europa and Callisto (ice), Mercury and Io (lava in the
+  low ground). The Places page also lists the rest of the solar system with its sourced values; nobody can go there and
+  those values change nothing.
+- In air nobody can breathe, a place's day and night temperatures apply, however thick the air is.
 - Other mods can bring sky events of their own: rules for nights apart, moon phases and seasons, starting and stopping
   their own event, and a list of what is due. Each such event has a switch in ControlCore's panel.
 - Everything our commands do can be done without typing: **Ctrl + F**, Mod Hub, **MultiversalTale** opens the Places and

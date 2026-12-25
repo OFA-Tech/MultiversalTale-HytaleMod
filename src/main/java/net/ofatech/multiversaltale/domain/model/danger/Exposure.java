@@ -50,14 +50,17 @@ public record Exposure(Map<Danger, Double> strengths) {
         if (radiation instanceof Fact.Known<Double> level) {
             strengths.put(Danger.RADIATION, share(level.value() / RADIATION_STRONGEST));
         }
-        // With air around, the air decides the temperature and not the sunlight alone, so nothing is said about it.
-        if (noPressure(pressure)) {
+        boolean tooThin = noPressure(pressure);
+        if (tooThin) {
             strengths.put(Danger.PRESSURE, 1.0);
-            // Some air, although too little for a body: it holds the temperature, so the sun alone no longer sets it.
-            boolean thin = PlanetWeather.hasAir(pressure);
-            Fact<Double> inTheSun = thin ? day : sunlight;
+        }
+        // With air to breathe around, we say nothing: the sunlight alone does not decide the temperature.
+        if (tooThin || (air == Air.NOT_BREATHABLE && pressure instanceof Fact.Known)) {
+            // Any air at all holds the temperature, so the sun alone no longer sets it.
+            boolean holds = PlanetWeather.hasAir(pressure);
+            Fact<Double> inTheSun = holds ? day : sunlight;
             if ((inSun ? inTheSun : shade) instanceof Fact.Known<Double> source) {
-                double kelvin = inSun && !thin ? sunTemperature(source.value()) : source.value();
+                double kelvin = inSun && !holds ? sunTemperature(source.value()) : source.value();
                 strengths.put(Danger.COLD, share((COLD_STARTS - kelvin) / (COLD_STARTS - COLD_STRONGEST)));
                 strengths.put(Danger.HEAT, share((kelvin - HEAT_STARTS) / (HEAT_STRONGEST - HEAT_STARTS)));
             }

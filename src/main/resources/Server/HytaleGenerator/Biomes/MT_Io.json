@@ -1,0 +1,81 @@
+{
+  "Name": "MT_Io",
+  "Terrain": {
+    "Type": "DAOTerrain",
+    "Density": {
+      "Type": "Sum",
+      "Inputs": [
+        {
+          "Type": "CurveMapper",
+          "Curve": {
+            "Type": "Manual",
+            "Points": [
+              { "In": -40, "Out": 1 },
+              { "In": 40, "Out": -1 }
+            ]
+          },
+          "Inputs": [{ "Type": "BaseHeight", "BaseHeightName": "Base", "Distance": true }]
+        },
+        {
+          "Type": "Normalizer",
+          "FromMin": -1,
+          "FromMax": 1,
+          "ToMin": -0.45,
+          "ToMax": 0.45,
+          "Inputs": [
+            {
+              "Type": "SimplexNoise2D",
+              "Lacunarity": 2,
+              "Persistence": 0.4,
+              "Scale": 160,
+              "Octaves": 3,
+              "Seed": "MT_Io_Hills"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "MaterialProvider": {
+    "Type": "Solidity",
+    "Solid": {
+      "Type": "Queue",
+      "Queue": [
+        {
+          "Type": "SimpleHorizontal",
+          "TopY": 1,
+          "BottomY": 0,
+          "Material": { "Type": "Constant", "Material": { "Solid": "Rock_Bedrock" } }
+        },
+        {
+          "Type": "SpaceAndDepth",
+          "LayerContext": "DEPTH_INTO_FLOOR",
+          "MaxExpectedDepth": 4,
+          "Layers": [
+            {
+              "Type": "ConstantThickness",
+              "Thickness": 4,
+              "Material": { "Type": "Constant", "Material": { "Solid": "Soil_Ash" } }
+            }
+          ]
+        },
+        { "Type": "Constant", "Material": { "Solid": "Rock_Volcanic" } }
+      ]
+    },
+    "Empty": {
+      "Type": "Queue",
+      "Queue": [
+        {
+          "Type": "SimpleHorizontal",
+          "TopY": 90,
+          "BottomY": 1,
+          "Material": { "Type": "Constant", "Material": { "Fluid": "Lava_Source", "SolidBottomUp": false } }
+        },
+        { "Type": "Constant", "Material": { "Solid": "Empty" } }
+      ]
+    }
+  },
+  "Props": [],
+  "EnvironmentProvider": { "Type": "Constant", "Environment": "Env_Void" },
+  "TintProvider": { "Type": "Constant", "Color": "#c9b23c" }
+}
