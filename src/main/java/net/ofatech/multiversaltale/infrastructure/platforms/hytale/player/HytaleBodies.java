@@ -70,6 +70,9 @@ import org.joml.Vector3d;
 
 public final class HytaleBodies implements Bodies {
 
+    /** The kind of damage that armour and resistances do not stop, as with choking. */
+    static final String UNARMOURED = "Environment";
+
     private static final String PASSED_OUT = "MT_Passed_Out";
     private static final String FROSTBITE = "MT_Frostbite";
 
@@ -360,8 +363,7 @@ public final class HytaleBodies implements Bodies {
         }
 
         private void harm(String death, double share) {
-            // The kind of damage that armour does not stop, as with choking.
-            DamageCause cause = DamageCause.getAssetMap().getAsset("Environment");
+            DamageCause cause = DamageCause.getAssetMap().getAsset(UNARMOURED);
             var health = stats.get(DefaultEntityStatTypes.getHealth());
             if (cause == null || health == null) {
                 return;
@@ -466,7 +468,7 @@ public final class HytaleBodies implements Bodies {
 
         @Override
         public void die() {
-            DamageCause cause = DamageCause.getAssetMap().getAsset("Environment");
+            DamageCause cause = DamageCause.getAssetMap().getAsset(UNARMOURED);
             var health = stats.get(DefaultEntityStatTypes.getHealth());
             if (cause == null || health == null) {
                 return;

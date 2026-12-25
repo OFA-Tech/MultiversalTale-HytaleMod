@@ -111,7 +111,7 @@ one that keeps the claim in step.
 | The station file cannot be read | No station can be made or changed, admins see why, claims go on protecting |
 | Claims are off or unreadable | No station can be made. Existing ones work as far as ControlCore protects them |
 | One station's record is damaged | That one is unavailable, the others work, the file is kept |
-| Open space is switched off or removed | Players are sent back, records and blocks stay |
+| Open space is removed or failed to load | Players are sent back, records and blocks stay |
 | The deck was broken away | Arrival looks for a safe spot near the station; with none, the trip is refused and says why |
 
 ## For other mods
