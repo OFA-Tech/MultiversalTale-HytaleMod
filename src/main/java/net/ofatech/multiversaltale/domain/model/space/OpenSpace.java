@@ -119,6 +119,21 @@ public final class OpenSpace {
                 .toList();
     }
 
+    /** Whether a station can go with this body: not one that should have an area and has none. */
+    public boolean linkable(String body) {
+        return body.equals(Positions.SUN) || areas().contains(body) || isMoon(body) && !worlds.contains(body);
+    }
+
+    /** The body a station made at this logical spot goes with: the one whose surface is nearest. */
+    public Optional<String> nearest(Vec spot, double day) {
+        return Stream.concat(Stream.of(Positions.SUN), orbits.keySet().stream())
+                .filter(this::linkable)
+                .flatMap(body -> at(body, day).stream()
+                        .map(middle -> Map.entry(body, spot.minus(middle).length() - radius(body))))
+                .min(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
+    }
+
     /** In blocks. */
     public double radius(String body) {
         Double km = radiiKm.get(body);

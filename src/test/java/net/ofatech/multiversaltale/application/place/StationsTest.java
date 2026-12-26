@@ -24,6 +24,8 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
@@ -77,7 +79,7 @@ class StationsTest {
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
                 new RecordingLog(),
                 events,
-                new SpaceAreas(places, new NoMovers(), null));
+                new SpaceAreas(places, movers(), null, null));
         stations.use(player -> fighting, settings);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -85,6 +87,39 @@ class StationsTest {
 
     private Result<Station> create(PlayerId who, String name) {
         return stations.create(who, name).join();
+    }
+
+    private Spot feet;
+
+    private Movers movers() {
+        return new NoMovers() {
+            @Override
+            public Optional<Spot> feet(PlayerId player) {
+                return Optional.ofNullable(feet);
+            }
+        };
+    }
+
+    @Test
+    void aStationMadeOnAStationsDeckGoesWithTheSameBody() {
+        Station first = made();
+        assertThat(first.link()).isEqualTo("multiversaltale:moon");
+        Station moved = new Station(
+                first.id(),
+                first.spot(),
+                first.name(),
+                first.owner(),
+                first.members(),
+                first.state(),
+                first.claim(),
+                "multiversaltale:mars");
+        store.save(moved);
+        feet = new Spot(SPACE.worldName(), StationGrid.x(moved.spot()), 64, StationGrid.z(moved.spot()));
+
+        PlayerId visitor = PlayerId.of(UUID.randomUUID());
+        wallet.iron.put(visitor, 40);
+        wallet.copper.put(visitor, 20);
+        assertThat(create(visitor, "Second").value().link()).isEqualTo("multiversaltale:mars");
     }
 
     private Station made() {

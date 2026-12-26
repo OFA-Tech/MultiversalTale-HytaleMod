@@ -220,7 +220,7 @@ public final class Stations {
         int copper = copper();
         PlaceSheet place = space.get();
         // Read here: what follows may run away from the thread of the player's world.
-        String link = areas.linkFor(player);
+        String link = areas.linkFor(player, spot -> at(spot).map(Station::link));
         return purse.has(player, iron, copper)
                 .thenCompose(carried -> carried
                         ? worlds.open(place)
