@@ -20,6 +20,23 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ShippedFilesTest {
 
+    @Test
+    void theManifestAsksForAtLeastTheControlCoreAndScienceCoreWeBuildAgainst() throws java.io.IOException {
+        var versions = new java.util.Properties();
+        try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of("gradle.properties"))) {
+            versions.load(in);
+        }
+        var required = com.google.gson.JsonParser.parseString(
+                        java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/manifest.json")))
+                .getAsJsonObject()
+                .getAsJsonObject("Dependencies");
+
+        assertThat(required.get("OFATech:ControlCore").getAsString())
+                .isEqualTo(">=" + versions.getProperty("controlcore_version"));
+        assertThat(required.get("OFATech:ScienceCore").getAsString())
+                .isEqualTo(">=" + versions.getProperty("sciencecore_version"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"es-ES", "pt-BR"})
     void everyLanguageTranslatesEveryText(String language) {

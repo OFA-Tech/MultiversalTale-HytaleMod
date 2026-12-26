@@ -774,6 +774,7 @@ Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and ac
 |---|---|---|
 | W3 | Build something there, restart, and go back | It is still there |
 | W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
+| W9b | Place a block on the Moon, leave, restart and come back; look in the worlds folder | The block is still there, and there is one Moon world, no copy per visit or player |
 
 ### The places' worlds: Travel
 
