@@ -73,7 +73,7 @@ class ShippedFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MT_Space_Suit", "MT_Thruster_Control"})
+    @ValueSource(strings = {"MT_Space_Suit", "MT_Thruster_Control", "MT_Air_Maker"})
     void ourItemsHaveTexts(String item) throws IOException {
         JsonObject texts =
                 json("/Server/Item/Items/MultiversalTale/" + item + ".json").getAsJsonObject("TranslationProperties");

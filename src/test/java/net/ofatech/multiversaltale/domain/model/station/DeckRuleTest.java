@@ -44,7 +44,7 @@ class DeckRuleTest {
     @Test
     void anEmptySpotGetsAll49Blocks() {
         assertThat(DeckRule.place(blocks, MIDDLE)).isEqualTo(Outcome.PLACED);
-        assertThat(built).hasSize(49).containsEntry("97 64 197", DeckRule.FLOOR).containsKey(CORNER);
+        assertThat(built).hasSize(49).containsEntry("97 64 197", "Rock_Stone").containsKey(CORNER);
     }
 
     @Test

@@ -226,7 +226,8 @@ class StationsTest {
         assertThat(station.state()).isEqualTo(Station.State.OPEN);
         assertThat(claims.made).containsOnlyKeys(station.claim());
         assertThat(claims.kept.get(station.claim())).isEqualTo(station);
-        assertThat(deck.placed).containsExactly(Stations.middle(SPACE.worldName(), 0));
+        assertThat(deck.placed)
+                .containsExactly(new Spot("multiversaltale_open_space", StationGrid.x(0), 120, StationGrid.z(0)));
         assertThat(wallet.iron).containsEntry(ana, 0);
         assertThat(wallet.copper).containsEntry(ana, 0);
     }
@@ -457,6 +458,11 @@ class StationsTest {
         assertThat(refusal(create(ana, "a".repeat(33)))).isEqualTo("Station.BadName");
         assertThat(refusal(create(ana, "a\nb"))).isEqualTo("Station.BadName");
         nothingHappened();
+    }
+
+    @Test
+    void aNameOfExactly32LettersIsTaken() {
+        assertThat(create(ana, "a".repeat(32))).isInstanceOf(Result.Success.class);
     }
 
     @Test

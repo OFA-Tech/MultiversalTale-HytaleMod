@@ -17,6 +17,16 @@ class BlockShapeTest {
     private static final BlockShape UPPER_SLAB = BlockShape.of(List.of(new Box(0, 0.5, 0, 1, 1, 1)));
     private static final BlockShape WINDOW = BlockShape.of(List.of(new Box(0, 0, 0.4, 1, 1, 0.6)));
 
+    @Test
+    void aBlockRuleWinsOverTheShapeAndAWalkThroughBlockHoldsNoAir() {
+        BlockShape slab = BlockShape.of(List.of(new Box(0, 0, 0, 1, 0.5, 1)));
+
+        assertThat(Tightness.YES.shape(true, () -> slab)).isSameAs(BlockShape.FULL);
+        assertThat(Tightness.NO.shape(false, () -> slab)).isSameAs(BlockShape.EMPTY);
+        assertThat(Tightness.BY_SHAPE.shape(true, () -> slab)).isSameAs(BlockShape.EMPTY);
+        assertThat(Tightness.BY_SHAPE.shape(false, () -> slab)).isSameAs(slab);
+    }
+
     @ParameterizedTest
     @EnumSource
     void airCrossesEmptyBlocksAndNeverAFullOne(Side side) {

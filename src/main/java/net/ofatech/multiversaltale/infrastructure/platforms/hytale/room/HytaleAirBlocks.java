@@ -16,7 +16,6 @@ import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Box;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
-import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
 
@@ -98,13 +97,11 @@ final class HytaleAirBlocks implements AirBlocks {
         if (block == null) {
             return BlockShape.EMPTY;
         }
-        Tightness tightness = rules.tightness(block.getId(), base(block));
-        if (tightness == Tightness.YES) {
-            return BlockShape.FULL;
-        }
-        if (tightness == Tightness.NO || block.getMaterial() == BlockMaterial.Empty) {
-            return BlockShape.EMPTY;
-        }
+        return rules.tightness(block.getId(), base(block))
+                .shape(block.getMaterial() == BlockMaterial.Empty, () -> hitboxes(block, part));
+    }
+
+    private static BlockShape hitboxes(BlockType block, Part part) {
         BlockBoundingBoxes boxes = BlockBoundingBoxes.getAssetMap().getAsset(block.getHitboxTypeIndex());
         if (boxes == null) {
             return BlockShape.FULL;
