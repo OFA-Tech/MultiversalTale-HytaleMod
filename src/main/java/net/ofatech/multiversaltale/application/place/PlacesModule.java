@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,8 +44,12 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.StarMap;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
@@ -507,7 +512,9 @@ public final class PlacesModule implements FeatureModule {
         }
         return new PlacesView.Details(
                 title(player, place),
-                Stream.concat(facts.stream(), orbitFacts(player, place.id())).toList(),
+                Stream.of(facts.stream(), orbitFacts(player, place.id()), nowFacts(player, place.id()))
+                        .flatMap(Function.identity())
+                        .toList(),
                 dangers.isEmpty()
                         ? text(player, "places.dangers.none")
                         : text(player, "places.dangers").replace("{dangers}", dangers));
@@ -554,6 +561,55 @@ public final class PlacesModule implements FeatureModule {
                                 value -> text(player, "places.days").replace("{n}", number(value)))));
     }
 
+    private Map<String, Orbit> orbits() {
+        return places.bodies().stream()
+                .flatMap(body -> body.orbit().map(orbit -> Map.entry(body.id(), orbit)).stream())
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    /** Where a body stands now, seen from where the player is; open space and any other world count as the Earth. */
+    private Stream<String> nowFacts(PlayerId player, String id) {
+        PlaceSettings now = settings;
+        Optional<SkyRules> sky = now == null ? Optional.empty() : SkySettings.rules(now);
+        Optional<LocalDateTime> time = clocks.mainTime();
+        String here = movers.feet(player)
+                .flatMap(feet -> places.in(feet.world()))
+                .filter(place -> !place.floating())
+                .map(PlaceSheet::id)
+                .orElse(Positions.EARTH);
+        // Open space stands nowhere of its own.
+        boolean stands = places.bodies().stream().anyMatch(body -> body.id().equals(id))
+                && places.get(id).filter(PlaceSheet::floating).isEmpty();
+        if (sky.isEmpty() || time.isEmpty() || !stands || id.equals(here)) {
+            return Stream.empty();
+        }
+        Map<String, Orbit> orbits = orbits();
+        Positions positions = new Positions(new SkyModel(sky.get(), Optional.empty()), orbits);
+        double day = SkyModel.days(time.get());
+        Optional<Vec> from = positions.of(here, day);
+        Optional<Vec> to = positions.of(id, day);
+        if (from.isEmpty() || to.isEmpty()) {
+            return Stream.of(text(player, "places.now_unknown"));
+        }
+        double km = to.get().minus(from.get()).length();
+        // Within one planet's family in km, between the circles around the Sun in AU.
+        String distance = family(orbits, id).equals(family(orbits, here))
+                ? number(km) + " km"
+                : text(player, "places.au").replace("{n}", number(km / (Unit.ASTRONOMICAL_UNIT.toSi(1) / 1000)));
+        String line = text(player, "places.now").replace("{distance}", distance);
+        return id.equals(Positions.SUN)
+                ? Stream.of(line)
+                : Stream.of(
+                        line,
+                        text(player, Positions.byDay(from.get(), to.get()) ? "places.seen_day" : "places.seen_night"));
+    }
+
+    /** The planet a body belongs to: itself if it goes around the Sun. */
+    private static String family(Map<String, Orbit> orbits, String id) {
+        Orbit orbit = orbits.get(id);
+        return orbit == null || orbit.around().equals(Positions.SUN) ? id : orbit.around();
+    }
+
     private String name(PlayerId player, String id) {
         return places.get(id)
                 .map(place -> title(player, place))
@@ -596,6 +652,7 @@ public final class PlacesModule implements FeatureModule {
             }
         }
         orbitFacts(player, body.id()).forEach(facts::add);
+        nowFacts(player, body.id()).forEach(facts::add);
         return new PlacesView.Details(title(player, body), List.copyOf(facts), text(player, "places.facts_only"));
     }
 
@@ -926,9 +983,7 @@ public final class PlacesModule implements FeatureModule {
                 labels.put(body.id(), title(player, body));
                 statuses.put(body.id(), text(player, "places.status_facts"));
             }
-            Map<String, Orbit> orbits = places.bodies().stream()
-                    .flatMap(body -> body.orbit().map(orbit -> Map.entry(body.id(), orbit)).stream())
-                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            Map<String, Orbit> orbits = orbits();
             Comparator<String> byName = Comparator.comparing((String id) -> labels.getOrDefault(id, shortName(id)))
                     .thenComparing(Comparator.naturalOrder());
             return Stream.concat(

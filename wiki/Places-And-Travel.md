@@ -24,6 +24,13 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 
 ## Facts only
 
+For the Sun, the planets and the moons the page also says where each one is now, seen from where you are: how far,
+and whether it is seen by day or by night (less than 90 degrees from the Sun is day; this does not say whether it is
+above the horizon, and nothing is drawn in the sky). Planets are measured in AU, a planet and its own moons in km. Open
+space counts as standing where the Earth is. All bodies start in one line at the world's first day: that is a game
+rule, not the real sky. Planets speed up with a short year; moons keep their real period. There are no such lines when
+the sky is left to Hytale.
+
 The list on the Places page is also the star map: what goes around a body comes under it, nearest first. A place
 that is switched off by a fault shows as **Unavailable**; only admins who may reload read why.
 

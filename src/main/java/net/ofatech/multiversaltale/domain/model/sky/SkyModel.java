@@ -281,7 +281,8 @@ public final class SkyModel {
         return rules.month() == Month.FIVE;
     }
 
-    private double years(double day) {
+    /** How many years are over at this time, with their part. */
+    double years(double day) {
         if (rules.shortYear().isPresent()) {
             return day / rules.shortYear().getAsInt();
         }

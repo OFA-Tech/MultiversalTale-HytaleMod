@@ -310,6 +310,75 @@ class PlacesModuleTest {
                 Optional.empty());
     }
 
+    /** The Earth 1 AU out and Mars 2 AU out; on day 0 both stand in one line with the Sun. */
+    private void sky(Double marsDistance) {
+        catalog = new PlaceCatalog(
+                List.of(),
+                List.of(
+                        body("multiversaltale:sun", null, null),
+                        body("multiversaltale:earth", "multiversaltale:sun", 149_597_870.7),
+                        body("multiversaltale:moon", "multiversaltale:earth", 384_400.0),
+                        body("test:mars", "multiversaltale:sun", marsDistance == null ? null : marsDistance)),
+                List.of());
+        skyClocks.main = SkyModel.time(0);
+        page().act("reload");
+    }
+
+    private List<String> lines(String id) {
+        PlacesScreen screen = page();
+        screen.act("choose:" + id);
+        return details(screen).facts().stream()
+                .filter(fact -> fact.startsWith("Now:") || fact.startsWith("Seen"))
+                .toList();
+    }
+
+    @Test
+    void thePageSaysHowFarABodyIsAndWhetherItIsSeenByDay() {
+        sky(299_195_741.4);
+
+        // The Sun is seen from here, so a planet farther out stands on the other side of us.
+        assertThat(lines("multiversaltale:sun")).containsExactly("Now: 1 AU from here");
+        assertThat(lines("multiversaltale:earth")).isEmpty();
+        assertThat(lines("test:mars")).containsExactly("Now: unknown");
+        assertThat(lines("multiversaltale:moon")).first().asString().endsWith("km from here");
+    }
+
+    @Test
+    void openSpaceStandsWhereTheEarthIs() {
+        sky(299_195_741.4);
+        List<String> fromTheEarth = lines("multiversaltale:sun");
+        PlaceSheet m = moon();
+        PlaceSheet space = new PlaceSheet(
+                "test:space",
+                m.name(),
+                m.terrain(),
+                m.weather(),
+                m.gravity(),
+                m.pressure(),
+                m.air(),
+                m.temperatureMin(),
+                m.temperatureMax(),
+                m.dayLength(),
+                m.sunlight(),
+                m.radiation(),
+                true,
+                List.of());
+        catalog = new PlaceCatalog(List.of(space), catalog.sky(), List.of());
+        page().act("reload");
+        ana.head = new Spot(space.worldName(), 0, 0, 0);
+
+        assertThat(lines("multiversaltale:sun")).isEqualTo(fromTheEarth);
+        assertThat(lines("multiversaltale:earth")).isEmpty();
+    }
+
+    @Test
+    void thereAreNoSuchLinesWhileTheSkyIsHytales() {
+        sky(299_195_741.4);
+        settings.realism = Realism.OFF;
+
+        assertThat(lines("multiversaltale:sun")).isEmpty();
+    }
+
     @Test
     void reloadNamesTheSkyFilesThatAreNotRead() {
         skyFiles.problems = List.of(new PlaceCatalog.Problem("sky_events/a.json", "not readable"));

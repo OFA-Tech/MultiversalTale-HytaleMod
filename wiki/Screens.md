@@ -8,7 +8,7 @@ screen. The command is in the first column for those who prefer to type.
 | `/places` | MultiversalTale page | **Places** button |
 | `/places go <place>` | Places | pick the place in the list, then **Go** |
 | `/places back` | Places | **Back** |
-| `/places info <place>` | Places | pick the place in the list |
+| `/places info <place>` | Places | pick the place in the list (also shows where the body is now) |
 | `/places sky` | Places | the sky lines beside the place |
 | `/places sky start <event>` | Places | **Start** button of that event |
 | `/places sky start --event=<id>` | Places | **Start** button of that event |
