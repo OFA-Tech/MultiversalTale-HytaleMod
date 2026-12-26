@@ -1094,6 +1094,21 @@ offers our service `GroupSource`, as HelixCore does.
 |---|---|---|
 | C3 | **2 players.** Pass out with a group, after having called "near" before | Only the group is called, once, and the player is told so |
 
+### Realms
+
+Where and who: the main world; a place sheet of your own with `"place": false`, `"in": "main"` and
+`"realm": { "playersMayEnter": true }`. Entering is by command or the Places page.
+
+| # | Do | Expect |
+|---|---|---|
+| RL1 | Start with the sheet, open the Places page, pick the realm and press **Enter realm**; then `/realm enter <its id>` | The realm is listed under its world; each way takes you in and says it can be watched from outside. `/realm leave` brings you back. Without `playersMayEnter`, a player who is no admin is refused |
+| RL7 | The same two as RL2, apart: one sends `/cc-tpa`, the other accepts; then in the same layer send and accept again, and one enters or leaves the realm before the move | Apart, nobody moves and no message names a realm; in the same layer it works; a change before the move stops it |
+| RL6 | In a realm whose sheet does not say `useBlocks`: break, place and use a block, open a chest and a door, use a bucket, hoe and watering can, pick a crop, press the pickup key on a dropped item and on a rock or flower; then `/realm leave` and repeat | In the realm nothing changes and nothing is picked up, and one message says why; after leaving all of it works |
+| RL2 | Two players on the realm's world: one enters; open the map and the player list; then leaves | While apart neither sees the other in the world, on the map or in the player list; after leaving, both at once again |
+| RL3 | The same two, apart: each writes in chat, then one leaves and each writes again | Apart, neither reads the other's message; afterwards both do |
+| RL4 | The same two, apart and close together, with voice chat on: each talks, then one leaves | Apart, neither hears the other; afterwards both do |
+| RL5 | The same two, apart, with fighting between players on: each hits the other with a weapon and with an arrow, then one leaves | Apart, no damage and no pushing; note any effect or particle that still lands. Afterwards hits count again |
+
 ### Places and trips of other mods
 
 Where and who: main world and the mod's place; admin.

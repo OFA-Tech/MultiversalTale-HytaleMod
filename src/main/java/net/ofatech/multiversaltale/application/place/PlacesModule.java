@@ -41,6 +41,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.StarMap;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
@@ -208,6 +209,13 @@ public final class PlacesModule implements FeatureModule {
     }
 
     private volatile LaunchBaseModule launchBases;
+
+    private volatile RealmModule realms;
+
+    /** Adds the realms under their worlds, with the buttons that enter and leave them. */
+    void realms(RealmModule module) {
+        realms = module;
+    }
 
     /** Adds the buttons that place and remove a launch base, for those who may. */
     void launchBases(LaunchBaseModule bases) {
@@ -838,6 +846,9 @@ public final class PlacesModule implements FeatureModule {
                     note = text(player, on ? "space.call.auto_on" : "space.call.auto_off");
                 }
                 case "reload" -> note = reload(player);
+                // Only the realm that was shown.
+                case "realm:enter" -> note = realms.answer(player, realms.ask(player, chosen));
+                case "realm:leave" -> note = realms.said(player, realms.leave(player) ? "back" : "none");
                 case "base:place" -> {
                     launchBases.place(player);
                     note = launchBases.working(player);
@@ -970,6 +981,7 @@ public final class PlacesModule implements FeatureModule {
         private void choose(String action) {
             String id = action.startsWith("choose:") ? action.substring("choose:".length()) : "";
             if (places.get(id).isPresent()
+                    || places.realm(id).isPresent()
                     || off().containsKey(id)
                     || factsOnly().stream().anyMatch(body -> body.id().equals(id))) {
                 chosen = id;
@@ -978,7 +990,9 @@ public final class PlacesModule implements FeatureModule {
         }
 
         private Optional<PlaceSheet> chosenPlace() {
-            return chosenBody().isPresent() || off().containsKey(chosen)
+            return chosenBody().isPresent()
+                            || off().containsKey(chosen)
+                            || places.realm(chosen).isPresent()
                     ? Optional.empty()
                     : places.get(chosen).or(() -> sorted(player).stream().findFirst());
         }
@@ -1000,6 +1014,7 @@ public final class PlacesModule implements FeatureModule {
                             shortName(chosen),
                             permissions.has(player, RELOAD) ? List.of(unavailable(player, reason)) : List.of(),
                             text(player, "places.unavailable_short")));
+            Optional<Realm> realm = Optional.ofNullable(realms).flatMap(module -> places.realm(chosen));
             SkyPanel.Part skyNow = skyPanel.part(player);
             // A greyed Go button cannot be pressed to hear why.
             String said = note.isEmpty()
@@ -1009,10 +1024,15 @@ public final class PlacesModule implements FeatureModule {
                     : note;
             return new PlacesView(
                     rows,
-                    broken.or(() -> body.map(each -> details(player, each)))
+                    broken.or(() -> realm.map(each -> realmDetails(player, each)))
+                            .or(() -> body.map(each -> details(player, each)))
                             .or(() -> place.map(each -> details(player, each))),
                     skyNow.lines(),
-                    Stream.concat(buttons(place.map(PlaceSheet::id), here).stream(), skyNow.buttons().stream())
+                    Stream.of(
+                                    buttons(place.map(PlaceSheet::id), here),
+                                    realm.map(this::realmButtons).orElse(List.of()),
+                                    skyNow.buttons())
+                            .flatMap(List::stream)
                             .toList(),
                     said,
                     text(player, "places.credit"),
@@ -1032,11 +1052,24 @@ public final class PlacesModule implements FeatureModule {
                 labels.put(body.id(), title(player, body));
                 statuses.put(body.id(), body.onlyHolds() ? "" : text(player, "places.status_facts"));
             }
+            Map<String, String> within = new HashMap<>(parents());
+            RealmModule layers = realms;
+            if (layers != null) {
+                for (Realm realm : places.realms()) {
+                    labels.put(realm.id(), layers.name(player, realm));
+                    statuses.put(
+                            realm.id(),
+                            layers.of(player).filter(realm.id()::equals).isPresent()
+                                    ? text(player, "places.here")
+                                    : "");
+                    within.put(realm.id(), realm.world());
+                }
+            }
             Map<String, Orbit> orbits = orbits();
             Comparator<String> byName = Comparator.comparing((String id) -> labels.getOrDefault(id, shortName(id)))
                     .thenComparing(Comparator.naturalOrder());
             return Stream.concat(
-                            StarMap.order(labels.keySet(), parents(), orbits, byName).stream(),
+                            StarMap.order(labels.keySet(), within, orbits, byName).stream(),
                             off.keySet().stream().sorted(byName).map(id -> new StarMap.Entry(id, 0)))
                     .map(entry -> new PlacesView.Row(
                             entry.id(),
@@ -1088,6 +1121,18 @@ public final class PlacesModule implements FeatureModule {
                 buttons.add(button("reload", "places.reload", true));
             }
             return List.copyOf(buttons);
+        }
+
+        private PlacesView.Details realmDetails(PlayerId viewer, Realm realm) {
+            return new PlacesView.Details(realms.name(viewer, realm), List.of(realms.said(viewer, "about")), "");
+        }
+
+        private List<PlacesView.Button> realmButtons(Realm realm) {
+            boolean inside = realms.of(player).filter(realm.id()::equals).isPresent();
+            return List.of(
+                    inside
+                            ? button("realm:leave", "realm.button.leave", true)
+                            : button("realm:enter", "realm.button.enter", true));
         }
 
         private Optional<PlacesView.Button> survivorReturn() {

@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
@@ -35,6 +36,7 @@ public final class Places {
     private volatile Map<String, SkyBody> bodies = Map.of();
     private volatile Optional<PlaceSheet> main = Optional.empty();
     private volatile Map<String, String> mods = Map.of();
+    private volatile Map<String, Realm> realms = Map.of();
     private volatile List<PlaceCatalog.Problem> problems = List.of();
 
     /** For where there are no saved worlds. */
@@ -146,12 +148,14 @@ public final class Places {
                 missingFiles.apply(place).forEach(reason -> all.add(new PlaceCatalog.Problem(file, reason)));
             }
         }
-        PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main());
+        PlaceCatalog now =
+                new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main(), loaded.realms());
         main = now.main();
         mods = byMod;
         byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));
         bodies = now.sky().stream().collect(Collectors.toUnmodifiableMap(SkyBody::id, body -> body));
         problems = now.problems();
+        realms = now.realms().stream().collect(Collectors.toUnmodifiableMap(Realm::id, realm -> realm));
         return now;
     }
 
@@ -228,6 +232,14 @@ public final class Places {
     /** What is true of the server's main world. It is told, and changes nothing there: it is not one of the places. */
     public Optional<PlaceSheet> main() {
         return main;
+    }
+
+    public Collection<Realm> realms() {
+        return realms.values();
+    }
+
+    public Optional<Realm> realm(String id) {
+        return Optional.ofNullable(realms.get(id));
     }
 
     /** The sun, planet or moon with this id. */

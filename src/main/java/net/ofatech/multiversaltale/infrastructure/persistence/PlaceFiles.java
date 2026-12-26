@@ -26,9 +26,11 @@ import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -150,15 +152,33 @@ public final class PlaceFiles implements PlaceSource {
             reportUnknownFiles(problems, known);
         }
         List<SkyBody> sky = checkParents(problems, entries, checkOrbits(problems, entries));
+        List<PlaceSheet> places = entries.values().stream()
+                .flatMap(entry -> entry.place().stream())
+                .toList();
+        List<Realm> realms = checkRealms(problems, entries, places);
         return new PlaceCatalog(
-                entries.values().stream()
-                        .flatMap(entry -> entry.place().stream())
-                        .toList(),
+                places,
                 sky,
                 List.copyOf(problems),
                 entries.values().stream()
                         .flatMap(entry -> entry.main().stream())
-                        .findFirst());
+                        .findFirst(),
+                realms);
+    }
+
+    private List<Realm> checkRealms(
+            List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, List<PlaceSheet> places) {
+        Set<String> worlds = places.stream().map(PlaceSheet::id).collect(Collectors.toSet());
+        worlds.add(SkyEvent.MAIN_WORLD);
+        List<Realm> realms = new ArrayList<>();
+        entries.forEach((name, entry) -> entry.realm().ifPresent(realm -> {
+            if (worlds.contains(realm.world())) {
+                realms.add(realm);
+            } else {
+                report(problems, name, "its \"realm\" is ignored: in names " + realm.world() + ", which is no world");
+            }
+        }));
+        return List.copyOf(realms);
     }
 
     private static Optional<String> idIn(JsonObject sheet) {
@@ -176,7 +196,7 @@ public final class PlaceFiles implements PlaceSource {
 
     private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
         PlaceSheetReader reader = new PlaceSheetReader(sheet, setByAdmin);
-        return new Entry(reader.place(), reader.main(), reader.body());
+        return new Entry(reader.place(), reader.main(), reader.body(), reader.realm());
     }
 
     private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
@@ -196,10 +216,26 @@ public final class PlaceFiles implements PlaceSource {
 
     private List<SkyBody> checkOrbits(List<PlaceCatalog.Problem> problems, Map<String, Entry> entries) {
         Map<String, SkyBody> byId = new HashMap<>();
-        entries.values().forEach(entry -> byId.put(entry.body().id(), entry.body()));
+        Set<String> layers = new HashSet<>();
+        entries.values().forEach(entry -> {
+            if (entry.realm().isPresent()) {
+                layers.add(entry.body().id());
+            } else {
+                byId.put(entry.body().id(), entry.body());
+            }
+        });
         List<SkyBody> sky = new ArrayList<>();
         entries.forEach((name, entry) -> {
-            Optional<String> wrong = whatIsWrong(entry.body(), byId);
+            // A layer of a world is nothing in the sky.
+            if (entry.realm().isPresent()) {
+                return;
+            }
+            Optional<String> wrong = entry.body()
+                    .orbit()
+                    .map(Orbit::around)
+                    .filter(layers::contains)
+                    .map(named -> "orbit.around names " + named + ", which is a realm and no body")
+                    .or(() -> whatIsWrong(entry.body(), byId));
             wrong.ifPresent(reason -> report(problems, name, "its orbit is ignored: " + reason));
             sky.add(wrong.isPresent() ? entry.body().withoutOrbit() : entry.body());
         });
@@ -214,7 +250,12 @@ public final class PlaceFiles implements PlaceSource {
         entries.forEach((name, entry) -> files.put(entry.body().id(), name));
         return sky.stream()
                 .map(body -> {
-                    Optional<String> wrong = body.declaredIn().flatMap(named -> whatIsWrongWith(body, named, byId));
+                    Optional<String> wrong = body.declaredIn()
+                            .flatMap(named -> entries.values().stream()
+                                            .anyMatch(entry -> entry.realm().isPresent()
+                                                    && entry.body().id().equals(named))
+                                    ? Optional.of("in names " + named + ", which is a realm and no body")
+                                    : whatIsWrongWith(body, named, byId));
                     wrong.ifPresent(
                             reason -> report(problems, files.get(body.id()), "its \"in\" is ignored: " + reason));
                     return wrong.isPresent() ? body.withoutDeclaredIn() : body;
@@ -374,5 +415,5 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** What one file gives. */
-    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body) {}
+    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body, Optional<Realm> realm) {}
 }

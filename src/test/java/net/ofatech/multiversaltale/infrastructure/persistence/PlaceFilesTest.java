@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
@@ -583,6 +584,139 @@ class PlaceFilesTest {
         assertThat(known(rock.axisTilt()).value()).isEqualTo(12);
     }
 
+    private static String veil(String in, String realm) {
+        return "{ \"id\": \"test:veil\", \"name\": \"places.veil.name\", \"place\": false, \"in\": \"" + in
+                + "\", \"realm\": " + realm + " }";
+    }
+
+    @Test
+    void aSheetWithARealmIsALayerOfItsWorldWithTheOwnersDefaults() {
+        PlaceCatalog loaded = load(ROCK, veil("test:rock", "{}"));
+
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.places()).extracting(PlaceSheet::id).containsExactly("test:rock");
+        Realm realm = loaded.realms().getFirst();
+        assertThat(realm.id()).isEqualTo("test:veil");
+        assertThat(realm.name()).isEqualTo("places.veil.name");
+        assertThat(realm.world()).isEqualTo("test:rock");
+        assertThat(realm.stayOnDeath()).isFalse();
+        assertThat(realm.useBlocks()).isFalse();
+        for (Realm.Channel channel : Realm.Channel.values()) {
+            assertThat(realm.crossing(channel)).as(channel.field()).isEqualTo(Realm.Crossing.NONE);
+        }
+    }
+
+    @Test
+    void aRealmIsNoBodyInTheSkyAndWhatNamesItIsToldSo() {
+        PlaceCatalog loaded = load(
+                ROCK,
+                veil("test:rock", "{}"),
+                "{ \"id\": \"test:moth\", \"name\": \"n\", \"place\": false, \"in\": \"test:veil\" }",
+                orbiting("test:gnat", "test:veil").replace("\"Rock_Sky\"", "\"Gnat_Sky\""));
+
+        assertThat(loaded.realms()).extracting(Realm::id).containsExactly("test:veil");
+        assertThat(loaded.sky()).extracting(SkyBody::id).doesNotContain("test:veil");
+        assertThat(body(loaded, "test:moth").declaredIn()).isEmpty();
+        assertThat(body(loaded, "test:gnat").orbit()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactlyInAnyOrder(
+                        "its \"in\" is ignored: in names test:veil, which is a realm and no body",
+                        "its orbit is ignored: orbit.around names test:veil, which is a realm and no body");
+    }
+
+    @Test
+    void aRealmSaysWhatCrossesAndWhetherDeathKeepsYouThere() {
+        Realm realm = load(
+                        ROCK,
+                        veil(
+                                "test:rock",
+                                "{ \"seeing\": \"in\", \"chat\": \"both\", \"voice\": \"out\", \"useBlocks\": true,"
+                                        + " \"collision\": \"both\", \"creaturesAndItems\": \"both\", \"stayOnDeath\": true }"))
+                .realms()
+                .getFirst();
+
+        assertThat(realm.crossing(Realm.Channel.SEEING)).isEqualTo(Realm.Crossing.IN);
+        assertThat(realm.crossing(Realm.Channel.CHAT)).isEqualTo(Realm.Crossing.BOTH);
+        assertThat(realm.crossing(Realm.Channel.VOICE)).isEqualTo(Realm.Crossing.OUT);
+        assertThat(realm.useBlocks()).isTrue();
+        assertThat(realm.crossing(Realm.Channel.HITTING)).isEqualTo(Realm.Crossing.NONE);
+        assertThat(realm.stayOnDeath()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "{\"sounds\": \"none\"}|realm.sounds is not separated until seen in game",
+                "{\"systemMessages\": \"in\"}|realm.systemMessages is not separated until seen in game",
+                "{\"collision\": \"none\"}|realm.collision is not separated until seen in game",
+                "{\"creatureNotice\": \"out\"}|realm.creatureNotice is not separated until seen in game",
+                "{\"walkOverPickup\": \"none\"}|realm.walkOverPickup is not separated until seen in game",
+                "{\"weather\": \"none\"}|realm.weather is not separated until seen in game",
+                "{\"creaturesAndItems\": \"none\"}|realm.creaturesAndItems is not separated until seen in game",
+                "{\"creaturesAndItems\": \"in\"}|realm.creaturesAndItems is not separated until seen in game",
+                "{\"creaturesAndItems\": \"out\"}|realm.creaturesAndItems is not separated until seen in game",
+                "{\"chat\": \"never\"}|realm.chat must be both, in, out or none",
+                "{\"useBlocks\": \"in\"}|realm.useBlocks must be true or false",
+                "{\"stayOnDeath\": \"yes\"}|realm.stayOnDeath must be true or false",
+            })
+    void aRealmThatClaimsWhatItCannotIsNotRead(String realm, String reason) {
+        PlaceCatalog loaded = load(ROCK, veil("test:rock", realm));
+
+        assertThat(loaded.realms()).isEmpty();
+        assertThat(loaded.problems()).singleElement().satisfies(problem -> {
+            assertThat(problem.file()).isEqualTo("sun.json");
+            assertThat(problem.reason()).contains(reason);
+        });
+    }
+
+    @Test
+    void aRealmHasNoWorldOfItsOwnAndNothingButItsRules() {
+        for (String extra : List.of(
+                "\"world\": { \"terrain\": \"A\", \"weather\": \"B\" }",
+                "\"gravity\": { \"unknown\": \"no\" }",
+                "\"radius\": { \"unknown\": \"no\" }")) {
+            PlaceCatalog loaded =
+                    load(ROCK, SUN, veil("test:rock", "{}").replace("\"place\":", extra + ", \"place\":"));
+
+            assertThat(loaded.realms()).as(extra).isEmpty();
+            assertThat(loaded.problems()).as(extra).isNotEmpty();
+        }
+        PlaceCatalog place = load(ROCK.replace("\"name\":", "\"realm\": {}, \"name\":"));
+        assertThat(place.realms()).isEmpty();
+        assertThat(place.places()).isEmpty();
+    }
+
+    @Test
+    void aRealmThatForgetsItHasNoWorldIsToldSo() {
+        PlaceCatalog loaded = load(ROCK, veil("test:rock", "{}").replace("\"place\": false, ", ""));
+
+        assertThat(loaded.realms()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .singleElement()
+                .asString()
+                .contains("realm needs \"place\": false");
+    }
+
+    @Test
+    void aRealmMustBeInAWorld() {
+        for (String in : List.of("test:sun", "test:nowhere")) {
+            PlaceCatalog loaded = load(ROCK, SUN, veil(in, "{}"));
+
+            assertThat(loaded.realms()).as(in).isEmpty();
+            assertThat(loaded.problems())
+                    .as(in)
+                    .extracting(PlaceCatalog.Problem::reason)
+                    .anyMatch(reason -> reason.contains("its \"realm\" is ignored"));
+        }
+        assertThat(load(ROCK, veil("test:rock", "{}").replace("\"in\": \"test:rock\", ", ""))
+                        .realms())
+                .isEmpty();
+        assertThat(load(ROCK, veil("multiversaltale:earth", "{}")).realms()).hasSize(1);
+    }
+
     @Test
     void aBodyThatIsNoPlaceIsOnlyInTheSky() {
         PlaceCatalog loaded = load(ROCK, SUN);
@@ -1078,6 +1212,23 @@ class PlaceFilesTest {
                 sheet.sunlight(),
                 sheet.dayLength(),
                 sheet.radiation());
+    }
+
+    private PlaceCatalog load(String rock, String sun, String veil) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("rock.json", rock);
+        files.put("sun.json", sun);
+        files.put("veil.json", veil);
+        return new PlaceFiles(files, folder, log).load();
+    }
+
+    private PlaceCatalog load(String rock, String veil, String moth, String gnat) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("rock.json", rock);
+        files.put("veil.json", veil);
+        files.put("moth.json", moth);
+        files.put("gnat.json", gnat);
+        return new PlaceFiles(files, folder, log).load();
     }
 
     private PlaceCatalog load(String rock) {

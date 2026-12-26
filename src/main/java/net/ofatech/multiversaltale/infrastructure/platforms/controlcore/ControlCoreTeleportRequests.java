@@ -28,7 +28,7 @@ final class ControlCoreTeleportRequests {
                 net.ofatech.controlcore.domain.model.PlayerId other,
                 BlockSpot from,
                 BlockSpot to) {
-            return rule.mayTravel(PlayerId.of(traveller.value()), from.world(), to.world());
+            return rule.mayTravel(PlayerId.of(traveller.value()), PlayerId.of(other.value()), from.world(), to.world());
         }
 
         @Override

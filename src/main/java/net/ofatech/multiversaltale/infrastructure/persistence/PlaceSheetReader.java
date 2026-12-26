@@ -7,15 +7,19 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
@@ -58,7 +62,23 @@ final class PlaceSheetReader {
             "rotationPeriod",
             "orbit",
             "seasons",
-            "sources");
+            "sources",
+            "realm");
+
+    /** All that a realm, a layer of another world, may have. */
+    private static final Set<String> REALM_SHEET_FIELDS = Set.of("id", "name", "in", "place", "sources", "realm");
+
+    /** The server cannot keep these apart, or nobody has seen it do so. */
+    private static final List<String> NOT_SEPARATED = List.of(
+            "sounds",
+            "particles",
+            "systemMessages",
+            "collision",
+            "creatureNotice",
+            "walkOverPickup",
+            "creaturesAndItems",
+            "weather",
+            "time");
 
     /** All that a file without a place may have. */
     private static final Set<String> SKY_FIELDS = Set.of(
@@ -82,7 +102,8 @@ final class PlaceSheetReader {
             "pressure",
             "temperatureMin",
             "temperatureMax",
-            "dayLength");
+            "dayLength",
+            "realm");
 
     /** What the main world may say about itself, although it is not one of the places. */
     private static final Set<String> MAIN_FIELDS = Set.of(
@@ -123,6 +144,13 @@ final class PlaceSheetReader {
      */
     Optional<PlaceSheet> place() {
         keepUnknown(sheet, FIELDS, "");
+        if (sheet.has("realm")) {
+            check(!flag(sheet, "place", "place", true), "realm needs \"place\": false");
+            sheet.keySet()
+                    .forEach(field -> check(
+                            REALM_SHEET_FIELDS.contains(field) || !FIELDS.contains(field),
+                            field + " does not belong in a file with \"realm\""));
+        }
         if (!flag(sheet, "place", "place", true)) {
             sheet.keySet()
                     .forEach(field -> check(
@@ -138,6 +166,49 @@ final class PlaceSheetReader {
     /** The values of the main world; empty in every other file. */
     Optional<PlaceSheet> main() {
         return !flag(sheet, "place", "place", true) && isMain() ? Optional.of(sheet(id(), "", "")) : Optional.empty();
+    }
+
+    /** @throws IllegalArgumentException if a field is wrong */
+    Optional<Realm> realm() {
+        if (!sheet.has("realm")) {
+            return Optional.empty();
+        }
+        JsonObject rules = object(sheet.get("realm"), "realm");
+        Set<String> known = new HashSet<>(NOT_SEPARATED);
+        known.add("playersMayEnter");
+        known.add("useBlocks");
+        known.add("stayOnDeath");
+        Map<Realm.Channel, Realm.Crossing> channels = new EnumMap<>(Realm.Channel.class);
+        for (Realm.Channel channel : Realm.Channel.values()) {
+            known.add(channel.field());
+            if (rules.has(channel.field())) {
+                channels.put(channel, crossing(rules, channel.field()));
+            }
+        }
+        for (String field : NOT_SEPARATED) {
+            check(
+                    !rules.has(field) || crossing(rules, field) == Realm.Crossing.BOTH,
+                    "realm." + field + " is not separated until seen in game, so it can only be both");
+        }
+        keepUnknown(rules, known, "realm.");
+        return Optional.of(new Realm(
+                id(),
+                text(sheet, "name", "name"),
+                idIn(sheet, "in", "in"),
+                channels,
+                flag(rules, "playersMayEnter", "realm.playersMayEnter", false),
+                flag(rules, "useBlocks", "realm.useBlocks", false),
+                flag(rules, "stayOnDeath", "realm.stayOnDeath", false)));
+    }
+
+    private static Realm.Crossing crossing(JsonObject rules, String key) {
+        String said = text(rules, key, "realm." + key);
+        for (Realm.Crossing crossing : Realm.Crossing.values()) {
+            if (crossing.name().toLowerCase(Locale.ROOT).equals(said)) {
+                return crossing;
+            }
+        }
+        throw new IllegalArgumentException("realm." + key + " must be both, in, out or none");
     }
 
     private boolean isMain() {

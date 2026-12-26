@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
@@ -36,6 +37,9 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
+import net.ofatech.multiversaltale.domain.model.place.Realm.Channel;
+import net.ofatech.multiversaltale.domain.model.place.Realm.Crossing;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -110,6 +114,14 @@ class PlacesModuleTest {
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private final FakeWorldClocks skyClocks = new FakeWorldClocks();
     private SpaceAreas areas;
+    private final net.ofatech.multiversaltale.fakes.FakePlayerKeep keep =
+            new net.ofatech.multiversaltale.fakes.FakePlayerKeep();
+    private RealmModule realms;
+    private RealmCommand realmCommand;
+    private final net.ofatech.multiversaltale.fakes.FakeRealmViews views =
+            new net.ofatech.multiversaltale.fakes.FakeRealmViews();
+    private java.util.function.Supplier<RealmModule> layers;
+    private FakeScheduler fakeScheduler;
     private PlaceExposure exposure;
 
     @TempDir
@@ -496,6 +508,7 @@ class PlacesModuleTest {
         RecordingLog log = new RecordingLog();
         events = new DomainEventBus(log);
         FakeScheduler scheduler = new FakeScheduler();
+        fakeScheduler = scheduler;
         Places places = Places.withoutOwners(new PlaceSource() {
             @Override
             public PlaceCatalog load() {
@@ -607,6 +620,21 @@ class PlacesModuleTest {
                 skyClocks,
                 areas);
         command = new PlacesCommand(module);
+        layers = () -> new RealmModule(
+                places,
+                module,
+                turns::add,
+                hands,
+                new FakeSkyWorlds("default"),
+                (who, node) -> rights.contains(node),
+                (who, key) -> ENGLISH.getOrDefault(key, key),
+                messenger,
+                events,
+                events::publish,
+                scheduler,
+                views);
+        realms = layers.get();
+        realmCommand = new RealmCommand(realms, hands);
         spaceCommand = new SpaceCommand(
                 givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);
 
@@ -639,12 +667,531 @@ class PlacesModuleTest {
         };
         context = new ModuleContext(capabilities, null, events, scheduler, log);
         this.skies = skies;
-        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module)
+        offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
+        offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
+            teleports.add(rule);
+            return () -> teleports.remove(rule);
+        });
+        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module, realms)
                 .forEach(each -> {
                     each.setup(context);
                     each.start(context);
                 });
         seconds(1);
+    }
+
+    private static final String VEIL = "test:veil";
+    private static final Spot ON_THE_MOON = new Spot("multiversaltale_moon", 0, 64, 0);
+
+    /** A layer of the Moon, with ana standing there and realms open. */
+    private final List<TeleportRequests.Rule> teleports = new java.util.ArrayList<>();
+
+    /** What ControlCore asks when a request is accepted, and again before the move. */
+    private boolean mayTeleport(FakeBody traveller, FakeBody other) {
+        return teleports.stream()
+                .allMatch(rule ->
+                        rule.mayTravel(traveller.player(), other.player(), traveller.head.world(), other.head.world()));
+    }
+
+    private void veil(boolean playersMayEnter, boolean stayOnDeath) {
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
+                        VEIL, "The Veil", "multiversaltale:moon", Map.of(), playersMayEnter, false, stayOnDeath)));
+        places("reload");
+        ana.head = ON_THE_MOON;
+    }
+
+    /** What a module started now reads from the save: a module keeps what it has read once. */
+    private Optional<String> saved(PlayerId who) {
+        RealmModule fresh = layers.get();
+        fresh.start(context);
+        return fresh.of(who);
+    }
+
+    private String realm(String action) {
+        return realmCommand.execute(words(action)).value().text().orElse("");
+    }
+
+    private String english(String key) {
+        return ENGLISH.get("multiversaltale.realm." + key);
+    }
+
+    @Test
+    void aPlayerEntersOnlyWhereTheSheetAllowsAndAnAdminAlways() {
+        veil(false, false);
+        assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.CLOSED);
+        rights.add(RealmModule.ADMIN);
+        assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.OK);
+
+        rights.clear();
+        rights.add(RELOAD);
+        realms.leave(player);
+        veil(true, false);
+        assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.OK);
+    }
+
+    @Test
+    void aModNeedsNoLeaveFromTheSheetAndWhoEntersIsToldOfWatchers() {
+        veil(false, false);
+
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.OK);
+
+        assertThat(saved(player)).contains(VEIL);
+        assertThat(messenger.textsTo(player)).containsExactly(english("entered").replace("{realm}", "The Veil"));
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.ALREADY);
+        assertThat(messenger.textsTo(player)).hasSize(1);
+    }
+
+    @Test
+    void aRealmIsOnlyEnteredFromItsOwnWorld() {
+        veil(true, false);
+        assertThat(realms.enter(player, "test:none")).isEqualTo(Entered.UNKNOWN);
+        ana.head = HOME;
+
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.OTHER_WORLD);
+    }
+
+    @Test
+    void anotherModCanRefuseTheEntering() {
+        veil(true, false);
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.RealmEntering.class,
+                net.ofatech.multiversaltale.domain.event.RealmEntering::cancel);
+
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.REFUSED);
+        assertThat(saved(player)).isEmpty();
+    }
+
+    @Test
+    void leavingIsAnnouncedOnce() {
+        veil(true, false);
+        List<Object> left = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.RealmLeft.class, left::add);
+        realms.enter(player, VEIL);
+
+        assertThat(realms.leave(player)).isTrue();
+        assertThat(realms.leave(player)).isFalse();
+        fakeScheduler.runAll();
+
+        assertThat(left).containsExactly(new net.ofatech.multiversaltale.domain.event.RealmLeft(player, VEIL));
+    }
+
+    @Test
+    void whoStaysInTheWorldStaysInTheRealm() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+
+        seconds(2);
+
+        assertThat(saved(player)).contains(VEIL);
+    }
+
+    @Test
+    void anotherWorldLeavesTheRealm() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        ana.head = HOME;
+
+        seconds(1);
+
+        assertThat(saved(player)).isEmpty();
+        assertThat(messenger.textsTo(player)).contains(english("left"));
+    }
+
+    @Test
+    void aRealmThatIsGoneLetsItsPlayersOut() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+        places("reload");
+
+        seconds(1);
+
+        assertThat(saved(player)).isEmpty();
+    }
+
+    @Test
+    void deathLeavesTheRealmUnlessItsSheetSaysStay() {
+        veil(true, true);
+        realms.enter(player, VEIL);
+        ana.dead = true;
+        seconds(1);
+        assertThat(saved(player)).contains(VEIL);
+
+        veil(true, false);
+        seconds(1);
+        assertThat(saved(player)).isEmpty();
+    }
+
+    @Test
+    void aRespawnLeavesTheRealmUnlessItsSheetSaysStay() {
+        veil(true, true);
+        realms.enter(player, VEIL);
+        realms.revived(player);
+        assertThat(saved(player)).contains(VEIL);
+
+        veil(true, false);
+        realms.revived(player);
+        assertThat(saved(player)).isEmpty();
+    }
+
+    @Test
+    void aRealmOfTheMainWorldIsEnteredThere() {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
+                        VEIL,
+                        "The Veil",
+                        net.ofatech.multiversaltale.domain.model.sky.SkyEvent.MAIN_WORLD,
+                        Map.of(),
+                        true,
+                        false,
+                        false)));
+        places("reload");
+        ana.head = HOME;
+
+        assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.OK);
+        seconds(1);
+        assertThat(saved(player)).contains(VEIL);
+    }
+
+    /** What Hytale does with a block ana reaches for. */
+    private boolean reachesForABlock() {
+        if (!views.hands.barred(player, ana.head.world())) {
+            return true;
+        }
+        views.hands.refused(player);
+        return false;
+    }
+
+    @Test
+    void someoneInARealmTouchesNoBlockOfTheWorldAndIsToldWhyOnce() {
+        veil(true, false);
+        assertThat(reachesForABlock()).isTrue();
+        realms.enter(player, VEIL);
+
+        assertThat(reachesForABlock()).isFalse();
+        assertThat(reachesForABlock()).isFalse();
+
+        assertThat(messenger.textsTo(player))
+                .filteredOn(english("hands_off")::equals)
+                .hasSize(1);
+    }
+
+    @Test
+    void leavingAlwaysWorksAndTheNextRealmSaysWhyAgain() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        reachesForABlock();
+
+        realm("leave");
+        assertThat(reachesForABlock()).isTrue();
+        realms.enter(player, VEIL);
+        reachesForABlock();
+
+        assertThat(messenger.textsTo(player))
+                .filteredOn(english("hands_off")::equals)
+                .hasSize(2);
+    }
+
+    @Test
+    void aRealmWhoseSheetAllowsBlocksLetsThemBeUsed() {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
+                        VEIL, "The Veil", "multiversaltale:moon", Map.of(), true, true, false)));
+        places("reload");
+        realms.enter(player, VEIL);
+
+        assertThat(reachesForABlock()).isTrue();
+    }
+
+    @Test
+    void theRealmOfAnotherWorldHoldsNobodysHands() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        ana.head = HOME;
+
+        assertThat(reachesForABlock()).isTrue();
+    }
+
+    @Test
+    void aTeleportRequestIsRefusedBetweenLayersAsTheyStandThen() {
+        veil(true, false);
+        friend.head = ON_THE_MOON;
+        assertThat(mayTeleport(ana, friend)).isTrue();
+
+        realms.enter(player, VEIL);
+        assertThat(mayTeleport(ana, friend)).isFalse();
+        assertThat(mayTeleport(friend, ana)).isFalse();
+
+        realms.enter(friend.player(), VEIL);
+        assertThat(mayTeleport(ana, friend)).isTrue();
+
+        realm("leave");
+        assertThat(mayTeleport(ana, friend)).isFalse();
+    }
+
+    @Test
+    void theRealmOfAnotherWorldStopsNoTeleport() {
+        veil(true, false);
+        friend.head = HOME;
+        realms.enter(player, VEIL);
+        ana.head = HOME;
+
+        assertThat(mayTeleport(ana, friend)).isTrue();
+    }
+
+    @Test
+    void aStoppedModJudgesNoTeleport() {
+        veil(true, false);
+        int asked = teleports.size();
+        realms.shutdown();
+
+        assertThat(teleports).hasSize(asked - 1);
+    }
+
+    /** Whether ana sees the friend, then whether the friend sees ana. */
+    private List<Boolean> see() {
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+        return List.of(
+                views.sight.sees(player, anas, friend.player(), friends),
+                views.sight.sees(friend.player(), friends, player, anas));
+    }
+
+    /** Ana in the realm, the friend beside her in the normal layer, both known for a turn. */
+    private void apart() {
+        veil(true, false);
+        friend.head = ON_THE_MOON;
+        realms.enter(player, VEIL);
+        seconds(1);
+    }
+
+    @Test
+    void someoneInARealmAndSomeoneOutsideDoNotSeeEachOther() {
+        apart();
+
+        assertThat(see()).containsExactly(false, false);
+    }
+
+    @Test
+    void twoInTheSameRealmSeeEachOther() {
+        apart();
+
+        realms.enter(friend.player(), VEIL);
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void aRealmThatLetsSightInIsSeenIntoButNotOutOf() {
+        veilLetting(Channel.SEEING, Crossing.IN);
+
+        assertThat(see()).containsExactly(false, true);
+    }
+
+    @Test
+    void whoJustChangedWorldIsSeenBeforeAnyTurnHasLetThemOut() {
+        apart();
+
+        ana.head = HOME;
+        friend.head = HOME;
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void someoneInAnotherWorldIsNotSeparated() {
+        apart();
+
+        friend.head = HOME;
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void whoseRealmWasRemovedIsSeenBeforeAnyTurnHasLetThemOut() {
+        apart();
+
+        catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+        places("reload");
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void whoeverIsNotKnownYetIsSeenAndSees() {
+        apart();
+        assertThat(views.sight.sees(player, null, friend.player(), "multiversaltale_moon"))
+                .isTrue();
+        assertThat(views.sight.sees(friend.player(), "multiversaltale_moon", player, null))
+                .isTrue();
+
+        // As at a join: nothing about them has been read yet.
+        RealmModule fresh = layers.get();
+        fresh.setup(context);
+        fresh.start(context);
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    /** Whether ana reads the friend's message, then whether the friend reads ana's. */
+    private List<Boolean> read() {
+        return heard(Channel.CHAT);
+    }
+
+    private List<Boolean> heard(Channel channel) {
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+        return List.of(
+                views.sight.hears(channel, player, anas, friend.player(), friends),
+                views.sight.hears(channel, friend.player(), friends, player, anas));
+    }
+
+    private void veilLetting(Channel channel, Crossing crossing) {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new Realm(
+                        VEIL, "The Veil", "multiversaltale:moon", Map.of(channel, crossing), true, false, false)));
+        places("reload");
+        friend.head = ON_THE_MOON;
+        realms.enter(player, VEIL);
+        seconds(1);
+    }
+
+    @Test
+    void chatStaysInItsLayer() {
+        apart();
+
+        assertThat(read()).containsExactly(false, false);
+    }
+
+    @Test
+    void aRealmThatLetsChatInIsReadFromOutsideAndReadsNothingOfIt() {
+        veilLetting(Channel.CHAT, Crossing.IN);
+
+        assertThat(read()).containsExactly(false, true);
+        assertThat(see()).containsExactly(false, false);
+    }
+
+    @Test
+    void voiceFollowsItsOwnRule() {
+        veilLetting(Channel.VOICE, Crossing.OUT);
+
+        assertThat(heard(Channel.VOICE)).containsExactly(true, false);
+        assertThat(read()).containsExactly(false, false);
+    }
+
+    @Test
+    void onlyTheOneTheRuleLetsCanHitAcrossLayers() {
+        veilLetting(Channel.HITTING, Crossing.IN);
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+
+        boolean anaHits = views.sight.perceives(Channel.HITTING, player, anas, friend.player(), friends);
+        boolean friendHits = views.sight.perceives(Channel.HITTING, friend.player(), friends, player, anas);
+
+        assertThat(List.of(anaHits, friendHits)).containsExactly(false, true);
+    }
+
+    @Test
+    void whoLeavesIsSeenAgainAtOnce() {
+        apart();
+        views.updated.clear();
+
+        realms.leave(player);
+
+        assertThat(see()).containsExactly(true, true);
+        assertThat(views.updated).containsExactly((PlayerId) null);
+    }
+
+    @Test
+    void enteringAndTheTurnBringThePlayerListsUpToDate() {
+        veil(true, false);
+        views.updated.clear();
+
+        realms.enter(player, VEIL);
+        assertThat(views.updated).containsExactly((PlayerId) null);
+
+        views.updated.clear();
+        seconds(1);
+        assertThat(views.updated).containsExactly(player, friend.player());
+    }
+
+    @Test
+    void stoppingTheModLetsEveryoneSeeEveryoneAtOnce() {
+        apart();
+
+        realms.shutdown();
+
+        assertThat(see()).containsExactly(true, true);
+        assertThat(views.together).isTrue();
+    }
+
+    @Test
+    void stoppingTheModPutsThoseHereBackInTheNormalWorld() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+
+        realms.shutdown();
+
+        assertThat(keep.kept.values()).allMatch(Map::isEmpty);
+    }
+
+    @Test
+    void whoLeftTheServerBeforeTheStopIsStillInTheRealm() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerLeft(new PlayerInfo(player, "Ana")));
+        realms.shutdown();
+
+        assertThat(saved(player)).contains(VEIL);
+    }
+
+    @Test
+    void theCommandEntersAndLeavesAndNamesTheRealmsHere() {
+        veil(true, false);
+
+        assertThat(realm("")).contains(VEIL);
+        assertThat(realm("enter " + VEIL)).isEqualTo(english("ok"));
+        assertThat(realm("leave")).isEqualTo(english("back"));
+        assertThat(realm("leave")).isEqualTo(english("none"));
+        assertThat(realm("enter")).contains("/realm enter");
+    }
+
+    @Test
+    void thePageListsTheRealmUnderItsWorldAndItsButtonEntersAndLeaves() {
+        veil(true, false);
+        PlacesScreen page = page();
+        assertThat(page.view().places())
+                .extracting(PlacesView.Row::label)
+                .containsExactly("Moon", "The Veil", "Open Space");
+
+        page.act("choose:" + VEIL);
+        page.act("realm:enter");
+        assertThat(saved(player)).contains(VEIL);
+        assertThat(status(page, "The Veil")).isEqualTo(ENGLISH.get("multiversaltale.places.here"));
+
+        page.act("realm:leave");
+        assertThat(saved(player)).isEmpty();
     }
 
     @Test

@@ -7,6 +7,7 @@ import net.ofatech.multiversaltale.api.LaunchBasesApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.api.PlacesApi;
+import net.ofatech.multiversaltale.api.RealmsApi;
 import net.ofatech.multiversaltale.api.RoomsApi;
 import net.ofatech.multiversaltale.api.SkyApi;
 import net.ofatech.multiversaltale.api.SpaceApi;
@@ -30,6 +31,7 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     private final StationsApi stations;
     private final GhostsApi ghosts;
     private final LaunchBasesApi launchBases;
+    private final RealmsApi realms;
 
     public MultiversalTaleApiService(
             MultiversalTaleEvents events,
@@ -43,7 +45,9 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
             SpaceApi space,
             StationsApi stations,
             GhostsApi ghosts,
-            LaunchBasesApi launchBases) {
+            LaunchBasesApi launchBases,
+            RealmsApi realms) {
+        this.realms = realms;
         this.ghosts = ghosts;
         this.launchBases = launchBases;
         this.events = events;
@@ -116,5 +120,10 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     @Override
     public GhostsApi ghosts() {
         return ghosts;
+    }
+
+    @Override
+    public RealmsApi realms() {
+        return realms;
     }
 }

@@ -34,6 +34,26 @@ class ShippedFilesTest {
                         "OFATech:ScienceCore=>=" + versions.getProperty("sciencecore_version"));
     }
 
+    /** A module we require must be named, so a server without it says why; one we can do without is optional. */
+    @Test
+    void theModNamesTheHytaleModulesItUses() throws java.io.IOException {
+        var versions = new java.util.Properties();
+        try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of("gradle.properties"))) {
+            versions.load(in);
+        }
+
+        assertThat(versions.getProperty("manifest_dependencies").split(","))
+                .contains(
+                        "Hytale:AssetModule=*",
+                        "Hytale:EntityModule=*",
+                        "Hytale:DamageModule=*",
+                        "Hytale:PermissionsModule=*",
+                        "Hytale:I18nModule=*")
+                .doesNotContain("Hytale:VoiceModule=*", "Hytale:ServerPlayerListModule=*");
+        assertThat(versions.getProperty("manifest_opt_dependencies").split(","))
+                .contains("Hytale:VoiceModule=*", "Hytale:ServerPlayerListModule=*");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"es-ES", "pt-BR"})
     void everyLanguageTranslatesEveryText(String language) {

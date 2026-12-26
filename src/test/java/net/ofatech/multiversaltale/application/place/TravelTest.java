@@ -474,7 +474,8 @@ class TravelTest {
         assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
 
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.GHOST);
-        assertThat(teleports.mayTravel(player, HOME.world(), HOME.world())).isFalse();
+        assertThat(teleports.mayTravel(player, player, HOME.world(), HOME.world()))
+                .isFalse();
         assertThat(teleports.reasonFor(player, HOME.world())).contains("multiversaltale.travel.ghost");
         assertThat(ana.head).isEqualTo(HOME);
 
@@ -488,10 +489,12 @@ class TravelTest {
 
         allowed = false;
 
-        assertThat(teleports.mayTravel(player, "test_moon", "test_moon")).isFalse();
+        assertThat(teleports.mayTravel(player, player, "test_moon", "test_moon"))
+                .isFalse();
         assertThat(teleports.reasonFor(player, "test_moon")).contains("multiversaltale.travel.not_allowed");
         // Refused only because of the other side: nothing to say.
-        assertThat(teleports.mayTravel(player, HOME.world(), "test_moon")).isFalse();
+        assertThat(teleports.mayTravel(player, player, HOME.world(), "test_moon"))
+                .isFalse();
         assertThat(teleports.reasonFor(player, HOME.world())).isEmpty();
     }
 
@@ -939,7 +942,7 @@ class TravelTest {
     }
 
     private boolean teleport(String from, String to) {
-        return teleports.mayTravel(player, from, to);
+        return teleports.mayTravel(player, player, from, to);
     }
 
     @Test

@@ -31,8 +31,12 @@ class ControlCoreTeleportRequestsTest {
 
         var subscription = ControlCoreTeleportRequests.over(api).guard(new TeleportRequests.Rule() {
             @Override
-            public boolean mayTravel(net.ofatech.multiversaltale.domain.model.PlayerId who, String from, String to) {
-                asked.add(who.value() + " " + from + " " + to);
+            public boolean mayTravel(
+                    net.ofatech.multiversaltale.domain.model.PlayerId who,
+                    net.ofatech.multiversaltale.domain.model.PlayerId other,
+                    String from,
+                    String to) {
+                asked.add(who.value() + " " + other.value() + " " + from + " " + to);
                 return false;
             }
 
@@ -44,7 +48,7 @@ class ControlCoreTeleportRequestsTest {
 
         boolean may = guards.getFirst().mayTravel(ana, bo, new BlockSpot("a", 0, 0, 0), new BlockSpot("b", 0, 0, 0));
         assertThat(may).isFalse();
-        assertThat(asked).containsExactly(ana.value() + " a b");
+        assertThat(asked).containsExactly(ana.value() + " " + bo.value() + " a b");
         assertThat(guards.getFirst().reasonFor(ana, new BlockSpot("a", 0, 0, 0)))
                 .contains("because " + ana.value() + " a");
         subscription.close();

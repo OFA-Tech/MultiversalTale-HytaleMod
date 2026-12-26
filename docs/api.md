@@ -7,7 +7,7 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()`, `launchBases()`, `ghosts()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()`, `launchBases()`, `ghosts()`, `realms()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
 | `PlacesApi` | `register(modId, priority, sheet)` brings a place; `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read them; `travel`, `goBack` and `reload` act ([Places](#places)) |
 | `DangersApi` | `register(modId, priority, danger)` brings a danger of your mod ([Dangers](#dangers)) |
@@ -18,6 +18,7 @@ API survives Hytale updates.
 | `StationsApi` | `list()`, `at(spot)` and `of(player)` read space stations; `linkChoices`, `previewLink` and `follow` link one to a body ([Stations](#stations)) |
 | `LaunchBasesApi` | `list()` the launch bases; `place(actor)` and `remove(actor, confirmed)` |
 | `GhostsApi` | `isGhost(player)` and `revive(player)` ([Ghosts](#ghosts)) |
+| `RealmsApi` | `of(player)`, `enter(player, realm)` and `leave(player)` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons ([Sky events of your mod](#sky-events-of-your-mod)). `forecast(world, days)` lists what is due. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer (`season` also tells the day of the world's year and the year number, both from 1); `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
 
@@ -47,6 +48,8 @@ listeners must be safe for that.
 | `Rescued` | another player gave air to, or took hold of, one who was calling or passed out. Once per helper for each trouble: it starts with a call or passing out and is over when the player is neither. They can end their call and call again after the admin's call wait, which is new trouble; so is any passing out. After a server restart it is told once more | our news thread |
 | `PassedOut`, `GaveUp` | a player passes out from a danger (again after joining or a restart, if still out); a lost player dies by their own choice | our news thread |
 | `GhostEntering` | a player who died is about to stay as a ghost; `cancel()` leaves them an ordinary death. Answer at once and never block: the death waits for you. A listener that throws cancels nothing and is logged once for its mod | the world's thread |
+| `RealmEntering` | a player is about to enter a realm; `cancel()` keeps them where they are | the asking thread |
+| `RealmLeft` | a player is back in the normal world | our news thread |
 | `GhostLeft` | a ghost is one no more: it came back to life, its time was up or ghosts were switched off | our news thread |
 | `PlayerJoined`, `PlayerLeft` | Hytale's own events, translated | the thread Hytale raises them on |
 
@@ -490,6 +493,26 @@ It needs `ofatech.multiversaltale.travel`, or for one place
 told which of our dangers they are not protected from. A call takes them anyway if it comes 1 to 30 seconds later and
 the player has been more than 3 blocks from where they were asked, and either came back or calls from there. How often
 you call makes no difference, so standing in a portal is never an answer. The player can also use `/places go`.
+
+## Realms
+
+A realm is a layer of a world: the same ground, without the same interactions. `RealmsApi` (`api.realms()`) has `of(player)`, `enter(player, realm)` and `leave(player)`; your mod may enter anyone into a realm of the world they stand in. Players use `/realm enter <id>`, `/realm leave` or the Places page, where the sheet says `playersMayEnter` (default false); admins always can. `RealmEntering` can be cancelled; `RealmLeft` tells that someone is back in the normal world. A player leaves at death (unless `stayOnDeath`), on going to another world, when the realm is gone, and when the mod stops; after a rejoin they are put back.
+
+A sheet for it:
+
+```json
+{
+  "id": "mymod:veil",
+  "name": "server.places.veil.name",
+  "place": false,
+  "in": "multiversaltale:moon",
+  "realm": { "chat": "in", "playersMayEnter": true, "useBlocks": false, "stayOnDeath": false }
+}
+```
+
+`in` names the world. `seeing`, `chat`, `voice` and `hitting` each say what crosses: `both`, `in` (only from outside to inside), `out` or `none` (the default). `useBlocks` (default false) lets people in the realm use, break, place and pick up blocks, which every layer shares; without it they also pick up no dropped item by key, and are told why once. Private messages cross realms on purpose, as help calls do. ControlCore's teleport requests work only between two in the same layer: one can still be sent, and is refused when accepted, or just before the move, without saying where the other is. `stayOnDeath` defaults to false.
+
+Not separated until seen in game, so they can only say `both`, which is also what leaving them out means: `creaturesAndItems` (Hytale does not say who made one, so every layer shares them), `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`. Also not separated until seen in game, with no sheet field: what a hit starts besides its damage (a weapon's own effect, such as poison or slowing), harm with no player as its source (what a player placed, explosions: they can also damage the blocks of a realm's world, since Hytale does not say who caused one), a voice another mod sends to listeners it names, such as a radio.
 
 ## Space
 
