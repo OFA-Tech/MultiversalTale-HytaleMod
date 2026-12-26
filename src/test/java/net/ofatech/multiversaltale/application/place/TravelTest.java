@@ -484,6 +484,96 @@ class TravelTest {
     }
 
     @Test
+    void ownLandGhostCannotEnterButCanLeaveAndRevivesOnTheOtherSide(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        ownLand(folder);
+        settings.ghosts = true;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        assertThat(travel.goToRealm(player, "test:land", place -> true)).isCompletedWithValue(TripEnd.GHOST);
+        assertThat(acts.get("realm multiversaltale.realm.leave_only").test(player))
+                .isFalse();
+        ghosts.comeBack(player);
+        assertThat(travel.goToRealm(player, "test:land", place -> true)).isCompletedWithValue(TripEnd.ARRIVED);
+
+        assertThat(dies.test(new GhostBodies.Death(player, ana.head, false, null)))
+                .isTrue();
+        assertThat(acts.get("realm multiversaltale.realm.leave_only").test(player))
+                .isTrue();
+        assertThat(travel.leaveRealm(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        ghostTurn.accept(new GhostBodies.Ghost() {
+            @Override
+            public PlayerId player() {
+                return player;
+            }
+
+            @Override
+            public Spot at() {
+                return ana.head;
+            }
+
+            @Override
+            public void moveTo(Spot to) {
+                ana.head = to;
+            }
+
+            @Override
+            public void revive(Runnable out) {
+                ghosts.comeBack(player);
+                out.run();
+            }
+        });
+
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void ownLandGhostReturningToLifeIsSentHomeOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        ownLand(folder);
+        settings.ghosts = true;
+        assertThat(travel.goToRealm(player, "test:land", place -> true)).isCompletedWithValue(TripEnd.ARRIVED);
+        Spot died = ana.head;
+        assertThat(dies.test(new GhostBodies.Death(player, died, false, null))).isTrue();
+        second();
+        assertThat(ana.head).isEqualTo(died);
+
+        ghosts.comeBack(player);
+        revived.accept(player); // Hytale's callback after the respawn controller finishes.
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(respawns).hasValue(1);
+    }
+
+    @Test
+    void realmRemovedAfterQueuingAMoveDoesNotMoveThePlayer(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        ownLand(folder);
+        hands.moving = new CompletableFuture<>();
+        CompletableFuture<TripEnd> trip = travel.goToRealm(player, "test:land", place -> true);
+        assertThat(trip).isNotDone();
+        sheets = List.of();
+        places.reload();
+        hands.moving.complete(null);
+
+        assertThat(trip).isCompletedWithValue(TripEnd.FAILED);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(store.saved).isEmpty();
+    }
+
+    private void ownLand(java.nio.file.Path folder) {
+        sheets = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of("land.json", """
+                                {"id":"test:land","name":"land","realm":{"playersMayEnter":true},
+                                 "world":{"terrain":"Land","weather":"Land_Sky"}}
+                                """), folder, new RecordingLog())
+                .load()
+                .places();
+        places.reload();
+        hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
+    }
+
+    @Test
     void aRefusedTeleportSaysWhatIsWrongWithTheTravellerAndNothingAboutWhereTheyWouldGo() {
         assertThat(teleports.reasonFor(player, "test_moon")).isEmpty();
 
@@ -1524,12 +1614,22 @@ class TravelTest {
 
         @Override
         public CompletableFuture<Void> move(PlayerId who, Spot to) {
+            return move(who, to, () -> true);
+        }
+
+        @Override
+        public CompletableFuture<Void> move(PlayerId who, Spot to, java.util.function.BooleanSupplier stillAllowed) {
             beforeMove.run();
             if (ana.dead) {
                 return CompletableFuture.failedFuture(new IllegalStateException("dead"));
             }
             moves++;
-            return moving.thenRun(() -> ana.head = to);
+            return moving.thenRun(() -> {
+                if (!stillAllowed.getAsBoolean()) {
+                    throw new IllegalStateException("The move is no longer allowed");
+                }
+                ana.head = to;
+            });
         }
     }
 

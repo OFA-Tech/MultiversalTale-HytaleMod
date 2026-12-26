@@ -216,6 +216,7 @@ public final class PlacesModule implements FeatureModule {
     void realms(RealmModule module) {
         realms = module;
         travel.onlyWatching(module::isWatching);
+        travel.leftLayerWhenMoving(module::leftWorld);
     }
 
     /** Adds the buttons that place and remove a launch base, for those who may. */
@@ -270,17 +271,73 @@ public final class PlacesModule implements FeatureModule {
 
     /** The one way to a place, for the page, the command and other mods, so that none skips the question. */
     private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place, boolean fromBlock) {
+        return trip(player, place, fromBlock, false);
+    }
+
+    private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place, boolean fromBlock, boolean realm) {
         boolean stays = movers.feet(player)
                 .filter(feet -> !feet.world().equals(place.worldName()))
                 .isEmpty();
         if (!stays
-                && travel.mayTravel(player, place.id())
+                && (realm ? realms.mayEnter(player, place) : travel.mayTravel(player, place.id()))
                 && !travel.isTravelling(player)
                 && !dangers(player, place, false).isEmpty()
                 && !answered(player, place, fromBlock)) {
             return CompletableFuture.completedFuture(TripEnd.ASKED);
         }
-        return travel.go(player, place.id());
+        return realm
+                ? travel.goToRealm(player, place.id(), current -> realms.mayEnter(player, current))
+                : travel.go(player, place.id());
+    }
+
+    String enterOwnLand(PlayerId player, PlaceSheet place) {
+        return enterOwnLand(player, place, end -> tell(player, end));
+    }
+
+    private String enterOwnLand(PlayerId player, PlaceSheet place, Consumer<Ended> later) {
+        if (realms.isWatching(player)) {
+            return realms.said(player, "watching");
+        }
+        if (!realms.mayEnter(player, place)) {
+            return realms.said(player, "closed");
+        }
+        Optional<TripEnd> refused = travel.ownLandEntryRefusal(player);
+        if (refused.isPresent()) {
+            return text(player, key(refused.get()));
+        }
+        return follow(
+                player,
+                trip(player, place, false, true),
+                later,
+                end -> words(player, Optional.of(place), key(end), end));
+    }
+
+    boolean onOwnLand(PlayerId player, String world) {
+        return travel.onOwnLand(player, world);
+    }
+
+    boolean realmExitOnly(PlayerId player) {
+        return travel.realmExitOnly(player);
+    }
+
+    CompletableFuture<TripEnd> enterOwnLandFor(PlayerId player, String id) {
+        return reported(player, places.get(id), travel.goToRealm(player, id, place -> true));
+    }
+
+    CompletableFuture<TripEnd> leaveOwnLand(PlayerId player) {
+        return travel.leaveRealm(player);
+    }
+
+    String leaveOwnLandWithReply(PlayerId player) {
+        return leaveOwnLandWithReply(player, end -> tell(player, end));
+    }
+
+    private String leaveOwnLandWithReply(PlayerId player, Consumer<Ended> later) {
+        return follow(
+                player,
+                leaveOwnLand(player),
+                later,
+                end -> end == TripEnd.ARRIVED ? realms.said(player, "back") : text(player, key(end)));
     }
 
     /** A player adrift reached the body of this place. */
@@ -853,8 +910,19 @@ public final class PlacesModule implements FeatureModule {
                 }
                 case "reload" -> note = reload(player);
                 // Only the realm that was shown.
-                case "realm:enter" -> note = realms.answer(player, realms.ask(player, chosen));
-                case "realm:leave" -> note = realms.said(player, realms.leave(player) ? "back" : "none");
+                case "realm:enter" ->
+                    realms.ownLand(chosen)
+                            .ifPresentOrElse(
+                                    place -> travel(() -> enterOwnLand(player, place, this::ended)),
+                                    () -> note = realms.answer(player, realms.ask(player, chosen)));
+                case "realm:leave" -> {
+                    if (realms.onOwnLand(player)
+                            && realms.layerOf(player).filter(chosen::equals).isEmpty()) {
+                        travel(() -> leaveOwnLandWithReply(player, this::ended));
+                    } else {
+                        note = realms.said(player, realms.leave(player) ? "back" : "none");
+                    }
+                }
                 case "realm:watch" -> note = realms.watchAnswer(player, realms.askWatch(player, chosen));
                 case "realm:unwatch" ->
                     note = realms.said(player, realms.unwatch(player) ? "unwatched" : "not_watching");
@@ -1040,6 +1108,7 @@ public final class PlacesModule implements FeatureModule {
                     Stream.of(
                                     buttons(place.map(PlaceSheet::id), here),
                                     realm.map(this::realmButtons).orElse(List.of()),
+                                    ownLandButtons(place, realm),
                                     skyNow.buttons())
                             .flatMap(List::stream)
                             .toList(),
@@ -1138,7 +1207,7 @@ public final class PlacesModule implements FeatureModule {
         }
 
         private List<PlacesView.Button> realmButtons(Realm realm) {
-            boolean inside = realms.of(player).filter(realm.id()::equals).isPresent();
+            boolean inside = realms.layerOf(player).filter(realm.id()::equals).isPresent();
             if (inside) {
                 return List.of(button("realm:leave", "realm.button.leave", true));
             }
@@ -1152,6 +1221,27 @@ public final class PlacesModule implements FeatureModule {
             return realms.mayWatch(player, realm)
                     ? List.of(enter, button("realm:watch", "realm.button.watch", true))
                     : List.of(enter);
+        }
+
+        private List<PlacesView.Button> ownLandButtons(Optional<PlaceSheet> place, Optional<Realm> realm) {
+            if (realms == null) {
+                return List.of();
+            }
+            List<PlacesView.Button> buttons = new ArrayList<>();
+            Optional<String> here = realms.of(player);
+            if (realms.onOwnLand(player)
+                    && realm.map(Realm::id)
+                            .filter(id -> here.filter(id::equals).isPresent())
+                            .isEmpty()) {
+                buttons.add(button("realm:leave", "realm.button.leave", true));
+            }
+            place.filter(each -> each.realmPlayersMayEnter().isPresent())
+                    .filter(each -> movers.feet(player)
+                            .filter(at -> !at.world().equals(each.worldName()))
+                            .isPresent())
+                    .filter(each -> realms.mayEnter(player, each) && !realms.isWatching(player))
+                    .ifPresent(each -> buttons.add(button("realm:enter", "realm.button.enter", true)));
+            return buttons;
         }
 
         private Optional<PlacesView.Button> survivorReturn() {

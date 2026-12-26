@@ -3,10 +3,8 @@ package net.ofatech.multiversaltale.application.place;
 import com.google.auto.service.AutoService;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.application.component.ModCommand;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
-import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.ports.command.ArgType;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSpec;
@@ -26,16 +24,16 @@ public final class RealmCommand implements ModCommand {
         this.realms = realms;
         this.movers = movers;
         this.verbs = Verb.table(
-                Verb.of(this::enter, "enter <realm>"),
+                Verb.of(this::enter, "enter <layer or own-land realm>"),
                 Verb.of(this::leave, "leave"),
-                Verb.of(this::watch, "watch <realm>"),
+                Verb.of(this::watch, "watch <layer>"),
                 Verb.of(this::unwatch, "unwatch"));
     }
 
     @Override
     public CommandSpec spec() {
         return CommandSpec.named("realm")
-                .description("Enter, leave or watch a realm, a layer of the world")
+                .description("Enter or leave a realm (a hidden layer or its own world), or watch a hidden layer")
                 .optionalArg("action", ArgType.GREEDY_STRING, Verb.forms(verbs))
                 .requirePlayer();
     }
@@ -45,6 +43,9 @@ public final class RealmCommand implements ModCommand {
         PlayerId player = context.sender().player().orElseThrow().id();
         String action =
                 context.arg("action").map(String::valueOf).orElse("").strip().toLowerCase(Locale.ROOT);
+        if (!action.equals("leave") && realms.exitOnly(player)) {
+            return Result.success(Reply.of(realms.said(player, "leave_only")));
+        }
         String[] parts = action.split(" ", 2);
         Verb verb = verbs.get(parts[0]);
         String text = verb == null ? usage(player) : verb.run().apply(player, parts.length > 1 ? parts[1] : "");
@@ -52,7 +53,7 @@ public final class RealmCommand implements ModCommand {
     }
 
     private String enter(PlayerId player, String id) {
-        return id.isEmpty() ? usage(player) : realms.answer(player, realms.ask(player, id));
+        return id.isEmpty() ? usage(player) : realms.askToEnter(player, id);
     }
 
     private String leave(PlayerId player, String rest) {
@@ -63,11 +64,11 @@ public final class RealmCommand implements ModCommand {
         if (realms.unwatch(player)) {
             return realms.said(player, "unwatched");
         }
-        return realms.said(player, realms.leave(player) ? "back" : "none");
+        return realms.askToLeave(player);
     }
 
     private String watch(PlayerId player, String id) {
-        return id.isEmpty() ? usage(player) : realms.watchAnswer(player, realms.askWatch(player, id));
+        return id.isEmpty() ? usage(player) : realms.askToWatch(player, id);
     }
 
     private String unwatch(PlayerId player, String rest) {
@@ -78,7 +79,7 @@ public final class RealmCommand implements ModCommand {
 
     private String usage(PlayerId player) {
         String here = movers.feet(player)
-                .map(feet -> realms.in(feet.world()).stream().map(Realm::id).collect(Collectors.joining(", ")))
+                .map(feet -> String.join(", ", realms.offered(player, feet.world())))
                 .filter(ids -> !ids.isEmpty())
                 .orElseGet(() -> realms.said(player, "none_here"));
         return realms.said(player, "usage").replace("{realms}", here);

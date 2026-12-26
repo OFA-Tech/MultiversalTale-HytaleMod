@@ -48,9 +48,9 @@ screen. The command is in the first column for those who prefer to type.
 | `/ghost` | MultiversalTale page | **Come back to life** |
 | `/ghost return` | MultiversalTale page | **Come back to life** |
 | `/realm` | Places page | pick the realm under its world |
-| `/realm enter <realm>` | Places page | pick the realm, then **Enter realm** |
+| `/realm enter <layer or own-land realm>` | Places page | pick the realm, then **Enter realm** |
 | `/realm leave` | Places page | pick the realm, then **Leave realm** |
-| `/realm watch <realm>` | Places page | pick the realm, then **Watch realm** |
+| `/realm watch <layer>` | Places page | pick the hidden layer, then **Watch realm** |
 | `/realm unwatch` | Places page | pick the realm, then **Stop watching** |
 
 ## Other screens

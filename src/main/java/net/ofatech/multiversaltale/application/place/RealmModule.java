@@ -17,6 +17,7 @@ import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realm;
+import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -231,7 +232,57 @@ public final class RealmModule implements FeatureModule {
     }
 
     Optional<String> of(PlayerId player) {
+        return layerOf(player).or(() -> ownLandAt(player).map(PlaceSheet::id));
+    }
+
+    Optional<String> layerOf(PlayerId player) {
         return Optional.of(kept.get(player)).filter(realm -> !realm.isEmpty());
+    }
+
+    Optional<PlaceSheet> ownLand(String id) {
+        return places.get(id).filter(place -> place.realmPlayersMayEnter().isPresent());
+    }
+
+    private Optional<PlaceSheet> ownLandAt(PlayerId player) {
+        return movers.feet(player)
+                .flatMap(feet -> places.in(feet.world()))
+                .filter(place -> place.realmPlayersMayEnter().isPresent());
+    }
+
+    boolean onOwnLand(PlayerId player) {
+        return movers.feet(player)
+                .filter(feet -> page.onOwnLand(player, feet.world()))
+                .isPresent();
+    }
+
+    boolean exitOnly(PlayerId player) {
+        return page.realmExitOnly(player);
+    }
+
+    boolean mayEnter(PlayerId player, PlaceSheet place) {
+        return place.realmPlayersMayEnter().orElse(false) || permissions.has(player, ADMIN);
+    }
+
+    String askToEnter(PlayerId player, String id) {
+        return ownLand(id)
+                .map(place -> page.enterOwnLand(player, place))
+                .orElseGet(() -> answer(player, ask(player, id)));
+    }
+
+    String askToLeave(PlayerId player) {
+        return (layerOf(player).isEmpty() || exitOnly(player)) && onOwnLand(player)
+                ? page.leaveOwnLandWithReply(player)
+                : said(player, leave(player) ? "back" : "none");
+    }
+
+    List<String> offered(PlayerId player, String world) {
+        return java.util.stream.Stream.concat(
+                        in(world).stream().map(Realm::id),
+                        places.all().stream()
+                                .filter(place -> place.realmPlayersMayEnter().isPresent() && mayEnter(player, place))
+                                .map(PlaceSheet::id))
+                .sorted()
+                .toList();
     }
 
     /** At the player's own wish: by command or the Places page. */
@@ -244,6 +295,19 @@ public final class RealmModule implements FeatureModule {
     }
 
     Entered enter(PlayerId player, String id) {
+        if (ownLand(id).isPresent()) {
+            TripEnd end = page.enterOwnLandFor(player, id).getNow(null);
+            if (end == null || end == TripEnd.ARRIVED) {
+                return Entered.OK;
+            }
+            return switch (end) {
+                case UNKNOWN_PLACE -> Entered.UNKNOWN;
+                case LEFT -> Entered.NOT_ONLINE;
+                case ALREADY_THERE -> Entered.ALREADY;
+                case WATCHING -> Entered.WATCHING;
+                default -> Entered.REFUSED;
+            };
+        }
         return enter(player, id, true);
     }
 
@@ -269,13 +333,27 @@ public final class RealmModule implements FeatureModule {
             return Entered.REFUSED;
         }
         unwatch(player);
-        leave(player);
+        leaveLayer(player);
         keep(player, id);
         messenger.send(player, said(player, "entered").replace("{realm}", name(player, realm)));
         return Entered.OK;
     }
 
-    synchronized boolean leave(PlayerId player) {
+    boolean leave(PlayerId player) {
+        if (leaveLayer(player)) {
+            return true;
+        }
+        return onOwnLand(player) && page.leaveOwnLand(player).getNow(TripEnd.ARRIVED) == TripEnd.ARRIVED;
+    }
+
+    synchronized void leftWorld(PlayerId player, String world) {
+        String id = kept.get(player);
+        if (!id.isEmpty() && layer(id, world).isEmpty()) {
+            leaveLayer(player);
+        }
+    }
+
+    private synchronized boolean leaveLayer(PlayerId player) {
         String was = kept.get(player);
         if (was.isEmpty()) {
             return false;
@@ -316,7 +394,7 @@ public final class RealmModule implements FeatureModule {
                 && layer(id, body.head().world())
                         .filter(found -> !body.dead() || found.stayOnDeath())
                         .isEmpty();
-        if (out && leave(player)) {
+        if (out && leaveLayer(player)) {
             messenger.send(player, said(player, "left"));
         }
         views.update(player);
@@ -325,7 +403,7 @@ public final class RealmModule implements FeatureModule {
     /** A respawn can be quicker than a turn. */
     void revived(PlayerId player) {
         boolean stays = places.realm(kept.get(player)).map(Realm::stayOnDeath).orElse(false);
-        if (!stays && leave(player)) {
+        if (!stays && leaveLayer(player)) {
             messenger.send(player, said(player, "left"));
         }
     }
@@ -348,6 +426,9 @@ public final class RealmModule implements FeatureModule {
     }
 
     private Entered watch(PlayerId player, String id, boolean byRight) {
+        if (ownLand(id).isPresent()) {
+            return Entered.OTHER_WORLD;
+        }
         Realm realm = places.realm(id).orElse(null);
         if (realm == null) {
             return Entered.UNKNOWN;
@@ -408,6 +489,10 @@ public final class RealmModule implements FeatureModule {
             case CLOSED -> said(player, "watch_closed");
             default -> answer(player, entered);
         };
+    }
+
+    String askToWatch(PlayerId player, String id) {
+        return ownLand(id).isPresent() ? said(player, "watch_own_land") : watchAnswer(player, askWatch(player, id));
     }
 
     String said(PlayerId player, String key) {

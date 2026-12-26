@@ -140,6 +140,11 @@ class PlacesModuleTest {
     private boolean fighting;
     private boolean allModsReported;
     private boolean moveFails;
+    private boolean offline;
+    private boolean returnWorldGone;
+    private Movers.Rule placement;
+    private Travel travel;
+    private final List<Consumer<PlayerId>> revivals = new ArrayList<>();
     private final List<String> translated = new ArrayList<>();
     private Floating.Turn tick;
     private PlacesModule module;
@@ -553,7 +558,7 @@ class PlacesModuleTest {
                 openCalls -> {},
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
+        ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> world.startsWith("test_land"));
         Hands hands = new Hands();
         areas = new SpaceAreas(
                 places,
@@ -569,7 +574,17 @@ class PlacesModuleTest {
                 givingUp,
                 hands,
                 (who, node) -> rights.contains(node),
-                turns::add,
+                new net.ofatech.multiversaltale.domain.ports.game.Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        turns.add(turn);
+                    }
+
+                    @Override
+                    public void onRevived(Consumer<PlayerId> listener) {
+                        revivals.add(listener);
+                    }
+                },
                 messenger,
                 (who, key) -> ENGLISH.getOrDefault(key, key),
                 clock,
@@ -578,6 +593,7 @@ class PlacesModuleTest {
                 events,
                 events::publish,
                 new GhostModule(null, null, null));
+        this.travel = travel;
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         module = new PlacesModule(
@@ -1497,9 +1513,8 @@ class PlacesModuleTest {
         }
         assertThat(page.view().buttons())
                 .extracting(PlacesView.Button::action)
-                .contains("go")
-                .doesNotContain("realm:enter", "realm:leave", "realm:watch");
-        assertThat(realm("enter test:land")).isEqualTo(english("unknown"));
+                .contains("go", "realm:enter")
+                .doesNotContain("realm:leave", "realm:watch");
         places("go test:land");
         assertThat(ana.head.world()).isEqualTo("test_land");
 
@@ -1509,6 +1524,386 @@ class PlacesModuleTest {
         page.act("reload");
         assertThat(page.view().places()).extracting(PlacesView.Row::id).containsExactly("test:group");
         assertThat(places("go test:land")).isEqualTo(ENGLISH.get("multiversaltale.travel.unknown_place"));
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    private void ownLand(boolean open) {
+        catalog = new PlaceFiles(
+                        Map.of("land.json", """
+                                {"id":"test:land","name":"land","realm":{"playersMayEnter":%s},
+                                 "world":{"terrain":"Land","weather":"Land_Sky"},
+                                 "pressure":{"value":0,"unit":"Pa","rule":"a game rule"}}
+                                """.formatted(open), "land2.json", """
+                                {"id":"test:land2","name":"land2","realm":{"playersMayEnter":true},
+                                 "world":{"terrain":"Land","weather":"Land_Sky"}}
+                                """), folder, new RecordingLog())
+                .load();
+        page().act("reload");
+    }
+
+    @Test
+    void ownLandCommandUsesSheetRightsButPlacesGoStillNeedsTravel() {
+        ownLand(false);
+        rights.remove(TRAVEL);
+        assertThat(realm("")).endsWith("test:land2");
+        assertThat(realm("enter test:land")).isEqualTo(english("closed"));
+        rights.add(RealmModule.ADMIN);
+        assertThat(places("go test:land")).isEqualTo(ENGLISH.get("multiversaltale.travel.not_allowed"));
+        realm("enter test:land");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(realm("enter test:land")).contains(ENGLISH.get("multiversaltale.travel.already_there"));
+        assertThat(realm("watch test:land")).contains("own world");
+    }
+
+    @Test
+    void ownLandPageAsksAboutDangerAndLeavesImmediatelyEvenInCombat() {
+        ownLand(true);
+        rights.remove(TRAVEL);
+        settings.speed(Danger.PRESSURE, 1);
+        PlacesScreen screen = page();
+        screen.act("choose:test:land");
+        screen.act("realm:enter");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(screen.view().note()).contains("pressure");
+        clock.now = clock.now.plusSeconds(2);
+        screen.act("realm:enter");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        fighting = true;
+        assertThat(button(screen, "realm:leave").enabled()).isTrue();
+        screen.act("realm:leave");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void ownLandApiKeepsFirstPointAndNotifiesOnceForEachWorldLeft() {
+        ownLand(false);
+        rights.clear();
+        var api = new RealmsApiService(realms);
+        List<String> left = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.RealmLeft.class, event -> left.add(event.realm()));
+        assertThat(api.enter(player, "test:land")).isEqualTo(Entered.OK);
+        assertThat(api.of(player)).contains("test:land");
+        clock.now = clock.now.plusSeconds(6);
+        assertThat(api.enter(player, "test:land2")).isEqualTo(Entered.OK);
+        assertThat(points.get(player)).isEqualTo(HOME);
+        assertThat(api.leave(player)).isTrue();
+        fakeScheduler.runAll();
+        assertThat(left).containsExactly("test:land", "test:land2");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void placesGoAlsoAsksRealmEnteringAndHonorsItsCancellation() {
+        ownLand(true);
+        List<String> asked = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.RealmEntering.class, event -> {
+            asked.add(event.realm());
+            event.cancel();
+        });
+        places("go test:land");
+        assertThat(asked).containsExactly("test:land");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void ownLandDeathWithNoPointReturnsToMainAndDoesNotRepeat() {
+        ownLand(true);
+        ana.head = new Spot("test_land2", 0, 100, 0);
+        seconds(1);
+        revivals.forEach(revived -> revived.accept(player));
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+        ana.head = new Spot("test_land2", 0, 100, 0);
+        seconds(12);
+        assertThat(ana.head.world()).isEqualTo("test_land2");
+    }
+
+    @Test
+    void onlyOnePendingEntryIsAskedAndLogoutDiscardsIt() {
+        ownLand(true);
+        var api = new RealmsApiService(realms);
+        List<String> asked = new ArrayList<>();
+        events.subscribe(
+                net.ofatech.multiversaltale.domain.event.RealmEntering.class, event -> asked.add(event.realm()));
+        opening = new CompletableFuture<>();
+        assertThat(api.enter(player, "test:land")).isEqualTo(Entered.OK);
+        assertThat(api.enter(player, "test:land")).isEqualTo(Entered.REFUSED);
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        opening.complete(null);
+        assertThat(asked).containsExactly("test:land");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void stoppingTheModDiscardsAnOpeningTrip() {
+        ownLand(true);
+        opening = new CompletableFuture<>();
+        assertThat(new RealmsApiService(realms).enter(player, "test:land")).isEqualTo(Entered.OK);
+        travel.shutdown();
+        opening.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void reloadingAClosedSheetStopsAnOpeningCommandTrip() {
+        ownLand(true);
+        opening = new CompletableFuture<>();
+        realm("enter test:land");
+        ownLand(false);
+        opening.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void removingTheDestinationStopsAnOpeningApiTrip() {
+        ownLand(true);
+        opening = new CompletableFuture<>();
+        assertThat(new RealmsApiService(realms).enter(player, "test:land")).isEqualTo(Entered.OK);
+        catalog = new PlaceCatalog(List.of(), List.of());
+        page().act("reload");
+        opening.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void dyingWhileTheDestinationOpensDoesNotTravelAfterRespawn() {
+        ownLand(true);
+        opening = new CompletableFuture<>();
+        realm("enter test:land");
+        revivals.forEach(revived -> revived.accept(player));
+        opening.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void ownLandApiRefusesUnknownAndOffline() {
+        ownLand(true);
+        var api = new RealmsApiService(realms);
+        assertThat(api.enter(player, "test:absent")).isEqualTo(Entered.UNKNOWN);
+        offline = true;
+        assertThat(api.enter(player, "test:land")).isEqualTo(Entered.NOT_ONLINE);
+        assertThat(api.of(player)).isEmpty();
+    }
+
+    @Test
+    void ownLandLeaveFallsBackToMainWhenTheReturnWorldIsGone() {
+        ownLand(true);
+        ana.head = new Spot("vanished", 3, 100, 4);
+        realm("enter test:land");
+        assertThat(points.get(player)).isEqualTo(new Spot("vanished", 3, 100, 4));
+        returnWorldGone = true;
+        realm("leave");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void joinAfterLogoutAndStopKeepsOwnLandAndItsReturnPoint() {
+        ownLand(true);
+        realm("enter test:land");
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        travel.shutdown();
+        realms.shutdown();
+        assertThat(placement.instead(player, "test_land").join()).isEmpty();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(points.get(player)).isEqualTo(HOME);
+    }
+
+    @Test
+    void leavingByPlacesBackAndExternalTeleportPublishesOneRealmLeftEach() {
+        ownLand(true);
+        List<String> left = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.RealmLeft.class, event -> left.add(event.realm()));
+        places("go test:land");
+        clock.now = clock.now.plusSeconds(6);
+        places("back");
+        assertThat(ana.head).isEqualTo(HOME);
+        clock.now = clock.now.plusSeconds(6);
+        realm("enter test:land2");
+        ana.head = HOME;
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerJoined(new PlayerInfo(player, "Ana")));
+        fakeScheduler.runAll();
+        assertThat(left).containsExactly("test:land", "test:land2");
+    }
+
+    @Test
+    void leaveCancelsAnOpeningTripFromOneOwnLandRealmToAnother() {
+        ownLand(true);
+        realm("enter test:land");
+        clock.now = clock.now.plusSeconds(6);
+        opening = new CompletableFuture<>();
+        realm("enter test:land2");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        realm("leave");
+        assertThat(ana.head).isEqualTo(HOME);
+        opening.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aFailedTripFromALayerLeavesTheLayerAndReturnPointAlone() {
+        ownLand(true);
+        ownLandWithLayer();
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.OK);
+        Spot old = new Spot("prior", 2, 70, 4);
+        points.put(player, old);
+        moveFails = true;
+        assertThat(new RealmsApiService(realms).enter(player, "test:land")).isEqualTo(Entered.REFUSED);
+        assertThat(realms.of(player)).contains(VEIL);
+        assertThat(points.get(player)).isEqualTo(old);
+    }
+
+    @Test
+    void leavingALayerForOwnLandDoesNotRestoreItOnReturn() {
+        ownLand(true);
+        ownLandWithLayer();
+        List<String> left = new ArrayList<>();
+        events.subscribe(net.ofatech.multiversaltale.domain.event.RealmLeft.class, event -> left.add(event.realm()));
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.OK);
+        realm("enter test:land");
+        assertThat(realms.of(player)).contains("test:land");
+        realm("leave");
+        fakeScheduler.runAll();
+        assertThat(left).containsExactly(VEIL, "test:land");
+        assertThat(realms.of(player)).isEmpty();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aWatcherCannotEnterOwnLandThroughCommandOrApi() {
+        ownLand(true);
+        ownLandWithLayer();
+        assertThat(realms.askWatch(player, VEIL)).isEqualTo(Entered.OK);
+        assertThat(realm("enter test:land")).isEqualTo(english("watching"));
+        assertThat(new RealmsApiService(realms).enter(player, "test:land")).isEqualTo(Entered.WATCHING);
+        assertThat(realms.watching(player)).contains(VEIL);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aLayerInOwnLandHasPriorityInTheApiAndKeepsTheWayHome() {
+        ownLand(true);
+        catalog = new PlaceCatalog(
+                catalog.places(),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new Realm(VEIL, "Veil", "test:land", Map.of(), true, false, false, Set.of(player))));
+        page().act("reload");
+        var api = new RealmsApiService(realms);
+        api.enter(player, "test:land");
+        assertThat(api.enter(player, VEIL)).isEqualTo(Entered.OK);
+        assertThat(api.of(player)).contains(VEIL);
+        assertThat(api.leave(player)).isTrue();
+        assertThat(api.of(player)).contains("test:land");
+        assertThat(points.get(player)).isEqualTo(HOME);
+    }
+
+    @Test
+    void placeEnteringCanStillCancelOwnLandAfterRealmEntering() {
+        ownLand(true);
+        events.subscribe(net.ofatech.multiversaltale.domain.event.PlaceEntering.class, event -> event.cancel("sealed"));
+        assertThat(travel.goToRealm(player, "test:land", place -> true).join()).isEqualTo(TripEnd.REFUSED);
+        assertThat(travel.refusal(player)).contains("sealed");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void ownLandEnterRefusesWhenPlayersMayEnterIsAbsent() {
+        catalog = new PlaceFiles(Map.of("land.json", """
+                {"id":"test:land","name":"land","realm":{},
+                 "world":{"terrain":"Land","weather":"Land_Sky"}}
+                """), folder, new RecordingLog()).load();
+        page().act("reload");
+
+        assertThat(realm("enter test:land")).isEqualTo(english("closed"));
+
+        PlacesScreen screen = page();
+        screen.act("choose:test:land");
+        assertThat(screen.view().buttons())
+                .extracting(PlacesView.Button::action)
+                .doesNotContain("realm:enter");
+    }
+
+    @Test
+    void ownLandPlacesGoStillNeedsTravelWhenTheSheetIsOpen() {
+        ownLand(true);
+        rights.remove(TRAVEL);
+
+        assertThat(places("go test:land")).isEqualTo(ENGLISH.get("multiversaltale.travel.not_allowed"));
+        realm("enter test:land");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void ownLandLeaveWorksWithoutAnyPermission() {
+        ownLand(true);
+        realm("enter test:land");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+
+        rights.clear();
+        assertThat(realm("leave")).isEqualTo("");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(messenger.textsTo(player)).contains(english("back"));
+    }
+
+    @Test
+    void ownLandLeaveWithNoReturnPointGoesHome() {
+        ownLand(true);
+        ana.head = new Spot("test_land", 5, 60, 5);
+
+        assertThat(realm("leave")).isEqualTo("");
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(points).isEmpty();
+        assertThat(messenger.textsTo(player)).contains(english("back"));
+    }
+
+    @Test
+    void ownLandSheetRemovedWhileInsideSendsThePlayerHome() {
+        ownLand(true);
+        realm("enter test:land");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(points.get(player)).isEqualTo(HOME);
+
+        catalog = new PlaceCatalog(List.of(), List.of());
+        page().act("reload");
+
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+        seconds(1);
+        assertThat(points).isEmpty();
+    }
+
+    @Test
+    void realmUsageListsEvenAClosedLayer() {
+        veil(false, false);
+
+        assertThat(realm("")).contains(VEIL);
+    }
+
+    @Test
+    void realmUsageListsOnlyEnterableOwnLand() {
+        ownLand(false);
+
+        assertThat(realms.offered(player, "default")).containsExactly("test:land2");
+        assertThat(realm("")).contains("Realms you can enter: test:land2");
+    }
+
+    private void ownLandWithLayer() {
+        catalog = new PlaceCatalog(
+                catalog.places(),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new Realm(VEIL, "Veil", SkyEvent.MAIN_WORLD, Map.of(), true, false, false, Set.of(player))));
+        page().act("reload");
     }
 
     @Test
@@ -2721,17 +3116,22 @@ class PlacesModuleTest {
 
         @Override
         public Optional<Spot> feet(PlayerId who) {
-            return Optional.of(new Spot(ana.head.world(), ana.head.x(), ana.head.y() - eyes, ana.head.z()));
+            return offline
+                    ? Optional.empty()
+                    : Optional.of(new Spot(ana.head.world(), ana.head.x(), ana.head.y() - eyes, ana.head.z()));
         }
 
         @Override
         public CompletableFuture<Optional<Spot>> near(Spot spot) {
-            return CompletableFuture.completedFuture(Optional.of(spot));
+            return CompletableFuture.completedFuture(returnWorldGone ? Optional.empty() : Optional.of(spot));
         }
 
         @Override
         public CompletableFuture<Optional<Spot>> entrance(String world, boolean ground) {
-            return CompletableFuture.completedFuture(Optional.of(new Spot(world, 0, 100, 0)));
+            return CompletableFuture.completedFuture(
+                    returnWorldGone && world.equals("vanished")
+                            ? Optional.empty()
+                            : Optional.of(new Spot(world, 0, 100, 0)));
         }
 
         @Override
@@ -2740,7 +3140,9 @@ class PlacesModuleTest {
         }
 
         @Override
-        public void whenPlaced(Rule rule) {}
+        public void whenPlaced(Rule rule) {
+            placement = rule;
+        }
 
         @Override
         public CompletableFuture<Void> move(PlayerId who, Spot to) {

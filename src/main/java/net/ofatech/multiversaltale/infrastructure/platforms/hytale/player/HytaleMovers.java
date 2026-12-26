@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.SafeSpot;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -118,6 +119,11 @@ public final class HytaleMovers implements Movers {
 
     @Override
     public CompletableFuture<Void> move(PlayerId player, Spot to) {
+        return move(player, to, () -> true);
+    }
+
+    @Override
+    public CompletableFuture<Void> move(PlayerId player, Spot to, BooleanSupplier stillAllowed) {
         PlayerRef found = Universe.get().getPlayer(player.value());
         World target = Universe.get().getWorld(to.world());
         var entity = found == null ? null : found.getReference();
@@ -130,6 +136,9 @@ public final class HytaleMovers implements Movers {
             try {
                 if (!entity.isValid() || store.getComponent(entity, DeathComponent.getComponentType()) != null) {
                     throw new IllegalStateException("The player died or left");
+                }
+                if (!stillAllowed.getAsBoolean()) {
+                    throw new IllegalStateException("The move is no longer allowed");
                 }
                 Teleport teleport = Teleport.createForPlayer(
                         target, position(to), found.getTransform().getRotation());

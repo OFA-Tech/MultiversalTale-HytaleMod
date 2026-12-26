@@ -51,12 +51,17 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/ghost` | Says how to come back to life |
 | `/ghost return` | A ghost comes back to life |
 | `/realm` | Lists the realms of this world |
-| `/realm enter <realm>` | Enters a realm of the world you are in, where its sheet lets players in; admins always can |
-| `/realm leave` | Back to the normal world |
-| `/realm watch <realm>` | Watches a realm from outside, where its sheet names you; admins (`ofatech.multiversaltale.admin`) watch any |
+| `/realm enter <layer or own-land realm>` | Enters a hidden layer in your world or travels to a realm with its own land. The sheet must allow player entry; admins always can |
+| `/realm leave` | Leaves the hidden layer or returns home from own land |
+| `/realm watch <layer>` | Watches a hidden layer from outside, where its sheet names you; admins (`ofatech.multiversaltale.admin`) can watch any layer |
 | `/realm unwatch` | Stops watching |
 
-A realm is a layer of a world: the same ground and blocks. People in different layers do not see each other (in the world, on the map or in the player list), read each other's chat, hear each other or hit each other, unless the realm's sheet says so. In a realm you cannot use, break, place or pick up blocks or dropped items by key, unless its sheet allows it; a dropped item you walk over is still picked up, and creatures, items, sounds and weather are shared. You are told on entering that the realm can be watched from outside. A teleport request between two different layers is refused when it is accepted. You leave on death (unless the sheet says otherwise) or on going to another world.
+A hidden layer shares its world's ground and blocks. People in different layers do not see each other (in the world, on the map or in the player list), read each other's chat, hear each other or hit each other, unless the realm's sheet says so. In a layer you cannot use, break, place or pick up blocks or dropped items by key, unless its sheet allows it; a dropped item you walk over is still picked up, and creatures, items, sounds and weather are shared. You are told on entering that the layer can be watched from outside. A teleport request between two different layers is refused when it is accepted. You leave on death (unless the sheet says otherwise) or on going to another world.
+
+An own-land realm has its own world and cannot be watched. `/realm enter` and **Enter realm** on the Places page do
+not require travel permission; they still ask before travelling to a realm whose dangers you are unprotected from.
+`/places go` takes ordinary travel permission. From own land, **Leave realm** or `/realm leave` takes you back to the
+first return point. Death sends you back after respawn, or after your ghost ends.
 
 A watcher stands in the realm's world and sees who is inside. Those inside never see them. While watching you cannot touch blocks, hit anything, chat in public, talk by voice or travel, and `/realm` is the only command left (ControlCore does not hold an admin's commands). It ends with `/realm unwatch`, on going to another world or leaving the server, and when you lose the right.
 

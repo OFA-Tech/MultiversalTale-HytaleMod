@@ -3,25 +3,28 @@ package net.ofatech.multiversaltale.api;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 
-/** Who is in which realm, a layer of a world. Can be called from any thread. */
+/** Realms that are hidden layers or have their own worlds. Can be called from any thread. */
 public interface RealmsApi {
 
-    /** The id of the realm the player is in; empty in the normal layer. */
+    /** The id of the player's hidden layer, or the own-land realm they stand in, if any. */
     Optional<String> of(PlayerId player);
 
     /**
-     * Puts the player in a realm of the world they are in. No right is asked and the sheet need not let players enter:
-     * your mod decides who may.
+     * Enters a hidden layer in the current world or starts a trip to a realm with its own world.
+     * Your mod decides who may enter: neither travel permission nor the sheet's player entry rule is required.
+     * For own land, {@link Entered#OK} means travel was started; it can still fail before arrival.
+     * {@link Entered#REFUSED} includes travel rules that stop a trip from starting.
      */
     Entered enter(PlayerId player, String realm);
 
-    /** False if they were in no realm. */
+    /** Leaves the current layer or starts a return trip from own land. False if neither could be done. */
     boolean leave(PlayerId player);
 
     /**
-     * Lets the player watch a realm of the world they are in, from outside: they see who is in it and can do nothing
+     * Lets the player watch a hidden layer of the world they are in, from outside: they see who is in it and can do nothing
      * else. No right is asked: your mod decides who may, and takes it back with {@link #unwatch}. It ends when they
-     * leave the world or the server, enter a realm, or the realm or our mod stops.
+     * leave the world or the server, enter a realm, or the realm or our mod stops. Own-land realms return
+     * {@link Entered#OTHER_WORLD}.
      */
     Entered watch(PlayerId player, String realm);
 
@@ -39,7 +42,7 @@ public interface RealmsApi {
         NOT_ONLINE,
         OTHER_WORLD,
         ALREADY,
-        /** A listener of {@code RealmEntering} said no. */
+        /** A listener said no or a trip could not start. */
         REFUSED,
         /** Watching is from outside: they are in a realm. */
         INSIDE,

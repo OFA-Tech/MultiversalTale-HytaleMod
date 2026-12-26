@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 
@@ -36,4 +37,11 @@ public interface Movers {
 
     /** Done once the player is in the new world. Fails if they could not be moved, or are dead. */
     CompletableFuture<Void> move(PlayerId player, Spot to);
+
+    /** Rechecks a queued move just before submitting it to the game. */
+    default CompletableFuture<Void> move(PlayerId player, Spot to, BooleanSupplier stillAllowed) {
+        return stillAllowed.getAsBoolean()
+                ? move(player, to)
+                : CompletableFuture.failedFuture(new IllegalStateException("The move is no longer allowed"));
+    }
 }

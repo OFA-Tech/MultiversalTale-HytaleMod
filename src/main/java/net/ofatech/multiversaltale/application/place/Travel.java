@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
@@ -17,7 +18,10 @@ import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.RealmEntering;
+import net.ofatech.multiversaltale.domain.event.RealmLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Air;
@@ -30,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -77,6 +82,9 @@ public final class Travel implements FeatureModule {
     /** The place each player is in. */
     private final Map<PlayerId, String> inPlace = new ConcurrentHashMap<>();
 
+    private final Map<PlayerId, PlaceSheet> inOwnLand = new ConcurrentHashMap<>();
+    private volatile BiConsumer<PlayerId, String> changedWorld = (player, world) -> {};
+
     private final EventPublisher events;
 
     private final SpaceAreas areas;
@@ -89,14 +97,17 @@ public final class Travel implements FeatureModule {
 
     /** When players in a closed place were last sent back. */
     private final Map<PlayerId, Instant> sentBack = new ConcurrentHashMap<>();
-    /** Came back to life where there is no air. Saved, so it still holds after they rejoin or a restart. */
-    private final Kept<Boolean> airless =
+    /** A respawn still owes a trip home. Saved across reconnects and restarts. */
+    private final Kept<Boolean> returnDue =
             new Kept<>("respawned", false, due -> due ? Map.of("due", 1.0) : Map.of(), found -> !found.isEmpty());
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
+    private volatile boolean stopping;
     private Subscription goneOffline = () -> {};
+    private Subscription ready = () -> {};
     private Subscription teleports = () -> {};
+    private Subscription realmExit = () -> {};
 
     public Travel(
             Places places,
@@ -138,6 +149,10 @@ public final class Travel implements FeatureModule {
         movers.whenPlaced(this::instead);
         bodies.everySecond(this::turn);
         bodies.onRevived(this::revived);
+        ready = context.events().subscribe(PlayerJoined.class, event -> {
+            PlayerId player = event.player().id();
+            movers.feet(player).ifPresent(feet -> nowInWorld(player, feet.world()));
+        });
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             Trip trip = trips.get(player);
@@ -147,9 +162,25 @@ public final class Travel implements FeatureModule {
             arrivals.remove(player);
             refusals.remove(player);
             sentBack.remove(player);
-            airless.leave(player);
+            returnDue.leave(player);
+            inOwnLand.remove(player);
             nowIn(player, null);
         });
+    }
+
+    void leftLayerWhenMoving(BiConsumer<PlayerId, String> listener) {
+        changedWorld = listener;
+    }
+
+    private void nowInWorld(PlayerId player, String world) {
+        PlaceSheet place = places.in(world).orElse(null);
+        PlaceSheet previous = inOwnLand.get(player);
+        if (previous != null && !previous.worldName().equals(world) && inOwnLand.remove(player, previous)) {
+            scheduler.runLater(Duration.ZERO, () -> events.publish(new RealmLeft(player, previous.id())));
+        }
+        if (place != null && place.realmPlayersMayEnter().isPresent()) {
+            inOwnLand.put(player, place);
+        }
     }
 
     /** Null for no place. */
@@ -173,15 +204,35 @@ public final class Travel implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(Combat.class).ifPresent(found -> combat = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
-        context.capabilities().find(PlayerKeep.class).ifPresent(airless::store);
+        context.capabilities().find(PlayerKeep.class).ifPresent(returnDue::store);
         context.capabilities().find(TeleportRequests.class).ifPresent(found -> teleports = found.guard(teleportRule()));
+        context.capabilities()
+                .find(ActGuards.class)
+                .ifPresent(found ->
+                        realmExit = found.guard(this::realmExitOnly, "multiversaltale.realm.leave_only", "realm"));
     }
 
     @Override
     public void shutdown() {
+        stopping = true;
         goneOffline.close();
+        ready.close();
         teleports.close();
+        realmExit.close();
         trips.values().forEach(trip -> finish(trip, TripEnd.FAILED));
+    }
+
+    boolean onOwnLand(PlayerId player, String world) {
+        PlaceSheet last = inOwnLand.get(player);
+        return last != null && last.worldName().equals(world)
+                || places.in(world).flatMap(PlaceSheet::realmPlayersMayEnter).isPresent();
+    }
+
+    boolean realmExitOnly(PlayerId player) {
+        return (ghosts.isGhost(player) || givingUp.stranded(player))
+                && movers.feet(player)
+                        .filter(feet -> onOwnLand(player, feet.world()))
+                        .isPresent();
     }
 
     /** Before Hytale puts a player in a world it picked: a turn there would erase the point of a place that went away. */
@@ -203,18 +254,28 @@ public final class Travel implements FeatureModule {
 
     /** Hytale's respawn leaves a player in the world they died in, where they would only die again. */
     private void revived(PlayerId player) {
-        if (movers.feet(player).filter(at -> withoutAir(at.world())).isPresent()) {
-            respawnedWithoutAir(player, true);
+        cancelOutward(player);
+        if (movers.feet(player).filter(at -> returnAfterDeath(at.world())).isPresent()) {
+            returnAfterRespawn(player, true);
         }
     }
 
-    private void respawnedWithoutAir(PlayerId player, boolean due) {
-        airless.put(player, due);
-        airless.write(player);
+    private void cancelOutward(PlayerId player) {
+        Trip trip = trips.get(player);
+        if (trip != null
+                && trip.destination != null
+                && trip.destination.realmPlayersMayEnter().isPresent()) {
+            finish(trip, TripEnd.FAILED);
+        }
+    }
+
+    private void returnAfterRespawn(PlayerId player, boolean due) {
+        returnDue.put(player, due);
+        returnDue.write(player);
     }
 
     void saveKept() {
-        airless.save();
+        returnDue.save();
     }
 
     private boolean withoutAir(String world) {
@@ -223,20 +284,28 @@ public final class Travel implements FeatureModule {
                 .isPresent();
     }
 
+    private boolean returnAfterDeath(String world) {
+        return withoutAir(world)
+                || places.in(world).flatMap(PlaceSheet::realmPlayersMayEnter).isPresent();
+    }
+
     /**
-     * Sends players out of worlds of ours that have no place any more, as after a reload, and out of places without air
-     * after a respawn.
+     * Sends players out of removed places, and home after respawning in own land or where there is no air.
      */
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         String world = body.head().world();
         nowIn(player, places.in(world).map(PlaceSheet::id).orElse(null));
-        boolean respawned = airless.get(player) && withoutAir(world);
+        nowInWorld(player, world);
+        if (body.dead()) {
+            cancelOutward(player);
+        }
+        boolean respawned = returnDue.get(player) && returnAfterDeath(world);
         if (!respawned) {
-            respawnedWithoutAir(player, false);
+            returnAfterRespawn(player, false);
         }
         boolean closed = places.in(world).isEmpty() && points.atPlace(world);
-        if (body.dead() || !closed && !respawned) {
+        if (body.dead() || !closed && (!respawned || ghosts.isGhost(player))) {
             sentBack.remove(player);
             return;
         }
@@ -248,8 +317,8 @@ public final class Travel implements FeatureModule {
         begin(player, Why.CLOSED, from -> null, trip -> carry(trip, wayBack(player), false))
                 .thenAccept(end -> {
                     if (end == TripEnd.ARRIVED) {
-                        respawnedWithoutAir(player, false);
-                        String why = closed ? "closed" : "respawned";
+                        returnAfterRespawn(player, false);
+                        String why = closed ? "closed" : withoutAir(world) ? "respawned" : "realm_respawned";
                         messenger.send(player, translations.text(player, "multiversaltale.travel." + why));
                     }
                 });
@@ -355,11 +424,25 @@ public final class Travel implements FeatureModule {
     }
 
     private CompletableFuture<TripEnd> go(PlayerId player, String placeId, Why why, Spot near) {
+        return go(player, placeId, why, near, place -> mayTravel(player, place.id()));
+    }
+
+    CompletableFuture<TripEnd> goToRealm(PlayerId player, String id, Predicate<PlaceSheet> allowed) {
+        return go(
+                player,
+                id,
+                Why.ASKED,
+                null,
+                place -> place.realmPlayersMayEnter().isPresent() && allowed.test(place));
+    }
+
+    private CompletableFuture<TripEnd> go(
+            PlayerId player, String placeId, Why why, Spot near, Predicate<PlaceSheet> allowed) {
         Optional<PlaceSheet> found = places.get(placeId);
         if (found.isEmpty()) {
             return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
         }
-        if (!mayTravel(player, placeId)) {
+        if (!allowed.test(found.get())) {
             return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
         }
         PlaceSheet place = found.get();
@@ -367,8 +450,19 @@ public final class Travel implements FeatureModule {
         TripEnd here = near == null ? TripEnd.ALREADY_THERE : TripEnd.ALREADY_IN_SPACE;
         Refusal there = from -> from.world().equals(place.worldName()) ? here : null;
         return begin(player, why, there, trip -> {
-            trip.to = placeId;
+            trip.allowed = allowed;
             trip.near = near;
+            trip.destination = place;
+            refusals.remove(player);
+            if (place.realmPlayersMayEnter().isPresent()
+                    && entering.cancelledNow(
+                            RealmEntering.class, () -> new RealmEntering(player, placeId), RealmEntering::cancelled)) {
+                finish(trip, TripEnd.REFUSED);
+                return;
+            }
+            if (trip.isOver()) {
+                return;
+            }
             entering.ask(PlaceEntering.class, () -> new PlaceEntering(player, placeId), PlaceEntering::cancelled)
                     .thenAccept(refused -> answered(trip, refused))
                     .exceptionally(error -> {
@@ -395,16 +489,21 @@ public final class Travel implements FeatureModule {
         if (no != null) {
             finish(trip, no);
         } else if (!trip.isOver()) {
-            enter(trip, places.get(trip.to).orElseThrow());
+            enter(trip, trip.destination);
         }
     }
 
     /** Null while the place of this trip is still there and the player may still go to it. */
     private TripEnd noMore(Trip trip) {
-        if (places.get(trip.to).isEmpty()) {
+        PlaceSheet destination = trip.destination;
+        PlaceSheet latest = places.get(destination.id()).orElse(null);
+        if (latest == null
+                || !latest.worldName().equals(destination.worldName())
+                || latest.realmPlayersMayEnter().isPresent()
+                        != destination.realmPlayersMayEnter().isPresent()) {
             return TripEnd.UNKNOWN_PLACE;
         }
-        return mayTravel(trip.player, trip.to) ? null : TripEnd.NOT_ALLOWED;
+        return trip.allowed.test(latest) ? null : TripEnd.NOT_ALLOWED;
     }
 
     private void enter(Trip trip, PlaceSheet place) {
@@ -459,6 +558,22 @@ public final class Travel implements FeatureModule {
                 trip -> carry(trip, wayBack(player), false));
     }
 
+    CompletableFuture<TripEnd> leaveRealm(PlayerId player) {
+        Trip pending = trips.get(player);
+        if (pending != null) {
+            synchronized (pending) {
+                if (!pending.moving) {
+                    finish(pending, TripEnd.FAILED);
+                }
+            }
+            return pending.end.thenCompose(end -> movers.feet(player)
+                    .filter(at -> onOwnLand(player, at.world()))
+                    .map(at -> leaveRealm(player))
+                    .orElseGet(() -> CompletableFuture.completedFuture(end)));
+        }
+        return begin(player, Why.CLOSED, from -> null, trip -> carry(trip, wayBack(player), false));
+    }
+
     /** For players who survived long enough in space, which {@link Survivors} decides. */
     CompletableFuture<TripEnd> backAsSurvivor(PlayerId player) {
         return begin(player, Why.SURVIVED, from -> null, trip -> carry(trip, wayBack(player), false));
@@ -483,6 +598,9 @@ public final class Travel implements FeatureModule {
     }
 
     private CompletableFuture<TripEnd> begin(PlayerId player, Why why, Refusal refusal, Consumer<Trip> work) {
+        if (stopping) {
+            return CompletableFuture.completedFuture(TripEnd.FAILED);
+        }
         Optional<Spot> from = movers.feet(player);
         TripEnd no = from.isEmpty() ? TripEnd.LEFT : refusal.of(from.get());
         if (no == null) {
@@ -502,6 +620,10 @@ public final class Travel implements FeatureModule {
         }
         synchronized (trip) {
             trip.limit = scheduler.runLater(LIMIT, () -> stopWaiting(trip));
+        }
+        if (stopping) {
+            finish(trip, TripEnd.FAILED);
+            return trip.end;
         }
         try {
             work.accept(trip);
@@ -531,6 +653,11 @@ public final class Travel implements FeatureModule {
         if (no == null && outward) {
             // Opening the world can take half a minute.
             no = noMore(trip);
+            if (no == null
+                    && trip.destination.realmPlayersMayEnter().isPresent()
+                    && !trip.from.equals(from.orElseThrow().world())) {
+                no = TripEnd.FAILED;
+            }
         }
         if (no != null) {
             return CompletableFuture.completedFuture(no);
@@ -540,17 +667,35 @@ public final class Travel implements FeatureModule {
             if (trip.over) {
                 return CompletableFuture.completedFuture(TripEnd.LEFT);
             }
-            if (outward && !points.leave(player, from.get())) {
-                return CompletableFuture.completedFuture(TripEnd.NOT_SAVED);
+            if (outward) {
+                Spot origin = from.orElseThrow();
+                Optional<Spot> previous =
+                        trip.destination.realmPlayersMayEnter().isPresent() && !points.atPlace(origin.world())
+                                ? points.of(player)
+                                : null;
+                if (!points.leave(player, origin)) {
+                    return CompletableFuture.completedFuture(TripEnd.NOT_SAVED);
+                }
+                trip.previousPoint = previous;
             }
             trip.limit.cancel();
             trip.moving = true;
             trip.limit = scheduler.runLater(LIMIT, () -> stopWaiting(trip));
         }
-        return movers.move(player, to).thenApply(done -> {
+        nowInWorld(player, from.orElseThrow().world());
+        boolean toRealm = outward && trip.destination.realmPlayersMayEnter().isPresent();
+        CompletableFuture<Void> moving = toRealm
+                ? movers.move(
+                        player, to, () -> !trip.isOver() && noMore(trip) == null && refused(player, trip.why) == null)
+                : movers.move(player, to);
+        return moving.thenApply(done -> {
             if (outward && trip.isOver()) {
                 // Moved after we gave up on it: the point was let go, and the player needs it after all.
                 points.leave(player, from.get());
+            }
+            if (!from.orElseThrow().world().equals(to.world())) {
+                changedWorld.accept(player, to.world());
+                nowInWorld(player, to.world());
             }
             return TripEnd.ARRIVED;
         });
@@ -568,6 +713,9 @@ public final class Travel implements FeatureModule {
             }
             trip.over = true;
             trip.limit.cancel();
+            if (end != TripEnd.ARRIVED && trip.previousPoint != null) {
+                points.restore(trip.player, trip.previousPoint);
+            }
         }
         if (end == TripEnd.ARRIVED) {
             arrivals.put(trip.player, clock.now());
@@ -602,6 +750,10 @@ public final class Travel implements FeatureModule {
         return why == Why.ASKED && givingUp.stranded(player) ? TripEnd.STRANDED : null;
     }
 
+    Optional<TripEnd> ownLandEntryRefusal(PlayerId player) {
+        return Optional.ofNullable(refused(player, Why.ASKED));
+    }
+
     private boolean tooSoon(PlayerId player) {
         Instant arrival = arrivals.get(player);
         return arrival != null && clock.now().isBefore(arrival.plus(PAUSE));
@@ -612,7 +764,7 @@ public final class Travel implements FeatureModule {
         LANDED,
         /** Being stranded does not stop this one. */
         SURVIVED,
-        /** The place went away or has no air, so nothing may keep the player there. */
+        /** A closed place, a respawn that must return home, or an unconditional own-land exit. */
         CLOSED
     }
 
@@ -630,7 +782,11 @@ public final class Travel implements FeatureModule {
         private boolean moving;
         private boolean over;
         /** The place an outward trip goes to. */
-        private String to;
+        private volatile PlaceSheet destination;
+
+        private Predicate<PlaceSheet> allowed;
+        /** Non-null when this own-land trip replaced the return point before the move. */
+        private Optional<Spot> previousPoint;
 
         private Spot near;
 

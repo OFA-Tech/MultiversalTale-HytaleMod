@@ -496,7 +496,7 @@ you call makes no difference, so standing in a portal is never an answer. The pl
 
 ## Realms
 
-A realm can be a hidden layer of a world or a place with its own world. `RealmsApi` (`api.realms()`) currently works with hidden layers: `of(player)`, `enter(player, realm)` and `leave(player)`; your mod may enter anyone into a layer of the world they stand in. Players use `/realm enter <id>`, `/realm leave` or the Places page, where the sheet says `playersMayEnter` (default false); admins always can. `RealmEntering` can be cancelled; `RealmLeft` tells that someone is back in the normal world. A player leaves at death (unless `stayOnDeath`), on going to another world, when the realm is gone, and when the mod stops; after a rejoin they are put back.
+A realm can be a hidden layer of a world or a place with its own world. `api.realms().of(player)` returns the hidden layer first, otherwise the own-land realm the player stands in. `enter(player, id)` and `leave(player)` support both. Entry by API requires neither `playersMayEnter` nor travel permission. For own land, `enter` returning `OK` means travel started; arrival can still fail. `leave` leaves a hidden layer first or starts the trip home from own land. `RealmEntering` can be cancelled for both kinds, including when `/places go` enters own land. `RealmLeft` reports leaving a layer or moving out of an own-land world.
 
 A sheet for it:
 
@@ -512,13 +512,18 @@ A sheet for it:
 
 `in` names the world. `seeing`, `chat`, `voice` and `hitting` each say what crosses: `both`, `in` (only from outside to inside), `out` or `none` (the default). `useBlocks` (default false) lets people in the realm use, break, place and pick up blocks, which every layer shares; without it they also pick up no dropped item by key, and are told why once. Private messages cross realms on purpose, as help calls do. ControlCore's teleport requests work only between two in the same layer: one can still be sent, and is refused when accepted, or just before the move, without saying where the other is. `stayOnDeath` defaults to false.
 
-A realm can be watched from outside. `"watchers": ["<player uuid>", ...]` in `realm` names who may, by `/realm watch <id>` or the Places page; admins always may. `watch(player, id)` lets your mod decide instead, `unwatch(player)` stops it and `watching(player)` tells which. A watcher sees who is inside and is never seen, read, heard or hit from inside; nobody reads or hears what the watcher says, and they use no block, hit nothing and travel nowhere. They are held by ControlCore's `PlayerActsApi` with `/realm` as the way out, which does not stop an admin's commands or ControlCore travel and messages. It ends when they leave the world or the server, enter a realm, lose the right, or the realm or our mod stops.
+A hidden layer can be watched from outside. `"watchers": ["<player uuid>", ...]` in `realm` names who may, by `/realm watch <id>` or the Places page; admins always may. `watch(player, id)` lets your mod decide instead, `unwatch(player)` stops it and `watching(player)` tells which. A watcher sees who is inside and is never seen, read, heard or hit from inside; nobody reads or hears what the watcher says, and they use no block, hit nothing and travel nowhere. They are held by ControlCore's `PlayerActsApi` with `/realm` as the way out, which does not stop an admin's commands or ControlCore travel and messages. It ends when they leave the world or the server, enter a realm, lose the right, or the realm or our mod stops. Hidden layers are restored on rejoin, but end on death unless `stayOnDeath`, when the player moves to another world, when the layer is removed, or when the mod stops while the player is online.
 
 Not separated until seen in game, so they can only say `both`, which is also what leaving them out means: `creaturesAndItems` (Hytale does not say who made one, so every layer shares them), `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`. Also not separated until seen in game, with no sheet field: what a hit starts besides its damage (a weapon's own effect, such as poison or slowing), harm with no player as its source (what a player placed, explosions: they can also damage the blocks of a realm's world, since Hytale does not say who caused one), a voice another mod sends to listeners it names, such as a radio.
 
 For a realm with its own land, use an ordinary place sheet with `world` and add `"realm": {}`. The only field inside
-`realm` is `playersMayEnter` (boolean, default false). It is read for later realm travel; for now, players use ordinary
-`/places go` permissions and danger checks. `/realm` and `realms()` still operate only on layers. `places().get(id)` and
+`realm` is `playersMayEnter` (boolean, default false). `/realm enter` and **Enter realm** on the Places page use this
+flag (admins always may enter) and ask about unprotected dangers before moving the player. `/places go` still needs
+travel permission. `/realm leave` and **Leave realm** can take a player home without travel permission or a sheet
+setting. Travel between own-land realms preserves the first return point. It survives logout and restart, and the
+player rejoins in the realm. Death there sends the player home after respawn, or after their ghost ends; inventory
+rules are unchanged. For a missing point or return world, ordinary travel fallbacks apply. Realms with own land
+cannot be watched. `places().get(id)` and
 `places().list()` include own-land realms. Their `PlaceSheet.realmPlayersMayEnter()` is present (including false), and
 `realmParent()` gives the optional `in` on the Places page. A hidden layer can use the own-land realm's id in its `in`.
 

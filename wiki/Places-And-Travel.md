@@ -68,8 +68,10 @@ The Places page also shows these. Nobody can go there and the values change noth
 Admins and mods add places with a JSON file. See [For mod authors](For-Mod-Authors).
 
 A place sheet with `world` and `"realm": {}` is a realm with its own land. The Places page lists it under the entry it
-names with `in`. It has no orbit or sky position, but players can use the usual `/places go` command to visit it.
-`/realm` travel is currently for hidden layers only. A hidden layer can be part of an own-land realm.
+names with `in`. It has no orbit or sky position and cannot be watched. Use `/realm enter <id>` or **Enter realm**
+when its sheet allows players or you are an admin. `/places go` works with ordinary travel permission. A hidden
+layer can be part of an own-land realm. Travel between realms keeps the first return point: leave with `/realm leave`
+or **Leave realm**, or return automatically after respawning. Logging out keeps your world and return point.
 
 ## Sources
 
