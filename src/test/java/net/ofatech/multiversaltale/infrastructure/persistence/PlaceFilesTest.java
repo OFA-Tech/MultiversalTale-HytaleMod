@@ -607,6 +607,25 @@ class PlaceFilesTest {
     }
 
     @Test
+    void aRealmIsNoBodyInTheSkyAndWhatNamesItIsToldSo() {
+        PlaceCatalog loaded = load(
+                ROCK,
+                veil("test:rock", "{}"),
+                "{ \"id\": \"test:moth\", \"name\": \"n\", \"place\": false, \"in\": \"test:veil\" }",
+                orbiting("test:gnat", "test:veil").replace("\"Rock_Sky\"", "\"Gnat_Sky\""));
+
+        assertThat(loaded.realms()).extracting(Realm::id).containsExactly("test:veil");
+        assertThat(loaded.sky()).extracting(SkyBody::id).doesNotContain("test:veil");
+        assertThat(body(loaded, "test:moth").declaredIn()).isEmpty();
+        assertThat(body(loaded, "test:gnat").orbit()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactlyInAnyOrder(
+                        "its \"in\" is ignored: in names test:veil, which is a realm and no body",
+                        "its orbit is ignored: orbit.around names test:veil, which is a realm and no body");
+    }
+
+    @Test
     void aRealmSaysWhatCrossesAndWhetherDeathKeepsYouThere() {
         Realm realm = load(
                         ROCK,
@@ -1197,6 +1216,15 @@ class PlaceFilesTest {
         files.put("rock.json", rock);
         files.put("sun.json", sun);
         files.put("veil.json", veil);
+        return new PlaceFiles(files, folder, log).load();
+    }
+
+    private PlaceCatalog load(String rock, String veil, String moth, String gnat) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("rock.json", rock);
+        files.put("veil.json", veil);
+        files.put("moth.json", moth);
+        files.put("gnat.json", gnat);
         return new PlaceFiles(files, folder, log).load();
     }
 
