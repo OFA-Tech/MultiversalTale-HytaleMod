@@ -180,6 +180,15 @@ public final class OpenSpace {
                 .toList();
     }
 
+    /** The body a logical spot is inside of. */
+    public Optional<String> covering(Vec spot, double day) {
+        return Stream.concat(Stream.of(Positions.SUN), orbits.keySet().stream())
+                .filter(body -> at(body, day)
+                        .filter(middle -> spot.minus(middle).length() <= radius(body))
+                        .isPresent())
+                .findFirst();
+    }
+
     /** Whether a station can go with this body: not one that should have an area and has none. */
     public boolean linkable(String body) {
         return body.equals(Positions.SUN) || areas().contains(body) || isMoon(body) && !worlds.contains(body);

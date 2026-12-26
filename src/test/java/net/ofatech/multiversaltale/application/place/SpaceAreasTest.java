@@ -201,6 +201,30 @@ class SpaceAreasTest {
     }
 
     @Test
+    void somebodyWhoComesBackInsideABodyInDeepSpaceIsStoodBesideIt() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        SpaceLayout layout = new OneWorldLayouts(folder, new RecordingLog()).lay(openSpace, space);
+        Vec mars = space.at("multiversaltale:mars", SkyModel.days(clocks.main)).orElseThrow();
+        Vec at = layout.block(OpenSpace.DEEP, mars).orElseThrow().at();
+        Spot inside = new Spot(openSpace, at.x(), at.y(), at.z());
+
+        SpaceAreas.Step step = areas.step(ana, inside, 1).orElseThrow();
+
+        assertThat(step.stand()).isTrue();
+        assertThat(layout.local(new SpaceLayout.Block(
+                                openSpace, new Vec(step.to().x(), 0, step.to().z())))
+                        .orElseThrow()
+                        .area())
+                .isEqualTo("multiversaltale:mars");
+
+        // Only on coming back: whoever flies into it later just crosses the edge.
+        areas.forget(ana);
+        areas.step(ana, new Spot(openSpace, 2_048, 64, 0), 1);
+        assertThat(areas.step(ana, inside, 1).orElseThrow().stand()).isFalse();
+    }
+
+    @Test
     void sunlightIsThatOfTheRealDistanceTheBlocksStandFor() throws Exception {
         areas();
 

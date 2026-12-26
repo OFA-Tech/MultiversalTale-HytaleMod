@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -99,6 +100,8 @@ public final class SpaceAreas {
     private static final double MOVE_SECONDS = 2;
 
     /** Moves asked for and not yet seen to have happened. */
+    private final Set<PlayerId> settled = ConcurrentHashMap.newKeySet();
+
     private final Map<PlayerId, Pending> pending = new ConcurrentHashMap<>();
 
     /** Each move is asked for once, so that one that fails is not tried again every tick. */
@@ -108,7 +111,11 @@ public final class SpaceAreas {
             pending.remove(player);
             return Optional.of(last.wanted.as(Step.Kind.ARRIVED));
         }
-        Optional<Step> wanted = barred.apply(feet).or(() -> crossing(feet));
+        Optional<Step> back = settled.contains(player) ? Optional.empty() : outOfBody(feet);
+        if (back.isEmpty()) {
+            settled.add(player);
+        }
+        Optional<Step> wanted = back.or(() -> barred.apply(feet)).or(() -> crossing(feet));
         if (wanted.isEmpty()) {
             pending.remove(player);
             return wanted;
@@ -319,6 +326,26 @@ public final class SpaceAreas {
 
     void forget(PlayerId player) {
         pending.remove(player);
+        settled.remove(player);
+    }
+
+    /** Somebody who comes back where a body has moved to since they left is stood beside it. */
+    private Optional<Step> outOfBody(Spot feet) {
+        OpenSpace now = space;
+        Optional<Double> day = day();
+        if (now == null
+                || day.isEmpty()
+                || places.in(feet.world())
+                        .filter(found -> found.id().equals(Stations.OPEN_SPACE))
+                        .isEmpty()) {
+            return Optional.empty();
+        }
+        return layout.local(new SpaceLayout.Block(feet.world(), new Vec(feet.x(), feet.y(), feet.z())))
+                .filter(here -> !here.area().equals(OpenSpace.STATIONS)
+                        && now.instead(Optional.of(here.area())).isEmpty())
+                .flatMap(here -> now.covering(now.frame(here.area(), day.get()).logical(here.at()), day.get()))
+                .flatMap(this::outTo)
+                .map(step -> new Step(step.to(), 0, true, Step.Kind.MOVE));
     }
 
     // shortcut: an area is left from just inside its edge; whoever jumps far past it is where no area is, or in the

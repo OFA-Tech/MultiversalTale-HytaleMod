@@ -18,3 +18,7 @@ The map and compass show other players where they really are.
 - **Rescue.** Within 4 blocks you can give a floating player air, or pull one who called or passed out.
 - **Survivor's return.** Stay alive for 10 minutes and you can go back without losing anything.
 - **Give up.** If you cannot move for 10 seconds you may choose a normal death.
+
+Planets and moons move while you are away. If one is where you logged out in deep space, you come back beside it.
+
+Admins: something built in open space away from the Moon and from any station before the planets got their surroundings may no longer be reachable. Its blocks stay saved.

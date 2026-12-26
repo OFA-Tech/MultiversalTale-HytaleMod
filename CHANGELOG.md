@@ -10,6 +10,9 @@
 - Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
 - You see the planets and moons in open space, growing as they come near, each spinning at its real rate (counted on Hytale's default 48-minute day), the nearer one in front. No Sun is drawn yet. Not seen in game yet.
 - Open space is entered beside the body you come from, from the main world beside the Earth.
+- Admins: open space is now laid out around the planets and moons. Something built there before, away from the Moon and
+  from any station, may no longer be reachable. Its blocks stay saved.
+- Whoever comes back to deep space where a planet or moon has moved to since they left is put beside it.
 - Flying out of the surroundings of a moon or planet in open space moves you to the next one at the same spot, with your
   speed. Not seen in game yet.
 - Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
