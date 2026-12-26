@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.domain.ports.game.MenuPage;
 import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
 import net.ofatech.multiversaltale.domain.ports.game.RadiationOffers;
@@ -58,6 +59,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(Claims.class, ControlCoreClaims::connect);
+        binder.provide(PlayerMovement.class, ControlCorePlayerMovement::connect);
         binder.provide(BlockRefusals.class, ControlCoreBlockRefusals::connect);
         binder.provide(TimeKeeper.class, ControlCoreTimeKeeper::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));

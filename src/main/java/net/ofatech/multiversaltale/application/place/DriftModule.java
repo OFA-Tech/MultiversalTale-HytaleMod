@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -63,6 +64,8 @@ public final class DriftModule implements FeatureModule {
     private static final double SETTLE_SECONDS = 2;
 
     private volatile BooleanSupplier safeReturn = () -> false;
+
+    private volatile Predicate<PlayerId> frozen = player -> false;
 
     /** Percent of a drifter's speed lost each second; a game choice, as space has no air to slow anyone. */
     private volatile IntSupplier drag = () -> 0;
@@ -178,6 +181,10 @@ public final class DriftModule implements FeatureModule {
         this.safeReturn = on;
     }
 
+    void heldBy(Predicate<PlayerId> frozen) {
+        this.frozen = frozen;
+    }
+
     void slowedBy(IntSupplier percent) {
         this.drag = percent;
     }
@@ -199,6 +206,7 @@ public final class DriftModule implements FeatureModule {
             returnWhen(found::safeReturn);
             slowedBy(found::driftDrag);
         });
+        context.capabilities().find(PlayerMovement.class).ifPresent(found -> heldBy(found::frozen));
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             // First, so that a landing that ends meanwhile sees that they are gone.
@@ -260,6 +268,14 @@ public final class DriftModule implements FeatureModule {
             if (flew || !space) {
                 speeds.put(body.player(), Vec.ZERO);
             }
+            return;
+        }
+        if (frozen.test(body.player())) {
+            // The speed stays kept, so they drift on once they are let go.
+            flights.remove(body.player());
+            pushes.remove(body.player());
+            towed.remove(body.player());
+            body.move(Vec.ZERO);
             return;
         }
         Vec position = vec(feet);

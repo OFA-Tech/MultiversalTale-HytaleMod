@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
@@ -286,6 +287,23 @@ class DriftModuleTest {
         assertThat(landings).isEmpty();
         assertThat(closed).containsExactly("test:moon false");
         assertThat(opens).isZero();
+    }
+
+    @Test
+    void aFrozenPlayerIsHeldAndDriftsOnWhenLetGo() {
+        AtomicBoolean frozen = new AtomicBoolean();
+        module.heldBy(player -> frozen.get());
+        body.ownSpeed = new Vec(3, 0, 0);
+        ticks(1);
+        body.ownSpeed = Vec.ZERO;
+
+        frozen.set(true);
+        ticks(1);
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+
+        frozen.set(false);
+        ticks(1);
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
     }
 
     /** Starts the module as the server does, so that it hears who leaves. */

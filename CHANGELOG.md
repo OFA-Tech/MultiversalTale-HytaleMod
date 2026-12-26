@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A player an admin froze in ControlCore is now held still in open space: drifting and thrusters no longer move
+  them. Not seen in game.
 - Realms: a place sheet can describe a layer of a world. Enter with `/realm enter`, the Places page or `realms()`; players only where the sheet says `playersMayEnter`. People in different layers do not see, chat with, hear or hit each other, and someone in a realm leaves the world's blocks alone unless the sheet allows it. Teleport requests between layers are refused. Creatures, items, sounds and weather are shared by every layer. Not seen in game yet.
 - Ghosts and stranded players can no longer use another player's claim through trust, type commands, use ControlCore's
   warps, spawn or teleport requests, or send private messages. A ghost keeps `/ghost` and a stranded player keeps
