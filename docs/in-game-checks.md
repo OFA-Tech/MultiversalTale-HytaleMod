@@ -1058,7 +1058,8 @@ switch that danger on and press **Reload places**.
       Start without HelixCore: the mod loads and nothing about it is in the log.
 - [ ] With TechnicalCore: a solar panel on Mars at noon gives 43% of what it gives on the Moon at noon; one in the main
       world dims while a solar eclipse runs and recovers after it; switch the link with TechnicalCore off: full again.
-      In open space it follows that world's own day and night. Start once without TechnicalCore: nothing about it in the log.
+      In open space, where the clock stands still, it gives what it gives on the Moon at noon, at any time. Start once
+      without TechnicalCore: nothing about it in the log.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.
