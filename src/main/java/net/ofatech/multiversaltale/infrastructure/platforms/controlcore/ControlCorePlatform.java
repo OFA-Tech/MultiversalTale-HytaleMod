@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
 import net.ofatech.multiversaltale.application.place.TeleportRequests;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.game.CallDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
@@ -53,6 +54,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(PlaceSettings.class, ControlCoreSettings::connect);
         binder.provide(Combat.class, ControlCoreCombat::connect);
         binder.provide(TeleportRequests.class, ControlCoreTeleportRequests::connect);
+        binder.provide(ActGuards.class, () -> ControlCoreActGuards.connect(binder.service(Translations.class)));
         binder.provide(NatureBlocks.class, ControlCoreNatureBlocks::connect);
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(Claims.class, ControlCoreClaims::connect);

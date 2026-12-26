@@ -46,6 +46,7 @@ import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
@@ -94,6 +95,7 @@ class TravelTest {
     private Travel travel;
     private SpaceAreas areas;
     private GhostModule ghosts;
+    private final Map<String, Predicate<PlayerId>> acts = new HashMap<>();
     private Predicate<GhostBodies.Death> dies;
     private Consumer<GhostBodies.Ghost> ghostTurn;
     private Consumer<PlayerId> lost = who -> {};
@@ -254,6 +256,10 @@ class TravelTest {
         offered.put(
                 net.ofatech.multiversaltale.domain.ports.game.OtherMovement.class,
                 (net.ofatech.multiversaltale.domain.ports.game.OtherMovement) who -> movesOtherwise);
+        offered.put(ActGuards.class, (ActGuards) (held, reason, wayOut) -> {
+            acts.put(wayOut + " " + reason, held);
+            return () -> acts.remove(wayOut + " " + reason);
+        });
         offered.put(BlockRefusals.class, (BlockRefusals) rule -> {
             blocks = rule;
             return () -> blocks = null;
@@ -445,6 +451,21 @@ class TravelTest {
 
         assertThat(command.execute(context).value().text()).contains("multiversaltale.ghost.back");
         assertThat(ghosts.isGhost(player)).isFalse();
+    }
+
+    @Test
+    void aGhostIsHeldFromActingUntilTheyComeBack() {
+        settings.ghosts = true;
+        Predicate<PlayerId> held = acts.get("ghost multiversaltale.ghost.held");
+        assertThat(held.test(player)).isFalse();
+
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        assertThat(held.test(player)).isTrue();
+
+        ghosts.comeBack(player);
+        assertThat(held.test(player)).isFalse();
+        ghosts.shutdown();
+        assertThat(acts).doesNotContainKey("ghost multiversaltale.ghost.held");
     }
 
     @Test

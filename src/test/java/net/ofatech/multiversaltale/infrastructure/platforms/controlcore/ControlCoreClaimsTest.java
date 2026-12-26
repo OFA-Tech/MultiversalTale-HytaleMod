@@ -3,6 +3,8 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.ofatech.controlcore.api.ClaimsApi;
@@ -13,6 +15,29 @@ import org.junit.jupiter.api.Test;
 class ControlCoreClaimsTest {
 
     private Optional<ClaimsApi.Problem> problem = Optional.empty();
+
+    @Test
+    void theAnswerWithoutTrustIsControlCoresOwnAtTheBlockUnderThePlayer() {
+        List<Object> asked = new ArrayList<>();
+        ClaimsApi api = (ClaimsApi) Proxy.newProxyInstance(
+                ClaimsApi.class.getClassLoader(), new Class<?>[] {ClaimsApi.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("problem")) {
+                        return problem;
+                    }
+                    asked.add(method.getName() + " " + arguments[1] + " " + arguments[2] + " " + arguments[3]);
+                    return !method.getName().equals("mayUse");
+                });
+
+        boolean may = ControlCoreClaims.over(api)
+                .mayUseWithoutTrust(PlayerId.of(UUID.randomUUID()), new Spot("moon", -0.5, 0, 2.5));
+
+        assertThat(may).isTrue();
+        assertThat(asked).containsExactly("mayUseWithoutTrust moon -1 2");
+        problem = Optional.of(ClaimsApi.Problem.values()[0]);
+        assertThat(ControlCoreClaims.over(api)
+                        .mayUseWithoutTrust(PlayerId.of(UUID.randomUUID()), new Spot("moon", 0, 0, 0)))
+                .isFalse();
+    }
 
     @Test
     void nobodyMayUseAnythingWhileTheClaimsCannotBeRead() {

@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
@@ -26,6 +27,7 @@ public final class GhostModule implements FeatureModule {
     private final GhostBodies bodies;
     private Ghosts ghosts;
     private Subscription blocks = () -> {};
+    private Subscription acts = () -> {};
 
     private final EventPublisher events;
     private final EventAsker entering;
@@ -47,7 +49,7 @@ public final class GhostModule implements FeatureModule {
         }
         ghosts = new Ghosts(
                 () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
-                claims::mayUse,
+                claims,
                 keep,
                 player -> events.announce(new GhostLeft(player)),
                 context.capabilities()
@@ -65,6 +67,10 @@ public final class GhostModule implements FeatureModule {
                 .find(BlockRefusals.class)
                 .map(refusals -> refusals.guard(player -> !isGhost(player)))
                 .orElse(blocks);
+        acts = context.capabilities()
+                .find(ActGuards.class)
+                .map(guards -> guards.guard(this::isGhost, "multiversaltale.ghost.held", "ghost"))
+                .orElse(acts);
     }
 
     public boolean isGhost(PlayerId player) {
@@ -95,6 +101,7 @@ public final class GhostModule implements FeatureModule {
     @Override
     public void shutdown() {
         blocks.close();
+        acts.close();
         bodies.release();
     }
 }

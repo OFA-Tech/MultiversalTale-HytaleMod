@@ -49,6 +49,8 @@ class GiveUpModuleTest {
     private GiveUpModule giveUp;
     private boolean fighting;
     private boolean movesOtherwise;
+    private final Map<String, java.util.function.Predicate<net.ofatech.multiversaltale.domain.model.PlayerId>> acts =
+            new HashMap<>();
 
     @BeforeEach
     void start() {
@@ -71,6 +73,12 @@ class GiveUpModuleTest {
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(Combat.class, (Combat) player -> fighting);
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.ActGuards.class,
+                (net.ofatech.multiversaltale.domain.ports.game.ActGuards) (held, reason, wayOut) -> {
+                    acts.put(wayOut + " " + reason, held);
+                    return () -> acts.remove(wayOut + " " + reason);
+                });
         offered.put(OtherMovement.class, (OtherMovement) player -> movesOtherwise);
         Capabilities capabilities = new Capabilities() {
             @Override
@@ -123,6 +131,18 @@ class GiveUpModuleTest {
 
         assertThat(told).succeedsWithin(java.time.Duration.ofSeconds(5)).isNotSameAs(Thread.currentThread());
         events.clear();
+    }
+
+    @Test
+    void aStrandedPlayerIsHeldFromActingButKeepsTheSpaceCommand() {
+        var held = acts.get("space multiversaltale.space.held");
+        seconds(9);
+        assertThat(held.test(body.player())).isFalse();
+        seconds(1);
+        assertThat(held.test(body.player())).isTrue();
+
+        giveUp.shutdown();
+        assertThat(acts).isEmpty();
     }
 
     @Test

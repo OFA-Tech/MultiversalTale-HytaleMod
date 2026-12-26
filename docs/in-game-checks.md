@@ -151,6 +151,9 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH15 | As a ghost, use `/ghost return` and close the game in the same second; join again (try a few times) | Either an ordinary respawned player, or still a full ghost who can come back. Never alive where you died without a respawn |
 | GH16 | With ghosts on, die in a world that sets its own game mode on death, such as a hardcore one | That world's rules, as without our mod. No ghost |
 | GH17 | As a ghost, leave the server; stop it, take our mod out, start and join | You are an ordinary player and can be hurt |
+| GH18 | **2 players.** As a ghost on your friend's claim border (they trust you), type `/spawn`, `/msg`, another mod's command and `/ghost return` | All but the last are refused with the ghost's reason; `/ghost return` works. The friend's claim keeps you out while you are a ghost |
+| GH19 | **2 players.** Let your friend trust you, then die on their claim with ghosts on | The normal death screen, no ghost |
+| GH20 | **2 players.** Float stranded, then type `/spawn` and `/msg`; then `/space`, `/space call` and `/space giveup` | The first two are refused with the stranded reason, the `/space` ones work. Once rescued, `/spawn` works again |
 
 ### The places' worlds
 

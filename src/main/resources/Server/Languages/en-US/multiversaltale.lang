@@ -485,3 +485,5 @@ base.no_base = There is no launch base near you.
 base.changed = Something was added to this base: {what}. Take it away first.
 base.failed = It did not work. Nothing of yours was changed; try again.
 base.unreadable = The saved launch bases cannot be read. See the server log.
+ghost.held = A ghost cannot do this. Come back to life with /ghost return
+space.held = You cannot do this while you are stranded. /space shows your ways out

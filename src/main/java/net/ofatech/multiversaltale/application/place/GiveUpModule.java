@@ -17,6 +17,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.space.Stranded;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -45,6 +46,7 @@ public final class GiveUpModule implements FeatureModule {
     private volatile Combat combat = player -> false;
     private volatile OtherMovement otherMovement = player -> false;
     private Subscription leaving = () -> {};
+    private Subscription acts = () -> {};
     private final EventPublisher events;
 
     public GiveUpModule(Bodies bodies, DriftModule drifting, DangerModule dangers, Clock clock, EventPublisher events) {
@@ -67,11 +69,16 @@ public final class GiveUpModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(Combat.class).ifPresent(found -> combat = found);
         context.capabilities().find(OtherMovement.class).ifPresent(found -> otherMovement = found);
+        // The whole of /space stays open: calling, going back and giving up are all one command to ControlCore.
+        context.capabilities()
+                .find(ActGuards.class)
+                .ifPresent(found -> acts = found.guard(this::stranded, "multiversaltale.space.held", "space"));
     }
 
     @Override
     public void shutdown() {
         leaving.close();
+        acts.close();
     }
 
     enum Answer {

@@ -17,6 +17,7 @@ The map and compass show other players where they really are.
 - **Emergency call.** It sends your position, speed and gas to your group or to players nearby.
 - **Rescue.** Within 4 blocks you can give a floating player air, or pull one who called or passed out.
 - **Survivor's return.** Stay alive for 10 minutes and you can go back without losing anything.
+- **While stranded** you cannot use claims by trust, travel with ControlCore, send private messages or type commands other than `/space`.
 - **Give up.** If you cannot move for 10 seconds you may choose a normal death.
 
 Planets and moons move while you are away. If one is where you logged out in deep space, you come back beside it.

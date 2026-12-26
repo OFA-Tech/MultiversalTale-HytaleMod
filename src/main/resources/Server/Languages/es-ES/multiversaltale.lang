@@ -485,3 +485,5 @@ base.no_base = No hay ninguna base de lanzamiento cerca.
 base.changed = Se ha añadido algo a esta base: {what}. Quítalo primero.
 base.failed = No ha funcionado. No se ha cambiado nada tuyo; inténtalo de nuevo.
 base.unreadable = No se pueden leer las bases de lanzamiento guardadas. Mira el registro del servidor.
+ghost.held = Un fantasma no puede hacer esto. Vuelve a la vida con /ghost return
+space.held = No puedes hacer esto mientras estás a la deriva sin salida. /space muestra tus salidas

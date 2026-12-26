@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Ghost;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
@@ -92,6 +93,24 @@ class GhostsTest {
             ghosts.became(death);
         }
         return may;
+    }
+
+    @Test
+    void noGhostStartsWhereOnlySomebodysTrustWouldLetThemIn() {
+        Claims friendsLand = new Claims() {
+            @Override
+            public boolean mayUse(PlayerId who, Spot spot) {
+                return true;
+            }
+
+            @Override
+            public boolean mayUseWithoutTrust(PlayerId who, Spot spot) {
+                return false;
+            }
+        };
+        Ghosts there = new Ghosts(() -> rules, friendsLand, keep, left::add, creatures::contains, who -> false, log);
+
+        assertThat(there.mayBecome(new Death(player, DIED, false, null))).isFalse();
     }
 
     @Test

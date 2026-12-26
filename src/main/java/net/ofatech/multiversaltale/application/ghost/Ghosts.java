@@ -5,13 +5,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Ghost;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
@@ -29,7 +29,7 @@ public final class Ghosts {
     private record State(Spot died, Spot good, int seconds) {}
 
     private final Supplier<Rules> rules;
-    private final BiPredicate<PlayerId, Spot> mayUse;
+    private final Claims claims;
     private final PlayerKeep keep;
     private final Consumer<PlayerId> left;
     private final Predicate<UUID> playersCreature;
@@ -39,7 +39,7 @@ public final class Ghosts {
 
     public Ghosts(
             Supplier<Rules> rules,
-            BiPredicate<PlayerId, Spot> mayUse,
+            Claims claims,
             PlayerKeep keep,
             Consumer<PlayerId> left,
             Predicate<UUID> playersCreature,
@@ -50,13 +50,13 @@ public final class Ghosts {
         this.left = left;
         this.playersCreature = playersCreature;
         this.rules = rules;
-        this.mayUse = mayUse;
+        this.claims = claims;
         this.keep = keep;
     }
 
     /** Saves nothing: the game may still refuse the mode. */
     public boolean mayBecome(Death death) {
-        if (!rules.get().on() || death.byPlayer() || !mayUse.test(death.player(), death.at())) {
+        if (!rules.get().on() || death.byPlayer() || !claims.mayUseWithoutTrust(death.player(), death.at())) {
             return false;
         }
         return (death.creature() == null || !playersCreature.test(death.creature())) && !refused.test(death.player());
@@ -84,7 +84,7 @@ public final class Ghosts {
             return;
         }
         Spot good = state.good();
-        if (distance(at, state.died()) <= now.range() && mayUse.test(player, at)) {
+        if (distance(at, state.died()) <= now.range() && claims.mayUse(player, at)) {
             good = at;
         } else {
             ghost.moveTo(good);

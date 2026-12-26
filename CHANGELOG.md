@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Ghosts and stranded players can no longer use another player's claim through trust, type commands, use ControlCore's
+  warps, spawn or teleport requests, or send private messages. A ghost keeps `/ghost` and a stranded player keeps
+  `/space`. Admins are not stopped, except on claims while admin mode is off. A ghost no longer starts on a claim that
+  only trust lets it use. Needs ControlCore 0.29.0. Not seen in game.
 - A dust storm on Mars now has its own reddish weather, with sight ending near 96 blocks. Mars still does not ship with
   dust storms; an admin adds them. Not seen in game yet.
 - A station can no longer follow a star: none is offered, and one that did now stays still where it was. Not seen in
