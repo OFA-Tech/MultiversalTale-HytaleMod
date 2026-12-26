@@ -12,6 +12,10 @@
   "dayLength": { "value": 1.0275, "unit": "earth days", "source": "nssdc-mars", "note": "24.6597 hours" },
   "radiation": { "value": 0.67, "unit": "mSv/day", "source": "jpl-rad", "note": "Gale Crater, August 2012 to June 2013, no large solar storm" },
   "rotationPeriod": {"value": 1.02595, "unit": "earth days", "source": "nssdc-mars", "note": "24.6229 hours"},
+  "mass": { "value": 6.4169e23, "unit": "kg", "source": "nssdc-mars" },
+  "meanTemperature": { "value": 214, "unit": "K", "source": "nssdc-mars" },
+  "airMolarMass": { "value": 43.49, "unit": "g/mol", "source": "nssdc-mars" },
+  "albedo": { "value": 0.25, "unit": "ratio", "source": "nssdc-mars", "note": "Bond albedo" },
   "radius": { "value": 3396.2, "unit": "km", "source": "nssdc-mars", "note": "equator" },
   "axisTilt": { "value": 25.19, "unit": "degrees", "source": "nssdc-mars" },
   "orbit": {

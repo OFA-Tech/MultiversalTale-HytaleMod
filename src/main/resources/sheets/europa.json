@@ -11,6 +11,7 @@
   "dayLength": {"value": 3.525463, "unit": "earth days", "rule": "It always faces its planet, so we take the orbit as the day"},
   "radiation": {"unknown": "No source we may ship was found yet"},
   "rotationPeriod": {"value": 3.551181, "unit": "earth days", "source": "nssdc-joviansat", "note": "synchronous: once per orbit"},
+  "mass": { "value": 4.800e22, "unit": "kg", "source": "nssdc-joviansat" },
   "radius": {"value": 1560.8, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:jupiter", "distance": {"value": 671100, "unit": "km", "source": "jpl-elem"}, "period": {"value": 3.525463, "unit": "earth days", "source": "jpl-elem"}, "facesParent": true},
   "sources": {

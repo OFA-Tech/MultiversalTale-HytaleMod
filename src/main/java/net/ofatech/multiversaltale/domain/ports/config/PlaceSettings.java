@@ -16,6 +16,11 @@ public interface PlaceSettings {
 
     Subscription onRealismChange(Runnable listener);
 
+    /** The highest jump of any place, in blocks. A change is told to {@link #onRealismChange}. */
+    default int jumpCap() {
+        return 20;
+    }
+
     /** Gives a danger its switch and speed. Ours have them from the start. */
     void offer(Danger danger);
 
@@ -88,6 +93,11 @@ public interface PlaceSettings {
     /** Puts a player who drifts off back where they last stood. */
     default boolean safeReturn() {
         return false;
+    }
+
+    /** Percent of a drifting player's speed lost each second; 0 keeps it, as in space. */
+    default int driftDrag() {
+        return 0;
     }
 
     /** Whether a station closes while a body covers it. */

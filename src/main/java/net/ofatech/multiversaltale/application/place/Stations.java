@@ -162,6 +162,16 @@ public final class Stations {
         store.note(station, notes);
     }
 
+    /** A saved link to a star counts as none: the station stays where it counts as being that day. */
+    synchronized void leaveStars(OpenSpace space, double day) {
+        for (Station station : List.copyOf(store.all())) {
+            if (station.state() != Station.State.MAKING && space.isStar(station.link())) {
+                space.stationSpot(station.link(), day)
+                        .ifPresent(spot -> store.save(station.following("", Optional.of(spot))));
+            }
+        }
+    }
+
     /** The stations this player owns that count against their limit. */
     synchronized List<Station> owned(PlayerId player) {
         return store.all().stream()

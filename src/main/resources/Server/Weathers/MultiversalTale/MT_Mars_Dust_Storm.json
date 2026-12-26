@@ -1,0 +1,290 @@
+{
+  "Moons": [],
+  "Clouds": [
+    {
+      "Texture": "Sky/Clouds/Twirled.png",
+      "Colors": [
+        {
+          "Hour": 0,
+          "Color": "#1c100bff"
+        },
+        {
+          "Hour": 4,
+          "Color": "#1c100bff"
+        },
+        {
+          "Hour": 6,
+          "Color": "#6e4230ff"
+        },
+        {
+          "Hour": 9,
+          "Color": "#b06f47ff"
+        },
+        {
+          "Hour": 15,
+          "Color": "#b06f47ff"
+        },
+        {
+          "Hour": 18,
+          "Color": "#6e4230ff"
+        },
+        {
+          "Hour": 20,
+          "Color": "#1c100bff"
+        }
+      ],
+      "Speeds": [
+        {
+          "Hour": 0,
+          "Value": 10
+        }
+      ]
+    },
+    {
+      "Texture": "Sky/Clouds/Scars.png",
+      "Colors": [
+        {
+          "Hour": 0,
+          "Color": "#1c100bff"
+        },
+        {
+          "Hour": 4,
+          "Color": "#1c100bff"
+        },
+        {
+          "Hour": 6,
+          "Color": "#6e4230ff"
+        },
+        {
+          "Hour": 9,
+          "Color": "#c07d4fff"
+        },
+        {
+          "Hour": 15,
+          "Color": "#c07d4fff"
+        },
+        {
+          "Hour": 18,
+          "Color": "#6e4230ff"
+        },
+        {
+          "Hour": 20,
+          "Color": "#1c100bff"
+        }
+      ],
+      "Speeds": [
+        {
+          "Hour": 0,
+          "Value": 5
+        }
+      ]
+    }
+  ],
+  "SkyTopColors": [
+    {
+      "Hour": 0,
+      "Color": "#170d09ff"
+    },
+    {
+      "Hour": 4,
+      "Color": "#170d09ff"
+    },
+    {
+      "Hour": 6,
+      "Color": "#6a3f2cff"
+    },
+    {
+      "Hour": 9,
+      "Color": "#b8744aff"
+    },
+    {
+      "Hour": 15,
+      "Color": "#b8744aff"
+    },
+    {
+      "Hour": 18,
+      "Color": "#6a3f2cff"
+    },
+    {
+      "Hour": 20,
+      "Color": "#170d09ff"
+    }
+  ],
+  "SkySunsetColors": [
+    {
+      "Hour": 0,
+      "Color": "#00000000"
+    },
+    {
+      "Hour": 4,
+      "Color": "#00000000"
+    },
+    {
+      "Hour": 6,
+      "Color": "#6a8fc040"
+    },
+    {
+      "Hour": 9,
+      "Color": "#a8643c00"
+    },
+    {
+      "Hour": 15,
+      "Color": "#a8643c00"
+    },
+    {
+      "Hour": 18,
+      "Color": "#6a8fc040"
+    },
+    {
+      "Hour": 20,
+      "Color": "#00000000"
+    }
+  ],
+  "FogColors": [
+    {
+      "Hour": 0,
+      "Color": "#170d09"
+    },
+    {
+      "Hour": 4,
+      "Color": "#170d09"
+    },
+    {
+      "Hour": 6,
+      "Color": "#6a3f2c"
+    },
+    {
+      "Hour": 9,
+      "Color": "#a8643c"
+    },
+    {
+      "Hour": 15,
+      "Color": "#a8643c"
+    },
+    {
+      "Hour": 18,
+      "Color": "#6a3f2c"
+    },
+    {
+      "Hour": 20,
+      "Color": "#170d09"
+    }
+  ],
+  "FogDistance": [
+    -32,
+    96
+  ],
+  "FogDensities": [
+    {
+      "Hour": 0,
+      "Value": 0.7
+    }
+  ],
+  "FogHeightFalloffs": [
+    {
+      "Hour": 0,
+      "Value": 4
+    }
+  ],
+  "SunlightColors": [
+    {
+      "Hour": 0,
+      "Color": "#3a2a22"
+    },
+    {
+      "Hour": 4,
+      "Color": "#3a2a22"
+    },
+    {
+      "Hour": 6,
+      "Color": "#9a6a4c"
+    },
+    {
+      "Hour": 9,
+      "Color": "#c8946c"
+    },
+    {
+      "Hour": 15,
+      "Color": "#c8946c"
+    },
+    {
+      "Hour": 18,
+      "Color": "#9a6a4c"
+    },
+    {
+      "Hour": 20,
+      "Color": "#3a2a22"
+    }
+  ],
+  "SunColors": [
+    {
+      "Hour": 0,
+      "Color": "#000000"
+    },
+    {
+      "Hour": 4,
+      "Color": "#000000"
+    },
+    {
+      "Hour": 6,
+      "Color": "#cfe0ff"
+    },
+    {
+      "Hour": 9,
+      "Color": "#f0d8c0"
+    },
+    {
+      "Hour": 15,
+      "Color": "#f0d8c0"
+    },
+    {
+      "Hour": 18,
+      "Color": "#cfe0ff"
+    },
+    {
+      "Hour": 20,
+      "Color": "#000000"
+    }
+  ],
+  "SunGlowColors": [
+    {
+      "Hour": 0,
+      "Color": "#00000000"
+    },
+    {
+      "Hour": 4,
+      "Color": "#00000000"
+    },
+    {
+      "Hour": 6,
+      "Color": "#7fa6e040"
+    },
+    {
+      "Hour": 9,
+      "Color": "#d8a878ff"
+    },
+    {
+      "Hour": 15,
+      "Color": "#d8a878ff"
+    },
+    {
+      "Hour": 18,
+      "Color": "#7fa6e040"
+    },
+    {
+      "Hour": 20,
+      "Color": "#00000000"
+    }
+  ],
+  "SunScales": [
+    {
+      "Hour": 0,
+      "Value": 0.3
+    }
+  ],
+  "ScreenEffect": "ScreenEffects/Sand.png",
+  "Particle": {
+    "SystemId": "Sand_Storm",
+    "OvergroundOnly": true
+  }
+}

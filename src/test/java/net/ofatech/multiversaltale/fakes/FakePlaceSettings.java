@@ -26,6 +26,18 @@ public final class FakePlaceSettings implements PlaceSettings {
     public boolean moreEclipses;
     public boolean ownMoonPictures;
     public boolean safeReturn;
+    public int jumpCap = 20;
+    public int driftDrag;
+
+    @Override
+    public int driftDrag() {
+        return driftDrag;
+    }
+
+    @Override
+    public int jumpCap() {
+        return jumpCap;
+    }
 
     @Override
     public boolean safeReturn() {

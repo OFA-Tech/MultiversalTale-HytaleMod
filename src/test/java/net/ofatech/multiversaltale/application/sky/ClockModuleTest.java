@@ -121,6 +121,24 @@ class ClockModuleTest {
     }
 
     @Test
+    void anAdminsLowerHighestJumpHoldsOnArrivalAndAfterAChange() {
+        settings.jumpCap = 5;
+        start();
+        worlds.open(places.all().stream()
+                .filter(place -> place.worldName().equals(MOON))
+                .findFirst()
+                .orElseThrow());
+
+        // 3.03 times the normal jump speed is 20 blocks, and height grows with the speed squared.
+        assertThat(jumps.scales.get(MOON)).isCloseTo(3.03 * Math.sqrt(5 / 20.0), within(1e-9));
+
+        settings.jumpCap = 20;
+        open(MOON);
+        scheduler.runAll();
+        assertThat(jumps.scales.get(MOON)).isCloseTo(Math.sqrt(9.80665 / 1.62), within(1e-9));
+    }
+
+    @Test
     void aPlaceOpenedForTheFirstTimeHasItsJumpBeforeAnybodyArrives() {
         start();
         assertThat(jumps.scales).isEmpty();

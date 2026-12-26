@@ -25,6 +25,7 @@ public interface StationsApi {
     /**
      * The bodies an open station can follow, nearest first. The actor must be its owner or an admin, here and in the
      * calls below. Following nothing, the empty string, is always a choice and is not listed.
+     * No star is ever listed: following one fails with {@code Station.Star}.
      */
     Result<List<LinkChoice>> linkChoices(PlayerId actor, String station);
 

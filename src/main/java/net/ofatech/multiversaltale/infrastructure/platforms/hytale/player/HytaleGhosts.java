@@ -40,6 +40,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -82,14 +83,21 @@ public final class HytaleGhosts implements GhostBodies {
         events.registerAsyncGlobal(
                 PlayerChatEvent.class,
                 chat -> chat.thenApply(event -> {
-                    if (ghosts.contains(event.getSender().getUuid())) {
-                        event.setTargets(event.getTargets().stream()
-                                .filter(target -> ghosts.contains(target.getUuid()))
-                                .collect(Collectors.toCollection(ArrayList::new)));
-                    }
+                    event.setTargets(
+                            hearers(ghosts, event.getSender().getUuid(), event.getTargets(), PlayerRef::getUuid));
                     return event;
                 }));
         events.registerGlobal(PlayerDisconnectEvent.class, event -> leave(event.getPlayerRef()));
+    }
+
+    /** A ghost's message goes to ghosts only; anyone else's goes where it was going. */
+    static <T> List<T> hearers(Set<UUID> ghosts, UUID sender, List<T> targets, Function<T, UUID> id) {
+        if (!ghosts.contains(sender)) {
+            return targets;
+        }
+        return targets.stream()
+                .filter(target -> ghosts.contains(id.apply(target)))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override

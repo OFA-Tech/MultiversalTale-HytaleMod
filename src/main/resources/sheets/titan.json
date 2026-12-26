@@ -11,6 +11,7 @@
   "dayLength": {"value": 15.945448, "unit": "earth days", "rule": "It always faces its planet, so we take the orbit as the day"},
   "radiation": {"unknown": "No source we may ship was found yet"},
   "rotationPeriod": {"value": 15.945421, "unit": "earth days", "source": "nssdc-saturniansat", "note": "synchronous: once per orbit"},
+  "mass": { "value": 1.3455e23, "unit": "kg", "source": "nssdc-saturniansat" },
   "radius": {"value": 2574.8, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:saturn", "distance": {"value": 1221900, "unit": "km", "source": "jpl-elem"}, "period": {"value": 15.945448, "unit": "earth days", "source": "jpl-elem"}, "facesParent": true},
   "sources": {

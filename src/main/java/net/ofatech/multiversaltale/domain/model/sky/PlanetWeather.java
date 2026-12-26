@@ -28,6 +28,9 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
     private static final Map<String, Integer> RANKS =
             Map.of(TORNADO, 50, METEORS, 40, DUST_STORM, 20, STORM, 10, AURORA, 5);
 
+    private static final String MARS = "multiversaltale:mars";
+    private static final String MARS_DUST = "MT_Mars_Dust_Storm";
+
     // A game rule: Mars passes, the Moon does not.
     private static final double THINNEST_AIR = 100;
 
@@ -71,7 +74,8 @@ public record PlanetWeather(String kind, double everyDays, int minutes, double s
         return Optional.of(event(
                 place,
                 "multiversaltale.sky." + kind.substring(kind.indexOf(':') + 1),
-                weather.or(() -> Optional.ofNullable(WEATHERS.get(kind))),
+                weather.or(() -> Optional.ofNullable(
+                        DUST_STORM.equals(kind) && MARS.equals(place.id()) ? MARS_DUST : WEATHERS.get(kind))),
                 RANKS.get(kind)));
     }
 

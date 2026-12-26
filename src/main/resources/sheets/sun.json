@@ -6,6 +6,7 @@
   "temperatureMin": { "value": 5772, "unit": "K", "source": "nssdc-sun", "note": "effective temperature" },
   "temperatureMax": { "value": 5772, "unit": "K", "source": "nssdc-sun", "note": "effective temperature" },
   "rotationPeriod": {"value": 25.38, "unit": "earth days", "source": "nssdc-sun", "note": "609.12 hours"},
+  "mass": { "value": 1.9884e30, "unit": "kg", "source": "nssdc-sun" },
   "radius": { "value": 695700, "unit": "km", "source": "nssdc-sun" },
   "luminosity": { "value": 3.828e26, "unit": "W", "source": "nssdc-sun" },
   "sources": {

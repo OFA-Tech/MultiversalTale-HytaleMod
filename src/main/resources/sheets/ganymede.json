@@ -6,6 +6,7 @@
   "temperatureMin": {"value": 90, "unit": "K", "source": "nasa-ganymede", "note": "by day"},
   "temperatureMax": {"value": 160, "unit": "K", "source": "nasa-ganymede", "note": "by day"},
   "rotationPeriod": {"value": 7.154553, "unit": "earth days", "source": "nssdc-joviansat", "note": "synchronous: once per orbit"},
+  "mass": { "value": 1.4819e23, "unit": "kg", "source": "nssdc-joviansat" },
   "radius": {"value": 2631.2, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:jupiter", "distance": {"value": 1070400, "unit": "km", "source": "jpl-elem"}, "period": {"value": 7.155588, "unit": "earth days", "source": "jpl-elem"}},
   "sources": {

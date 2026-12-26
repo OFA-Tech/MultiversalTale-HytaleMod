@@ -149,6 +149,8 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH13 | With ghosts on, give up in open space | You become a ghost, as after any death |
 | GH14 | As a ghost, have an admin move you to another world; die again with **Ghosts: minutes** at 1 and wait | Both times the ghost ends with an ordinary respawn |
 | GH15 | As a ghost, use `/ghost return` and close the game in the same second; join again (try a few times) | Either an ordinary respawned player, or still a full ghost who can come back. Never alive where you died without a respawn |
+| GH16 | With ghosts on, die in a world that sets its own game mode on death, such as a hardcore one | That world's rules, as without our mod. No ghost |
+| GH17 | As a ghost, leave the server; stop it, take our mod out, start and join | You are an ordinary player and can be hurt |
 
 ### The places' worlds
 
@@ -227,10 +229,12 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] With ControlCore's jump setting at half for that world: half of the Moon's jump, not of the main world's
 - [ ] The same numbers after travel there and back, death, respawn, rejoin, a teleport and a change of game mode; the main world jumps as always
 - [ ] Change realism to Off while somebody stands on the Moon: within a minute the jump is normal, and nothing else about their movement changed
+- [ ] Set "Highest jump" to 5 while somebody stands on the Moon: within a minute a full jump is about 5 blocks; set it back to 20 and it is about 13 again
 - [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
 - [ ] From the Moon to Mars and then back: you return to where you first left the main world
-- [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a brown sand storm that is hard to
-      see through, no damage, no push, walking as fast as before; under a roof no sand blows; switching it off ends it
+- [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a reddish sand storm, the ground
+      gone at about 96 blocks but the path near you readable, by day and by night; no damage, no push, walking as fast
+      as before; under a roof no sand blows; switching it off ends it
 
 ### Days on the Moon
 
@@ -502,6 +506,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 |---|---|---|
 | F1 | In open space, step off a block slowly and let go of the keys. Wait 30 s | The player goes on at the same speed in a straight line: no sinking, no rising, no shaking |
 | F2 | Jump off a block | The player keeps rising at the speed they left with |
+| F2b | Set "Drifting: drag" to 50, drift and watch for 5 seconds; then set it back to 0 | The speed halves about every second, with no jerking; at 0 it is kept again |
 | F3 | Hold each movement key and jump for 3 s while floating | Nothing changes |
 | F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
@@ -519,6 +524,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F41 | Put one block inside a base and `/launchbase remove`. Take it away, press remove on the Places page and then confirm | First it names your block and keeps everything; then the whole base goes, the door with both halves, and the claim is gone |
 | F42 | Place a base far from anyone else in a world, restart the server, then remove it from beside it | It is still known and removing works after the chunks were unloaded |
 | F44 | With a test mod whose sheet is a star (`luminosity`, `orbit` around the Sun), go to that star in open space without a suit, then stand behind a wall of full blocks from it | Close to it you heat up even though the Sun is far; behind the wall the star's heat stops |
+| F45 | With the star test mod of F44, fly next to the star and open **Follows** on a station; then type `/station follow` | The star and the Sun are in neither list |
 | F43 | In open space, far from any station, set a chest with items on the spot the next station would go (the coordinates of the last one, one step on in the grid), then buy a station with another player | The chest and its items are untouched, the station appears at a later spot with its whole floor, and the price is taken once |
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 | F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night |
@@ -747,7 +753,7 @@ Join a world with the right to travel to Open Space, and carry 40 iron bars and 
 | ST5 | Close a room with an Air Maker and jump inside; walk out of its door | You fall back inside; the change at the door does not jolt |
 | ST6 | Make a hole in the room's wall | The room says it is open |
 | ST7 | Press **Close station**, then again, then **Travel there** | It leaves the list; the blocks and claim stay, and you cannot build |
-| ST8 | Build a new one with fewer bars than the price | Nothing is taken and nothing is built |
+| ST8 | Build a new one with fewer bars than the price; then with enough iron but too few copper, and the other way round | Nothing is taken and nothing is built |
 
 ### Safe return
 
@@ -770,6 +776,7 @@ Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and ac
 |---|---|---|
 | W3 | Build something there, restart, and go back | It is still there |
 | W9 | Restart with an undamaged Moon | It opens at start. If the log says `MT_Moon` or its biome is missing, our check runs too early |
+| W9b | Place a block on the Moon, leave, restart and come back; look in the worlds folder | The block is still there, and there is one Moon world, no copy per visit or player |
 
 ### The places' worlds: Travel
 
@@ -1054,7 +1061,8 @@ switch that danger on and press **Reload places**.
       Start without HelixCore: the mod loads and nothing about it is in the log.
 - [ ] With TechnicalCore: a solar panel on Mars at noon gives 43% of what it gives on the Moon at noon; one in the main
       world dims while a solar eclipse runs and recovers after it; switch the link with TechnicalCore off: full again.
-      In open space it follows that world's own day and night. Start once without TechnicalCore: nothing about it in the log.
+      In open space, where the clock stands still, it gives what it gives on the Moon at noon, at any time. Start once
+      without TechnicalCore: nothing about it in the log.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.
 - [ ] With a HelixCore pack that has a calendar: the main world's season is HelixCore's; switch the link off: ours again.

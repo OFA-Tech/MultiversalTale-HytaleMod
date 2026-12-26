@@ -20,6 +20,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ShippedFilesTest {
 
+    /** The build writes the manifest's dependencies from {@code manifest_dependencies}. */
+    @Test
+    void theModAsksForAtLeastTheControlCoreAndScienceCoreWeBuildAgainst() throws java.io.IOException {
+        var versions = new java.util.Properties();
+        try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of("gradle.properties"))) {
+            versions.load(in);
+        }
+
+        assertThat(versions.getProperty("manifest_dependencies").split(","))
+                .contains(
+                        "OFATech:ControlCore=>=" + versions.getProperty("controlcore_version"),
+                        "OFATech:ScienceCore=>=" + versions.getProperty("sciencecore_version"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"es-ES", "pt-BR"})
     void everyLanguageTranslatesEveryText(String language) {

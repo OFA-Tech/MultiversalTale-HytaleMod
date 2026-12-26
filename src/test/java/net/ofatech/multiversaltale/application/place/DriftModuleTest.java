@@ -63,6 +63,18 @@ class DriftModuleTest {
     }
 
     @Test
+    void anAdminsDragSlowsADrifterByThatShareEachSecond() {
+        FakePlaceSettings settings = new FakePlaceSettings();
+        settings.driftDrag = 50;
+        started(module, settings);
+        body.ownSpeed = new Vec(4, 0, 0);
+
+        ticks(30);
+
+        assertThat(body.moving.x()).isCloseTo(2, within(0.05));
+    }
+
+    @Test
     void aRestartKeepsTheDriftSpeed() {
         FakePlayerKeep store = new FakePlayerKeep();
         restart(store);

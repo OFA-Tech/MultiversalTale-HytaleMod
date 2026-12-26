@@ -49,6 +49,11 @@ final class PlaceSheetReader {
             "place",
             "radius",
             "luminosity",
+            "mass",
+            "meanTemperature",
+            "airMolarMass",
+            "albedo",
+            "emissivity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -63,6 +68,11 @@ final class PlaceSheetReader {
             "place",
             "radius",
             "luminosity",
+            "mass",
+            "meanTemperature",
+            "airMolarMass",
+            "albedo",
+            "emissivity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -144,8 +154,7 @@ final class PlaceSheetReader {
         String id = id();
         Fact<Double> tilt = number(sheet, "axisTilt", "axisTilt", "degrees", false);
         check(!(tilt instanceof Fact.Known<Double> known) || known.value() <= 180, "axisTilt must be 180 or less");
-        // Only the drawn balls turn by it, and their animations are made from our own sheets.
-        number(sheet, "rotationPeriod", "rotationPeriod", "earth days", true);
+        Fact<Double> rotation = number(sheet, "rotationPeriod", "rotationPeriod", "earth days", true);
         return new SkyBody(
                 id,
                 text(sheet, "name", "name"),
@@ -161,7 +170,20 @@ final class PlaceSheetReader {
                         number("temperatureMax", "K", false),
                         number("dayLength", "earth days", true)),
                 sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
-                sheet.has("luminosity") ? Optional.of(number("luminosity", "W", true)) : Optional.empty());
+                sheet.has("luminosity") ? Optional.of(number("luminosity", "W", true)) : Optional.empty(),
+                new SkyBody.Physics(
+                        number("mass", "kg", true),
+                        number("meanTemperature", "K", false),
+                        number("airMolarMass", "g/mol", true),
+                        share("albedo", false),
+                        share("emissivity", true),
+                        rotation));
+    }
+
+    private Fact<Double> share(String field, boolean aboveZero) {
+        Fact<Double> share = number(field, "ratio", aboveZero);
+        check(!(share instanceof Fact.Known<Double> known) || known.value() <= 1, field + " must be 1 or less");
+        return share;
     }
 
     private Orbit orbit(JsonObject orbit) {

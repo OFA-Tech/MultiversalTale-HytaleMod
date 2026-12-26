@@ -127,7 +127,7 @@ public final class StationHits {
     synchronized void check() {
         Optional<OpenSpace> space = areas.space();
         Optional<Double> day = day();
-        if (!on.getAsBoolean() || space.isEmpty() || day.isEmpty()) {
+        if (space.isEmpty() || day.isEmpty()) {
             watches.clear();
             return;
         }
@@ -137,6 +137,11 @@ public final class StationHits {
             return;
         }
         checked = now;
+        stations.leaveStars(space.get(), now);
+        if (!on.getAsBoolean()) {
+            watches.clear();
+            return;
+        }
         List<Station> still = stations.all().stream()
                 .filter(station -> station.still().isPresent())
                 .toList();

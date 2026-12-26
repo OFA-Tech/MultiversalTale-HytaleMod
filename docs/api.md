@@ -95,6 +95,15 @@ than at its `radius`. Each star has its own shade. One with no known luminosity 
 says so when the server starts. It changes open space only: planets and moons keep the light and temperatures of their
 sheets. `SkyBody.luminosity()` gives the field. Without it on the Sun's sheet, the Sun shines as it always did.
 
+**The body as a whole.** `SkyBody.physics()` gives `mass` (kg), `meanTemperature` (K, at the surface), `airMolarMass`
+(g/mol), `albedo` (Bond albedo, 0 to 1) and `emissivity` (above 0, to 1), each a `Fact`. A sheet gives them under the
+same names, with the unit `ratio` for the last two; all may be left out. `SkyBody.escapeSpeed()` gives the speed in m/s
+to leave from the surface. `physics()` also gives `rotationPeriod` (earth days). `synchronousAltitude()` gives the
+height in m where one turn takes as long as the body's own, and `orbitSpeed(around)`, given the body it goes around,
+its speed in m/s on a circle of its mean distance. ScienceCore works all three out; none is stored, and each is empty
+where a value it needs is unknown. Where no source we may use gives a value,
+our sheets leave it out: no shipped body has an emissivity, and of the moons only ours has an albedo.
+
 A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any
 depth. A group that only holds others is a sheet with `id`, `name`, `"place": false`, `in` if it is in something, and
 nothing else. `SkyBody.parent()` gives the id: what `in` names, else what the body goes around. An `in` that names
@@ -111,8 +120,9 @@ player, so nobody can say what a world shows. The answer itself is empty for a w
 once a second.
 
 A sky event may have a `kind`: `multiversaltale:storm` or `multiversaltale:aurora`, both a look in the sky.
-`multiversaltale:dust_storm` is Hytale's sand storm: poor sight, no harm, no push and no slowing, and it needs air of
-100 Pa or more. No place ships with it; an admin adds it to a sheet, Mars for one.
+`multiversaltale:dust_storm` is Hytale's sand storm, on Mars a reddish one of our own with sight ending near 96 blocks:
+poor sight, no harm, no push and no slowing, and it needs air of 100 Pa or more. No place ships with it; an admin adds
+it to a sheet. For Mars we suggest `{ "kind": "multiversaltale:dust_storm", "everyDays": 10, "minutes": 10 }`.
 `multiversaltale:tornado` is a column, one for each world, that starts 40 blocks from one player, passes within 8 of where
 they stood and goes 96 blocks at 0.8 blocks a second, never into unloaded ground; 30 seconds later (less at a higher strength) comes the next.
 Under the lightning switch and rules, nobody is slowed or hurt in its first 10 seconds. After that
@@ -548,5 +558,5 @@ attaches the mod jar to a GitHub Release (see "Releasing" in the README).
 ## Stations
 
 `stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed. `link()` is the id of the body a station goes with in open space, empty when it stays still.
-`linkChoices(actor, station)`, `previewLink(actor, station, body)` and `follow(actor, station, body)` change it; the actor must be the station's owner or an admin, and `""` is nothing. `previewLink` completes off the calling thread. `follow` is refused during a hit and in the 24 hours before an announced one.
+`linkChoices(actor, station)`, `previewLink(actor, station, body)` and `follow(actor, station, body)` change it; the actor must be the station's owner or an admin, and `""` is nothing. No station can follow a star (the Sun, or a body with a `luminosity`): none is listed, asking for one fails with `Station.Star`, and a saved link to one becomes `""`. `previewLink` completes off the calling thread. `follow` is refused during a hit and in the 24 hours before an announced one.
 The events `StationCreated`, `StationTransferred` and `StationClosed` are told on the news thread.

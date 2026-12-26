@@ -101,6 +101,14 @@ class InjectorTest {
     }
 
     @Test
+    void theModsOwnComponentsAreFoundOnTheClassPath() {
+        assertThat(index.providers(net.ofatech.multiversaltale.application.component.FeatureModule.class))
+                .contains(net.ofatech.multiversaltale.application.place.DriftModule.class);
+        assertThat(index.providers(ModPlatform.class))
+                .contains(net.ofatech.multiversaltale.infrastructure.platforms.controlcore.ControlCorePlatform.class);
+    }
+
+    @Test
     void interfacesWithSeveralProvidersAreAmbiguous() {
         assertThatThrownBy(() -> injector.get(ModPlatform.class))
                 .isInstanceOf(InjectionException.class)
