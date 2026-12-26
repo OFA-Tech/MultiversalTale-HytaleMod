@@ -19,10 +19,13 @@ import net.ofatech.multiversaltale.domain.model.base.BasePlan;
 import net.ofatech.multiversaltale.domain.model.base.BaseResult;
 import net.ofatech.multiversaltale.domain.model.base.BaseResult.End;
 import net.ofatech.multiversaltale.domain.model.base.LaunchBase;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseSite;
 import net.ofatech.multiversaltale.domain.ports.place.LaunchBaseStore;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
+import net.ofatech.multiversaltale.fakes.NoMovers;
 import org.junit.jupiter.api.Test;
 
 class LaunchBasesTest {
@@ -38,6 +41,7 @@ class LaunchBasesTest {
     private boolean allowed = true;
     private boolean placeHere = true;
     private boolean air;
+    private double x;
 
     private LaunchBases bases() {
         return new LaunchBases(site, claims, store, new LaunchBases.Around() {
@@ -172,6 +176,55 @@ class LaunchBasesTest {
         assertTrue(site.blocks.isEmpty());
         assertTrue(claims.held.isEmpty());
         assertTrue(store.all().isEmpty());
+    }
+
+    @Test
+    void theYesOfThePageIsOnlyForTheBaseThatWasAskedAbout() {
+        store.keep(standing("a", 0));
+        store.keep(standing("b", 100));
+        LaunchBaseModule module = new LaunchBaseModule(
+                site,
+                claims,
+                store,
+                null,
+                null,
+                new NoMovers() {
+                    @Override
+                    public Optional<Spot> feet(PlayerId player) {
+                        return Optional.of(new Spot(WORLD, x, 64, 0));
+                    }
+                },
+                (player, node) -> true,
+                (player, key) -> key,
+                new FakeMessenger());
+
+        assertEquals(new BaseResult(End.ASK, "a"), module.remove(ADMIN, false).join());
+        assertTrue(module.asked(ADMIN));
+        x = 100;
+        assertTrue(!module.asked(ADMIN));
+        assertEquals(new BaseResult(End.ASK, "b"), module.confirm(ADMIN).join());
+        assertEquals(2, store.all().size());
+        assertEquals(End.REMOVED, module.confirm(ADMIN).join().end());
+        assertEquals(List.of(standing("a", 0)), store.all());
+    }
+
+    private static LaunchBase standing(String id, int x) {
+        return new LaunchBase(id, WORLD, new Cell(x, 64, 0), 0, false, LaunchBase.State.STANDING, Optional.empty());
+    }
+
+    @Test
+    void somethingFixedToTheOutsideBlocksTheRemovalToo() {
+        LaunchBases bases = bases();
+        place(bases);
+        // Beside the pad's edge, on the hut's outer wall, and on the roof.
+        for (Cell outside : List.of(new Cell(8, 64, -9), new Cell(4, 66, -12), new Cell(0, 69, -12))) {
+            site.blocks.put(outside, "Furniture_Crude_Torch");
+
+            assertEquals(new BaseResult(End.CHANGED, "Furniture_Crude_Torch"), remove(bases, true));
+
+            site.blocks.remove(outside);
+        }
+        assertEquals(End.REMOVED, remove(bases, true).end());
     }
 
     @Test

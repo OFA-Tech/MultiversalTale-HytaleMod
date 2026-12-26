@@ -4,7 +4,7 @@ package net.ofatech.multiversaltale.domain.model.base;
  * How placing or removing a launch base ended.
  *
  * @param what the block or thing in the way, for {@link End#IN_THE_WAY}, {@link End#NO_GROUND} and
- *     {@link End#CHANGED}
+ *     {@link End#CHANGED}; for {@link End#ASK} the id of the base asked about
  */
 public record BaseResult(End end, String what) {
 

@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.base.BasePlan;
@@ -130,17 +131,31 @@ public final class LaunchBases {
     }
 
     public CompletableFuture<BaseResult> remove(PlayerId admin, boolean confirmed) {
+        return remove(admin, base -> confirmed);
+    }
+
+    /** As {@link #remove(PlayerId, boolean)}, but the yes is only for the base it was asked about. */
+    public CompletableFuture<BaseResult> removeAsked(PlayerId admin, String asked) {
+        return remove(admin, base -> base.id().equals(asked));
+    }
+
+    /** The base a remove would take: the nearest one within reach. */
+    public Optional<LaunchBase> beside(PlayerId admin) {
+        return around.feet(admin)
+                .flatMap(feet -> store.all().stream()
+                        .filter(base -> base.state() == LaunchBase.State.STANDING
+                                && base.world().equals(feet.world())
+                                && distance(base, feet) <= NEAR)
+                        .min(Comparator.comparingDouble(base -> distance(base, feet))));
+    }
+
+    private CompletableFuture<BaseResult> remove(PlayerId admin, Predicate<LaunchBase> confirmed) {
         return alone(admin, () -> {
             Spot feet = around.feet(admin).orElse(null);
             if (feet == null) {
                 return done(End.NOT_ONLINE);
             }
-            LaunchBase base = store.all().stream()
-                    .filter(each -> each.state() == LaunchBase.State.STANDING
-                            && each.world().equals(feet.world())
-                            && distance(each, feet) <= NEAR)
-                    .min(Comparator.comparingDouble(each -> distance(each, feet)))
-                    .orElse(null);
+            LaunchBase base = beside(admin).orElse(null);
             if (base == null) {
                 return done(End.NO_BASE);
             }
@@ -155,8 +170,8 @@ public final class LaunchBases {
                         return done(new BaseResult(End.CHANGED, block));
                     }
                 }
-                if (!confirmed) {
-                    return done(End.ASK);
+                if (!confirmed.test(base)) {
+                    return done(new BaseResult(End.ASK, base.id()));
                 }
                 LaunchBase removing = base.with(LaunchBase.State.REMOVING, base.claim());
                 if (!store.keep(removing)) {

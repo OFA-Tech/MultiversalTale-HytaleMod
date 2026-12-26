@@ -2,8 +2,8 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
@@ -37,8 +37,8 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
     private final Permissions permissions;
     private final Translations translations;
     private final Messenger messenger;
-    /** Admins who were asked whether to remove the base beside them. */
-    private final Set<PlayerId> asked = ConcurrentHashMap.newKeySet();
+    /** The base each admin was last asked about. */
+    private final Map<PlayerId, String> asked = new ConcurrentHashMap<>();
 
     private Subscription booted;
 
@@ -109,9 +109,16 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
         return told(admin, bases.remove(admin, confirmed));
     }
 
-    /** Whether this admin's next press removes the base. */
+    /** The page's yes: it removes only the base that was asked about, and asks again for another one. */
+    CompletableFuture<BaseResult> confirm(PlayerId admin) {
+        return told(admin, bases.removeAsked(admin, asked.get(admin)));
+    }
+
+    /** Whether this admin was asked about the base beside them. */
     boolean asked(PlayerId admin) {
-        return asked.contains(admin);
+        String about = asked.get(admin);
+        return about != null
+                && bases.beside(admin).map(LaunchBase::id).filter(about::equals).isPresent();
     }
 
     String working(PlayerId admin) {
@@ -121,7 +128,7 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
     private CompletableFuture<BaseResult> told(PlayerId admin, CompletableFuture<BaseResult> work) {
         return work.thenApply(result -> {
             if (result.end() == BaseResult.End.ASK) {
-                asked.add(admin);
+                asked.put(admin, result.what());
             } else {
                 asked.remove(admin);
             }

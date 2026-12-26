@@ -828,8 +828,12 @@ public final class PlacesModule implements FeatureModule {
                     launchBases.place(player);
                     note = launchBases.working(player);
                 }
-                case "base:remove", "base:remove:confirm" -> {
-                    launchBases.remove(player, action.endsWith(":confirm"));
+                case "base:remove" -> {
+                    launchBases.remove(player, false);
+                    note = launchBases.working(player);
+                }
+                case "base:remove:confirm" -> {
+                    launchBases.confirm(player);
                     note = launchBases.working(player);
                 }
                 case String stop
