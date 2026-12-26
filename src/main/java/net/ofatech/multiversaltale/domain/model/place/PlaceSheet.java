@@ -44,6 +44,9 @@ public record PlaceSheet(
         List<PlanetWeather> planetWeather,
         Starlight starlight) {
 
+    /** The terrain of a place with no ground. */
+    public static final String NO_TERRAIN = "none";
+
     public PlaceSheet(
             String id,
             String name,

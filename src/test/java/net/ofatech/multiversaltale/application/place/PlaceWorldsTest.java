@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -37,6 +38,62 @@ class PlaceWorldsTest {
             },
             log,
             clock);
+
+    @Test
+    void aPlaceThatNamesAMissingFileIsAProblemForAdminsAndIsWarnedOnceButStaysOn() {
+        Places some = TestPlaces.all();
+        new PlaceWorlds(
+                some,
+                new WorldOpener() {
+                    @Override
+                    public CompletableFuture<Void> open(PlaceSheet place) {
+                        return answer;
+                    }
+
+                    @Override
+                    public List<String> missingFiles(PlaceSheet place) {
+                        return place.id().equals("test:moon") ? List.of("test:moon names no such file") : List.of();
+                    }
+                },
+                log,
+                clock);
+        // Before every mod has started, the game may not have read the files yet.
+        some.reload();
+        assertThat(some.problems()).isEmpty();
+
+        some.allModsStarted();
+        some.reload();
+
+        assertThat(some.problems())
+                .containsExactly(new PlaceCatalog.Problem("test.moon.json", "test:moon names no such file"));
+        assertThat(some.get("test:moon")).isPresent();
+        assertThat(log.lines).containsOnlyOnce("WARN test:moon names no such file");
+    }
+
+    @Test
+    void aCheckForFilesThatFailsStopsNothing() {
+        Places some = TestPlaces.all();
+        new PlaceWorlds(
+                some,
+                new WorldOpener() {
+                    @Override
+                    public CompletableFuture<Void> open(PlaceSheet place) {
+                        return answer;
+                    }
+
+                    @Override
+                    public List<String> missingFiles(PlaceSheet place) {
+                        throw new IllegalStateException("not there");
+                    }
+                },
+                log,
+                clock);
+
+        some.allModsStarted();
+
+        assertThat(some.problems()).isEmpty();
+        assertThat(some.get("test:moon")).isPresent();
+    }
 
     @Test
     void nothingIsOpenedBeforeSomeoneNeedsIt() {

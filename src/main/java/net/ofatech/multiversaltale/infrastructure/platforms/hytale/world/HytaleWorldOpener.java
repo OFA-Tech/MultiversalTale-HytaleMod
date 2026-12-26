@@ -35,8 +35,6 @@ import org.bson.BsonString;
 /** Our worlds list this mod as required, which also tells them apart from any other world of the same name. */
 public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds {
 
-    private static final String NO_TERRAIN = "none";
-
     private static final String NOT_OURS = "it was not made by this mod, or its settings file is missing or damaged";
 
     /** Our own places. Those of other mods are known by the file in their world's folder. */
@@ -76,9 +74,7 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
 
     @Override
     public CompletableFuture<Void> open(PlaceSheet place) {
-        if (!place.terrain().equals(NO_TERRAIN)) {
-            terrainProblem(place.terrain()).ifPresent(problem -> check(false, problem));
-        }
+        terrainProblem(place.terrain()).ifPresent(problem -> check(false, problem));
 
         Universe universe = Universe.get();
         String name = place.worldName();
@@ -137,14 +133,14 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
         config.setRequiredPlugins(Map.of(mod, SemverRange.WILDCARD));
         config.setSpawningNPC(false);
         // A saved world that names a missing file no longer loads after a restart.
-        if (Weather.getAssetMap().getAsset(place.weather()) != null) {
+        if (weatherExists(place.weather())) {
             config.setForcedWeather(place.weather());
         }
         return config;
     }
 
     private static IWorldGenProvider generator(String terrain) {
-        if (terrain.equals(NO_TERRAIN)) {
+        if (terrain.equals(PlaceSheet.NO_TERRAIN)) {
             return new VoidWorldGenProvider();
         }
         HandleProvider generator = (HandleProvider)
@@ -153,18 +149,30 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
         return generator;
     }
 
+    @Override
+    public List<String> missingFiles(PlaceSheet place) {
+        return WorldGate.missingFiles(
+                place, HytaleWorldOpener::weatherExists, HytaleWorldOpener::biomesOf, HytaleWorldOpener::biomeExists);
+    }
+
     private static Optional<String> terrainProblem(String terrain) {
+        return WorldGate.terrainProblem(terrain, HytaleWorldOpener::biomesOf, HytaleWorldOpener::biomeExists);
+    }
+
+    private static boolean weatherExists(String weather) {
+        return Weather.getAssetMap().getAsset(weather) != null;
+    }
+
+    private static boolean biomeExists(String biome) {
+        return BiomeAsset.getAssetStore().getAssetMap().getAsset(biome) != null;
+    }
+
+    private static Optional<List<String>> biomesOf(String terrain) {
         HytaleGenerator generator = HytaleGenerator.get();
         WorldStructureAsset file = generator == null || generator.getAssetManager() == null
                 ? null
                 : generator.getAssetManager().getWorldStructureAsset(terrain);
-        if (file == null) {
-            return Optional.of("there is no terrain file " + terrain);
-        }
-        return biomes(file).stream()
-                .filter(biome -> BiomeAsset.getAssetStore().getAssetMap().getAsset(biome) == null)
-                .findFirst()
-                .map(biome -> "the terrain file " + terrain + " names the biome " + biome + ", which does not exist");
+        return Optional.ofNullable(file).map(HytaleWorldOpener::biomes);
     }
 
     /** Hytale has no getter for these, so they are read from the file as Hytale would save it. */

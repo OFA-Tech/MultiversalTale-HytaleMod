@@ -2,12 +2,46 @@ package net.ofatech.multiversaltale.domain.model.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import net.ofatech.multiversaltale.fakes.TestPlaces;
 import org.junit.jupiter.api.Test;
 
 class WorldGateTest {
 
     private static final Optional<String> BROKEN = Optional.of("broken");
+
+    @Test
+    void terrainNeedsItsFileAndEveryBiomeThatFileNames() {
+        Function<String, Optional<List<String>>> files =
+                terrain -> terrain.equals("Hills") ? Optional.of(List.of("Plain", "Gone")) : Optional.empty();
+
+        assertThat(WorldGate.terrainProblem("Hills", files, biome -> true)).isEmpty();
+        assertThat(WorldGate.terrainProblem("Hills", files, "Plain"::equals))
+                .contains("the terrain file Hills names the biome Gone, which does not exist");
+        assertThat(WorldGate.terrainProblem("Peaks", files, biome -> true)).contains("there is no terrain file Peaks");
+        assertThat(WorldGate.terrainProblem("none", files, biome -> false)).isEmpty();
+    }
+
+    @Test
+    void theMissingFilesOfAPlaceNameTheFileAndThePlace() {
+        PlaceSheet moon = TestPlaces.all().get("test:moon").orElseThrow();
+        Function<String, Optional<List<String>>> none = terrain -> Optional.empty();
+
+        assertThat(WorldGate.missingFiles(moon, weather -> false, none, biome -> true))
+                .hasSize(2)
+                .first()
+                .asString()
+                .startsWith("test:moon: there is no weather file " + moon.weather());
+        assertThat(WorldGate.missingFiles(
+                        moon, weather -> true, terrain -> Optional.of(List.of("Gone")), biome -> false))
+                .singleElement()
+                .asString()
+                .startsWith("test:moon: the terrain file " + moon.terrain() + " names the biome Gone");
+        assertThat(WorldGate.missingFiles(moon, weather -> true, terrain -> Optional.of(List.of()), biome -> true))
+                .isEmpty();
+    }
 
     @Test
     void anOrdinaryWorldIsLeftAloneAlsoWhenPlacesWantItsName() {

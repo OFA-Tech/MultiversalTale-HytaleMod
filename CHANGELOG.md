@@ -6,6 +6,8 @@
   longer fills a meter of ours. The radiation danger is on by default. A race's protection from it needs a HelixCore with
   the ScienceCore link. Not seen in game yet.
 - The Places page shows, beside a place's real radiation, how fast it fills ScienceCore's dose bar at the server's pace.
+- A place that names a weather file, terrain file or biome the game does not have is warned about once in the log
+  after the server starts, and listed for admins with the other place problems. Not seen in game yet.
 - Admins can place a launch base, a small ready-made meeting point, in one of our places or in the main world, with `/launchbase` or the Places page, and remove it again. It only goes into empty space on even ground, its land becomes a server claim that anyone may use and only admins build on, and removing it takes only its own blocks. It has no storage. Other mods can do the same through `launchBases()`. Not seen in game yet.
 ### Changed
 - A sheet can say what it is in (`"in"`), so mods and admins can group places into galaxies, star systems or pocket dimensions on the Places page.

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -80,6 +81,13 @@ public final class Places {
         reload();
     }
 
+    private Function<PlaceSheet, List<String>> missingFiles = place -> List.of();
+
+    /** Asked for every place once every mod has added its places, because the game has read its files by then. */
+    synchronized void checkFilesWith(Function<PlaceSheet, List<String>> check) {
+        missingFiles = check;
+    }
+
     /** Goes up each time the sheets are read, so that what was remembered about a place can be forgotten. */
     int reloads() {
         return reloads;
@@ -132,6 +140,12 @@ public final class Places {
         owners.disputed(disputed);
         List<PlaceCatalog.Problem> all = new ArrayList<>(loaded.problems());
         all.addAll(refused);
+        if (allModsStarted) {
+            for (PlaceSheet place : loaded.places()) {
+                String file = place.id().replace(':', '.') + ".json";
+                missingFiles.apply(place).forEach(reason -> all.add(new PlaceCatalog.Problem(file, reason)));
+            }
+        }
         PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main());
         main = now.main();
         mods = byMod;

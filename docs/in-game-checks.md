@@ -946,6 +946,7 @@ Travel on the Places page. Going needs the permission `ofatech.multiversaltale.t
 | W8 | Put `MT_Moon` back, restart and go to the Moon | It opens as it was, with no ground of Hytale's own in it |
 | W10 | Add a terrain file of your own that names a biome `MT_Missing`, and use it as in W7 | The log names the missing biome, and the Moon stays closed |
 | W11 | In that file, add an entry without a biome name to `Biomes` | The Moon stays closed and the log says why. The server and the other worlds start |
+| W12 | Give a place file of your own a weather `MT_Missing` and a new id, start, then reload the places as admin | The log warns once, naming `MT_Missing` and the place. The reload lists it too. The place can still be visited, under the game's own sky |
 
 ### Mars
 

@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +37,21 @@ public final class PlaceWorlds {
         this.opener = opener;
         this.log = log;
         this.clock = clock;
+        places.checkFilesWith(this::missingFiles);
+    }
+
+    private final Set<String> warned = ConcurrentHashMap.newKeySet();
+
+    /** Warned once each, however often the sheets are read. A check that fails stops nothing. */
+    private List<String> missingFiles(PlaceSheet place) {
+        try {
+            List<String> missing = opener.missingFiles(place);
+            missing.stream().filter(warned::add).forEach(log::warn);
+            return missing;
+        } catch (RuntimeException | LinkageError e) {
+            log.error("The files of " + place.id() + " could not be checked", e);
+            return List.of();
+        }
     }
 
     /** Run after a world has opened and before whoever asked for it goes on. */

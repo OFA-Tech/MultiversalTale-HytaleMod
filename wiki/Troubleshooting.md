@@ -6,6 +6,7 @@
 | Nothing harms anybody | All dangers but radiation are off by default. See [Settings](Settings) |
 | A place is greyed out or says why it cannot open | Run `/places reload` with the reload permission and read what it says |
 | The sky does not show an event | The world has a fixed weather |
+| A place has the game's own sky, or does not open | It names a weather file, terrain file or biome that is not there: the log and `/places reload` say which |
 | No craters or lightning | Both switches are off by default |
 
 ## A world does not load
