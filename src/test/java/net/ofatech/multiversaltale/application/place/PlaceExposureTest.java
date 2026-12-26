@@ -55,15 +55,34 @@ class PlaceExposureTest {
     @Test
     void inOpenSpaceTheLightAtTheSpotDecidesNotTheSheets() {
         body.inSun = true;
-        exposure.use(head -> Optional.of(new SpaceAreas.Light(12_000, new Vec(1, 0, 0), false)));
+        exposure.use(head -> Optional.of(lit(12_000, false)));
         assertThat(exposure.of(body).strength(Danger.HEAT)).isGreaterThan(0);
         assertThat(exposure.of(body).strength(Danger.COLD)).isZero();
 
-        exposure.use(head -> Optional.of(new SpaceAreas.Light(12_000, new Vec(1, 0, 0), true)));
+        exposure.use(head -> Optional.of(lit(12_000, true)));
         assertThat(exposure.of(body).strength(Danger.HEAT)).isZero();
 
-        exposure.use(head -> Optional.of(new SpaceAreas.Light(1_361, new Vec(1, 0, 0), false)));
+        exposure.use(head -> Optional.of(lit(1_361, false)));
         assertThat(exposure.of(body).strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @Test
+    void theHeatIsThatOfTheStarsNothingIsInTheWayOf() {
+        body.inSun = true;
+        SpaceAreas.Ray sun = new SpaceAreas.Ray(10_000, new Vec(1, 0, 0), false);
+        SpaceAreas.Ray other = new SpaceAreas.Ray(10_000, new Vec(0, 0, 1), false);
+        exposure.use(head -> Optional.of(new SpaceAreas.Light(20_000, List.of(sun, other))));
+        double both = exposure.of(body).strength(Danger.HEAT);
+
+        body.wall = other.toSun();
+        double one = exposure.of(body).strength(Danger.HEAT);
+
+        assertThat(both).isEqualTo(1);
+        assertThat(one).isBetween(0.05, 0.2);
+    }
+
+    private static SpaceAreas.Light lit(double light, boolean shaded) {
+        return new SpaceAreas.Light(light, List.of(new SpaceAreas.Ray(light, new Vec(1, 0, 0), shaded)));
     }
 
     @Test

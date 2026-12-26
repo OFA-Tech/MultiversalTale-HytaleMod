@@ -79,10 +79,11 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
     /**
      * In the vacuum around a star, the strength of its light decides cold and heat, not a measured temperature.
      *
-     * @param light W/m2
+     * @param light W/m2 of the stars here, shaded or not
+     * @param shining W/m2 of those that nothing is in the way of
      */
-    public Exposure lit(Starlight starlight, double light, boolean inSun) {
-        double heat = inSun ? share((light - starlight.heat()) / (starlight.full() - starlight.heat())) : 0;
+    public Exposure lit(Starlight starlight, double light, double shining) {
+        double heat = share((shining - starlight.heat()) / (starlight.full() - starlight.heat()));
         Map<Danger, Double> lit = new HashMap<>(strengths);
         lit.put(Danger.COLD, light < starlight.cold() ? 1.0 : 0);
         lit.put(Danger.HEAT, heat);

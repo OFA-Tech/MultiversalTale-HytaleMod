@@ -87,6 +87,14 @@ orbit and `surface()`: gravity, pressure, coldest and hottest, each a `Fact` tha
 showing only; a place's own values are on its sheet and in `at(world)`. A sheet with `"place": false` may name
 `gravity`, `pressure`, `temperatureMin` and `temperatureMax`.
 
+**Stars.** A sheet with `luminosity` is a star: it lights and heats open space, on top of the Sun. It is a number above
+zero in `W`, sourced like the others, for example `"luminosity": { "value": 3.828e26, "unit": "W", "source": "..." }`
+(the Sun's), or `{ "unknown": "why" }`. A star needs an `orbit` that leads to `multiversaltale:sun` to be anywhere. At 1 AU
+a star gives 1361 W/m2 times its luminosity over the Sun's, falling with the square of the real distance, never more
+than at its `radius`. Each star has its own shade. One with no known luminosity or no path gives nothing, and the log
+says so when the server starts. It changes open space only: planets and moons keep the light and temperatures of their
+sheets. `SkyBody.luminosity()` gives the field. Without it on the Sun's sheet, the Sun shines as it always did.
+
 A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any
 depth. A group that only holds others is a sheet with `id`, `name`, `"place": false`, `in` if it is in something, and
 nothing else. `SkyBody.parent()` gives the id: what `in` names, else what the body goes around. An `in` that names

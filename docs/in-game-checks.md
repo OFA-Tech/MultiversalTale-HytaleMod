@@ -518,6 +518,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F40 | Stand facing a hill, then a ledge, and `/launchbase place` at each | Nothing is placed; the message names what is in the way |
 | F41 | Put one block inside a base and `/launchbase remove`. Take it away, press remove on the Places page and then confirm | First it names your block and keeps everything; then the whole base goes, the door with both halves, and the claim is gone |
 | F42 | Place a base far from anyone else in a world, restart the server, then remove it from beside it | It is still known and removing works after the chunks were unloaded |
+| F44 | With a test mod whose sheet is a star (`luminosity`, `orbit` around the Sun), go to that star in open space without a suit, then stand behind a wall of full blocks from it | Close to it you heat up even though the Sun is far; behind the wall the star's heat stops |
 | F43 | In open space, far from any station, set a chest with items on the spot the next station would go (the coordinates of the last one, one step on in the grid), then buy a station with another player | The chest and its items are untouched, the station appears at a later spot with its whole floor, and the price is taken once |
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 | F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night |

@@ -29,6 +29,9 @@ public final class FakeBody implements LivingBody {
     public int deaths;
     public boolean canBeHurt = true;
     public boolean inSun;
+    /** One direction with a block in it. */
+    public Vec wall;
+
     public boolean night;
     public int looksAtTheSun;
     public double breath;
@@ -102,7 +105,7 @@ public final class FakeBody implements LivingBody {
     @Override
     public boolean blockTowards(Vec direction) {
         looksAtTheSun++;
-        return !inSun;
+        return !inSun || direction.equals(wall);
     }
 
     @Override

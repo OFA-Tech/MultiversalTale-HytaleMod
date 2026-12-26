@@ -41,12 +41,19 @@ public final class PlaceExposure {
         return places.in(head.world())
                 .map(place -> {
                     Optional<SpaceAreas.Light> light = place.floating() ? lights.apply(head) : Optional.empty();
-                    return light.map(found -> of(
-                                    place,
-                                    here.pressure(),
-                                    here.air(),
-                                    new Fact.Known<>(found.sunlight(), "", Optional.empty(), true),
-                                    !found.shaded() && !body.blockTowards(found.toSun())))
+                    return light.map(found -> {
+                                double shining = found.rays().stream()
+                                        .filter(ray -> !ray.shaded() && !body.blockTowards(ray.toSun()))
+                                        .mapToDouble(SpaceAreas.Ray::sunlight)
+                                        .sum();
+                                return of(
+                                        place,
+                                        here.pressure(),
+                                        here.air(),
+                                        new Fact.Known<>(found.sunlight(), "", Optional.empty(), true),
+                                        shining > 0,
+                                        shining);
+                            })
                             .orElseGet(() ->
                                     of(place, here.pressure(), here.air(), place.sunlight(), inSun(place, head, body)));
                 })
@@ -79,11 +86,17 @@ public final class PlaceExposure {
     }
 
     private static Exposure of(PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun) {
+        double shining = inSun && sunlight instanceof Fact.Known<Double> light ? light.value() : 0;
+        return of(place, pressure, air, sunlight, inSun, shining);
+    }
+
+    private static Exposure of(
+            PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun, double shining) {
         Exposure found = Exposure.of(
                 pressure, air, place.temperatureMin(), place.temperatureMax(), sunlight, place.radiation(), inSun);
         // A room in open space has its pressure back, and keeps the rules of rooms.
         return place.floating() && Exposure.noPressure(pressure) && sunlight instanceof Fact.Known<Double> light
-                ? found.lit(place.starlight(), light.value(), inSun)
+                ? found.lit(place.starlight(), light.value(), shining)
                 : found;
     }
 

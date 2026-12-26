@@ -77,7 +77,7 @@ class StationsTest {
                         : CompletableFuture.failedFuture(new IllegalStateException("no")),
                 new RecordingLog(),
                 new FakeClock());
-        areas = new SpaceAreas(places, movers(), (world, space) -> grid, null);
+        areas = new SpaceAreas(places, movers(), (world, space) -> grid, null, null);
         stations = new Stations(
                 store,
                 claims,

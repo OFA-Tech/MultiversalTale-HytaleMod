@@ -1042,6 +1042,18 @@ class PlaceFilesTest {
                 .orElseThrow();
     }
 
+    @Test
+    void aStarsStrengthThatIsNoStrengthIsRefused() {
+        for (String watts : List.of("-1", "0", "NaN", "\"NaN\"", "Infinity", "1e999")) {
+            log.lines.clear();
+            PlaceCatalog loaded = load(ROCK.replaceFirst(
+                    "\\{", "{ \"luminosity\": { \"value\": " + watts + ", \"unit\": \"W\", \"source\": \"book\" },"));
+
+            assertThat(loaded.sky()).as(watts).isEmpty();
+            assertThat(log.lines).as(watts).anyMatch(line -> line.contains("rock.json") && line.contains("luminosity"));
+        }
+    }
+
     private PlaceCatalog load(String rock, String sun) {
         Map<String, String> files = new LinkedHashMap<>();
         files.put("rock.json", rock);

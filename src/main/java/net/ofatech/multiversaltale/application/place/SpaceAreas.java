@@ -28,6 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** The areas of open space as this server has them. */
 public final class SpaceAreas {
@@ -37,12 +38,14 @@ public final class SpaceAreas {
     private final SpaceLayouts layouts;
 
     private final WorldClocks clocks;
+    private final Log log;
 
     private volatile OpenSpace space;
     private volatile SpaceLayout layout;
     private volatile boolean turning;
 
-    public SpaceAreas(Places places, Movers movers, SpaceLayouts layouts, WorldClocks clocks) {
+    public SpaceAreas(Places places, Movers movers, SpaceLayouts layouts, WorldClocks clocks, Log log) {
+        this.log = log;
         this.clocks = clocks;
         this.places = places;
         this.movers = movers;
@@ -63,6 +66,7 @@ public final class SpaceAreas {
                     rules.orElse(STANDARD));
             layout = layouts.lay(open.worldName(), all);
             space = all.within(layout::room);
+            all.darkStars().forEach((star, why) -> log.warn("The star " + star + " gives no light: " + why));
         });
     }
 
@@ -197,28 +201,50 @@ public final class SpaceAreas {
     }
 
     /**
-     * What the Sun does at a block of open space.
+     * One star at a block of open space.
      *
      * @param sunlight W/m2
      * @param toSun in the blocks' directions
      * @param shaded whether the body of the area is in the way
      */
-    record Light(double sunlight, Vec toSun, boolean shaded) {}
+    record Ray(double sunlight, Vec toSun, boolean shaded) {}
+
+    /**
+     * What the stars do at a block of open space.
+     *
+     * @param sunlight W/m2 of all of them, shaded or not
+     * @param rays one for each star, the Sun first
+     */
+    record Light(double sunlight, List<Ray> rays) {
+
+        Vec toSun() {
+            return rays.getFirst().toSun();
+        }
+
+        boolean shaded() {
+            return rays.getFirst().shaded();
+        }
+    }
 
     Optional<Light> light(Spot head) {
         return where(head).map(where -> {
-            Vec sun = where.frame().local(Vec.ZERO);
-            Vec toSun = new Vec(
-                    sun.x() - where.local().x(), 0, sun.z() - where.local().z());
-            boolean shaded = where.ball() > 0
-                    && toSun.length() > 0
-                    && new Body(where.body(), Vec.ZERO, where.ball())
-                            .shades(where.local(), toSun.times(1 / toSun.length()));
-            return new Light(
-                    space.sunlight(where.logical()),
-                    toSun.length() > 0 ? toSun.times(1 / toSun.length()) : toSun,
-                    shaded);
+            List<Ray> rays = space.shines(where.area(), where.logical(), where.day()).stream()
+                    .map(shine -> ray(where, shine))
+                    .toList();
+            return new Light(rays.stream().mapToDouble(Ray::sunlight).sum(), rays);
         });
+    }
+
+    private static Ray ray(Where where, OpenSpace.Shine shine) {
+        Vec star = where.frame().local(shine.at());
+        Vec way = new Vec(
+                star.x() - where.local().x(), 0, star.z() - where.local().z());
+        Vec toStar = way.length() > 0 ? way.times(1 / way.length()) : way;
+        // A star is not in its own way, and nothing behind it is.
+        boolean shaded = where.ball() > 0
+                && way.length() > where.local().length()
+                && new Body(where.body(), Vec.ZERO, where.ball()).shades(where.local(), toStar);
+        return new Ray(shine.light(), toStar, shaded);
     }
 
     /** Where on the viewer's map to mark those whose own blocks would put them somewhere they are not. */

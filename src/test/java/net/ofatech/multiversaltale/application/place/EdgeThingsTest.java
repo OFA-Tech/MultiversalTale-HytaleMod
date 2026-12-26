@@ -184,7 +184,8 @@ class EdgeThingsTest {
         Places places = Places.withoutOwners(() -> catalog);
         openSpace = places.get(Stations.OPEN_SPACE).orElseThrow().worldName();
         clocks.main = LocalDateTime.of(1, 3, 20, 12, 0);
-        areas = new SpaceAreas(places, new NoMovers(), new OneWorldLayouts(folder, new RecordingLog()), clocks);
+        areas = new SpaceAreas(
+                places, new NoMovers(), new OneWorldLayouts(folder, new RecordingLog()), clocks, new RecordingLog());
         areas.build(Optional.of(new SkyRules(Month.REAL, false, OptionalInt.empty(), EclipseRate.REAL)));
         edge = new EdgeThings(areas, spot -> closedFor);
     }

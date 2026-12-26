@@ -546,7 +546,8 @@ class PlacesModuleTest {
                 places,
                 new NoMovers(),
                 new OneWorldLayouts(folder, new net.ofatech.multiversaltale.fakes.RecordingLog()),
-                skyClocks);
+                skyClocks,
+                new net.ofatech.multiversaltale.fakes.RecordingLog());
         Travel travel = new Travel(
                 places,
                 areas,

@@ -123,7 +123,8 @@ public final class StationLinks {
         if (spot.isFailure()) {
             return CompletableFuture.completedFuture(Result.failure(spot.error()));
         }
-        double sunlight = asked.space().sunlight(spot.value());
+        double sunlight = asked.space()
+                .sunlight(body.isEmpty() ? OpenSpace.DEEP : asked.space().scaleAround(body), spot.value(), asked.day());
         double daySeconds = clocks.mainDaySeconds();
         return CompletableFuture.supplyAsync(
                 () -> Result.success(new LinkPreview(

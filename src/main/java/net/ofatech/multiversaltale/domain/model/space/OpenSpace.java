@@ -46,19 +46,26 @@ public final class OpenSpace {
 
     private static final double AU_KM = 149_597_870.7;
 
+    /** The Sun's luminosity in W, and the W/m2 it gives at 1 AU; other stars are measured against it. */
+    private static final double SUN_WATTS = 3.828e26;
+
+    private static final double SUN_AT_AU = 1361;
+
     private final Map<String, Orbit> orbits;
     private final Map<String, Double> radiiKm;
     private final Set<String> worlds;
     private final Positions positions;
     private final ToDoubleFunction<String> room;
     private final Map<String, Double> tilts;
+    /** W, of each body whose sheet has the field; empty where it says the value is unknown. */
+    private final Map<String, Optional<Double>> stars;
 
     /**
      * @param radiiKm of the bodies whose sheet knows it
      * @param worlds bodies that have a surface to go to
      */
     public OpenSpace(Map<String, Orbit> orbits, Map<String, Double> radiiKm, Set<String> worlds, Positions positions) {
-        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE, Map.of());
+        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE, Map.of(), Map.of());
     }
 
     private OpenSpace(
@@ -67,7 +74,9 @@ public final class OpenSpace {
             Set<String> worlds,
             Positions positions,
             ToDoubleFunction<String> room,
-            Map<String, Double> tilts) {
+            Map<String, Double> tilts,
+            Map<String, Optional<Double>> stars) {
+        this.stars = stars;
         this.room = room;
         this.tilts = tilts;
         this.orbits = orbits;
@@ -81,7 +90,12 @@ public final class OpenSpace {
         Map<String, Orbit> orbits = new HashMap<>();
         Map<String, Double> radii = new HashMap<>();
         Map<String, Double> tilts = new HashMap<>();
+        Map<String, Optional<Double>> stars = new TreeMap<>();
         for (SkyBody body : sky) {
+            body.luminosity()
+                    .ifPresent(watts -> stars.put(
+                            body.id(),
+                            watts instanceof Fact.Known<Double> known ? Optional.of(known.value()) : Optional.empty()));
             body.orbit().ifPresent(orbit -> orbits.put(body.id(), orbit));
             if (body.radius() instanceof Fact.Known<Double> km) {
                 radii.put(body.id(), km.value());
@@ -91,18 +105,62 @@ public final class OpenSpace {
             }
         }
         Positions positions = new Positions(new SkyModel(rules, Optional.empty()), orbits);
-        return new OpenSpace(orbits, radii, worlds, positions, body -> Double.MAX_VALUE, tilts);
+        return new OpenSpace(orbits, radii, worlds, positions, body -> Double.MAX_VALUE, tilts, stars);
     }
 
     /** The same space with no area wider than the layout has room for. */
     public OpenSpace within(ToDoubleFunction<String> room) {
-        return new OpenSpace(orbits, radiiKm, worlds, positions, room, tilts);
+        return new OpenSpace(orbits, radiiKm, worlds, positions, room, tilts, stars);
     }
 
-    /** W/m2 of sunlight at a logical spot, by the real distance from the Sun it stands for. */
-    public double sunlight(Vec logical) {
+    /**
+     * @param at where the star is, logical
+     * @param light W/m2 it gives, with nothing in the way
+     */
+    public record Shine(String star, Vec at, double light) {}
+
+    /**
+     * What each star gives at a logical spot of an area, by the real distance it stands for; the Sun first. Our Sun
+     * shines also when its sheet says nothing; another star needs a known strength and a path.
+     */
+    public List<Shine> shines(String area, Vec logical, double day) {
+        List<Shine> shines = new ArrayList<>();
         double au = au(Math.max(1, Math.hypot(logical.x(), logical.z())));
-        return 1361 / (au * au);
+        double sun = stars.getOrDefault(Positions.SUN, Optional.empty()).orElse(SUN_WATTS);
+        shines.add(new Shine(Positions.SUN, Vec.ZERO, SUN_AT_AU * (sun / SUN_WATTS) / (au * au)));
+        stars.forEach((star, watts) -> {
+            if (star.equals(Positions.SUN) || watts.isEmpty()) {
+                return;
+            }
+            at(star, day)
+                    .ifPresent(middle -> kmTo(area, logical, star, day).ifPresent(km -> {
+                        // No nearer than its surface.
+                        double away = Math.max(km, radiiKm.getOrDefault(star, 1.0)) / AU_KM;
+                        shines.add(new Shine(star, middle, SUN_AT_AU * (watts.get() / SUN_WATTS) / (away * away)));
+                    }));
+        });
+        return shines;
+    }
+
+    /** W/m2 of all the stars together at a logical spot of an area. */
+    public double sunlight(String area, Vec logical, double day) {
+        return shines(area, logical, day).stream().mapToDouble(Shine::light).sum();
+    }
+
+    /** Stars that light nothing, and why. */
+    public Map<String, String> darkStars() {
+        Map<String, String> dark = new TreeMap<>();
+        stars.forEach((star, watts) -> {
+            if (star.equals(Positions.SUN)) {
+                return;
+            }
+            if (watts.isEmpty()) {
+                dark.put(star, "its luminosity is unknown");
+            } else if (at(star, 0).isEmpty()) {
+                dark.put(star, "it has no orbit that leads to the Sun");
+            }
+        });
+        return dark;
     }
 
     private static double au(double blocks) {

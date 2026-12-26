@@ -48,6 +48,7 @@ final class PlaceSheetReader {
             "planetWeather",
             "place",
             "radius",
+            "luminosity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -61,6 +62,7 @@ final class PlaceSheetReader {
             "in",
             "place",
             "radius",
+            "luminosity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -158,7 +160,8 @@ final class PlaceSheetReader {
                         number("temperatureMin", "K", false),
                         number("temperatureMax", "K", false),
                         number("dayLength", "earth days", true)),
-                sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty());
+                sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
+                sheet.has("luminosity") ? Optional.of(number("luminosity", "W", true)) : Optional.empty());
     }
 
     private Orbit orbit(JsonObject orbit) {

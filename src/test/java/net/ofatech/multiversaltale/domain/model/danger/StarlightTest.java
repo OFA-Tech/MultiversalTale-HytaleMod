@@ -33,7 +33,7 @@ class StarlightTest {
         "18000, false, 0, 0"
     })
     void theStrengthOfTheStarDecides(double light, boolean inSun, double cold, double heat) {
-        Exposure here = NOTHING.lit(Starlight.DEFAULT, light, inSun);
+        Exposure here = NOTHING.lit(Starlight.DEFAULT, light, inSun ? light : 0);
 
         assertThat(here.strength(Danger.COLD)).isCloseTo(cold, within(1e-9));
         assertThat(here.strength(Danger.HEAT)).isCloseTo(heat, within(1e-9));
@@ -44,7 +44,7 @@ class StarlightTest {
     void thereIsNoJumpFromColdToHeatAcrossTheBand() {
         double before = 0;
         for (int light = 0; light <= 20_000; light++) {
-            Exposure here = NOTHING.lit(Starlight.DEFAULT, light, true);
+            Exposure here = NOTHING.lit(Starlight.DEFAULT, light, light);
             double heat = here.strength(Danger.HEAT);
             assertThat(here.strength(Danger.COLD) > 0 && heat > 0).isFalse();
             assertThat(heat - before).isBetween(0.0, 1.0 / 8999);
@@ -54,7 +54,7 @@ class StarlightTest {
 
     @Test
     void anAdminsBordersAreUsed() {
-        Exposure here = NOTHING.lit(new Starlight(100, 100, 200), 150, true);
+        Exposure here = NOTHING.lit(new Starlight(100, 100, 200), 150, 150);
 
         assertThat(here.strength(Danger.HEAT)).isCloseTo(0.5, within(1e-9));
     }

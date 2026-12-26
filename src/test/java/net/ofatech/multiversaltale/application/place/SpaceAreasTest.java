@@ -3,8 +3,10 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -228,9 +230,9 @@ class SpaceAreasTest {
     void sunlightIsThatOfTheRealDistanceTheBlocksStandFor() throws Exception {
         areas();
 
-        assertThat(space.sunlight(new Vec(75_000, 0, 0))).isCloseTo(1361, within(0.01));
-        assertThat(space.sunlight(new Vec(0, 0, -44_600))).isCloseTo(9_000, within(20.0));
-        assertThat(space.sunlight(Vec.ZERO)).isFinite();
+        assertThat(space.sunlight(OpenSpace.DEEP, new Vec(75_000, 0, 0), 0)).isCloseTo(1361, within(0.01));
+        assertThat(space.sunlight(OpenSpace.DEEP, new Vec(0, 0, -44_600), 0)).isCloseTo(9_000, within(20.0));
+        assertThat(space.sunlight(OpenSpace.DEEP, Vec.ZERO, 0)).isFinite();
     }
 
     @Test
@@ -529,8 +531,113 @@ class SpaceAreasTest {
         assertThat(areas.light(new Spot(openSpace, 0, 0, 0))).isEmpty();
     }
 
+    private final List<String> fromMods = new ArrayList<>();
+    private final RecordingLog log = new RecordingLog();
+
+    private static String star(String id, String watts, boolean orbit) {
+        String path = """
+                , "orbit": { "around": "multiversaltale:sun",
+                  "distance": { "value": 2.0e8, "unit": "km", "rule": "test" },
+                  "period": { "value": 900, "unit": "earth days", "rule": "test" } }
+                """;
+        return """
+                { "id": "%s", "name": "test.star", "place": false,
+                  "radius": { "value": 695700, "unit": "km", "rule": "test" },
+                  "luminosity": %s %s }
+                """.formatted(id, watts, orbit ? path : "");
+    }
+
+    private static final String TWIN = "{ \"value\": 3.828e26, \"unit\": \"W\", \"rule\": \"test\" }";
+
+    @Test
+    void theLightOfTwoStarsAddsUpEachByItsOwnDistance() throws Exception {
+        fromMods.add(star("test:star", TWIN, true));
+        areas();
+
+        Vec spot = new Vec(0, 0, -100_000);
+        List<OpenSpace.Shine> shines = space.shines(OpenSpace.DEEP, spot, 0);
+
+        assertThat(shines).extracting(OpenSpace.Shine::star).containsExactly("multiversaltale:sun", "test:star");
+        double au = space.kmTo(OpenSpace.DEEP, spot, "test:star", 0).orElseThrow() / 149_597_870.7;
+        assertThat(shines.get(1).light()).isCloseTo(1361 / (au * au), within(1e-6));
+        assertThat(space.sunlight(OpenSpace.DEEP, spot, 0))
+                .isEqualTo(shines.get(0).light() + shines.get(1).light());
+        // On top of it, it is as strong as at its surface and no stronger.
+        double surface = 695_700 / 149_597_870.7;
+        assertThat(space.shines(OpenSpace.DEEP, space.at("test:star", 0).orElseThrow(), 0)
+                        .get(1)
+                        .light())
+                .isCloseTo(1361 / (surface * surface), within(1.0));
+    }
+
+    @Test
+    void theBodyThatShadesTheSunLeavesTheLightOfAnotherStar() throws Exception {
+        fromMods.add(star("test:star", TWIN, true));
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Vec sun = areas.light(new Spot(openSpace, 0, 0, 0)).orElseThrow().toSun();
+
+        SpaceAreas.Light behind = areas.light(new Spot(openSpace, -200 * sun.x(), 0, -200 * sun.z()))
+                .orElseThrow();
+
+        assertThat(behind.rays()).extracting(SpaceAreas.Ray::shaded).containsExactly(true, false);
+        assertThat(behind.sunlight())
+                .isEqualTo(
+                        behind.rays().get(0).sunlight() + behind.rays().get(1).sunlight());
+    }
+
+    @Test
+    void aStarIsNotInTheWayOfItsOwnLightButIsInTheSuns() throws Exception {
+        fromMods.add(star("test:star", TWIN, true));
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        SpaceAreas.Light behind =
+                areas.light(areas.outTo("test:star").orElseThrow().to()).orElseThrow();
+
+        // Beside it, on the side away from the Sun: the star hides the Sun and nothing hides the star.
+        assertThat(behind.rays()).extracting(SpaceAreas.Ray::shaded).containsExactly(true, false);
+    }
+
+    @Test
+    void aStarWithoutStrengthOrPathGivesNothingAndIsToldOnce() throws Exception {
+        fromMods.add(star("test:dim", "{ \"unknown\": \"nobody measured it\" }", true));
+        fromMods.add(star("test:lost", TWIN, false));
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        for (int tick = 0; tick < 3; tick++) {
+            assertThat(areas.light(new Spot(openSpace, 0, 0, 0)).orElseThrow().rays())
+                    .hasSize(1);
+        }
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("gives no light"))
+                .hasSize(2);
+    }
+
+    @Test
+    void withOnlyOurSunEveryNumberIsAsItWas() throws Exception {
+        for (String sheet :
+                List.of("", "{ \"radius\": { \"value\": 700000, \"unit\": \"km\", \"rule\": \"admin\" } }")) {
+            if (!sheet.isEmpty()) {
+                Files.writeString(folder.resolve("sun.json"), sheet);
+            }
+            areas();
+            for (Vec spot : List.of(new Vec(75_000, 0, 0), new Vec(0, 0, -44_600), new Vec(3, 0, 4), Vec.ZERO)) {
+                double au = Math.pow(Math.max(1, Math.hypot(spot.x(), spot.z())) / 75_000, 1 / 0.55);
+                assertThat(space.shines(OpenSpace.DEEP, spot, 0)).hasSize(1);
+                assertThat(space.sunlight(OpenSpace.DEEP, spot, 0)).isEqualTo(1361 / (au * au));
+            }
+        }
+        // A list of bodies in which the Sun says nothing of its strength.
+        OpenSpace silent = OpenSpace.of(List.of(), Set.of(), TURNING);
+        assertThat(silent.sunlight(OpenSpace.DEEP, new Vec(75_000, 0, 0), 0)).isEqualTo(1361.0);
+    }
+
     private SpaceAreas areas() throws Exception {
-        PlaceCatalog catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        PlaceCatalog catalog =
+                new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load(fromMods, Set.of(), true);
         Places places = Places.withoutOwners(() -> catalog);
         openSpace = places.get("multiversaltale:open_space").orElseThrow().worldName();
         marsWorld = places.get("multiversaltale:mars").orElseThrow().worldName();
@@ -546,6 +653,7 @@ class SpaceAreasTest {
                     }
                 },
                 new OneWorldLayouts(folder, new RecordingLog()),
-                clocks);
+                clocks,
+                log);
     }
 }

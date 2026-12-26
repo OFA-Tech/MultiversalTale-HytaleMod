@@ -195,7 +195,8 @@ class StationHitsTest {
         Places places = Places.withoutOwners(() -> catalog);
         openSpace = places.get(Stations.OPEN_SPACE).orElseThrow().worldName();
         clocks.main = START;
-        areas = new SpaceAreas(places, new NoMovers(), new OneWorldLayouts(folder, new RecordingLog()), clocks);
+        areas = new SpaceAreas(
+                places, new NoMovers(), new OneWorldLayouts(folder, new RecordingLog()), clocks, new RecordingLog());
         areas.build(Optional.of(new SkyRules(Month.REAL, false, OptionalInt.empty(), EclipseRate.REAL)));
     }
 

@@ -199,7 +199,7 @@ class TravelTest {
                 },
                 events,
                 events);
-        areas = new SpaceAreas(places, hands, (world, space) -> layout(world), null);
+        areas = new SpaceAreas(places, hands, (world, space) -> layout(world), null, null);
         travel = new Travel(
                 places,
                 areas,

@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
  * @param extras fields of its sheet that we do not know, as JSON text
  * @param surface shown to players and never acted on
  * @param declaredIn id its sheet names in {@code in}
+ * @param luminosity W; only a star's sheet has the field, also when the value is unknown
  */
 public record SkyBody(
         String id,
@@ -24,7 +25,8 @@ public record SkyBody(
         Optional<String> seasons,
         Map<String, String> extras,
         Surface surface,
-        Optional<String> declaredIn) {
+        Optional<String> declaredIn,
+        Optional<Fact<Double>> luminosity) {
 
     /**
      * @param gravity m/s2
@@ -45,6 +47,19 @@ public record SkyBody(
         private static Fact<Double> none() {
             return new Fact.Unknown<>("the sheet does not say");
         }
+    }
+
+    public SkyBody(
+            String id,
+            String name,
+            Fact<Double> radius,
+            Fact<Double> axisTilt,
+            Optional<Orbit> orbit,
+            Optional<String> seasons,
+            Map<String, String> extras,
+            Surface surface,
+            Optional<String> declaredIn) {
+        this(id, name, radius, axisTilt, orbit, seasons, extras, surface, declaredIn, Optional.empty());
     }
 
     public SkyBody(
@@ -79,6 +94,7 @@ public record SkyBody(
         // The Sun is where distances are measured from, however little its sheet says.
         return !id.equals(Positions.SUN)
                 && orbit.isEmpty()
+                && luminosity.isEmpty()
                 && radius instanceof Fact.Unknown
                 && surface.gravity() instanceof Fact.Unknown
                 && surface.pressure() instanceof Fact.Unknown
@@ -88,10 +104,11 @@ public record SkyBody(
     }
 
     public SkyBody withoutOrbit() {
-        return new SkyBody(id, name, radius, axisTilt, Optional.empty(), seasons, extras, surface, declaredIn);
+        return new SkyBody(
+                id, name, radius, axisTilt, Optional.empty(), seasons, extras, surface, declaredIn, luminosity);
     }
 
     public SkyBody withoutDeclaredIn() {
-        return new SkyBody(id, name, radius, axisTilt, orbit, seasons, extras, surface, Optional.empty());
+        return new SkyBody(id, name, radius, axisTilt, orbit, seasons, extras, surface, Optional.empty(), luminosity);
     }
 }
