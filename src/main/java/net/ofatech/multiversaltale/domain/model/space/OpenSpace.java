@@ -51,13 +51,14 @@ public final class OpenSpace {
     private final Set<String> worlds;
     private final Positions positions;
     private final ToDoubleFunction<String> room;
+    private final Map<String, Double> tilts;
 
     /**
      * @param radiiKm of the bodies whose sheet knows it
      * @param worlds bodies that have a surface to go to
      */
     public OpenSpace(Map<String, Orbit> orbits, Map<String, Double> radiiKm, Set<String> worlds, Positions positions) {
-        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE);
+        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE, Map.of());
     }
 
     private OpenSpace(
@@ -65,8 +66,10 @@ public final class OpenSpace {
             Map<String, Double> radiiKm,
             Set<String> worlds,
             Positions positions,
-            ToDoubleFunction<String> room) {
+            ToDoubleFunction<String> room,
+            Map<String, Double> tilts) {
         this.room = room;
+        this.tilts = tilts;
         this.orbits = orbits;
         this.radiiKm = radiiKm;
         this.worlds = worlds;
@@ -77,18 +80,23 @@ public final class OpenSpace {
     public static OpenSpace of(Collection<SkyBody> sky, Set<String> worlds, SkyRules rules) {
         Map<String, Orbit> orbits = new HashMap<>();
         Map<String, Double> radii = new HashMap<>();
+        Map<String, Double> tilts = new HashMap<>();
         for (SkyBody body : sky) {
             body.orbit().ifPresent(orbit -> orbits.put(body.id(), orbit));
             if (body.radius() instanceof Fact.Known<Double> km) {
                 radii.put(body.id(), km.value());
             }
+            if (body.axisTilt() instanceof Fact.Known<Double> degrees) {
+                tilts.put(body.id(), degrees.value());
+            }
         }
-        return new OpenSpace(orbits, radii, worlds, new Positions(new SkyModel(rules, Optional.empty()), orbits));
+        Positions positions = new Positions(new SkyModel(rules, Optional.empty()), orbits);
+        return new OpenSpace(orbits, radii, worlds, positions, body -> Double.MAX_VALUE, tilts);
     }
 
     /** The same space with no area wider than the layout has room for. */
     public OpenSpace within(ToDoubleFunction<String> room) {
-        return new OpenSpace(orbits, radiiKm, worlds, positions, room);
+        return new OpenSpace(orbits, radiiKm, worlds, positions, room, tilts);
     }
 
     /** W/m2 of sunlight at a logical spot, by the real distance from the Sun it stands for. */
@@ -281,6 +289,36 @@ public final class OpenSpace {
                 .isPresent();
         return there ? Optional.empty() : Optional.of(arrivalFrom(HOME));
     }
+
+    /**
+     * The planets and moons as they are drawn for somebody: where they are no farther than the reach, smaller the
+     * farther they really are, so that each looks its size. The Sun has no path of its own here and is not one of them.
+     *
+     * @param eye logical
+     * @param turn of the area the viewer is in
+     */
+    public List<Seen> seen(Vec eye, double turn, double day, double reach) {
+        Frame blocks = new Frame(Vec.ZERO, turn);
+        return orbits.keySet().stream()
+                .sorted()
+                .flatMap(body -> at(body, day).stream().flatMap(middle -> {
+                    Vec way = blocks.local(middle.minus(eye));
+                    double scale = Math.min(1, reach / way.length());
+                    double radius = Math.min(radius(body) * scale, reach);
+                    // Smaller than this is a dot that would not be sent.
+                    return radius < 0.5
+                            ? Stream.empty()
+                            : Stream.of(new Seen(body, way.times(scale), radius, tilts.getOrDefault(body, 0.0)));
+                }))
+                .toList();
+    }
+
+    /**
+     * @param offset blocks from the viewer
+     * @param radius blocks
+     * @param tilt of its axis, in degrees
+     */
+    public record Seen(String body, Vec offset, double radius, double tilt) {}
 
     /** The area's middle and how it is turned: the parent is always toward negative x. */
     public Frame frame(String area, double day) {

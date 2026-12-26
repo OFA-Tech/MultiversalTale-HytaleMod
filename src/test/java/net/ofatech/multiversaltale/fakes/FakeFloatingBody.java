@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.fakes;
 
+import java.util.List;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 
 public final class FakeFloatingBody implements FloatingBody {
@@ -24,6 +26,14 @@ public final class FakeFloatingBody implements FloatingBody {
     @Override
     public PlayerId player() {
         return player;
+    }
+
+    /** What was last drawn. */
+    public List<OpenSpace.Seen> drawn = List.of();
+
+    @Override
+    public void show(List<OpenSpace.Seen> bodies) {
+        drawn = bodies;
     }
 
     @Override

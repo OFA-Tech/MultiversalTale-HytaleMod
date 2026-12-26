@@ -5,6 +5,9 @@ In open space nothing stops you. You keep your speed and direction.
 You arrive beside the body you come from: from the main world beside the Earth, from the Moon beside the Moon. From a
 place that is near no body you arrive beside the Moon.
 
+The planets and moons hang where they really are, and each looks as large as it would from where you are. No Sun is
+drawn yet.
+
 - **Thrusters.** Hold the Thruster Control to push or brake. Each push uses 10 seconds of suit gas. It asks first when
   only enough is left to get back.
 - **The Moon** pulls you. Drift into it and you arrive on it, if you may travel there.

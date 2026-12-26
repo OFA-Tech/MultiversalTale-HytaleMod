@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
+import java.util.List;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 
 /** A player during one turn of {@link Floating}. Not to be kept after it. Speeds are in blocks/s. */
 public interface FloatingBody {
@@ -10,6 +12,9 @@ public interface FloatingBody {
     PlayerId player();
 
     Spot feet();
+
+    /** Draws these planets and moons for this player alone, and takes away any drawn before that are not among them. */
+    void show(List<OpenSpace.Seen> bodies);
 
     /** No while something else carries or holds the player: ground, water, a seat, flight, or death. */
     boolean canFloat();

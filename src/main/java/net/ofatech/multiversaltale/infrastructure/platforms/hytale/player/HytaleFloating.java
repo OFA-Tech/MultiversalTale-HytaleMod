@@ -27,11 +27,13 @@ import com.hypixel.hytale.server.core.modules.splitvelocity.VelocityConfig;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.system.PlayerVelocityInstructionSystem;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.List;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 import org.joml.Vector3d;
@@ -61,7 +63,8 @@ public final class HytaleFloating implements Floating {
 
     @Override
     public void everyTick(Turn turn) {
-        registry.registerSystem(new Turns(turn));
+        HytaleSky sky = new HytaleSky(registry);
+        registry.registerSystem(new Turns(turn, sky));
     }
 
     private static final class Turns extends EntityTickingSystem<EntityStore> {
@@ -73,7 +76,10 @@ public final class HytaleFloating implements Floating {
 
         private final Turn turn;
 
-        Turns(Turn turn) {
+        private final HytaleSky sky;
+
+        Turns(Turn turn, HytaleSky sky) {
+            this.sky = sky;
             this.turn = turn;
         }
 
@@ -105,7 +111,7 @@ public final class HytaleFloating implements Floating {
                 @Nonnull ArchetypeChunk<EntityStore> chunk,
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
-            turn.take(new HytaleFloatingBody(seconds, index, chunk, store, commands), seconds);
+            turn.take(new HytaleFloatingBody(seconds, index, chunk, store, commands, sky), seconds);
         }
     }
 
@@ -118,13 +124,16 @@ public final class HytaleFloating implements Floating {
         private final PlayerRef player;
         private final Velocity velocity;
         private final CommandBuffer<EntityStore> commands;
+        private final HytaleSky sky;
 
         HytaleFloatingBody(
                 double seconds,
                 int index,
                 ArchetypeChunk<EntityStore> chunk,
                 Store<EntityStore> store,
-                CommandBuffer<EntityStore> commands) {
+                CommandBuffer<EntityStore> commands,
+                HytaleSky sky) {
+            this.sky = sky;
             this.commands = commands;
             this.seconds = seconds;
             this.index = index;
@@ -137,6 +146,11 @@ public final class HytaleFloating implements Floating {
         @Override
         public PlayerId player() {
             return PlayerId.of(player.getUuid());
+        }
+
+        @Override
+        public void show(List<OpenSpace.Seen> bodies) {
+            sky.show(player.getUuid(), chunk.getReferenceTo(index), chunk, index, store, commands, bodies);
         }
 
         @Override

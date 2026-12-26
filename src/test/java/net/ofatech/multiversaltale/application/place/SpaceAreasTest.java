@@ -318,6 +318,56 @@ class SpaceAreasTest {
     }
 
     @Test
+    void thePlanetsAndMoonsAreSeenButNotTheSun() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        var seen = areas.view(new Spot(openSpace, 640, 0, 0));
+
+        assertThat(seen)
+                .extracting(OpenSpace.Seen::body)
+                .contains("multiversaltale:moon", "multiversaltale:earth")
+                .doesNotContain("multiversaltale:sun", "multiversaltale:open_space");
+        // By the Moon, which is near enough to be drawn where and as big as it is.
+        OpenSpace.Seen moon = seen.stream()
+                .filter(body -> body.body().equals("multiversaltale:moon"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(moon.offset().length()).isCloseTo(150, within(1e-6));
+        assertThat(moon.radius() / moon.offset().length()).isCloseTo(64.0 / 640, within(1e-4));
+        OpenSpace.Seen earth = seen.stream()
+                .filter(body -> body.body().equals("multiversaltale:earth"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(earth.tilt()).isEqualTo(23.44);
+        // The farther ones are drawn at the reach and as small as they look from here.
+        assertThat(seen).allSatisfy(body -> assertThat(body.offset().length()).isLessThanOrEqualTo(150 + 1e-6));
+    }
+
+    @Test
+    void aBodyWithinReachIsDrawnWhereItIs() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        OpenSpace.Seen moon = areas.view(new Spot(openSpace, 100, 0, 0)).stream()
+                .filter(body -> body.body().equals("multiversaltale:moon"))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(moon.offset().x()).isCloseTo(-100, within(1e-6));
+        assertThat(moon.offset().z()).isCloseTo(0, within(1e-6));
+        assertThat(moon.radius()).isCloseTo(64, within(0.1));
+    }
+
+    @Test
+    void thereIsNothingToSeeOutsideOpenSpace() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        assertThat(areas.view(new Spot(marsWorld, 0, 0, 0))).isEmpty();
+    }
+
+    @Test
     void thereIsNoLightByPositionWhileTheSkyIsHytales() throws Exception {
         SpaceAreas areas = areas();
         areas.build(Optional.empty());

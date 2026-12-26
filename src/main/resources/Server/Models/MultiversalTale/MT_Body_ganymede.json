@@ -1,0 +1,16 @@
+{
+  "Model": "VFX/MultiversalTale/Bodies/Ball.blockymodel",
+  "Texture": "VFX/MultiversalTale/Bodies/ganymede.png",
+  "HitBox": {
+    "Min": {
+      "X": -1,
+      "Y": -1,
+      "Z": -1
+    },
+    "Max": {
+      "X": 1,
+      "Y": 1,
+      "Z": 1
+    }
+  }
+}

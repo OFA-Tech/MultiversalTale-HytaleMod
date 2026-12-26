@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
@@ -127,6 +128,11 @@ class StationWeightTest {
 
             @Override
             public void forget(PlayerId player) {}
+
+            @Override
+            public List<OpenSpace.Seen> view(Spot feet) {
+                return List.of();
+            }
 
             @Override
             public void stuck(PlayerId player) {

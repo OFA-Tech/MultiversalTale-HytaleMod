@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -121,6 +122,16 @@ public final class SpaceAreas {
 
     void bar(Function<Spot, Optional<Step>> closed) {
         barred = closed;
+    }
+
+    /** Blocks within which a body is drawn at its real place; farther ones are drawn here, smaller. */
+    private static final double DRAWN = 150;
+
+    /** The planets and moons to draw for somebody standing here; none outside our open space. */
+    List<OpenSpace.Seen> view(Spot feet) {
+        return where(feet)
+                .map(where -> space.seen(where.logical(), where.frame().turn(), where.day(), DRAWN))
+                .orElse(List.of());
     }
 
     /** The move to beside a body, for somebody standing where they may not be. */

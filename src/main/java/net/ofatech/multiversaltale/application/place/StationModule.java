@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
@@ -99,6 +100,11 @@ public final class StationModule implements FeatureModule, StationMenu {
             @Override
             public void forget(PlayerId player) {
                 areas.forget(player);
+            }
+
+            @Override
+            public List<OpenSpace.Seen> view(Spot feet) {
+                return areas.view(feet);
             }
 
             @Override

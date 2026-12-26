@@ -84,6 +84,9 @@ public final class DriftModule implements FeatureModule {
 
         /** A move did not happen. */
         void stuck(PlayerId player);
+
+        /** The planets and moons to draw for somebody standing here. */
+        List<OpenSpace.Seen> view(Spot feet);
     }
 
     private volatile Areas areas = new Areas() {
@@ -97,6 +100,11 @@ public final class DriftModule implements FeatureModule {
 
         @Override
         public void stuck(PlayerId player) {}
+
+        @Override
+        public List<OpenSpace.Seen> view(Spot feet) {
+            return List.of();
+        }
     };
 
     void crossWith(Areas areas) {
@@ -197,6 +205,7 @@ public final class DriftModule implements FeatureModule {
 
     private void turn(FloatingBody body, double seconds) {
         Spot feet = body.feet();
+        body.show(areas.view(feet));
         Optional<SpaceAreas.Step> step = areas.step(body.player(), feet, seconds);
         if (step.isPresent()) {
             switch (step.get().kind()) {

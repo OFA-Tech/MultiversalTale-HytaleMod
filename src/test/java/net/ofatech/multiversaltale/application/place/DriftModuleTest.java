@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
@@ -128,6 +129,15 @@ class DriftModuleTest {
     private void at(double x) {
         body.position = new Vec(x, 0, 0);
         ticks(1);
+    }
+
+    @Test
+    void whatIsSeenIsDrawnEveryTurnAndTakenAwayWhereNothingIs() {
+        body.drawn = List.of(new OpenSpace.Seen("a:b", Vec.ZERO, 1, 0));
+
+        turn.take(body, 0.05);
+
+        assertThat(body.drawn).isEmpty();
     }
 
     @Test
