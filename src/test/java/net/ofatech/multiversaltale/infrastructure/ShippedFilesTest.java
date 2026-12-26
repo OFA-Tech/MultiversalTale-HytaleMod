@@ -9,6 +9,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.fakes.Lang;
@@ -31,6 +32,30 @@ class ShippedFilesTest {
                 .contains(
                         "OFATech:ControlCore=>=" + versions.getProperty("controlcore_version"),
                         "OFATech:ScienceCore=>=" + versions.getProperty("sciencecore_version"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es-ES", "pt-BR"})
+    void everyLanguageTranslatesEveryText(String language) {
+        Map<String, String> english = Lang.read("en-US");
+        Map<String, String> translated = Lang.read(language);
+
+        assertThat(translated).containsOnlyKeys(english.keySet());
+        english.forEach((key, text) -> {
+            // Some bodies are called the same in Spanish or Portuguese.
+            if (!key.equals("multiversaltale.mod_name")
+                    && !key.matches("multiversaltale\\.places\\.(deimos|venus|io|europa|titania|ceres)\\.name")) {
+                assertThat(translated.get(key)).as(key).isNotBlank().isNotEqualTo(text);
+            }
+        });
+    }
+
+    /** SOURCE-TERMS asks for NASA's name, and for the authors of the Mars radiation number. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
+    void thePlacesPageCreditsWhereTheNumbersComeFrom(String language) {
+        assertThat(Lang.read(language).get("multiversaltale.places.credit"))
+                .contains("NASA", "JPL", "Hassler", "Southwest Research Institute");
     }
 
     @Test
