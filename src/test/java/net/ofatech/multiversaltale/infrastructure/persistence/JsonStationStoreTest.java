@@ -5,9 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -21,6 +25,8 @@ class JsonStationStoreTest {
 
     private final PlayerId owner = PlayerId.of(UUID.randomUUID());
     private final PlayerId friend = PlayerId.of(UUID.randomUUID());
+
+    private static final HitNotes NOTES = new HitNotes(new Vec(1, 2, 3), List.of(), "x");
 
     private JsonStationStore store() {
         return new JsonStationStore(folder, new RecordingLog());
@@ -122,6 +128,100 @@ class JsonStationStoreTest {
         Files.writeString(file(), old);
 
         assertThat(store().all()).containsExactly(station("a", 0));
+    }
+
+    /** Two stations of two owners, each with the other as its member, and notes for both; then the file is edited. */
+    private String savedThenBroken(UnaryOperator<String> broken) throws IOException {
+        JsonStationStore first = store();
+        first.takeSpot(spot -> true);
+        first.save(station("a", 0));
+        first.save(new Station(
+                "b", 1, "Far", friend, Set.of(owner), Station.State.OPEN, "claim-b", "multiversaltale:moon"));
+        first.remember(owner, "Ana");
+        first.remember(friend, "Ben");
+        first.note("a", NOTES);
+        first.note("b", NOTES);
+        String found = broken.apply(Files.readString(file()));
+        Files.writeString(file(), found);
+        return found;
+    }
+
+    private String badName(String saved, PlayerId player) {
+        return saved.replaceFirst("(\"" + player.value() + "\":\\s*)\"\\w+\"", "$1{\"odd\": null}");
+    }
+
+    @Test
+    void aBadNameOfAMemberCostsOnlyThatName() throws IOException {
+        PlayerId guest = PlayerId.of(UUID.randomUUID());
+        JsonStationStore first = store();
+        first.takeSpot(spot -> true);
+        Station mine = new Station(
+                "a", 0, "Home", owner, Set.of(guest), Station.State.OPEN, "claim-a", "multiversaltale:moon");
+        first.save(mine);
+        first.remember(owner, "Ana");
+        first.remember(guest, "Gus");
+        String found = badName(Files.readString(file()), guest);
+        Files.writeString(file(), found);
+        RecordingLog log = new RecordingLog();
+
+        JsonStationStore second = new JsonStationStore(folder, log);
+
+        assertThat(second.all()).containsExactly(mine);
+        assertThat(second.name(owner)).contains("Ana");
+        assertThat(second.name(guest)).isEmpty();
+        assertThat(log.lines).singleElement().asString().contains("WARN", "Home (a)", ".skipped");
+        assertThat(second.save(mine.named("Away"))).isTrue();
+        assertThat(folder.resolve("stations.json.skipped")).hasContent(found);
+        RecordingLog quiet = new RecordingLog();
+        assertThat(new JsonStationStore(folder, quiet).all()).containsExactly(mine.named("Away"));
+        assertThat(quiet.lines).isEmpty();
+    }
+
+    @Test
+    void aStationWhoseOwnersNameIsBadStaysSetAsideWithItsNotes() throws IOException {
+        savedThenBroken(saved -> badName(saved, owner));
+        RecordingLog log = new RecordingLog();
+
+        JsonStationStore second = new JsonStationStore(folder, log);
+
+        assertThat(second.all()).extracting(Station::id).containsExactly("b");
+        assertThat(log.contains("Home (a)")).isTrue();
+        assertThat(folder.resolve("stations.json.skipped")).doesNotExist();
+        assertThat(second.takeSpot(spot -> true)).hasValue(2);
+
+        JsonStationStore third = store();
+        assertThat(third.all()).extracting(Station::id).containsExactly("b");
+        assertThat(third.hitNotes("a")).contains(NOTES);
+        assertThat(Files.readString(file())).contains("\"odd\": null", "claim-a");
+    }
+
+    @Test
+    void aBadHitNoteIsDroppedOnlyAfterACopy() throws IOException {
+        String found = savedThenBroken(saved -> saved.replaceFirst("\"passed\":\\s*\"x\"", "\"passed\": {}"));
+        RecordingLog log = new RecordingLog();
+
+        JsonStationStore second = new JsonStationStore(folder, log);
+
+        assertThat(second.hitNotes("a")).isEmpty();
+        assertThat(second.hitNotes("b")).contains(NOTES);
+        assertThat(log.lines).singleElement().asString().contains("WARN", "hit notes", "Home (a)");
+        assertThat(second.save(station("a", 0).named("Away"))).isTrue();
+        assertThat(folder.resolve("stations.json.skipped")).hasContent(found);
+        JsonStationStore third = store();
+        assertThat(third.hitNotes("b")).contains(NOTES);
+        assertThat(third.all()).hasSize(2);
+    }
+
+    @Test
+    void withoutACopyNothingIsWrittenOverTheFile() throws IOException {
+        String found = savedThenBroken(saved -> saved.replaceFirst("\"passed\":\\s*\"x\"", "\"passed\": {}"));
+        Files.createDirectory(folder.resolve("stations.json.skipped"));
+
+        JsonStationStore second = store();
+
+        assertThat(second.readable()).isFalse();
+        assertThat(second.save(station("c", 5))).isFalse();
+        assertThat(Files.readString(file())).isEqualTo(found);
     }
 
     @Test

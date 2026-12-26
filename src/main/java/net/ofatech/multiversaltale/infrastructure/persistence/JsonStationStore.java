@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +45,12 @@ public final class JsonStationStore implements StationStore {
     private final List<JsonElement> damaged = new ArrayList<>();
 
     private final Map<String, String> names = new LinkedHashMap<>();
+    /** Names we cannot read, by player. Only an owner's is written back: their station stays unused because of it. */
+    private final Map<String, JsonElement> badNames = new LinkedHashMap<>();
+    /** Ids of the records in {@link #damaged}, whose hit notes are kept too. */
+    private final Set<String> damagedIds = new HashSet<>();
+
+    private final Set<String> damagedOwners = new HashSet<>();
     private final Map<String, HitNotes> hits = new LinkedHashMap<>();
     private int nextSpot;
     private final boolean readable;
@@ -65,35 +72,96 @@ public final class JsonStationStore implements StationStore {
             }
             nextSpot = saved.get("nextSpot").getAsInt();
             if (saved.has("names")) {
-                saved.getAsJsonObject("names")
-                        .entrySet()
-                        .forEach(entry ->
-                                names.put(entry.getKey(), entry.getValue().getAsString()));
+                saved.getAsJsonObject("names").entrySet().forEach(entry -> {
+                    if (entry.getValue().isJsonPrimitive()) {
+                        names.put(entry.getKey(), entry.getValue().getAsString());
+                    } else {
+                        badNames.put(entry.getKey(), entry.getValue());
+                    }
+                });
             }
+            List<String> badHits = new ArrayList<>();
             if (saved.has("hits")) {
                 saved.getAsJsonObject("hits").entrySet().forEach(entry -> {
                     try {
                         hits.put(entry.getKey(), notes(entry.getValue().getAsJsonObject()));
                     } catch (RuntimeException e) {
-                        log.error("The hit notes of a station in " + file + " cannot be read and are dropped", e);
+                        badHits.add(entry.getKey());
                     }
                 });
             }
             for (JsonElement record : saved.getAsJsonArray("stations")) {
                 try {
                     Station station = read(record.getAsJsonObject());
-                    stations.put(station.id(), station);
                     nextSpot = Math.max(nextSpot, station.spot() + 1);
+                    String owner = station.owner().value().toString();
+                    if (badNames.containsKey(owner)) {
+                        damagedOwners.add(owner);
+                        setAside(record, new IllegalStateException("its owner's name cannot be read"));
+                    } else {
+                        stations.put(station.id(), station);
+                    }
                 } catch (RuntimeException e) {
-                    damaged.add(record);
-                    log.error("A station in " + file + " cannot be read; it is kept there and not used", e);
+                    setAside(record, e);
                 }
             }
-            return true;
+            List<String> dropped = badNames.keySet().stream()
+                    .filter(player -> !damagedOwners.contains(player))
+                    .toList();
+            return dropped.isEmpty() && badHits.isEmpty() || keepOriginal(dropped, badHits);
         } catch (IOException | RuntimeException e) {
             log.error("The stations in " + file + " cannot be read, so none can be made or changed", e);
             return false;
         }
+    }
+
+    private void setAside(JsonElement record, RuntimeException why) {
+        damaged.add(record);
+        String id = text(record, "id");
+        damagedIds.add(id);
+        log.error(
+                "The station " + text(record, "name") + " (" + id + ") in " + file
+                        + " cannot be read; it is kept there and not used",
+                why);
+    }
+
+    private static String text(JsonElement record, String key) {
+        return record.isJsonObject() && record.getAsJsonObject().get(key) instanceof JsonPrimitive value
+                ? value.getAsString()
+                : "?";
+    }
+
+    /** False when no copy could be made; then nothing may be written over the file. */
+    private boolean keepOriginal(List<String> dropped, List<String> badHits) {
+        List<String> what = new ArrayList<>();
+        dropped.forEach(player -> what.add("the name of player " + player + ", of the stations " + stationsOf(player)));
+        badHits.forEach(id -> what.add("the hit notes of the station "
+                + Optional.ofNullable(stations.get(id)).map(Station::name).orElse("?") + " (" + id + ")"));
+        try {
+            Path copy = JsonFile.keepCopy(file, ".skipped");
+            what.forEach(
+                    one -> log.warn("Cannot read " + one + " in " + file + "; the file as it was is kept as " + copy));
+            return true;
+        } catch (IOException e) {
+            log.error(
+                    "Cannot read " + String.join("; ", what) + " in " + file + ", and no copy of it could be made, "
+                            + "so no station can be made or changed",
+                    e);
+            return false;
+        }
+    }
+
+    private List<String> stationsOf(String player) {
+        List<String> found = new ArrayList<>();
+        stations.values().stream()
+                .filter(station -> station.owner().value().toString().equals(player)
+                        || station.members().stream()
+                                .anyMatch(member -> member.value().toString().equals(player)))
+                .forEach(station -> found.add(station.name() + " (" + station.id() + ")"));
+        damaged.stream()
+                .filter(record -> text(record, "owner").equals(player))
+                .forEach(record -> found.add(text(record, "name") + " (" + text(record, "id") + ")"));
+        return found;
     }
 
     private static Station read(JsonObject saved) {
@@ -264,10 +332,15 @@ public final class JsonStationStore implements StationStore {
         saved.add("stations", records);
         JsonObject known = new JsonObject();
         names.forEach(known::addProperty);
+        badNames.forEach((player, name) -> {
+            if (damagedOwners.contains(player) && !names.containsKey(player)) {
+                known.add(player, name);
+            }
+        });
         saved.add("names", known);
         JsonObject noted = new JsonObject();
         hits.forEach((id, notes) -> {
-            if (!stations.containsKey(id)) {
+            if (!stations.containsKey(id) && !damagedIds.contains(id)) {
                 return;
             }
             JsonArray announced = new JsonArray();
@@ -289,7 +362,12 @@ public final class JsonStationStore implements StationStore {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path next = file.resolveSibling("stations.json.tmp");
             Files.writeString(
-                    next, new GsonBuilder().setPrettyPrinting().create().toJson(saved));
+                    next,
+                    new GsonBuilder()
+                            .serializeNulls()
+                            .setPrettyPrinting()
+                            .create()
+                            .toJson(saved));
             Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return true;
         } catch (IOException e) {

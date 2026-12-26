@@ -20,11 +20,13 @@ public final class JsonPlayerDataStore implements PlayerData {
 
     private final JsonFile file;
     private final Map<UUID, Map<String, String>> data = new ConcurrentHashMap<>();
+    private final Path path;
     private final Log log;
     private volatile boolean dirty;
 
     public JsonPlayerDataStore(Path file, Log log) {
         this.file = new JsonFile(file, log, "player data");
+        this.path = file;
         this.log = log;
         load();
     }
@@ -117,7 +119,7 @@ public final class JsonPlayerDataStore implements PlayerData {
 
     private void keepOriginal(String what) {
         try {
-            log.warn(what + "; the file as it was is kept as " + file.keepCopy(".skipped"));
+            log.warn(what + "; the file as it was is kept as " + JsonFile.keepCopy(path, ".skipped"));
         } catch (IOException e) {
             file.leaveAlone(what + " and no copy of it could be made (" + e.getMessage() + ")");
         }

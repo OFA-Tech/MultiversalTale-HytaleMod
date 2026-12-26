@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- One damaged record no longer stops the rest: in `stations.json` a player name that cannot be read is skipped (an owner's leaves their station set aside until the file is mended), with a copy of the file kept first; in `launch-bases.json` the other bases can be placed and removed again. The log names what was skipped.
 - Lightning, meteors and another mod's strikes that were already marked no longer come once nobody is within 96 blocks of the spot.
 - One unreadable entry in `players.json` no longer empties everybody's: only that entry or value is skipped, the file as it was is kept as `players.json.skipped`, and the log says how much was skipped.
 - A new station is only built where nothing is: something there, even one block or water, is left alone and the next spot tried (5 at most, then you are told and pay nothing). Undoing a failed purchase takes only the floor it placed. After a crash the log says where a half-made floor was left. Not seen in game yet.

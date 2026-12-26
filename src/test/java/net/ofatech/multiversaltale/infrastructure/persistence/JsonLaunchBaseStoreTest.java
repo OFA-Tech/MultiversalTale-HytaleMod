@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,6 +28,28 @@ class JsonLaunchBaseStoreTest {
         new JsonLaunchBaseStore(folder, new RecordingLog()).keep(base);
 
         assertEquals(List.of(base), new JsonLaunchBaseStore(folder, new RecordingLog()).all());
+    }
+
+    @Test
+    void aBadRecordIsWrittenBackAndTheOthersWork() throws IOException {
+        Path file = folder.resolve("launch-bases.json");
+        Files.writeString(file, "{\"version\": 1, \"bases\": {\"bad\": {\"world\": \"mars\", \"x\": null}}}");
+        LaunchBase other =
+                new LaunchBase("b2", "mars", new Cell(9, 64, 9), 0, false, LaunchBase.State.STANDING, Optional.empty());
+        RecordingLog log = new RecordingLog();
+
+        JsonLaunchBaseStore store = new JsonLaunchBaseStore(folder, log);
+
+        assertTrue(store.readable());
+        assertTrue(log.contains("launch base bad "));
+        assertTrue(store.keep(base));
+        assertTrue(store.keep(other));
+        assertTrue(store.forget(base.id()));
+
+        JsonLaunchBaseStore second = new JsonLaunchBaseStore(folder, new RecordingLog());
+        assertEquals(List.of(other), second.all());
+        assertTrue(second.keep(base));
+        assertTrue(Files.readString(file).replaceAll("\\s", "").contains("\"bad\":{\"world\":\"mars\",\"x\":null}"));
     }
 
     @Test

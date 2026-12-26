@@ -97,7 +97,7 @@ final class JsonFile {
      * The file as it is now, kept beside itself and never over an earlier copy. A file that already has its copy gets
      * no second one.
      */
-    Path keepCopy(String suffix) throws IOException {
+    static Path keepCopy(Path file, String suffix) throws IOException {
         for (int n = 1; ; n++) {
             Path copy = file.resolveSibling(file.getFileName() + suffix + (n == 1 ? "" : "-" + n));
             if (!Files.exists(copy)) {

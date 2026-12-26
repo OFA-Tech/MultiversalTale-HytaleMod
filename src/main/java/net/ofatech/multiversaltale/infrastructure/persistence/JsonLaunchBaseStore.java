@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.infrastructure.persistence;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -27,6 +28,9 @@ public final class JsonLaunchBaseStore implements LaunchBaseStore {
     private final Path file;
     private final Log log;
     private final Map<String, LaunchBase> bases = new LinkedHashMap<>();
+    /** Records we cannot read, written back as they were. */
+    private final Map<String, JsonElement> damaged = new LinkedHashMap<>();
+
     private final boolean readable;
 
     public JsonLaunchBaseStore(Path folder, Log log) {
@@ -45,20 +49,17 @@ public final class JsonLaunchBaseStore implements LaunchBaseStore {
                 throw new IllegalStateException("made by a newer version of the mod");
             }
             saved.getAsJsonObject("bases").entrySet().forEach(entry -> {
-                JsonObject base = entry.getValue().getAsJsonObject();
-                bases.put(
-                        entry.getKey(),
-                        new LaunchBase(
-                                entry.getKey(),
-                                base.get("world").getAsString(),
-                                new Cell(
-                                        base.get("x").getAsInt(),
-                                        base.get("y").getAsInt(),
-                                        base.get("z").getAsInt()),
-                                base.get("facing").getAsInt(),
-                                base.get("air").getAsBoolean(),
-                                LaunchBase.State.valueOf(base.get("state").getAsString()),
-                                Optional.ofNullable(base.get("claim")).map(claim -> claim.getAsString())));
+                try {
+                    bases.put(
+                            entry.getKey(),
+                            read(entry.getKey(), entry.getValue().getAsJsonObject()));
+                } catch (RuntimeException e) {
+                    damaged.put(entry.getKey(), entry.getValue());
+                    log.error(
+                            "The launch base " + entry.getKey() + " in " + file
+                                    + " cannot be read; it is kept there and not used",
+                            e);
+                }
             });
             return true;
         } catch (IOException | RuntimeException e) {
@@ -66,6 +67,20 @@ public final class JsonLaunchBaseStore implements LaunchBaseStore {
             log.error("The launch bases in " + file + " cannot be read, so none can be placed or removed", e);
             return false;
         }
+    }
+
+    private static LaunchBase read(String id, JsonObject base) {
+        return new LaunchBase(
+                id,
+                base.get("world").getAsString(),
+                new Cell(
+                        base.get("x").getAsInt(),
+                        base.get("y").getAsInt(),
+                        base.get("z").getAsInt()),
+                base.get("facing").getAsInt(),
+                base.get("air").getAsBoolean(),
+                LaunchBase.State.valueOf(base.get("state").getAsString()),
+                Optional.ofNullable(base.get("claim")).map(claim -> claim.getAsString()));
     }
 
     @Override
@@ -122,6 +137,7 @@ public final class JsonLaunchBaseStore implements LaunchBaseStore {
             base.claim().ifPresent(claim -> record.addProperty("claim", claim));
             records.add(id, record);
         });
+        damaged.forEach(records::add);
         JsonObject saved = new JsonObject();
         saved.addProperty("version", VERSION);
         saved.add("bases", records);
@@ -129,7 +145,12 @@ public final class JsonLaunchBaseStore implements LaunchBaseStore {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path next = file.resolveSibling("launch-bases.json.tmp");
             Files.writeString(
-                    next, new GsonBuilder().setPrettyPrinting().create().toJson(saved));
+                    next,
+                    new GsonBuilder()
+                            .serializeNulls()
+                            .setPrettyPrinting()
+                            .create()
+                            .toJson(saved));
             Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return true;
         } catch (IOException e) {
