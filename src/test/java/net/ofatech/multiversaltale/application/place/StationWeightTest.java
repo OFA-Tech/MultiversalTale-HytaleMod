@@ -74,6 +74,7 @@ class StationWeightTest {
                         rooms,
                         null,
                         null,
+                        turn -> {},
                         null,
                         null,
                         new SpaceAreas(places, new net.ofatech.multiversaltale.fakes.NoMovers(), null, null))

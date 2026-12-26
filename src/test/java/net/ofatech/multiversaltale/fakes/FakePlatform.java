@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -168,6 +169,7 @@ public final class FakePlatform implements Platform {
         binder.bind(Crops.class, crops);
         binder.bind(AirMakerBlocks.class, new NoAirMakerBlocks());
         binder.bind(Floating.class, turn -> {});
+        binder.bind(LooseThings.class, turn -> {});
         binder.bind(Movers.class, movers);
         binder.bind(Thrusters.class, action -> {});
         binder.bind(GhostBodies.class, new GhostBodies() {

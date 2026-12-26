@@ -120,7 +120,7 @@ public final class SpaceAreas {
 
     // shortcut: an area is left from just inside its edge; whoever jumps far past it is where no area is, or in the
     // stations' land. Station positions, when built, give that land its own edges.
-    private Optional<Step> crossing(Spot feet) {
+    Optional<Step> crossing(Spot feet) {
         OpenSpace now = space;
         if (now == null
                 || places.in(feet.world())

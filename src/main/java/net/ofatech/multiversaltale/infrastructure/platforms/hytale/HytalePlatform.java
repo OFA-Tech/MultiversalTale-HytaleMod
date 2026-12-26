@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
@@ -62,6 +63,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleCallMarkers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleFloating;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleGhosts;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleLooseThings;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMovers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
@@ -127,6 +129,7 @@ public final class HytalePlatform implements Platform {
                 new HytaleGhosts(plugin.getEntityStoreRegistry(), plugin.getEventRegistry(), bodies, log));
         binder.bind(Breathing.class, new HytaleBreathing(plugin.getEntityStoreRegistry(), suits));
         binder.bind(Floating.class, new HytaleFloating(plugin.getEntityStoreRegistry()));
+        binder.bind(LooseThings.class, new HytaleLooseThings(plugin.getEntityStoreRegistry()));
         binder.bind(Movers.class, new HytaleMovers(plugin.getEventRegistry()));
         binder.bind(PlacesDisplay.class, new HytalePlacesDisplay(log));
         binder.bind(SpaceDisplay.class, new HytaleSpaceDisplay(log));

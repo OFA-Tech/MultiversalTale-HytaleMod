@@ -20,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.StationMenu;
@@ -39,6 +40,7 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final Rooms rooms;
     private final Players players;
     private final Translations translations;
+    private final LooseThings looseThings;
     private final Messenger messenger;
     private final GhostsApi ghosts;
     private final SpaceAreas areas;
@@ -55,6 +57,7 @@ public final class StationModule implements FeatureModule, StationMenu {
             Rooms rooms,
             Players players,
             Translations translations,
+            LooseThings looseThings,
             Messenger messenger,
             GhostsApi ghosts,
             SpaceAreas areas) {
@@ -66,6 +69,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.rooms = rooms;
         this.players = players;
         this.translations = translations;
+        this.looseThings = looseThings;
         this.messenger = messenger;
         this.ghosts = ghosts;
         this.areas = areas;
@@ -92,6 +96,7 @@ public final class StationModule implements FeatureModule, StationMenu {
                 messenger.send(player, translations.text(player, "multiversaltale.space.notmoved"));
             }
         });
+        looseThings.everyTick(new EdgeThings(areas));
         PlaceSettings chosen = context.capabilities().find(PlaceSettings.class).orElse(null);
         booted = context.events().subscribe(ServerStarted.class, event -> {
             stations.recover();

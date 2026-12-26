@@ -266,6 +266,7 @@ class StationsTest {
                 null,
                 null,
                 (player, key) -> Lang.read("en-US").get(key),
+                turn -> {},
                 null,
                 ghost(false),
                 null);
@@ -278,7 +279,18 @@ class StationsTest {
         made();
         Station before = store.all().getFirst();
         StationModule module = new StationModule(
-                stations, null, null, null, null, null, null, (player, key) -> key, null, ghost(true), null);
+                stations,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                (player, key) -> key,
+                turn -> {},
+                null,
+                ghost(true),
+                null);
 
         String no = "multiversaltale.station.ghost";
         assertThat(module.create(ana, "Second")).isCompletedWithValue(no);
