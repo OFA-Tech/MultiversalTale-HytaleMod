@@ -57,6 +57,22 @@ public final class SpaceAreas {
         });
     }
 
+    /** Where somebody coming from this world arrives in our open space; empty while there are no areas. */
+    Optional<Spot> arrival(String from) {
+        OpenSpace now = space;
+        if (now == null) {
+            return Optional.empty();
+        }
+        OpenSpace.Spot beside =
+                now.arrivalFrom(places.in(from).map(PlaceSheet::id).orElse(Positions.EARTH));
+        return layout.block(beside.area(), beside.local())
+                .map(block -> new Spot(
+                        block.world(),
+                        block.at().x(),
+                        block.at().y(),
+                        block.at().z()));
+    }
+
     /**
      * The body a new station of this player goes with: the nearest one, which on a surface is that body and in a world
      * that is no place the Earth.

@@ -35,11 +35,13 @@ import net.ofatech.multiversaltale.domain.event.PlaceLeft;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -51,6 +53,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
@@ -88,6 +91,7 @@ class TravelTest {
     private boolean fighting;
     private Floating.Turn tick;
     private Travel travel;
+    private SpaceAreas areas;
     private GhostModule ghosts;
     private Predicate<GhostBodies.Death> dies;
     private Consumer<GhostBodies.Ghost> ghostTurn;
@@ -193,8 +197,10 @@ class TravelTest {
                 },
                 events,
                 events);
+        areas = new SpaceAreas(places, hands, (world, space) -> layout(world), null);
         travel = new Travel(
                 places,
+                areas,
                 worlds,
                 points,
                 givingUp,
@@ -940,6 +946,55 @@ class TravelTest {
         travel.shutdown();
 
         assertThat(guarding).isFalse();
+    }
+
+    @Test
+    void ourOpenSpaceIsEnteredWhereItsAreasSayAndAnotherModsBySheet() {
+        sheets = List.of(place("test:moon", false), withMoon(place("multiversaltale:open_space", true)));
+        places.reload();
+        areas.build(Optional.empty());
+
+        go("multiversaltale:open_space");
+
+        // From the main world, which the fake layout puts beside the Moon at its arrival distance.
+        assertThat(ana.head.x()).isEqualTo(640 + "multiversaltale:moon".length());
+    }
+
+    private static PlaceSheet withMoon(PlaceSheet sheet) {
+        return new PlaceSheet(
+                sheet.id(),
+                sheet.name(),
+                sheet.terrain(),
+                sheet.weather(),
+                sheet.gravity(),
+                sheet.pressure(),
+                sheet.air(),
+                sheet.temperatureMin(),
+                sheet.temperatureMax(),
+                sheet.sunlight(),
+                sheet.dayLength(),
+                sheet.radiation(),
+                sheet.floating(),
+                List.of(new Body("multiversaltale:moon", Vec.ZERO, 64)));
+    }
+
+    private static SpaceLayout layout(String world) {
+        return new SpaceLayout() {
+            @Override
+            public Optional<Block> block(String area, Vec local) {
+                return Optional.of(new Block(world, local.plus(new Vec(area.length(), 0, 0))));
+            }
+
+            @Override
+            public Optional<Local> local(Block block) {
+                return Optional.empty();
+            }
+
+            @Override
+            public double room(String area) {
+                return 100_000;
+            }
+        };
     }
 
     private void close(String place) {

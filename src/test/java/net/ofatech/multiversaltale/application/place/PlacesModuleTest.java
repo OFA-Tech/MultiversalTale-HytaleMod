@@ -67,6 +67,7 @@ import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
+import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -532,6 +533,7 @@ class PlacesModuleTest {
         Hands hands = new Hands();
         Travel travel = new Travel(
                 places,
+                new SpaceAreas(places, new NoMovers(), null, null),
                 worlds,
                 returnPoints,
                 givingUp,

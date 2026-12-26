@@ -78,6 +78,8 @@ public final class Travel implements FeatureModule {
 
     private final EventPublisher events;
 
+    private final SpaceAreas areas;
+
     /** How far out from a body players arrive in open space, in its radii; nothing pulls beyond 8. */
     private static final double ARRIVAL_RADII = 10;
 
@@ -97,6 +99,7 @@ public final class Travel implements FeatureModule {
 
     public Travel(
             Places places,
+            SpaceAreas areas,
             PlaceWorlds worlds,
             ReturnPoints points,
             GiveUpModule givingUp,
@@ -114,6 +117,7 @@ public final class Travel implements FeatureModule {
         this.ghosts = ghosts;
         this.events = events;
         this.places = places;
+        this.areas = areas;
         this.worlds = worlds;
         this.points = points;
         this.givingUp = givingUp;
@@ -377,7 +381,10 @@ public final class Travel implements FeatureModule {
                 return movers.near(trip.near);
             }
             if (place.floating() && !place.bodies().isEmpty()) {
-                Optional<Spot> clear = arrival(place);
+                Optional<Spot> clear = Optional.of(place)
+                        .filter(ours -> ours.id().equals(Stations.OPEN_SPACE))
+                        .flatMap(ours -> areas.arrival(trip.from))
+                        .or(() -> arrival(place));
                 if (clear.isEmpty()) {
                     finish(trip, TripEnd.UNAVAILABLE);
                 }
@@ -448,6 +455,8 @@ public final class Travel implements FeatureModule {
             return CompletableFuture.completedFuture(no);
         }
         Trip trip = new Trip(player, why);
+        // Read here: what follows may run away from the thread of the player's world.
+        trip.from = from.orElseThrow().world();
         if (trips.putIfAbsent(player, trip) != null) {
             return CompletableFuture.completedFuture(TripEnd.ALREADY_TRAVELLING);
         }
@@ -574,6 +583,9 @@ public final class Travel implements FeatureModule {
         private String to;
 
         private Spot near;
+
+        /** The world the player was in when the trip began. */
+        private String from;
 
         private Trip(PlayerId player, Why why) {
             this.player = player;

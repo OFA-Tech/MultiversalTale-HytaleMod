@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -109,6 +110,22 @@ class SpaceAreasTest {
 
         assertThat(noMars.linkable("multiversaltale:mars")).isFalse();
         assertThat(noMars.linkable("multiversaltale:phobos")).isTrue();
+    }
+
+    @Test
+    void peopleArriveBesideTheBodyTheyComeFrom() throws Exception {
+        SpaceAreas areas = areas();
+        assertThat(areas.arrival("default")).isEmpty();
+        areas.build(Optional.of(TURNING));
+
+        // Where each area stands, then eight radii and 128 out from its body.
+        assertThat(areas.arrival("default").orElseThrow().x()).isCloseTo(-10_000 + 1_400, within(1.0));
+        assertThat(areas.arrival(marsWorld).orElseThrow())
+                .isNotEqualTo(areas.arrival("default").orElseThrow());
+        assertThat(areas.arrival(marsWorld).orElseThrow().world()).isEqualTo(openSpace);
+        String moonWorld = "multiversaltale_moon";
+        // The Moon's area stands at the middle of the world: 640 blocks out, as before there were areas.
+        assertThat(areas.arrival(moonWorld).orElseThrow().x()).isCloseTo(640, within(1.0));
     }
 
     private SpaceAreas areas() throws Exception {
