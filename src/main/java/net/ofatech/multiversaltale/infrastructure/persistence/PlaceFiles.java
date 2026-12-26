@@ -26,9 +26,11 @@ import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -150,15 +152,33 @@ public final class PlaceFiles implements PlaceSource {
             reportUnknownFiles(problems, known);
         }
         List<SkyBody> sky = checkParents(problems, entries, checkOrbits(problems, entries));
+        List<PlaceSheet> places = entries.values().stream()
+                .flatMap(entry -> entry.place().stream())
+                .toList();
+        List<Realm> realms = checkRealms(problems, entries, places);
         return new PlaceCatalog(
-                entries.values().stream()
-                        .flatMap(entry -> entry.place().stream())
-                        .toList(),
+                places,
                 sky,
                 List.copyOf(problems),
                 entries.values().stream()
                         .flatMap(entry -> entry.main().stream())
-                        .findFirst());
+                        .findFirst(),
+                realms);
+    }
+
+    private List<Realm> checkRealms(
+            List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, List<PlaceSheet> places) {
+        Set<String> worlds = places.stream().map(PlaceSheet::id).collect(Collectors.toSet());
+        worlds.add(SkyEvent.MAIN_WORLD);
+        List<Realm> realms = new ArrayList<>();
+        entries.forEach((name, entry) -> entry.realm().ifPresent(realm -> {
+            if (worlds.contains(realm.world())) {
+                realms.add(realm);
+            } else {
+                report(problems, name, "its \"realm\" is ignored: in names " + realm.world() + ", which is no world");
+            }
+        }));
+        return List.copyOf(realms);
     }
 
     private static Optional<String> idIn(JsonObject sheet) {
@@ -176,7 +196,7 @@ public final class PlaceFiles implements PlaceSource {
 
     private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
         PlaceSheetReader reader = new PlaceSheetReader(sheet, setByAdmin);
-        return new Entry(reader.place(), reader.main(), reader.body());
+        return new Entry(reader.place(), reader.main(), reader.body(), reader.realm());
     }
 
     private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
@@ -374,5 +394,5 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** What one file gives. */
-    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body) {}
+    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body, Optional<Realm> realm) {}
 }

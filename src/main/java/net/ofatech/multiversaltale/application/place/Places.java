@@ -146,7 +146,8 @@ public final class Places {
                 missingFiles.apply(place).forEach(reason -> all.add(new PlaceCatalog.Problem(file, reason)));
             }
         }
-        PlaceCatalog now = new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main());
+        PlaceCatalog now =
+                new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main(), loaded.realms());
         main = now.main();
         mods = byMod;
         byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));

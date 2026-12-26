@@ -10,7 +10,15 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
  * @param sky every sun, planet and moon, also those nobody can go to
  */
 public record PlaceCatalog(
-        List<PlaceSheet> places, List<SkyBody> sky, List<Problem> problems, Optional<PlaceSheet> main) {
+        List<PlaceSheet> places,
+        List<SkyBody> sky,
+        List<Problem> problems,
+        Optional<PlaceSheet> main,
+        List<Realm> realms) {
+
+    public PlaceCatalog(List<PlaceSheet> places, List<SkyBody> sky, List<Problem> problems, Optional<PlaceSheet> main) {
+        this(places, sky, problems, main, List.of());
+    }
 
     public PlaceCatalog(List<PlaceSheet> places, List<SkyBody> sky, List<Problem> problems) {
         this(places, sky, problems, Optional.empty());

@@ -490,6 +490,24 @@ told which of our dangers they are not protected from. A call takes them anyway 
 the player has been more than 3 blocks from where they were asked, and either came back or calls from there. How often
 you call makes no difference, so standing in a portal is never an answer. The player can also use `/places go`.
 
+## Realms
+
+A realm is a layer of a world: the same ground, without the same interactions. **Nobody can enter one yet.** A sheet for it:
+
+```json
+{
+  "id": "mymod:veil",
+  "name": "server.places.veil.name",
+  "place": false,
+  "in": "multiversaltale:moon",
+  "realm": { "chat": "in", "useBlocks": false, "stayOnDeath": false }
+}
+```
+
+`in` names the world. `seeing`, `creaturesAndItems`, `chat`, `voice` and `hitting` each say what crosses: `both`, `in` (only from outside to inside), `out` or `none` (the default). `useBlocks` (default false) lets people in the realm use, break and place blocks, which every layer shares. `stayOnDeath` defaults to false.
+
+Not separated until seen in game, so they can only say `both`: `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`.
+
 ## Space
 
 `space()` is for players out in space: `state` gives what their `/space` page shows, and `call`, `returnHome`, `giveUp`,
