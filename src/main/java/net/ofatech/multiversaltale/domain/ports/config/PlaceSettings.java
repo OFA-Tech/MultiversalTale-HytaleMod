@@ -90,6 +90,11 @@ public interface PlaceSettings {
         return false;
     }
 
+    /** Whether a station closes while a body covers it. */
+    default boolean stationHits() {
+        return true;
+    }
+
     /** How many stations a player may own at once. */
     default int stationLimit() {
         return 1;

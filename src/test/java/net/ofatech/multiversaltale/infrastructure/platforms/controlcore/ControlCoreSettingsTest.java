@@ -91,6 +91,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:travel-in-fights",
                         "multiversaltale:survivor-wait",
                         "multiversaltale:safe-return",
+                        "multiversaltale:station-hits",
                         "multiversaltale:station-limit",
                         "multiversaltale:station-iron",
                         "multiversaltale:station-copper",

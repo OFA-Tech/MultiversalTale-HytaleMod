@@ -269,6 +269,7 @@ class StationsTest {
                 turn -> {},
                 null,
                 ghost(false),
+                null,
                 null);
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
@@ -290,6 +291,7 @@ class StationsTest {
                 turn -> {},
                 null,
                 ghost(true),
+                null,
                 null);
 
         String no = "multiversaltale.station.ghost";

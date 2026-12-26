@@ -45,5 +45,8 @@ public interface LooseThings {
         void hold(Spot at);
 
         void remove();
+
+        /** An item: its timer to disappear is moved to at least this far ahead, never taken off. */
+        void lastAtLeast(double seconds);
     }
 }

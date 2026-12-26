@@ -19,6 +19,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
@@ -93,7 +94,19 @@ public final class JsonStationStore implements StationStore {
                 Station.State.valueOf(saved.get("state").getAsString()),
                 saved.get("claim").getAsString(),
                 // Stations from before the link are all by the Moon.
-                saved.has("link") ? saved.get("link").getAsString() : OpenSpace.HOME);
+                saved.has("link") ? saved.get("link").getAsString() : OpenSpace.HOME,
+                still(saved));
+    }
+
+    private static Optional<Vec> still(JsonObject saved) {
+        if (!saved.has("still")) {
+            return Optional.empty();
+        }
+        JsonArray spot = saved.getAsJsonArray("still");
+        return Optional.of(new Vec(
+                spot.get(0).getAsDouble(),
+                spot.get(1).getAsDouble(),
+                spot.get(2).getAsDouble()));
     }
 
     private static PlayerId player(JsonElement id) {
@@ -176,6 +189,13 @@ public final class JsonStationStore implements StationStore {
             record.addProperty("state", station.state().name());
             record.addProperty("claim", station.claim());
             record.addProperty("link", station.link());
+            station.still().ifPresent(spot -> {
+                JsonArray still = new JsonArray();
+                still.add(spot.x());
+                still.add(spot.y());
+                still.add(spot.z());
+                record.add("still", still);
+            });
             records.add(record);
         }
         JsonObject saved = new JsonObject();

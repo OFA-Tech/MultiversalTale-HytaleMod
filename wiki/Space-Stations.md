@@ -11,3 +11,9 @@ A station is a small platform of your own in open space. Not tested in game yet.
 - Closing a station deletes nothing and keeps its land protected. Nothing is paid back.
 
 Open the **Space stations** button on the MultiversalTale page, or use the [commands](Commands-And-Permissions).
+
+## Planets and moons that cross a station
+
+A station that stays still can be crossed by a planet or a moon. It is warned a day, an hour, 10 minutes and 1 minute ahead, in chat, on joining and on the station page. While it is covered nobody can travel there, whoever is on it is moved beside the body, and loose items are kept until after it opens again. Nothing is lost, and it opens by itself. An admin can turn this off with the setting `station-hits`.
+
+A station that goes with a body is never crossed. Today every station goes with a body, so this does not happen yet: choosing to stay still comes with changing the link.

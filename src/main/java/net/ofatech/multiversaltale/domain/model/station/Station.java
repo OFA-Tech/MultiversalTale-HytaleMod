@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.domain.model.station;
 
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 
 /**
  * A player's space station: a record and a piece of land in open space.
@@ -14,7 +16,8 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
  * @param members who else may go there and build; after closing, who may still use what is there
  * @param state being made, open or closed
  * @param claim the id of its server claim; empty while there is none
- * @param link the body it goes with in open space
+ * @param link the body it goes with in open space; empty for one that stays still
+ * @param still where a station that stays still is in the solar system, in blocks
  */
 public record Station(
         String id,
@@ -24,7 +27,21 @@ public record Station(
         Set<PlayerId> members,
         State state,
         String claim,
-        String link) {
+        String link,
+        Optional<Vec> still) {
+
+    /** A station that goes with a body. */
+    public Station(
+            String id,
+            int spot,
+            String name,
+            PlayerId owner,
+            Set<PlayerId> members,
+            State state,
+            String claim,
+            String link) {
+        this(id, spot, name, owner, members, state, claim, link, Optional.empty());
+    }
 
     public static final int MOST_MEMBERS = 8;
 
@@ -46,27 +63,27 @@ public record Station(
     }
 
     public Station named(String newName) {
-        return new Station(id, spot, newName, owner, members, state, claim, link);
+        return new Station(id, spot, newName, owner, members, state, claim, link, still);
     }
 
     public Station withState(State newState) {
-        return new Station(id, spot, name, owner, members, newState, claim, link);
+        return new Station(id, spot, name, owner, members, newState, claim, link, still);
     }
 
     public Station claimed(String claimId) {
-        return new Station(id, spot, name, owner, members, state, claimId, link);
+        return new Station(id, spot, name, owner, members, state, claimId, link, still);
     }
 
     public Station with(PlayerId player) {
         Set<PlayerId> more = new HashSet<>(members);
         more.add(player);
-        return new Station(id, spot, name, owner, more, state, claim, link);
+        return new Station(id, spot, name, owner, more, state, claim, link, still);
     }
 
     public Station without(PlayerId player) {
         Set<PlayerId> fewer = new HashSet<>(members);
         fewer.remove(player);
-        return new Station(id, spot, name, owner, fewer, state, claim, link);
+        return new Station(id, spot, name, owner, fewer, state, claim, link, still);
     }
 
     /** The new owner leaves the members, and the old one joins them. */
@@ -74,6 +91,6 @@ public record Station(
         Set<PlayerId> others = new HashSet<>(members);
         others.remove(newOwner);
         others.add(owner);
-        return new Station(id, spot, name, newOwner, others, state, claim, link);
+        return new Station(id, spot, name, newOwner, others, state, claim, link, still);
     }
 }

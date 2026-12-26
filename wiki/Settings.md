@@ -36,6 +36,7 @@ each gets its own switch there.
 | Travel during a fight | `multiversaltale:travel-in-fights` | off |  |
 | Survivor's return: wait | `multiversaltale:survivor-wait` | 10 | Minutes, 1 to 1440 |
 | Safe return instead of drifting | `multiversaltale:safe-return` | off | On or off |
+| Space station: hit by bodies | `multiversaltale:station-hits` | close | close or off |
 | Space station: how many each | `multiversaltale:station-limit` | 1 | 1 to 10 |
 | Space station: iron bars | `multiversaltale:station-iron` | 40 | 0 to 999 |
 | Space station: copper bars | `multiversaltale:station-copper` | 20 | 0 to 999 |

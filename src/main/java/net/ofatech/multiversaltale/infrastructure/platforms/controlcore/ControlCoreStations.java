@@ -77,6 +77,7 @@ final class ControlCoreStations {
                 .forEach(one -> stations.put(one.id(), Text.of(one.name() + " (" + menu.nameOf(one.owner()) + ")")));
         page.add(HubElement.Heading.of("yours", key("yours", "Your stations")));
         page.add(HubElement.Dropdown.of("station", key("station", "Station"), shown.id(), stations));
+        menu.notice(player, shown).ifPresent(notice -> page.add(HubElement.Paragraph.of("hit", Text.of(notice))));
         page.add(HubElement.Buttons.of("travel", HubButton.of("go", key("go", "Travel there"))));
         Map<String, Text> members = new LinkedHashMap<>();
         members.put("", key("nobody", "Choose a player"));

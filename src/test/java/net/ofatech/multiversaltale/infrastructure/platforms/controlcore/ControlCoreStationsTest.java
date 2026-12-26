@@ -38,6 +38,11 @@ class ControlCoreStationsTest {
         }
 
         @Override
+        public Optional<String> notice(PlayerId viewer, Station shown) {
+            return Optional.empty();
+        }
+
+        @Override
         public String nameOf(PlayerId player) {
             return "Ben";
         }

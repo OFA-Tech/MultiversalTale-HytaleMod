@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -33,6 +34,7 @@ class EdgeThingsTest {
     private final FakeWorldClocks clocks = new FakeWorldClocks();
     private EdgeThings edge;
     private SpaceAreas areas;
+    private OptionalDouble closedFor = OptionalDouble.empty();
 
     private static final Vec SPEED = new Vec(3, 0, 0);
 
@@ -147,6 +149,21 @@ class EdgeThingsTest {
         assertThat(items.getLast().done).endsWith("move");
     }
 
+    @Test
+    void anItemInAClosedStationLastsPastItsReopeningAndKeepsATimer() throws Exception {
+        start();
+        Fake item = new Fake(Thing.Kind.ITEM, inside());
+        Fake shot = new Fake(Thing.Kind.SHOT, inside());
+        tick(item);
+        assertThat(item.done).isEmpty();
+
+        closedFor = OptionalDouble.of(600);
+        tick(item, shot);
+
+        assertThat(item.done).containsExactly("last 720.0");
+        assertThat(shot.done).isEmpty();
+    }
+
     private Spot inside() {
         return new Spot(openSpace, 890, 0, 0);
     }
@@ -169,7 +186,7 @@ class EdgeThingsTest {
         clocks.main = LocalDateTime.of(1, 3, 20, 12, 0);
         areas = new SpaceAreas(places, new NoMovers(), new OneWorldLayouts(folder, new RecordingLog()), clocks);
         areas.build(Optional.of(new SkyRules(Month.REAL, false, OptionalInt.empty(), EclipseRate.REAL)));
-        edge = new EdgeThings(areas);
+        edge = new EdgeThings(areas, spot -> closedFor);
     }
 
     private static final class Fake implements Thing {
@@ -225,6 +242,11 @@ class EdgeThingsTest {
             done.add("hold");
             at = here;
             speed = Vec.ZERO;
+        }
+
+        @Override
+        public void lastAtLeast(double seconds) {
+            done.add("last " + seconds);
         }
 
         @Override

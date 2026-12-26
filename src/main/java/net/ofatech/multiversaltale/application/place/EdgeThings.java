@@ -3,9 +3,11 @@ package net.ofatech.multiversaltale.application.place;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
@@ -26,8 +28,15 @@ final class EdgeThings implements LooseThings.Turn {
     /** Per world, only of what was there last tick, so it holds nothing that is gone. */
     private final Map<String, Map<UUID, Memo>> memos = new ConcurrentHashMap<>();
 
-    EdgeThings(SpaceAreas areas) {
+    /** Real seconds after a closed station opens again that its loose items still last. */
+    static final double AFTER_REOPENING = 120;
+
+    private final Function<Spot, OptionalDouble> closedFor;
+
+    /** @param closedFor real seconds until the station around a spot opens again */
+    EdgeThings(SpaceAreas areas, Function<Spot, OptionalDouble> closedFor) {
         this.areas = areas;
+        this.closedFor = closedFor;
     }
 
     @Override
@@ -40,6 +49,9 @@ final class EdgeThings implements LooseThings.Turn {
 
     private void take(LooseThings.Thing thing, Memo memo, Map<UUID, Memo> next, int[] moves) {
         Spot at = thing.at();
+        if (thing.kind() == LooseThings.Thing.Kind.ITEM) {
+            closedFor.apply(at).ifPresent(seconds -> thing.lastAtLeast(seconds + AFTER_REOPENING));
+        }
         // A spot that is in no area any more is left alone: there is no "same place" to take it to.
         Optional<SpaceAreas.Step> step = areas.crossing(at).filter(found -> !found.stand());
         if (step.isEmpty()) {

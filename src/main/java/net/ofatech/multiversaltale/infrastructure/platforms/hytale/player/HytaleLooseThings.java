@@ -13,14 +13,17 @@ import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.ProjectileComponent;
+import com.hypixel.hytale.server.core.modules.entity.DespawnComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.item.ItemComponent;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
 import com.hypixel.hytale.server.core.modules.projectile.component.Projectile;
+import com.hypixel.hytale.server.core.modules.time.TimeResource;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.npc.components.NPCComponent;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
@@ -139,6 +142,22 @@ public final class HytaleLooseThings implements LooseThings {
         @Override
         public void remove() {
             commands.removeEntity(ref(), RemoveReason.REMOVE);
+        }
+
+        @Override
+        public void lastAtLeast(double seconds) {
+            DespawnComponent timer = chunk.getComponent(index, DespawnComponent.getComponentType());
+            if (timer == null || timer.getDespawn() == null) {
+                return;
+            }
+            Instant wanted = world.getEntityStore()
+                    .getStore()
+                    .getResource(TimeResource.getResourceType())
+                    .getNow()
+                    .plusSeconds((long) Math.ceil(seconds));
+            if (timer.getDespawn().isBefore(wanted)) {
+                timer.setDespawn(wanted);
+            }
         }
 
         private void set(Vec speed) {

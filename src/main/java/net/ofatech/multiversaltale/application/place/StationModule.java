@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.application.sky.SkySettings;
+import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -44,6 +45,8 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final Messenger messenger;
     private final GhostsApi ghosts;
     private final SpaceAreas areas;
+    private final StationHits hits;
+    private Subscription told = () -> {};
 
     private Subscription shown = () -> {};
     private Subscription booted = () -> {};
@@ -60,7 +63,8 @@ public final class StationModule implements FeatureModule, StationMenu {
             LooseThings looseThings,
             Messenger messenger,
             GhostsApi ghosts,
-            SpaceAreas areas) {
+            SpaceAreas areas,
+            StationHits hits) {
         this.stations = stations;
         this.travel = travel;
         this.places = places;
@@ -73,6 +77,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.messenger = messenger;
         this.ghosts = ghosts;
         this.areas = areas;
+        this.hits = hits;
     }
 
     @Override
@@ -83,7 +88,12 @@ public final class StationModule implements FeatureModule, StationMenu {
         drifting.crossWith(new DriftModule.Areas() {
             @Override
             public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {
-                return areas.step(player, feet, seconds);
+                Optional<SpaceAreas.Step> step = areas.step(player, feet, seconds);
+                if (step.filter(found -> found.kind() == SpaceAreas.Step.Kind.MOVE)
+                        .isPresent()) {
+                    hits.closedAt(feet).ifPresent(station -> hits.movedOut(player, station));
+                }
+                return step;
             }
 
             @Override
@@ -96,12 +106,23 @@ public final class StationModule implements FeatureModule, StationMenu {
                 messenger.send(player, translations.text(player, "multiversaltale.space.notmoved"));
             }
         });
-        looseThings.everyTick(new EdgeThings(areas));
+        areas.bar(feet -> hits.closedAt(feet).flatMap(hits::covering).flatMap(hit -> areas.outTo(hit.body())));
+        EdgeThings edge = new EdgeThings(areas, hits::closedFor);
+        looseThings.everyTick(world -> {
+            hits.check();
+            return edge.tick(world);
+        });
         PlaceSettings chosen = context.capabilities().find(PlaceSettings.class).orElse(null);
         booted = context.events().subscribe(ServerStarted.class, event -> {
             stations.recover();
             areas.build(Optional.ofNullable(chosen).flatMap(SkySettings::rules));
         });
+        if (chosen != null) {
+            hits.use(chosen::stationHits);
+        }
+        told = context.events()
+                .subscribe(
+                        PlayerJoined.class, event -> hits.joined(event.player().id()));
         context.capabilities().find(StationPage.class).ifPresent(page -> shown = page.show(this));
     }
 
@@ -109,6 +130,7 @@ public final class StationModule implements FeatureModule, StationMenu {
     public void shutdown() {
         shown.close();
         booted.close();
+        told.close();
     }
 
     @Override
@@ -121,6 +143,11 @@ public final class StationModule implements FeatureModule, StationMenu {
     @Override
     public boolean manages(PlayerId viewer, Station station) {
         return stations.manages(viewer, station);
+    }
+
+    @Override
+    public Optional<String> notice(PlayerId viewer, Station station) {
+        return hits.notice(viewer, station);
     }
 
     @Override
@@ -170,6 +197,10 @@ public final class StationModule implements FeatureModule, StationMenu {
         Optional<Spot> arrival = found.flatMap(stations::arrival);
         if (arrival.isEmpty()) {
             return CompletableFuture.completedFuture(text(player, "unknown"));
+        }
+        if (hits.covering(found.orElseThrow()).isPresent()) {
+            return CompletableFuture.completedFuture(
+                    hits.notice(player, found.orElseThrow()).orElse(""));
         }
         places.reported(
                 player, sheets.get(Stations.OPEN_SPACE), travel.goNear(player, Stations.OPEN_SPACE, arrival.get()));

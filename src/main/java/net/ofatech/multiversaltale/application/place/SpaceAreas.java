@@ -97,7 +97,7 @@ public final class SpaceAreas {
             pending.remove(player);
             return Optional.of(last.wanted.as(Step.Kind.ARRIVED));
         }
-        Optional<Step> wanted = crossing(feet);
+        Optional<Step> wanted = barred.apply(feet).or(() -> crossing(feet));
         if (wanted.isEmpty()) {
             pending.remove(player);
             return wanted;
@@ -112,6 +112,28 @@ public final class SpaceAreas {
         }
         last.told = true;
         return Optional.of(last.wanted.as(Step.Kind.FAILED));
+    }
+
+    /** Where somebody standing in a place that is closed to them is sent. */
+    private volatile Function<Spot, Optional<Step>> barred = feet -> Optional.empty();
+
+    void bar(Function<Spot, Optional<Step>> closed) {
+        barred = closed;
+    }
+
+    /** The move to beside a body, for somebody standing where they may not be. */
+    Optional<Step> outTo(String body) {
+        OpenSpace now = space;
+        if (now == null) {
+            return Optional.empty();
+        }
+        OpenSpace.Spot beside = now.arrivalFrom(body);
+        return layout.block(beside.area(), beside.local())
+                .map(block -> new Step(spot(block), 0, false, Step.Kind.MOVE));
+    }
+
+    Optional<OpenSpace> space() {
+        return Optional.ofNullable(space);
     }
 
     void forget(PlayerId player) {

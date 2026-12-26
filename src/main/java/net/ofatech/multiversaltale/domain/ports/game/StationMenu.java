@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -15,6 +16,9 @@ public interface StationMenu {
     boolean manages(PlayerId viewer, Station station);
 
     String nameOf(PlayerId player);
+
+    /** About a body covering this station now or within a day. */
+    Optional<String> notice(PlayerId viewer, Station station);
 
     /** Who else is online, by name. */
     List<PlayerInfo> others(PlayerId viewer);
