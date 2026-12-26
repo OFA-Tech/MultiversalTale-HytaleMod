@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.ghost;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +44,7 @@ class GhostsTest {
         die();
         keep.failing = true;
 
-        assertThat(ghosts.end(player)).isTrue();
+        assertThatCode(() -> assertThat(ghosts.end(player)).isTrue()).doesNotThrowAnyException();
 
         assertThat(left).containsExactly(player);
         assertThat(log.contains("cannot save")).isTrue();
