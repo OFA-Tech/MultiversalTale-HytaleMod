@@ -421,7 +421,10 @@ public final class StormModule implements FeatureModule {
         // First: a mark nobody was there for is over, not waiting.
         here.removeIf(strike -> now.isAfter(strike.due.plus(LATE)));
         for (Strike strike : here) {
-            if (strike.hazard != hazard || now.isBefore(strike.due) || !strike.judged.add(player)) {
+            if (strike.hazard != hazard
+                    || now.isBefore(strike.due)
+                    || !anyoneNear(strike.at)
+                    || !strike.judged.add(player)) {
                 continue;
             }
             if (strike.judged.size() == 1) {
@@ -552,6 +555,7 @@ public final class StormModule implements FeatureModule {
                 || since.applyAsLong(world) != showing
                 || kinds.find(kind.id()).orElse(null) != kind
                 || !callable(kind, world)
+                || !anyoneNear(at)
                 || kind.hurts() && (somebodyUnseen(world) || somebodyWaits(at))) {
             return;
         }

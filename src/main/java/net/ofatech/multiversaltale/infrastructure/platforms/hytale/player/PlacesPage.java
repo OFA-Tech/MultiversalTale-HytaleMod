@@ -25,7 +25,6 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
     private static final String SLIDER = "#GiveUpSlider";
     private static final String SLID = "slid";
     private static final String RELEASED = "released";
-    private static final float HELD_FROM = 95;
 
     private final PlacesScreen screen;
 
@@ -60,7 +59,7 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
             return;
         }
         if (event.action.equals(SLID)) {
-            screen.hold(event.value != null && event.value >= HELD_FROM);
+            screen.hold(PlacesScreen.heldAtEnd(event.value));
             return;
         }
         if (event.action.equals(RELEASED)) {

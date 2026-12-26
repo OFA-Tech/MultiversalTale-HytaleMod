@@ -1265,6 +1265,13 @@ class PlacesModuleTest {
     }
 
     @Test
+    void theSliderCountsAsHeldFromNinetyFive() {
+        assertThat(PlacesScreen.heldAtEnd(null)).isFalse();
+        assertThat(PlacesScreen.heldAtEnd(94.9f)).isFalse();
+        assertThat(PlacesScreen.heldAtEnd(95f)).isTrue();
+    }
+
+    @Test
     void holdingForThreeSecondsGivesUp() {
         strand();
         PlacesScreen page = page();

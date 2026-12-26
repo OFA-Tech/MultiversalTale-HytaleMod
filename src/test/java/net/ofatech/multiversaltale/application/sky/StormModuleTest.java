@@ -238,6 +238,21 @@ class StormModuleTest {
     }
 
     @Test
+    void aMarkedStrikeDoesNotComeOnceNobodyIsWithin96Blocks() {
+        List<WeatherStruck> published = new ArrayList<>();
+        events.subscribe(WeatherStruck.class, published::add);
+        seconds(61);
+        chance = 1;
+
+        move(500, 0);
+        seconds(5);
+        sweep();
+
+        assertThat(body.shown).containsExactly(LivingBody.Sign.MARK);
+        assertThat(published).isEmpty();
+    }
+
+    @Test
     void lightningLeavesNoCrater() {
         settings.weatherBreaksBlocks = true;
 
@@ -1560,7 +1575,8 @@ class StormModuleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ended", "again", "reopened", "restarted", "switch", "unloaded", "main", "off", "breaks", "kind"})
+    @CsvSource({"ended", "again", "reopened", "restarted", "switch", "unloaded", "main", "off", "breaks", "kind", "away"
+    })
     void aMarkedStrikeOfAnotherModDoesNotOutliveWhatItWasMarkedUnder(String why) {
         if (why.equals("off")) {
             onStrike = () -> {
@@ -1589,6 +1605,7 @@ class StormModuleTest {
             case "breaks" -> settings.weatherBreaksBlocks = false;
             case "kind" -> settings.offKinds.add("mymod:hail");
             case "again" -> started = 2;
+            case "away" -> move(500, 0);
             case "main" -> worlds.main = "default";
             case "off" -> {
                 WeatherKind kind = kinds.find("mymod:hail").orElseThrow();
