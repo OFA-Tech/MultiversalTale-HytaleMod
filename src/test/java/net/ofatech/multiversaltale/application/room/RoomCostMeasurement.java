@@ -1,8 +1,11 @@
 package net.ofatech.multiversaltale.application.room;
 
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -10,6 +13,7 @@ import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Box;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.Room;
 import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
@@ -32,7 +36,10 @@ public final class RoomCostMeasurement {
             measure(10, 16, false, false);
             measure(10, 16, true, false);
         }
-        System.out.println("rooms | side | blocks | what happens | busy ticks | average ms | 99% ms | worst ms");
+        sorting(16 * 16 * 16);
+        sorting(32 * 32 * 32);
+        System.out.println(
+                "rooms | side | blocks | what happens | busy ticks | average ms | 99% ms | worst ms | worst ms without a collection");
         for (int side : new int[] {16, 32}) {
             for (boolean partial : new boolean[] {false, true}) {
                 for (int rooms : new int[] {1, 10, 50}) {
@@ -40,6 +47,19 @@ public final class RoomCostMeasurement {
                 }
             }
         }
+    }
+
+    /** The end of a search: the room sorts its blocks, all in that one tick. */
+    private static void sorting(int size) {
+        int[] entries = new Random(1).ints(size).toArray();
+        long[] nanos = new long[200];
+        for (int round = 0; round < nanos.length; round++) {
+            long before = System.nanoTime();
+            new Room(new Cell(0, 0, 0), entries);
+            nanos[round] = System.nanoTime() - before;
+        }
+        Arrays.sort(nanos);
+        System.out.printf("sorting a room of %d blocks: %.3f ms (median)%n", size, nanos[nanos.length / 2] / 1e6);
     }
 
     private static void measure(int count, int side, boolean partial, boolean print) {
@@ -75,26 +95,37 @@ public final class RoomCostMeasurement {
     }
 
     private static long[] run(Rooms rooms, FakeClock clock, Blocks blocks, int ticks) {
-        long[] nanos = new long[ticks];
+        // The second half: the same times, with the ticks a garbage collection ran in set to zero.
+        long[] nanos = new long[2 * ticks];
         for (int tick = 0; tick < ticks; tick++) {
             clock.now = clock.now.plus(TICK);
+            long collected = collections();
             long before = System.nanoTime();
             rooms.tick(TestPlaces.MOON, blocks);
             nanos[tick] = System.nanoTime() - before;
+            nanos[ticks + tick] = collections() == collected ? nanos[tick] : 0;
         }
         return nanos;
     }
 
-    private static void report(int count, int side, boolean partial, String what, long[] nanos, boolean print) {
+    private static long collections() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream()
+                .mapToLong(GarbageCollectorMXBean::getCollectionCount)
+                .sum();
+    }
+
+    private static void report(int count, int side, boolean partial, String what, long[] both, boolean print) {
         if (!print) {
             return;
         }
+        long[] nanos = Arrays.copyOf(both, both.length / 2);
+        long quiet = Arrays.stream(both, nanos.length, both.length).max().orElse(0);
         // Ticks that only walk the list are under 50 µs; they would hide what a working tick costs.
         long[] busy =
                 Arrays.stream(nanos).filter(time -> time > 50_000).sorted().toArray();
         long[] shown = busy.length == 0 ? Arrays.stream(nanos).sorted().toArray() : busy;
         System.out.printf(
-                "%5d | %4d | %6s | %s | %d of %d | %.3f | %.3f | %.3f%n",
+                "%5d | %4d | %6s | %s | %d of %d | %.3f | %.3f | %.3f | %.3f%n",
                 count,
                 side,
                 partial ? "30% partial" : "empty",
@@ -103,7 +134,8 @@ public final class RoomCostMeasurement {
                 nanos.length,
                 Arrays.stream(shown).average().orElse(0) / 1e6,
                 shown[(int) (shown.length * 0.99)] / 1e6,
-                shown[shown.length - 1] / 1e6);
+                shown[shown.length - 1] / 1e6,
+                quiet / 1e6);
     }
 
     /** Cubes of this side in a row, full walls around each. */

@@ -177,6 +177,8 @@ within its size limit's reach, for at most 30 seconds. The log then names the ro
 
 ## What it costs
 
+To measure again, with 1, 10 and 50 rooms at the size limit: `gradlew measureRooms -Pstrict` (not part of the build).
+
 Measured on 2026-12-24 with the real search and shape check, in a throwaway program without a server. The blocks came from
 a plain list in memory, so reading them from Hytale is **not** included. Machine: Ryzen 7 9800X3D, which is faster than most
 servers. "Slowest turn" is the most expensive tick of a search.
