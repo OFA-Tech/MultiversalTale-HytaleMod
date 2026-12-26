@@ -236,7 +236,7 @@ public final class OpenSpace {
     public String areaOf(Vec spot, double day, String now) {
         List<String> here = new ArrayList<>();
         for (String area : areas()) {
-            double edge = areaRadius(area) - (area.equals(now) ? 0 : EDGE);
+            double edge = areaRadius(area) - (area.equals(now) ? EDGE / 2 : EDGE);
             if (spot.minus(at(area, day).orElseThrow()).length() <= edge) {
                 here.add(area);
             }

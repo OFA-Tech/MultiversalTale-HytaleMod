@@ -128,6 +128,67 @@ class SpaceAreasTest {
         assertThat(areas.arrival(moonWorld).orElseThrow().x()).isCloseTo(640, within(1.0));
     }
 
+    @Test
+    void flyingOutOfAnAreaMovesToTheSameLogicalSpotInTheNext() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        double day = SkyModel.days(clocks.main);
+        assertThat(areas.step(ana, new Spot(openSpace, 890, 0, 0), 0.05)).isEmpty();
+
+        SpaceAreas.Step step =
+                areas.step(ana, new Spot(openSpace, 898, 0, 0), 0.05).orElseThrow();
+
+        Vec logical = space.frame("multiversaltale:moon", day).logical(new Vec(898, 0, 0));
+        OpenSpace.Frame earth = space.frame("multiversaltale:earth", day);
+        Vec local = earth.local(logical);
+        assertThat(step.to().x()).isCloseTo(-10_000 + local.x(), within(1.0));
+        assertThat(step.to().z()).isCloseTo(local.z(), within(1.0));
+        assertThat(step.turn())
+                .isCloseTo(space.frame("multiversaltale:moon", day).turn() - earth.turn(), within(1e-9));
+        assertThat(step.stand()).isFalse();
+        // And there they stay: the edge does not throw them back.
+        assertThat(areas.step(ana, step.to(), 0.05)).isEmpty();
+    }
+
+    @Test
+    void aMoveThatDoesNotHappenIsAskedForOnceAndThenOnlyTold() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Spot out = new Spot(openSpace, 898, 0, 0);
+        assertThat(areas.step(ana, out, 1)).isPresent();
+
+        assertThat(areas.step(ana, out, 1)).isEmpty();
+        assertThat(areas.step(ana, out, 1).orElseThrow().failed()).isTrue();
+        assertThat(areas.step(ana, out, 10)).isEmpty();
+
+        // After leaving, the next crossing is a new one.
+        areas.forget(ana);
+        assertThat(areas.step(ana, out, 1).orElseThrow().failed()).isFalse();
+    }
+
+    @Test
+    void nobodyIsMovedFromTheStationsOrAnotherWorldOrUnderHytalesSky() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        assertThat(areas.step(ana, new Spot(openSpace, 2_048, 64, 0), 1)).isEmpty();
+        assertThat(areas.step(ana, new Spot(marsWorld, 898, 0, 0), 1)).isEmpty();
+
+        areas.build(Optional.empty());
+        assertThat(areas.step(ana, new Spot(openSpace, 898, 0, 0), 1)).isEmpty();
+    }
+
+    @Test
+    void somebodySavedWhereNoAreaIsAnyMoreIsStoodBesideTheMoon() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        SpaceAreas.Step step =
+                areas.step(ana, new Spot(openSpace, -900_000, 0, 0), 1).orElseThrow();
+
+        assertThat(step.stand()).isTrue();
+        assertThat(step.to().x()).isCloseTo(640, within(1.0));
+    }
+
     private SpaceAreas areas() throws Exception {
         PlaceCatalog catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
         Places places = Places.withoutOwners(() -> catalog);

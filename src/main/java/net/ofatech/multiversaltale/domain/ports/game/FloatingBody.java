@@ -28,6 +28,12 @@ public interface FloatingBody {
     /** Puts the player there, standing still. */
     void moveTo(Spot spot);
 
+    /**
+     * Puts the player there as they are, with whatever they ride: nothing stops, and speed and view turn by {@code turn}
+     * radians around the upward axis, from x toward z.
+     */
+    void carry(Spot spot, double turn);
+
     /** Gives the player back to Hytale's own movement. */
     void stop();
 }

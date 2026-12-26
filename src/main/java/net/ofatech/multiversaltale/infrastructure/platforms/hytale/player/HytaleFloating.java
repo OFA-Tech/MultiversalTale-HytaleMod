@@ -10,11 +10,13 @@ import com.hypixel.hytale.component.dependency.SystemDependency;
 import com.hypixel.hytale.component.dependency.SystemTypeDependency;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
+import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.ChangeVelocityType;
 import com.hypixel.hytale.protocol.MovementSettings;
 import com.hypixel.hytale.server.core.entity.entities.player.movement.MovementManager;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.EntityModule;
+import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
@@ -208,6 +210,26 @@ public final class HytaleFloating implements Floating {
                     Teleport.getComponentType(),
                     Teleport.createForPlayer(
                             store.getExternalData().getWorld(), new Vector3d(spot.x(), spot.y(), spot.z()), rotation));
+        }
+
+        /** Not seen in game, nor which way the view's angle goes. */
+        @Override
+        public void carry(Spot spot, double turn) {
+            Rotation3f look = new Rotation3f(chunk.getComponent(index, TransformComponent.getComponentType())
+                    .getRotation());
+            HeadRotation head = store.getComponent(chunk.getReferenceTo(index), HeadRotation.getComponentType());
+            if (head != null) {
+                look = new Rotation3f(head.getRotation());
+            }
+            look.setYaw(look.yaw() - (float) turn);
+            commands.addComponent(
+                    chunk.getReferenceTo(index),
+                    Teleport.getComponentType(),
+                    Teleport.createForPlayer(
+                                    store.getExternalData().getWorld(),
+                                    new Vector3d(spot.x(), spot.y(), spot.z()),
+                                    look)
+                            .withoutVelocityReset());
         }
 
         @Override

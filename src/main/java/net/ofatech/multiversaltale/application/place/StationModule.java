@@ -76,6 +76,22 @@ public final class StationModule implements FeatureModule, StationMenu {
         Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
         stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));
         drifting.weightWhere(spot -> rooms.around(spot) == RoomAir.FULL);
+        drifting.crossWith(new DriftModule.Areas() {
+            @Override
+            public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {
+                return areas.step(player, feet, seconds);
+            }
+
+            @Override
+            public void forget(PlayerId player) {
+                areas.forget(player);
+            }
+
+            @Override
+            public void stuck(PlayerId player) {
+                messenger.send(player, translations.text(player, "multiversaltale.space.notmoved"));
+            }
+        });
         PlaceSettings chosen = context.capabilities().find(PlaceSettings.class).orElse(null);
         booted = context.events().subscribe(ServerStarted.class, event -> {
             stations.recover();

@@ -393,6 +393,7 @@ station.handed = Ahora es suya
 station.closed = La estación está cerrada. Sus bloques se quedan.
 station.nobody = Elige un jugador conectado o un miembro
 station.ghost = Un fantasma no puede cambiar una estación. Vuelve primero a la vida.
+space.notmoved = No se pudo trasladarte a la siguiente parte del espacio abierto. Sigues donde estabas.
 station.confirm_handover = Añade confirm al final para que sea el dueño
 station.confirm_close = Escribe /station close confirm. Los bloques se quedan y no se devuelve nada.
 station.removed_behind = Quitado, pero la parcela aún le deja construir. Se volverá a intentar.

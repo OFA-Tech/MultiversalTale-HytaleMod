@@ -64,6 +64,15 @@ public final class FakeFloatingBody implements FloatingBody {
         position = new Vec(spot.x(), spot.y(), spot.z());
     }
 
+    public double turned;
+
+    @Override
+    public void carry(Spot spot, double turn) {
+        movedTo = spot;
+        turned = turn;
+        position = new Vec(spot.x(), spot.y(), spot.z());
+    }
+
     @Override
     public void stop() {
         moving = null;

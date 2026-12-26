@@ -22,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.model.space.WayBack;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -73,6 +74,33 @@ public final class DriftModule implements FeatureModule {
 
         /** @param allowed false when the player may not travel there, true when the place is not available */
         void closed(PlayerId player, String placeId, boolean allowed);
+    }
+
+    /** Open space's areas, between which floating players are moved. */
+    interface Areas {
+        Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds);
+
+        void forget(PlayerId player);
+
+        /** A move did not happen. */
+        void stuck(PlayerId player);
+    }
+
+    private volatile Areas areas = new Areas() {
+        @Override
+        public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void forget(PlayerId player) {}
+
+        @Override
+        public void stuck(PlayerId player) {}
+    };
+
+    void crossWith(Areas areas) {
+        this.areas = areas;
     }
 
     private volatile Landing landing = new Landing() {
@@ -154,6 +182,7 @@ public final class DriftModule implements FeatureModule {
             pushes.remove(player);
             settling.remove(player);
             stopTowing(player);
+            areas.forget(player);
         });
     }
 
@@ -168,6 +197,14 @@ public final class DriftModule implements FeatureModule {
 
     private void turn(FloatingBody body, double seconds) {
         Spot feet = body.feet();
+        Optional<SpaceAreas.Step> step = areas.step(body.player(), feet, seconds);
+        if (step.isPresent()) {
+            if (!step.get().failed()) {
+                cross(body, step.get());
+                return;
+            }
+            areas.stuck(body.player());
+        }
         giveUpOnArrival(body.player(), seconds);
         boolean space = places.in(feet.world()).filter(PlaceSheet::floating).isPresent();
         if (!space) {
@@ -257,6 +294,30 @@ public final class DriftModule implements FeatureModule {
         }
         body.move(now.speed());
         speeds.put(body.player(), now.speed());
+    }
+
+    /** Moves a player to another area with their speed, turned as the blocks there are. */
+    private void cross(FloatingBody body, SpaceAreas.Step step) {
+        PlayerId player = body.player();
+        // Where they last stood is in the area they leave.
+        footholds.remove(player);
+        if (step.stand()) {
+            flights.remove(player);
+            speeds.put(player, Vec.ZERO);
+            body.stop();
+            body.moveTo(step.to());
+            return;
+        }
+        OpenSpace.Frame turned = new OpenSpace.Frame(Vec.ZERO, step.turn());
+        speeds.put(player, turned.logical(speeds.get(player)));
+        flights.computeIfPresent(
+                player,
+                (id, flight) -> new Flight(
+                        flight.course().withSpeed(turned.logical(flight.course().speed()), vec(step.to())),
+                        step.to(),
+                        List.of(),
+                        1));
+        body.carry(step.to(), step.turn());
     }
 
     /** Whether they drifted over the line since the last tick; a teleport over it does not count. */

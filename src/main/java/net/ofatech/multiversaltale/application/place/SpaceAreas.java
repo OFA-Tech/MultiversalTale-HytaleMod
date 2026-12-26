@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -57,6 +59,89 @@ public final class SpaceAreas {
         });
     }
 
+    /**
+     * A move inside open space, to the same logical spot in another area.
+     *
+     * @param turn radians by which speed and view turn with the area's blocks
+     * @param stand the spot they were in is gone, so nothing is kept of their speed
+     * @param failed an earlier move did not happen; nothing is to be moved, only told
+     */
+    record Step(Spot to, double turn, boolean stand, boolean failed) {}
+
+    /** Seconds after which somebody still waiting to be moved is taken not to have been. */
+    private static final double MOVE_SECONDS = 2;
+
+    /** Moves asked for and not yet seen to have happened. */
+    private final Map<PlayerId, Pending> pending = new ConcurrentHashMap<>();
+
+    /** Each move is asked for once, so that one that fails is not tried again every tick. */
+    Optional<Step> step(PlayerId player, Spot feet, double seconds) {
+        Optional<Step> wanted = crossing(feet);
+        if (wanted.isEmpty()) {
+            pending.remove(player);
+            return wanted;
+        }
+        Pending last = pending.putIfAbsent(player, new Pending());
+        if (last == null) {
+            return wanted;
+        }
+        last.waited += seconds;
+        if (last.told || last.waited < MOVE_SECONDS) {
+            return Optional.empty();
+        }
+        last.told = true;
+        return Optional.of(new Step(feet, 0, false, true));
+    }
+
+    void forget(PlayerId player) {
+        pending.remove(player);
+    }
+
+    // shortcut: an area is left from just inside its edge; whoever jumps far past it is where no area is, or in the
+    // stations' land. Station positions, when built, give that land its own edges.
+    private Optional<Step> crossing(Spot feet) {
+        OpenSpace now = space;
+        if (now == null
+                || places.in(feet.world())
+                        .filter(found -> found.id().equals(Stations.OPEN_SPACE))
+                        .isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<SpaceLayout.Local> local =
+                layout.local(new SpaceLayout.Block(feet.world(), new Vec(feet.x(), feet.y(), feet.z())));
+        Optional<OpenSpace.Spot> instead = now.instead(local.map(SpaceLayout.Local::area));
+        if (instead.isPresent()) {
+            return layout.block(instead.get().area(), instead.get().local())
+                    .map(block -> new Step(spot(block), 0, true, false));
+        }
+        SpaceLayout.Local here = local.orElseThrow();
+        Optional<LocalDateTime> time = turning ? clocks.mainTime() : Optional.empty();
+        // With the sky left to Hytale nobody knows where the areas are to each other.
+        if (here.area().equals(OpenSpace.STATIONS) || time.isEmpty()) {
+            return Optional.empty();
+        }
+        double day = SkyModel.days(time.get());
+        OpenSpace.Frame from = now.frame(here.area(), day);
+        Vec logical = from.logical(here.at());
+        String next = now.areaOf(logical, day, here.area());
+        if (next.equals(here.area())) {
+            return Optional.empty();
+        }
+        OpenSpace.Frame to = now.frame(next, day);
+        return layout.block(next, to.local(logical))
+                .map(block -> new Step(spot(block), from.turn() - to.turn(), false, false));
+    }
+
+    private static Spot spot(SpaceLayout.Block block) {
+        return new Spot(
+                block.world(), block.at().x(), block.at().y(), block.at().z());
+    }
+
+    private static final class Pending {
+        private double waited;
+        private boolean told;
+    }
+
     /** Where somebody coming from this world arrives in our open space; empty while there are no areas. */
     Optional<Spot> arrival(String from) {
         OpenSpace now = space;
@@ -65,12 +150,7 @@ public final class SpaceAreas {
         }
         OpenSpace.Spot beside =
                 now.arrivalFrom(places.in(from).map(PlaceSheet::id).orElse(Positions.EARTH));
-        return layout.block(beside.area(), beside.local())
-                .map(block -> new Spot(
-                        block.world(),
-                        block.at().x(),
-                        block.at().y(),
-                        block.at().z()));
+        return layout.block(beside.area(), beside.local()).map(SpaceAreas::spot);
     }
 
     /**
