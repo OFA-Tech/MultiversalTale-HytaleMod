@@ -42,6 +42,7 @@ import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 public final class HytaleRealmViews implements RealmViews {
 
     private final HytaleOpenSpaceMarkers map;
+    private final HytaleRealmHands hands;
     private final Optional<Registration> voice;
     private volatile Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
     private final UnlistedPlayers list = new UnlistedPlayers(
@@ -68,6 +69,7 @@ public final class HytaleRealmViews implements RealmViews {
         this.map = map;
         registry.registerSystem(new Apart());
         registry.registerSystem(new Hitting());
+        hands = new HytaleRealmHands(registry);
         events.registerGlobal(
                 PlayerDisconnectEvent.class,
                 (PlayerDisconnectEvent event) ->
@@ -119,6 +121,11 @@ public final class HytaleRealmViews implements RealmViews {
     }
 
     @Override
+    public void keepHandsOff(Hands question) {
+        hands.ask(question);
+    }
+
+    @Override
     public void update(PlayerId viewer) {
         PlayerRef ref = Universe.get().getPlayer(viewer.value());
         if (ref != null) {
@@ -158,6 +165,7 @@ public final class HytaleRealmViews implements RealmViews {
         map.separate(sight);
         map.clear();
         list.showAll();
+        hands.letGo();
         voice.ifPresent(Registration::unregister);
     }
 

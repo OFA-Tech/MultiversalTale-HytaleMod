@@ -487,6 +487,7 @@ base.failed = It did not work. Nothing of yours was changed; try again.
 base.unreadable = The saved launch bases cannot be read. See the server log.
 realm.entered = You are now in {realm}. This place can be watched from outside.
 realm.left = You are out of the realm, back in the normal world.
+realm.hands_off = In this realm you cannot use, break, place or pick up the world's blocks. /realm leave takes you back.
 realm.back = You are back in the normal world.
 realm.none = You are in no realm.
 realm.not_open = Realms cannot be entered yet.

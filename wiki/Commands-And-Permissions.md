@@ -54,7 +54,7 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/realm enter <realm>` | Enters a realm; no realm can be entered yet |
 | `/realm leave` | Back to the normal world |
 
-Realms keep apart voice heard by distance. A mod that sends a voice to listeners it names, such as a radio, is still heard across realms, and so is a private message.
+Realms keep apart voice heard by distance. A mod that sends a voice to listeners it names, such as a radio, is still heard across realms. Private messages cross realms on purpose, as help calls do.
 
 ## Permissions
 

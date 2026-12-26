@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -64,6 +66,9 @@ public final class RealmModule implements FeatureModule {
     /** Off until everything a realm promises is separated: no server lets anyone in before that. */
     volatile boolean open;
 
+    /** Who has heard why their hands are held, in the realm they are in now. */
+    private final Set<PlayerId> told = ConcurrentHashMap.newKeySet();
+
     private Subscription goneOffline = () -> {};
 
     public RealmModule(
@@ -98,14 +103,31 @@ public final class RealmModule implements FeatureModule {
         page.realms(this);
         bodies.everySecond(this::turn);
         bodies.onRevived(this::revived);
-        goneOffline = context.events()
-                .subscribe(PlayerLeft.class, event -> kept.leave(event.player().id()));
+        goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
+            told.remove(event.player().id());
+            kept.leave(event.player().id());
+        });
     }
 
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
         views.separate(this::perceives);
+        views.keepHandsOff(new RealmViews.Hands() {
+            @Override
+            public boolean barred(PlayerId player, String world) {
+                return layer(kept.get(player), world)
+                        .filter(found -> !found.useBlocks())
+                        .isPresent();
+            }
+
+            @Override
+            public void refused(PlayerId player) {
+                if (told.add(player)) {
+                    messenger.send(player, said(player, "hands_off"));
+                }
+            }
+        });
     }
 
     /** Everyone still here goes back to the normal layer; who left before keeps theirs. */
@@ -195,6 +217,7 @@ public final class RealmModule implements FeatureModule {
     private synchronized void keep(PlayerId player, String realm) {
         kept.put(player, realm);
         kept.write(player);
+        told.remove(player);
         views.update();
     }
 

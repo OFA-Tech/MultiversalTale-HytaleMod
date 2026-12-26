@@ -12,6 +12,13 @@ public class FakeRealmViews implements RealmViews {
 
     public boolean together;
 
+    public Hands hands;
+
+    @Override
+    public void keepHandsOff(Hands question) {
+        hands = question;
+    }
+
     @Override
     public void separate(Perception question) {
         sight = question;

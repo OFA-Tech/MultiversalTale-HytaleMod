@@ -26,7 +26,18 @@ public interface RealmViews {
         }
     }
 
+    /** Whose hands a realm holds: the blocks of a world are shared by all its layers. */
+    interface Hands {
+        /** Whether this player, standing in this world, may not use, change or pick up its blocks. */
+        boolean barred(PlayerId player, String world);
+
+        /** Something of theirs was just refused: say why, if they were not told yet. */
+        void refused(PlayerId player);
+    }
+
     void separate(Perception perception);
+
+    void keepHandsOff(Hands hands);
 
     /** Brings one viewer's player list up to date. */
     void update(PlayerId viewer);

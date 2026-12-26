@@ -861,6 +861,70 @@ class PlacesModuleTest {
         assertThat(saved(player)).contains(VEIL);
     }
 
+    /** What Hytale does with a block ana reaches for. */
+    private boolean reachesForABlock() {
+        if (!views.hands.barred(player, ana.head.world())) {
+            return true;
+        }
+        views.hands.refused(player);
+        return false;
+    }
+
+    @Test
+    void someoneInARealmTouchesNoBlockOfTheWorldAndIsToldWhyOnce() {
+        veil(true, false);
+        assertThat(reachesForABlock()).isTrue();
+        realms.enter(player, VEIL);
+
+        assertThat(reachesForABlock()).isFalse();
+        assertThat(reachesForABlock()).isFalse();
+
+        assertThat(messenger.textsTo(player))
+                .filteredOn(english("hands_off")::equals)
+                .hasSize(1);
+    }
+
+    @Test
+    void leavingAlwaysWorksAndTheNextRealmSaysWhyAgain() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        reachesForABlock();
+
+        realm("leave");
+        assertThat(reachesForABlock()).isTrue();
+        realms.enter(player, VEIL);
+        reachesForABlock();
+
+        assertThat(messenger.textsTo(player))
+                .filteredOn(english("hands_off")::equals)
+                .hasSize(2);
+    }
+
+    @Test
+    void aRealmWhoseSheetAllowsBlocksLetsThemBeUsed() {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
+                        VEIL, "The Veil", "multiversaltale:moon", Map.of(), true, true, false)));
+        places("reload");
+        realms.enter(player, VEIL);
+
+        assertThat(reachesForABlock()).isTrue();
+    }
+
+    @Test
+    void theRealmOfAnotherWorldHoldsNobodysHands() {
+        veil(true, false);
+        realms.enter(player, VEIL);
+        ana.head = HOME;
+
+        assertThat(reachesForABlock()).isTrue();
+    }
+
     /** Whether ana sees the friend, then whether the friend sees ana. */
     private List<Boolean> see() {
         String anas = ana.head.world();
