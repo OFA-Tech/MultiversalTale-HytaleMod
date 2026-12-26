@@ -191,6 +191,22 @@ class AirSearchTest {
         assertThat(again.changed()).isTrue();
     }
 
+    /** A search takes several ticks, and the chunk it was reading can be gone at the next one. */
+    @Test
+    void landThatUnloadsBetweenTwoTurnsEndsTheSearchWithoutReadingIt() {
+        blocks.room(new Cell(9, 99, 9), new Cell(40, 101, 11));
+        AirSearch search = new AirSearch(blocks, MACHINE, LIMIT, REACH);
+        search.run(5);
+        blocks.notLoaded.add(MACHINE.area());
+
+        search.run(5);
+
+        assertThat(search.end()).contains(End.NOT_LOADED);
+        assertThat(search.changed()).isFalse();
+        blocks.notLoaded.clear();
+        assertThat(search.changed()).isTrue();
+    }
+
     @Test
     void landThatLoadsOrUnloadsIsAChange() {
         blocks.room(new Cell(9, 99, 9), new Cell(40, 101, 11));

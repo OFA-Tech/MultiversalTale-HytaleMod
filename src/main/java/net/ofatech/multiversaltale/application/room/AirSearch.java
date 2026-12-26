@@ -68,6 +68,8 @@ public final class AirSearch {
         }
         if (found == null) {
             start();
+        } else if (unloaded()) {
+            giveUp(End.NOT_LOADED, -1, machine);
         }
         int done = 0;
         while (end == null && done < most && visited < size) {
@@ -181,6 +183,18 @@ public final class AirSearch {
     private BlockShape shape(Cell cell) {
         BlockShape shape = blocks.shape(cell);
         return shape.pockets() == 0 && cell.equals(machine) ? BlockShape.EMPTY : shape;
+    }
+
+    /** Land read at an earlier turn that is gone by now: reading it again would fail. */
+    private boolean unloaded() {
+        boolean gone = false;
+        for (var entry : seen.entrySet()) {
+            if (entry.getValue() != AirBlocks.NOT_LOADED && blocks.changes(entry.getKey()) == AirBlocks.NOT_LOADED) {
+                entry.setValue(AirBlocks.NOT_LOADED);
+                gone = true;
+            }
+        }
+        return gone;
     }
 
     private boolean loaded(Cell cell) {
