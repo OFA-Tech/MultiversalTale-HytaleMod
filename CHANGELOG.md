@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- For other mods: a body's mass, mean temperature, air molar mass and albedo, where NASA gives them, and the speed
+  needed to leave it (`SkyBody.physics()` and `escapeSpeed()`).
 - In open space every star now gives light and heat, each by its own strength and distance and with its own shade. Another mod makes a star by giving its sheet a `luminosity`. With only our Sun nothing changes. Planets and moons keep their own values. Not seen in game yet.
 - One damaged record no longer stops the rest: in `stations.json` a player name that cannot be read is skipped (an owner's leaves their station set aside until the file is mended), with a copy of the file kept first; in `launch-bases.json` the other bases can be placed and removed again. The log names what was skipped.
 - Lightning, meteors and another mod's strikes that were already marked no longer come once nobody is within 96 blocks of the spot.

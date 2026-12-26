@@ -95,6 +95,12 @@ than at its `radius`. Each star has its own shade. One with no known luminosity 
 says so when the server starts. It changes open space only: planets and moons keep the light and temperatures of their
 sheets. `SkyBody.luminosity()` gives the field. Without it on the Sun's sheet, the Sun shines as it always did.
 
+**The body as a whole.** `SkyBody.physics()` gives `mass` (kg), `meanTemperature` (K, at the surface), `airMolarMass`
+(g/mol), `albedo` (Bond albedo, 0 to 1) and `emissivity` (above 0, to 1), each a `Fact`. A sheet gives them under the
+same names, with the unit `ratio` for the last two; all may be left out. `SkyBody.escapeSpeed()` gives the speed in m/s
+to leave from the surface, worked out by ScienceCore from mass and radius. Where no source we may use gives a value,
+our sheets leave it out: no shipped body has an emissivity, and the moons have no albedo.
+
 A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any
 depth. A group that only holds others is a sheet with `id`, `name`, `"place": false`, `in` if it is in something, and
 nothing else. `SkyBody.parent()` gives the id: what `in` names, else what the body goes around. An `in` that names

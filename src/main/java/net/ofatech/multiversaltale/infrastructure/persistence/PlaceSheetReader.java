@@ -49,6 +49,11 @@ final class PlaceSheetReader {
             "place",
             "radius",
             "luminosity",
+            "mass",
+            "meanTemperature",
+            "airMolarMass",
+            "albedo",
+            "emissivity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -63,6 +68,11 @@ final class PlaceSheetReader {
             "place",
             "radius",
             "luminosity",
+            "mass",
+            "meanTemperature",
+            "airMolarMass",
+            "albedo",
+            "emissivity",
             "axisTilt",
             "rotationPeriod",
             "orbit",
@@ -161,7 +171,19 @@ final class PlaceSheetReader {
                         number("temperatureMax", "K", false),
                         number("dayLength", "earth days", true)),
                 sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
-                sheet.has("luminosity") ? Optional.of(number("luminosity", "W", true)) : Optional.empty());
+                sheet.has("luminosity") ? Optional.of(number("luminosity", "W", true)) : Optional.empty(),
+                new SkyBody.Physics(
+                        number("mass", "kg", true),
+                        number("meanTemperature", "K", false),
+                        number("airMolarMass", "g/mol", true),
+                        share("albedo", false),
+                        share("emissivity", true)));
+    }
+
+    private Fact<Double> share(String field, boolean aboveZero) {
+        Fact<Double> share = number(field, "ratio", aboveZero);
+        check(!(share instanceof Fact.Known<Double> known) || known.value() <= 1, field + " must be 1 or less");
+        return share;
     }
 
     private Orbit orbit(JsonObject orbit) {

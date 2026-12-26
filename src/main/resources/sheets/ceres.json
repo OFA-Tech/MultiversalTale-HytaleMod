@@ -4,6 +4,7 @@
   "place": false,
   "gravity": {"value": 0.28, "unit": "m/s2", "source": "jpl-sbdb", "note": "worked out: GM / radius squared"},
   "rotationPeriod": {"value": 0.37808, "unit": "earth days", "source": "nssdc-asteroid", "note": "9.074 hours"},
+  "mass": { "value": 9.393e20, "unit": "kg", "source": "nssdc-asteroid" },
   "radius": {"value": 469.7, "unit": "km", "source": "jpl-sbdb", "note": "half the mean diameter"},
   "orbit": {
     "eccentricity": {"value": 0.0797, "unit": "ratio", "source": "jpl-sbdb"},

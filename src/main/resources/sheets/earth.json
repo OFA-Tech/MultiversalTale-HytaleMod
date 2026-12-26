@@ -12,6 +12,10 @@
   "radiation": { "unknown": "Hytale has no such thing" },
   "dayLength": { "value": 1, "unit": "earth days", "rule": "The clocks of all places are measured against the main world's day" },
   "rotationPeriod": {"value": 0.99727, "unit": "earth days", "source": "nssdc-earth", "note": "23.9345 hours"},
+  "mass": { "value": 5.9722e24, "unit": "kg", "source": "nssdc-earth" },
+  "meanTemperature": { "value": 288, "unit": "K", "source": "nssdc-earth" },
+  "airMolarMass": { "value": 28.97, "unit": "g/mol", "source": "nssdc-earth" },
+  "albedo": { "value": 0.294, "unit": "ratio", "source": "nssdc-earth", "note": "Bond albedo" },
   "radius": { "value": 6378.1, "unit": "km", "source": "nssdc-earth", "note": "equator" },
   "axisTilt": { "value": 23.44, "unit": "degrees", "source": "nssdc-earth" },
   "orbit": {

@@ -6,6 +6,8 @@
   "temperatureMin": {"value": 72, "unit": "K", "source": "nssdc-neptune", "note": "at the 1 bar level; there is no surface"},
   "temperatureMax": {"value": 72, "unit": "K", "source": "nssdc-neptune", "note": "at the 1 bar level"},
   "rotationPeriod": {"value": 0.67125, "unit": "earth days", "source": "nssdc-neptune", "note": "16.11 hours"},
+  "mass": { "value": 1.02409e26, "unit": "kg", "source": "nssdc-neptune" },
+  "albedo": { "value": 0.290, "unit": "ratio", "source": "nssdc-neptune", "note": "Bond albedo" },
   "radius": {"value": 24764, "unit": "km", "source": "nssdc-neptune", "note": "equator"},
   "axisTilt": {"value": 28.32, "unit": "degrees", "source": "nssdc-neptune"},
   "orbit": {

@@ -6,6 +6,7 @@
   "temperatureMin": {"value": 72, "unit": "K", "source": "nasa-enceladus", "note": "about -201 C"},
   "temperatureMax": {"value": 72, "unit": "K", "source": "nasa-enceladus", "note": "about -201 C"},
   "rotationPeriod": {"value": 1.370218, "unit": "earth days", "source": "nssdc-saturniansat", "note": "synchronous: once per orbit"},
+  "mass": { "value": 1.08e20, "unit": "kg", "source": "nssdc-saturniansat" },
   "radius": {"value": 252.1, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:saturn", "distance": {"value": 238400, "unit": "km", "source": "jpl-elem"}, "period": {"value": 1.370218, "unit": "earth days", "source": "jpl-elem"}},
   "sources": {

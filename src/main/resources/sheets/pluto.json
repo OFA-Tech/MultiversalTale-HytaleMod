@@ -7,6 +7,9 @@
   "temperatureMin": {"value": 24, "unit": "K", "source": "nssdc-pluto"},
   "temperatureMax": {"value": 38, "unit": "K", "source": "nssdc-pluto"},
   "rotationPeriod": {"value": 6.3872, "unit": "earth days", "source": "nssdc-pluto", "note": "153.2928 hours, backward"},
+  "mass": { "value": 1.303e22, "unit": "kg", "source": "nssdc-pluto" },
+  "airMolarMass": { "value": 28, "unit": "g/mol", "source": "nssdc-pluto", "note": "the source says about 28" },
+  "albedo": { "value": 0.72, "unit": "ratio", "source": "nssdc-pluto", "note": "Bond albedo" },
   "radius": {"value": 1188, "unit": "km", "source": "nssdc-pluto", "note": "equator"},
   "axisTilt": {"value": 119.51, "unit": "degrees", "source": "nssdc-pluto"},
   "orbit": {

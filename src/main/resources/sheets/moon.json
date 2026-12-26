@@ -12,6 +12,8 @@
   "dayLength": { "value": 29.53, "unit": "earth days", "source": "nssdc-moon", "note": "sunrise to sunrise" },
   "radiation": { "unknown": "Measured, but no source we may ship was found yet" },
   "rotationPeriod": {"value": 27.32167, "unit": "earth days", "source": "nssdc-moon", "note": "655.72 hours"},
+  "mass": { "value": 7.346e22, "unit": "kg", "source": "nssdc-moon" },
+  "albedo": { "value": 0.11, "unit": "ratio", "source": "nssdc-moon", "note": "Bond albedo" },
   "radius": { "value": 1738.1, "unit": "km", "source": "nssdc-moon", "note": "equator" },
   "axisTilt": { "unknown": "The source measures it against its orbit around the Earth, not towards the Sun" },
   "orbit": {
