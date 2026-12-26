@@ -6,7 +6,7 @@ code are a separate list: [spikes/moon-tests/PLAN.md](../spikes/moon-tests/PLAN.
 In the order to test them: go down each group. Group 1 is what could lose items, break a build or keep a world
 from loading: use a throwaway server or a copy, some of it needs a restart. Group 2 is one player in one go.
 A section can be in more than one group; its guesses and remarks are in the group where most of it is.
-Nothing is held back from testing.
+Nothing is held back from testing, but rows marked **2 players** need a second account, which the owner does not have.
 
 ## 1. First: what could lose items or lock a world
 
@@ -140,10 +140,10 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH4 | Die of a fall | No death screen; you fly and see the world. You can break, place, open, pick up and hit nothing. The view stays in first person, also after the camera key, and you cannot watch through another player |
 | GH5 | Fly 40 blocks away, and into walls | You are put back within 32 blocks; walls stop you |
 | GH6 | Press **Come back to life**; die again and type `/ghost return` | Both give an ordinary respawn with health |
-| GH7 | As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
-| GH8 | Let another player kill you, then die on their claimed land | The normal death screen both times |
-| GH11 | With HelixCore, let another player's named summon or adopted creature, then a group's creature, kill you | The normal death screen each time |
-| GH12 | With HelixCore, let another player's summon without a name of its own kill you | The normal death screen |
+| GH7 | **2 players.** As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
+| GH8 | **2 players.** Let another player kill you, then die on their claimed land | The normal death screen both times |
+| GH11 | **2 players.** With HelixCore, let another player's named summon or adopted creature, then a group's creature, kill you | The normal death screen each time |
+| GH12 | **2 players.** With HelixCore, let another player's summon without a name of its own kill you | The normal death screen |
 | GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers, you do not drift, and no call for help is offered |
 | GH10 | As a ghost, kill the server process, start it again with our mod and join | Either a full ghost (you fly, touch nothing, can come back) or an ordinary living player, never a mix |
 | GH13 | With ghosts on, give up in open space | You become a ghost, as after any death |
@@ -286,7 +286,7 @@ an admin.
 | H9 | Put a fence, iron bars, leaves, then a lower slab in the hole | Each leaks. A stone wall block and a full block do not |
 | H10 | Blow a hole in the wall, and set off an explosion beside the machine | The hole is noticed. The machine stays |
 | H20 | With one Air Maker placed, count yours. Break it by hand and pick up what drops | Exactly one Air Maker drops, and the count goes down by one |
-| H21 | Damage an Air Maker that gives air, by hand as another player and with an explosion, again and again | No item drops while it stays. If it does break, exactly one drops and no copy stays behind |
+| H21 | **2 players.** Damage an Air Maker that gives air, by hand as another player and with an explosion, again and again | No item drops while it stays. If it does break, exactly one drops and no copy stays behind |
 | H22 | Place one, travel far enough that its chunk unloads, come back, then restart the server | The one machine is there, nothing lies on the ground, and it can still be broken for exactly one item |
 | H14 | Put two machines in one room and break one | No warning, and the air stays |
 | H15 | Fill a room near the limit of 4,096 blocks and open and close its door for a minute, with the server's tick time in view | Below 1 ms more for each tick |
@@ -505,7 +505,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 | F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night. Where it looks and where shade falls agree |
 | F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | ControlCore refuses and names MultiversalTale; if Hytale's own command gets through, noon is back within a minute |
-| F20 | Two players in open space, thousands of blocks apart, open the map and look at the compass | Each sees the other with their name. If the map or compass does not work in an empty world, note it: finding each other then needs our own marker |
+| F20 | **2 players.** Two players in open space, thousands of blocks apart, open the map and look at the compass | Each sees the other with their name. If the map or compass does not work in an empty world, note it: finding each other then needs our own marker |
 | F21 | In open space, open the Places page, choose the Moon, fly 2,000 blocks, choose it again | Only a distance, no "Seen by day" or "night" line, and the distance to the Moon changed by about 27 km for each block |
 | F22 | Cold and heat on, no suit, stand in open sun in open space. Then wear the suit | Frostbite comes as in the shade, and the sun never warms you. With the suit, nothing |
 | F23 | Admin: set `sunlight` in the open space sheet to 18000 (a made-up hot star), restart, heat on, stand in the sun without a suit | "Direct sunlight. Find shade", then "Burns soon". When health starts to drop, you look on fire. The health drops no faster than on the Moon |
@@ -576,7 +576,7 @@ One player in Adventure mode, floating without a suit, with the dangers off.
 | G1 | Open the Places page in the main world, then after floating for 5 s | Neither time is there a give up slider |
 | G2 | Float for 10 s more than 4 blocks from any block, open the Places page, move the give up slider part of the way and wait 5 s, then move it to its end | Nothing happens until the slider is at its end. Then an ordinary death: "You gave up, lost in space", and the server's death rules decide what you keep |
 | G3 | The same within 4 blocks of a block, and with a suit that has gas | Refused |
-| G4 | Get hit by another player while stranded, then move the give up slider to its end at once | Refused because of the fight. It works again after Hytale's combat delay |
+| G4 | **2 players.** Get hit by another player while stranded, then move the give up slider to its end at once | Refused because of the fight. It works again after Hytale's combat delay |
 
 Guesses behind Giving up:
 
@@ -836,8 +836,8 @@ Hytale 0.8.3.
 
 | # | Do | Expected |
 |---|---|---|
-| T12 | On the Moon with two players, take one's travel permission away and let them accept a ControlCore teleport request there; then give it back. Repeat between the ordinary worlds without the permission | Refused, then works. In the ordinary world it always works |
-| T13 | Stranded in open space, ask a friend there for a teleport to them | Refused |
+| T12 | **2 players.** On the Moon with two players, take one's travel permission away and let them accept a ControlCore teleport request there; then give it back. Repeat between the ordinary worlds without the permission | Refused, then works. In the ordinary world it always works |
+| T13 | **2 players.** Stranded in open space, ask a friend there for a teleport to them | Refused |
 
 ### Rooms that hold air
 
@@ -849,7 +849,7 @@ an admin.
 
 | # | Do | Expected |
 |---|---|---|
-| H11 | The other player tries to switch the machine off and to break it, while it is full and then while the room is open and empty | Refused with a reason, except breaking the one that gives no air, which drops as an item |
+| H11 | **2 players.** The other player tries to switch the machine off and to break it, while it is full and then while the room is open and empty | Refused with a reason, except breaking the one that gives no air, which drops as an item |
 
 ### Drifting
 
@@ -860,8 +860,8 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 
 | # | Do | Expected |
 |---|---|---|
-| F6 | Get hit by another player while floating | The hit changes the speed, and the new speed stays |
-| F9 | Repeat F1 on a slow connection, and with a second player watching | Still smooth enough to play. Write down what the second player sees |
+| F6 | **2 players.** Get hit by another player while floating | The hit changes the speed, and the new speed stays |
+| F9 | **2 players.** Repeat F1 on a slow connection, and with a second player watching | Still smooth enough to play. Write down what the second player sees |
 
 ### Tornado
 
@@ -869,7 +869,7 @@ Where and who: a place other than the main world, then the main world; admin wit
 
 Add `multiversaltale:tornado` to a place's `planetWeather`, switch weather-hurts-players on and start it there.
 
-- [ ] A second player standing where a column appears is neither slowed nor hurt for 10 seconds.
+- [ ] **2 players.** A second player standing where a column appears is neither slowed nor hurt for 10 seconds.
 
 ### The emergency call
 
@@ -881,10 +881,10 @@ offers our service `GroupSource`, as HelixCore does.
 
 | # | Do | Expected |
 |---|---|---|
-| C1 | The floating player presses the call-near button on the Places page, with the other within 512 blocks | The other sees a message at the side and in the chat with name, place, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
-| C2 | Go on floating for a minute, then land on a block | The marker follows, then goes away within a few seconds |
-| C4 | Pass out without a group | Nobody is called |
-| C5 | Call twice within a minute | The second is refused |
+| C1 | **2 players.** The floating player presses the call-near button on the Places page, with the other within 512 blocks | The other sees a message at the side and in the chat with name, place, position, speed and gas, and a marker "SOS" with the name on the map and the compass |
+| C2 | **2 players.** Go on floating for a minute, then land on a block | The marker follows, then goes away within a few seconds |
+| C4 | **2 players.** Pass out without a group | Nobody is called |
+| C5 | **2 players.** Call twice within a minute | The second is refused |
 
 Guesses behind The emergency call:
 
@@ -899,10 +899,10 @@ Where and who: open space; `ofatech.multiversaltale.travel`. Two floating player
 
 | # | Do | Expected |
 |---|---|---|
-| RS1 | With different gas, within 4 blocks, the one with more picks the other on the MultiversalTale page in Mod Hub and presses **Give air** | Within 2 s both gauges show the middle of the two |
-| RS2 | The other presses the call-near button, then you press **Pull** and push with your suit | They follow about 2 blocks behind, without jerking |
-| RS3 | Either of you presses **Stop pulling** | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player pressed it |
-| RS4 | Press **Pull** for someone who has not called | Refused |
+| RS1 | **2 players.** With different gas, within 4 blocks, the one with more picks the other on the MultiversalTale page in Mod Hub and presses **Give air** | Within 2 s both gauges show the middle of the two |
+| RS2 | **2 players.** The other presses the call-near button, then you press **Pull** and push with your suit | They follow about 2 blocks behind, without jerking |
+| RS3 | **2 players.** Either of you presses **Stop pulling** | They are no longer pulled and both keep drifting. The SOS marker goes only if the pulled player pressed it |
+| RS4 | **2 players.** Press **Pull** for someone who has not called | Refused |
 
 ## 5. With another mod, a test mod or a broken file
 
@@ -1048,7 +1048,7 @@ offers our service `GroupSource`, as HelixCore does.
 
 | # | Do | Expected |
 |---|---|---|
-| C3 | Pass out with a group, after having called "near" before | Only the group is called, once, and the player is told so |
+| C3 | **2 players.** Pass out with a group, after having called "near" before | Only the group is called, once, and the player is told so |
 
 ### Places and trips of other mods
 
