@@ -511,7 +511,7 @@ A sheet for it:
 
 `in` names the world. `seeing`, `creaturesAndItems`, `chat`, `voice` and `hitting` each say what crosses: `both`, `in` (only from outside to inside), `out` or `none` (the default). `useBlocks` (default false) lets people in the realm use, break and place blocks, which every layer shares. `stayOnDeath` defaults to false.
 
-Not separated until seen in game, so they can only say `both`: `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`.
+Not separated until seen in game, so they can only say `both`: `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`. Also not separated until seen in game, with no sheet field: what a hit starts besides its damage (a weapon's own effect, such as poison or slowing), harm with no player as its source (explosions, what a player placed), and a voice another mod sends to listeners it names, such as a radio.
 
 ## Space
 
