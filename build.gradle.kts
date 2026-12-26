@@ -97,6 +97,8 @@ dependencies {
     vineImplementation("net.ofatech:controlcore:${prop("controlcore_version")}")
     vineImplementation("net.ofatech:sciencecore:${prop("sciencecore_version")}")
 
+    // Only for the codecs of what our blocks save; nothing else of the server runs in a test.
+    testImplementation("com.hypixel.hytale:Server:${prop("hytale_version")}")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

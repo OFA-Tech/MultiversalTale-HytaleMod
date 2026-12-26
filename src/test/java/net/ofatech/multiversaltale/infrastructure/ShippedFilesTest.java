@@ -94,6 +94,18 @@ class ShippedFilesTest {
         assertThat(json.get("Duration").getAsDouble()).isBetween(least, most);
     }
 
+    /** The strengths the planet weather design gives: frostbite halves walking, a tornado leaves 85%. */
+    @ParameterizedTest
+    @CsvSource({"MT_Frostbite, 0.5", "MT_Tornado_Slow, 0.85"})
+    void ourSlowsAreAsStrongAsDesigned(String effect, double speed) throws IOException {
+        JsonObject json = json("/Server/Entity/Effects/Status/" + effect + ".json");
+
+        assertThat(json.getAsJsonObject("ApplicationEffects")
+                        .get("HorizontalSpeedMultiplier")
+                        .getAsDouble())
+                .isEqualTo(speed);
+    }
+
     private JsonObject json(String file) throws IOException {
         try (var in = new InputStreamReader(getClass().getResourceAsStream(file), StandardCharsets.UTF_8)) {
             return JsonParser.parseReader(in).getAsJsonObject();

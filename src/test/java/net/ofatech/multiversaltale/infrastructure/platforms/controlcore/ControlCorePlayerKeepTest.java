@@ -21,15 +21,15 @@ class ControlCorePlayerKeepTest {
     private final Map<String, String> data = new HashMap<>();
     private final RecordingLog log = new RecordingLog();
     private final ControlCorePlayerKeep keep = new ControlCorePlayerKeep(
-            fake(SavesApi.class, (method, arguments) -> value((String) arguments[2])),
+            fake(SavesApi.class, (method, arguments) -> value(slot(arguments[0], (String) arguments[2]))),
             fake(PlayerDataApi.class, (method, arguments) -> switch (method) {
-                case "get" -> Optional.ofNullable(data.get((String) arguments[2]));
+                case "get" -> Optional.ofNullable(data.get(slot(arguments[0], (String) arguments[2])));
                 case "put" -> {
-                    data.put((String) arguments[2], (String) arguments[3]);
+                    data.put(slot(arguments[0], (String) arguments[2]), (String) arguments[3]);
                     yield null;
                 }
                 default -> {
-                    data.remove((String) arguments[2]);
+                    data.remove(slot(arguments[0], (String) arguments[2]));
                     yield null;
                 }
             }),
@@ -71,6 +71,22 @@ class ControlCorePlayerKeepTest {
 
         keep.write(player, "drift", Map.of("x", Double.NaN));
         assertThat(data).isEmpty();
+    }
+
+    @Test
+    void oneDamagedPlayerDoesNotHarmAnother() {
+        PlayerId other = PlayerId.of(UUID.randomUUID());
+        keep.write(other, "meters", Map.of("a:b", 0.5));
+        data.put("meters", "[1]");
+
+        assertThat(keep.read(player, "meters")).isEmpty();
+        assertThat(keep.read(other, "meters")).containsExactly(Map.entry("a:b", 0.5));
+    }
+
+    /** Where a value of this player is in {@link #data}; the test's own player goes by the key alone. */
+    private String slot(Object who, String key) {
+        boolean own = who.equals(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()));
+        return own ? key : who + key;
     }
 
     @Test
