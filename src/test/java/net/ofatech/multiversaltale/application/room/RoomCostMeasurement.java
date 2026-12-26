@@ -1,0 +1,158 @@
+package net.ofatech.multiversaltale.application.room;
+
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.Area;
+import net.ofatech.multiversaltale.domain.model.room.BlockShape;
+import net.ofatech.multiversaltale.domain.model.room.Box;
+import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.RoomState;
+import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.fakes.TestPlaces;
+
+/**
+ * What a world's rooms cost per tick. Not a test: run {@code gradlew measureRooms -Pstrict}. Blocks are worked out in
+ * memory, so reading them from Hytale is not in the numbers.
+ */
+public final class RoomCostMeasurement {
+
+    private static final Duration TICK = Duration.ofNanos(33_333_333);
+    private static final int TICKS_PER_SECOND = 30;
+
+    public static void main(String[] args) {
+        for (int warmUp = 0; warmUp < 3; warmUp++) {
+            measure(10, 16, false, false);
+            measure(10, 16, true, false);
+        }
+        System.out.println("rooms | side | blocks | what happens | busy ticks | average ms | 99% ms | worst ms");
+        for (int side : new int[] {16, 32}) {
+            for (boolean partial : new boolean[] {false, true}) {
+                for (int rooms : new int[] {1, 10, 50}) {
+                    measure(rooms, side, partial, true);
+                }
+            }
+        }
+    }
+
+    private static void measure(int count, int side, boolean partial, boolean print) {
+        Blocks blocks = new Blocks(side, partial);
+        FakeClock clock = new FakeClock();
+        FakePlaceSettings settings = new FakePlaceSettings();
+        settings.roomSize = side * side * side;
+        Rooms rooms = new Rooms(TestPlaces.all(), clock);
+        rooms.start(settings, new RecordingLog());
+        for (int room = 0; room < count; room++) {
+            rooms.load(TestPlaces.MOON, blocks.machine(room), SavedRoom.NEW, false);
+            rooms.playerAt(PlayerId.of(new UUID(0, room)), blocks.inside(room));
+        }
+        // Long enough for every search, the last room's included.
+        int searching = count * (side * side * side / settings.roomSpeed() + 2) + 2 * TICKS_PER_SECOND;
+
+        report(count, side, partial, "first search", run(rooms, clock, blocks, searching), print);
+        full(rooms, count, blocks);
+        report(count, side, partial, "nothing changes", run(rooms, clock, blocks, 60 * TICKS_PER_SECOND), print);
+        blocks.version++;
+        report(count, side, partial, "every room changes", run(rooms, clock, blocks, searching), print);
+        full(rooms, count, blocks);
+    }
+
+    /** A measurement of rooms that never closed would measure the wrong thing. */
+    private static void full(Rooms rooms, int count, Blocks blocks) {
+        for (int room = 0; room < count; room++) {
+            var status = rooms.status(TestPlaces.MOON, blocks.machine(room)).orElseThrow();
+            if (status.state() != RoomState.FILLING && status.state() != RoomState.FULL) {
+                throw new IllegalStateException("room " + room + " is " + status);
+            }
+        }
+    }
+
+    private static long[] run(Rooms rooms, FakeClock clock, Blocks blocks, int ticks) {
+        long[] nanos = new long[ticks];
+        for (int tick = 0; tick < ticks; tick++) {
+            clock.now = clock.now.plus(TICK);
+            long before = System.nanoTime();
+            rooms.tick(TestPlaces.MOON, blocks);
+            nanos[tick] = System.nanoTime() - before;
+        }
+        return nanos;
+    }
+
+    private static void report(int count, int side, boolean partial, String what, long[] nanos, boolean print) {
+        if (!print) {
+            return;
+        }
+        // Ticks that only walk the list are under 50 µs; they would hide what a working tick costs.
+        long[] busy =
+                Arrays.stream(nanos).filter(time -> time > 50_000).sorted().toArray();
+        long[] shown = busy.length == 0 ? Arrays.stream(nanos).sorted().toArray() : busy;
+        System.out.printf(
+                "%5d | %4d | %6s | %s | %d of %d | %.3f | %.3f | %.3f%n",
+                count,
+                side,
+                partial ? "30% partial" : "empty",
+                what,
+                busy.length,
+                nanos.length,
+                Arrays.stream(shown).average().orElse(0) / 1e6,
+                shown[(int) (shown.length * 0.99)] / 1e6,
+                shown[shown.length - 1] / 1e6);
+    }
+
+    /** Cubes of this side in a row, full walls around each. */
+    private static final class Blocks implements AirBlocks {
+        private static final BlockShape SLAB = BlockShape.of(List.of(new Box(0, 0, 0, 1, 0.5, 1)));
+
+        private final int side;
+        private final int pitch;
+        private final boolean partial;
+        private int version = 1;
+
+        private Blocks(int side, boolean partial) {
+            this.side = side;
+            this.pitch = side + 4;
+            this.partial = partial;
+        }
+
+        Cell machine(int room) {
+            return new Cell(room * pitch, 100, 0);
+        }
+
+        Spot inside(int room) {
+            return new Spot(TestPlaces.MOON, room * pitch + 1.5, 101.5, 1.5);
+        }
+
+        @Override
+        public int rules() {
+            return 1;
+        }
+
+        @Override
+        public int changes(Area area) {
+            return version;
+        }
+
+        @Override
+        public BlockShape shape(Cell cell) {
+            int x = Math.floorMod(cell.x(), pitch);
+            int y = cell.y() - 100;
+            int z = cell.z();
+            if (x >= side || y < 0 || y >= side || z < 0 || z >= side) {
+                return BlockShape.FULL;
+            }
+            return partial && Math.floorMod(x * 31 + y * 17 + z * 7, 10) < 3 ? SLAB : BlockShape.EMPTY;
+        }
+
+        @Override
+        public boolean openToSky(Cell cell) {
+            return false;
+        }
+    }
+}

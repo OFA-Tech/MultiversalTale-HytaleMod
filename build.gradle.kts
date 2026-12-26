@@ -132,6 +132,12 @@ tasks.named<Jar>("sourcesJar") {
     exclude(runtimeDataFiles)
 }
 
+// Not part of the build: what rooms cost per tick.
+tasks.register<JavaExec>("measureRooms") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "net.ofatech.multiversaltale.application.room.RoomCostMeasurement"
+}
+
 tasks.test {
     useJUnitPlatform()
     // A skipped test is silent in Gradle's output.
