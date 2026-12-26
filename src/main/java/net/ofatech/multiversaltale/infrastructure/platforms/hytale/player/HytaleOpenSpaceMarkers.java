@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 
 import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.math.vector.Transform;
+import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.Spectating;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -41,6 +42,11 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
             return;
         }
         registered = true;
+        // A player who comes back has a new map tracker, so the filter on it is not ours.
+        events.registerGlobal(
+                PlayerDisconnectEvent.class,
+                (PlayerDisconnectEvent event) ->
+                        filtered.remove(event.getPlayerRef().getUuid()));
         MarkerProvider provider = (world, player, markers) -> {
             var self = player.getReference();
             PlayerRef viewer = world.getPlayerRefs().stream()
