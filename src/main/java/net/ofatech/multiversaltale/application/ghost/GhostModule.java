@@ -72,10 +72,10 @@ public final class GhostModule implements FeatureModule {
 
     /** Ends the player's ghost at their own wish. False if they are none. */
     public boolean comeBack(PlayerId player) {
-        if (ghosts == null || !ghosts.end(player)) {
+        if (!isGhost(player)) {
             return false;
         }
-        bodies.revive(player);
+        bodies.revive(player, () -> ghosts.end(player));
         return true;
     }
 
@@ -83,12 +83,12 @@ public final class GhostModule implements FeatureModule {
         if (!bodies.online(player)) {
             return CompletableFuture.completedFuture(Revived.NOT_ONLINE);
         }
-        if (ghosts == null || !ghosts.end(player)) {
+        if (!isGhost(player)) {
             return CompletableFuture.completedFuture(Revived.NOT_A_GHOST);
         }
-        // False also when the ghost's own turn got there first; only a player who left was not respawned.
-        return bodies.revive(player)
-                .thenApply(done -> done || bodies.online(player) ? Revived.REVIVED : Revived.NOT_ONLINE);
+        // Still a ghost after a no: they left, or the game would not let them out.
+        return bodies.revive(player, () -> ghosts.end(player))
+                .thenApply(done -> done ? Revived.REVIVED : isGhost(player) ? Revived.NOT_ONLINE : Revived.NOT_A_GHOST);
     }
 
     @Override

@@ -34,6 +34,8 @@ class GhostsTest {
         final PlayerId player;
         Spot at = DIED;
         boolean revived;
+        /** Left the game before the respawn. */
+        boolean gone;
 
         Body(PlayerId player) {
             this.player = player;
@@ -55,8 +57,11 @@ class GhostsTest {
         }
 
         @Override
-        public void revive() {
+        public void revive(Runnable out) {
             revived = true;
+            if (!gone) {
+                out.run();
+            }
         }
     }
 
@@ -134,6 +139,62 @@ class GhostsTest {
         assertThat(one[0].isGhost(player)).isFalse();
         assertThat(keep.kept).isEmpty();
         assertThat(left).containsExactly(player);
+    }
+
+    @Test
+    void whoLeavesBeforeTheRespawnStaysAGhost() {
+        die();
+        rules = new Ghosts.Rules(false, 32, 10);
+        Body body = new Body(player);
+        body.gone = true;
+
+        ghosts.turn(body);
+
+        assertThat(body.revived).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(keep.kept).isNotEmpty();
+        assertThat(left).isEmpty();
+    }
+
+    @Test
+    void neitherOtherModsNorTheClaimsAreAskedWhileOtherThreadsAreHeld() {
+        List<String> held = new ArrayList<>();
+        Ghosts[] one = {null};
+        PlayerId other = new PlayerId(UUID.randomUUID());
+        // What a listener that waits for a world thread does, while that thread is in here for somebody else.
+        Runnable waits = () -> {
+            Thread thread = new Thread(() -> one[0].end(other));
+            thread.start();
+            try {
+                thread.join(5_000);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+            if (thread.isAlive()) {
+                held.add("held");
+            }
+        };
+        one[0] = new Ghosts(
+                () -> rules,
+                (who, spot) -> {
+                    waits.run();
+                    return true;
+                },
+                keep,
+                who -> {
+                    left.add(who);
+                    waits.run();
+                },
+                creatures::contains,
+                who -> false);
+        one[0].became(new Death(player, DIED, false, null));
+
+        one[0].turn(new Body(player));
+        rules = new Ghosts.Rules(false, 32, 10);
+        one[0].turn(new Body(player));
+
+        assertThat(left).containsExactly(player);
+        assertThat(held).isEmpty();
     }
 
     @Test

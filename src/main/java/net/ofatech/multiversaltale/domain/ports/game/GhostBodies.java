@@ -22,8 +22,13 @@ public interface GhostBodies {
     /** Told when a ghost is not in the mode: it could not be put there, or something else took it out. */
     void onLost(Consumer<PlayerId> lost);
 
-    /** Ends this player's ghost through Hytale's own respawn; false if they are none. From any thread. */
-    CompletableFuture<Boolean> revive(PlayerId player);
+    /**
+     * Ends this player's ghost through Hytale's own respawn. From any thread.
+     *
+     * @param out run once they are out of the mode, never if they are not taken out
+     * @return false if they were not: none, gone, or the game refused
+     */
+    CompletableFuture<Boolean> revive(PlayerId player, Runnable out);
 
     /** Can be asked from any thread. */
     boolean online(PlayerId player);
@@ -41,7 +46,7 @@ public interface GhostBodies {
 
         void moveTo(Spot spot);
 
-        /** Ends the ghost through Hytale's own respawn. */
-        void revive();
+        /** As {@link GhostBodies#revive}. */
+        void revive(Runnable out);
     }
 }

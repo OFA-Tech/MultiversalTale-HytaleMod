@@ -17,7 +17,7 @@ public interface GhostsApi {
     enum Revived {
         REVIVED,
         NOT_A_GHOST,
-        /** Nothing changed: whoever left could not be respawned. */
+        /** Nothing changed, they are still a ghost: they left first, or the game would not let them out. */
         NOT_ONLINE
     }
 }

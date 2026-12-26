@@ -178,7 +178,7 @@ public final class FakePlatform implements Platform {
             public void atJoin(Predicate<PlayerId> wasGhost) {}
 
             @Override
-            public CompletableFuture<Boolean> revive(PlayerId player) {
+            public CompletableFuture<Boolean> revive(PlayerId player, Runnable out) {
                 return CompletableFuture.completedFuture(false);
             }
 

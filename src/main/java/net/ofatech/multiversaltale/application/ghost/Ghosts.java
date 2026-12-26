@@ -63,11 +63,11 @@ public final class Ghosts {
         put(death.player(), new State(death.at(), death.at(), 0));
     }
 
-    public synchronized void turn(Ghost ghost) {
+    public void turn(Ghost ghost) {
         PlayerId player = ghost.player();
         State state = state(player).orElse(null);
         if (state == null) {
-            ghost.revive();
+            ghost.revive(() -> {});
             return;
         }
         Rules now = rules.get();
@@ -75,8 +75,8 @@ public final class Ghosts {
         Spot at = ghost.at();
         boolean over = now.minutes() > 0 && seconds >= now.minutes() * 60;
         if (!now.on() || over || !at.world().equals(state.died().world())) {
-            end(player);
-            ghost.revive();
+            // Ended only once they are out: who leaves first is still a ghost at their next join.
+            ghost.revive(() -> end(player));
             return;
         }
         Spot good = state.good();
@@ -85,14 +85,23 @@ public final class Ghosts {
         } else {
             ghost.moveTo(good);
         }
-        put(player, new State(state.died(), good, seconds));
+        synchronized (this) {
+            // Ended while the claims were asked: it stays ended.
+            if (states.get(player).orElse(null) == state) {
+                put(player, new State(state.died(), good, seconds));
+            }
+        }
     }
 
-    /** The ghost ended some other way, or is being ended. True only for the one call that ended it. */
-    public synchronized boolean end(PlayerId player) {
-        boolean was = isGhost(player);
-        states.put(player, Optional.empty());
-        keep.write(player, KEY, Map.of());
+    /** The ghost is over. True only for the one call that ended it. */
+    public boolean end(PlayerId player) {
+        boolean was;
+        synchronized (this) {
+            was = isGhost(player);
+            states.put(player, Optional.empty());
+            keep.write(player, KEY, Map.of());
+        }
+        // Outside the lock: a listener may wait for a thread that wants it.
         if (was) {
             left.accept(player);
         }

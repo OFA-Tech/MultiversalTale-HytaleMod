@@ -52,7 +52,8 @@ ids you have seen, from `places().list()`.
 requests already leave it alone. Ask before your own commands and powers act for a player.
 
 `ghosts().revive(player)`, from any thread, brings a ghost back to life with Hytale's own respawn, as `/ghost return`
-does, and `GhostLeft` follows once. It answers `REVIVED`, `NOT_A_GHOST` or `NOT_ONLINE` (nothing changed). **Your mod
+does, and `GhostLeft` follows once. It answers `REVIVED`, `NOT_A_GHOST` or `NOT_ONLINE` (nothing
+changed and they are still a ghost: they left first, or the game would not let them out). **Your mod
 decides who may:** no right is asked.
 
 ## Worlds

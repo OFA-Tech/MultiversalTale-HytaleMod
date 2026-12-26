@@ -94,6 +94,9 @@ class TravelTest {
     private Consumer<PlayerId> lost = who -> {};
     private final AtomicInteger respawns = new AtomicInteger();
     private volatile boolean online = true;
+    private volatile boolean inMode;
+    /** The player leaves just as the game is asked to respawn them. */
+    private volatile boolean leavesNow;
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
 
@@ -143,6 +146,7 @@ class TravelTest {
                         dies = death -> {
                             boolean may = becomesGhost.test(death);
                             if (may) {
+                                inMode = true;
                                 entered.accept(death);
                             }
                             return may;
@@ -163,9 +167,20 @@ class TravelTest {
                     public void atJoin(Predicate<PlayerId> wasGhost) {}
 
                     @Override
-                    public CompletableFuture<Boolean> revive(PlayerId who) {
-                        respawns.incrementAndGet();
-                        return CompletableFuture.completedFuture(true);
+                    public CompletableFuture<Boolean> revive(PlayerId who, Runnable out) {
+                        // One world thread, and only a player still in the mode is respawned.
+                        synchronized (respawns) {
+                            if (leavesNow) {
+                                online = false;
+                            }
+                            if (!online || !inMode) {
+                                return CompletableFuture.completedFuture(false);
+                            }
+                            inMode = false;
+                            out.run();
+                            respawns.incrementAndGet();
+                            return CompletableFuture.completedFuture(true);
+                        }
                     }
 
                     @Override
@@ -294,8 +309,9 @@ class TravelTest {
             }
 
             @Override
-            public void revive() {
+            public void revive(Runnable out) {
                 back[0] = true;
+                out.run();
             }
         };
 
@@ -339,6 +355,24 @@ class TravelTest {
         assertThat(ghosts.isGhost(player)).isFalse();
         assertThat(respawns).hasValue(1);
         assertThat(told).containsExactly(new GhostLeft(player));
+    }
+
+    @Test
+    void whoLeavesAsTheyComeBackStaysAGhost() {
+        settings.ghosts = true;
+        List<GhostLeft> told = new ArrayList<>();
+        events.subscribe(GhostLeft.class, told::add);
+        GhostsApi api = new GhostsApiService(ghosts);
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+
+        leavesNow = true;
+        assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_ONLINE);
+        online = true;
+        ghosts.comeBack(player);
+
+        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(told).isEmpty();
+        assertThat(respawns).hasValue(0);
     }
 
     @Test

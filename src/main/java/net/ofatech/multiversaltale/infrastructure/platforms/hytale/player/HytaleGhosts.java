@@ -135,14 +135,14 @@ public final class HytaleGhosts implements GhostBodies {
     }
 
     @Override
-    public CompletableFuture<Boolean> revive(PlayerId id) {
+    public CompletableFuture<Boolean> revive(PlayerId id, Runnable out) {
         PlayerRef player = Universe.get().getPlayer(id.value());
         Ref<EntityStore> ref = player == null ? null : player.getReference();
         if (ref == null || !ref.isValid()) {
             return CompletableFuture.completedFuture(false);
         }
         World world = ref.getStore().getExternalData().getWorld();
-        return CompletableFuture.supplyAsync(() -> ref.isValid() && revive(ref), world);
+        return CompletableFuture.supplyAsync(() -> ref.isValid() && respawn(ref, out), world);
     }
 
     @Override
@@ -182,7 +182,7 @@ public final class HytaleGhosts implements GhostBodies {
     }
 
     /** On the world's thread. */
-    private boolean revive(Ref<EntityStore> ref) {
+    private boolean respawn(Ref<EntityStore> ref, Runnable out) {
         Store<EntityStore> store = ref.getStore();
         PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
         if (player == null
@@ -191,6 +191,7 @@ public final class HytaleGhosts implements GhostBodies {
             return false;
         }
         ghosts.remove(player.getUuid());
+        out.run();
         World world = store.getExternalData().getWorld();
         world.getDeathConfig()
                 .getRespawnController()
@@ -385,10 +386,10 @@ public final class HytaleGhosts implements GhostBodies {
                 }
 
                 @Override
-                public void revive() {
+                public void revive(Runnable out) {
                     commands.run(later -> {
                         if (ref.isValid()) {
-                            HytaleGhosts.this.revive(ref);
+                            respawn(ref, out);
                         }
                     });
                 }
