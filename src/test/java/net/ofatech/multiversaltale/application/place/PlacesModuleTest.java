@@ -690,7 +690,6 @@ class PlacesModuleTest {
                         VEIL, "The Veil", "multiversaltale:moon", Map.of(), playersMayEnter, false, stayOnDeath)));
         places("reload");
         ana.head = ON_THE_MOON;
-        realms.open = true;
     }
 
     /** What a module started now reads from the save: a module keeps what it has read once. */
@@ -706,16 +705,6 @@ class PlacesModuleTest {
 
     private String english(String key) {
         return ENGLISH.get("multiversaltale.realm." + key);
-    }
-
-    @Test
-    void asBuiltNobodyCanEnterARealm() {
-        veil(true, false);
-        realms.open = false;
-
-        assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.NOT_OPEN);
-        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.NOT_OPEN);
-        assertThat(saved(player)).isEmpty();
     }
 
     @Test

@@ -63,9 +63,6 @@ public final class RealmModule implements FeatureModule {
                     .findFirst()
                     .orElse(""));
 
-    /** Off until everything a realm promises is separated: no server lets anyone in before that. */
-    volatile boolean open;
-
     /** Who has heard why their hands are held, in the realm they are in now. */
     private final Set<PlayerId> told = ConcurrentHashMap.newKeySet();
 
@@ -174,9 +171,6 @@ public final class RealmModule implements FeatureModule {
     }
 
     private Entered enter(PlayerId player, String id, boolean allowed) {
-        if (!open) {
-            return Entered.NOT_OPEN;
-        }
         Realm realm = places.realm(id).orElse(null);
         if (realm == null) {
             return Entered.UNKNOWN;

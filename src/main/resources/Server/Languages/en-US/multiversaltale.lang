@@ -490,7 +490,6 @@ realm.left = You are out of the realm, back in the normal world.
 realm.hands_off = In this realm you cannot use, break, place or pick up the world's blocks. /realm leave takes you back.
 realm.back = You are back in the normal world.
 realm.none = You are in no realm.
-realm.not_open = Realms cannot be entered yet.
 realm.unknown = There is no such realm.
 realm.closed = Players cannot enter this realm by themselves.
 realm.not_online = You have to be in a world.

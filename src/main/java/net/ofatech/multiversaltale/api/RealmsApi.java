@@ -20,8 +20,6 @@ public interface RealmsApi {
 
     enum Entered {
         OK,
-        /** Realms cannot be entered yet in this version. */
-        NOT_OPEN,
         UNKNOWN,
         /** The realm's sheet lets no player in by themselves. */
         CLOSED,

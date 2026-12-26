@@ -1093,13 +1093,13 @@ offers our service `GroupSource`, as HelixCore does.
 ### Realms
 
 Where and who: the main world; a place sheet of your own with `"place": false`, `"in": "main"` and
-`"realm": { "playersMayEnter": true }`. Nobody can enter a realm in this version.
+`"realm": { "playersMayEnter": true }`. Entering is by command or the Places page.
 
 | # | Do | Expect |
 |---|---|---|
-| RL1 | Start with the sheet, open the Places page, pick the realm and press **Enter realm**; then `/realm enter <its id>` | The realm is listed under its world; both say realms cannot be entered yet |
+| RL1 | Start with the sheet, open the Places page, pick the realm and press **Enter realm**; then `/realm enter <its id>` | The realm is listed under its world; each way takes you in and says it can be watched from outside. `/realm leave` brings you back. Without `playersMayEnter`, a player who is no admin is refused |
 | RL6 | In a realm whose sheet does not say `useBlocks`: break, place and use a block, open a chest and a door, use a bucket, hoe and watering can, pick a crop, press the pickup key on a dropped item and on a rock or flower; then `/realm leave` and repeat | In the realm nothing changes and nothing is picked up, and one message says why; after leaving all of it works |
-| RL2 | Once entering is open, two players on the realm's world: one enters; open the map and the player list; then leaves | While apart neither sees the other in the world, on the map or in the player list; after leaving, both at once again |
+| RL2 | Two players on the realm's world: one enters; open the map and the player list; then leaves | While apart neither sees the other in the world, on the map or in the player list; after leaving, both at once again |
 | RL3 | The same two, apart: each writes in chat, then one leaves and each writes again | Apart, neither reads the other's message; afterwards both do |
 | RL4 | The same two, apart and close together, with voice chat on: each talks, then one leaves | Apart, neither hears the other; afterwards both do |
 | RL5 | The same two, apart, with fighting between players on: each hits the other with a weapon and with an arrow, then one leaves | Apart, no damage and no pushing; note any effect or particle that still lands. Afterwards hits count again |

@@ -490,7 +490,6 @@ realm.left = Você saiu do reino e está de volta ao mundo normal.
 realm.hands_off = Neste reino você não pode usar, quebrar, colocar nem pegar os blocos do mundo. /realm leave leva você de volta.
 realm.back = Você voltou ao mundo normal.
 realm.none = Você não está em nenhum reino.
-realm.not_open = Ainda não é possível entrar nos reinos.
 realm.unknown = Esse reino não existe.
 realm.closed = Os jogadores não podem entrar neste reino por conta própria.
 realm.not_online = Você precisa estar em um mundo.

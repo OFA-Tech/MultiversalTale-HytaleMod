@@ -51,8 +51,10 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/ghost` | Says how to come back to life |
 | `/ghost return` | A ghost comes back to life |
 | `/realm` | Lists the realms of this world |
-| `/realm enter <realm>` | Enters a realm; no realm can be entered yet |
+| `/realm enter <realm>` | Enters a realm of the world you are in, where its sheet lets players in; admins always can |
 | `/realm leave` | Back to the normal world |
+
+A realm is a layer of a world: the same ground and blocks. People in different layers do not see each other (in the world, on the map or in the player list), read each other's chat, hear each other or hit each other, unless the realm's sheet says so. In a realm you cannot use, break, place or pick up blocks or dropped items by key, unless its sheet allows it; a dropped item you walk over is still picked up, and creatures, sounds and weather are shared. You are told on entering that the realm can be watched from outside. You leave on death (unless the sheet says otherwise) or on going to another world.
 
 Realms keep apart voice heard by distance. A mod that sends a voice to listeners it names, such as a radio, is still heard across realms. Private messages cross realms on purpose, as help calls do.
 
