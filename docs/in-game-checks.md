@@ -478,9 +478,9 @@ All of them come from reading Hytale 0.8.3, and all of them are in `HytaleBodies
 | A saved effect goes on with the time it had left | D11, D12 | Remove both effects when a player joins |
 | Hytale's language module knows each player's game language | D15 | Ask ControlCore for a warning that takes a translation key |
 
-Read in the source, so not a guess: `setStatChangeSuppressed`, which stops healing during radiation sickness, is never
-saved. Its field is `transient` and its comment says "never persisted". A restart or rejoining clears it, so nobody can
-lose healing for good. If only our turns stopped, it would last until the player rejoins.
+**Not proven:** that radiation sickness stops healing at all. Hytale's `TriggerVolumeNoHealSystem` sets the health suppression
+switch every tick to match its own no-heal volumes (read in the source, not run), so what our `setStatChangeSuppressed`
+sets probably lasts about one tick. The switch is never saved, so nobody can lose healing for good.
 
 ### Drifting
 

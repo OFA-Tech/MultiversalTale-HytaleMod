@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.Area;
@@ -78,8 +79,8 @@ public final class RoomCostMeasurement {
             rooms.playerAt(PlayerId.of(new UUID(0, room)), blocks.inside(room));
         }
         // Long enough for every search, the last room's included.
-        // A search stops early on a slow tick, so this is several times what the block limit alone needs.
-        int searching = 8 * count * (side * side * side / settings.roomSpeed() + 2) + 2 * TICKS_PER_SECOND;
+        // On a slow tick a search gets as little as 64 blocks.
+        int searching = count * (side * side * side / 64 + 2) + 2 * TICKS_PER_SECOND;
 
         report(count, side, partial, "first search", run(rooms, clock, blocks, searching), print);
         full(rooms, count, blocks);
@@ -109,6 +110,10 @@ public final class RoomCostMeasurement {
             tickStarted = before;
             rooms.tick(TestPlaces.MOON, blocks);
             nanos[tick] = System.nanoTime() - before;
+            // The last ticks take real time, so that the last rooms get sorted.
+            if (tick >= ticks - TICKS_PER_SECOND) {
+                LockSupport.parkNanos(2_000_000);
+            }
             nanos[ticks + tick] = collections() == collected ? nanos[tick] : 0;
         }
         return nanos;
