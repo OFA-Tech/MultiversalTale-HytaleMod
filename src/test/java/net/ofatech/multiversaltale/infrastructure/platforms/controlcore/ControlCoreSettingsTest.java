@@ -71,6 +71,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger",
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:realism",
+                        "multiversaltale:jump-cap",
                         "multiversaltale:sky-events",
                         "multiversaltale:weather-storm",
                         "multiversaltale:weather-aurora",
@@ -111,6 +112,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.callWait()).isEqualTo(60);
         assertThat(settings.survivorWait()).isEqualTo(10);
         assertThat(settings.safeReturn()).isFalse();
+        assertThat(settings.jumpCap()).isEqualTo(20);
         assertThat(settings.stationLimit()).isEqualTo(1);
         assertThat(settings.stationIron()).isEqualTo(40);
         assertThat(settings.stationCopper()).isEqualTo(20);
@@ -148,6 +150,13 @@ class ControlCoreSettingsTest {
         stored.put("multiversaltale:cold-danger", true);
         assertThat(settings.speed(Danger.COLD)).isEqualTo(3);
         assertThat(settings.speed(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void theHighestJumpIsWhatTheAdminSet() {
+        stored.put("multiversaltale:jump-cap", 8);
+
+        assertThat(settings.jumpCap()).isEqualTo(8);
     }
 
     @Test
@@ -248,8 +257,8 @@ class ControlCoreSettingsTest {
         List.copyOf(listeners).forEach(listener -> listener.accept(null));
         subscription.close();
 
-        // The fake hears all four: the realism, the length of the year, the eclipses and the moon pictures.
-        assertThat(told).hasValue(4);
+        // The fake hears all five: realism, highest jump, length of the year, eclipses and moon pictures.
+        assertThat(told).hasValue(5);
         assertThat(listeners).isEmpty();
     }
 

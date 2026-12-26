@@ -16,6 +16,11 @@ public interface PlaceSettings {
 
     Subscription onRealismChange(Runnable listener);
 
+    /** The highest jump of any place, in blocks. A change is told to {@link #onRealismChange}. */
+    default int jumpCap() {
+        return 20;
+    }
+
     /** Gives a danger its switch and speed. Ours have them from the start. */
     void offer(Danger danger);
 

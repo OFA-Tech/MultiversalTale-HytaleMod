@@ -13,6 +13,7 @@ import net.ofatech.controlcore.domain.model.settings.SettingType;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -33,6 +34,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Map<String, Setting<Boolean>> kinds = new ConcurrentHashMap<>();
     private final Map<String, Setting<Boolean>> events = new ConcurrentHashMap<>();
     private final Setting<String> realism;
+    private final Setting<Integer> jumpCap;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
     private final Setting<Boolean> storms;
@@ -79,6 +81,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 text(
                                         "settings.realism.desc",
                                         "How long a day lasts on other places. Real: as in reality, a Moon day takes almost 24 hours. Balanced: shorter, a Moon day takes 4 hours. Off: as in the ordinary world. A change makes the Sun on the Moon jump once."))
+                        .inCategory(category))
+                .value();
+        jumpCap = settings.register(SettingDefinition.server(
+                                MOD, "jump-cap", SettingType.integer(3, PlaceRules.MOST_BLOCKS), PlaceRules.MOST_BLOCKS)
+                        .named(text("settings.jump_cap", "Highest jump"))
+                        .describedAs(
+                                text(
+                                        "settings.jump_cap.desc",
+                                        "The most blocks anyone jumps on a place with a weak pull. A game choice, not science."))
                         .inCategory(category))
                 .value();
         skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
@@ -336,11 +347,17 @@ public final class ControlCoreSettings implements PlaceSettings {
     }
 
     @Override
+    public int jumpCap() {
+        return jumpCap.get();
+    }
+
+    @Override
     public Subscription onRealismChange(Runnable listener) {
         rulesListeners.add(listener);
-        // All that changes how long a month or a year is.
+        // All that changes a jump, or how long a month or a year is.
         List<Subscription> all = List.of(
                 realism.onChange(change -> listener.run())::close,
+                jumpCap.onChange(change -> listener.run())::close,
                 yearDays.onChange(change -> listener.run())::close,
                 moonAndEclipses.onChange(change -> listener.run())::close,
                 ownMoons.onChange(change -> listener.run())::close);

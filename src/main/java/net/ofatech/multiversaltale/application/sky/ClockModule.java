@@ -80,7 +80,7 @@ public final class ClockModule implements FeatureModule {
             // The next turn may be a minute away, and whoever opened the world is about to arrive.
             worlds.whenOpened(place -> {
                 if (ownWorlds.made(place.worldName())) {
-                    jump(place, settings.realism());
+                    jump(place, settings.realism(), settings.jumpCap());
                     if (place.floating()) {
                         holdNoon(place.worldName());
                     }
@@ -101,10 +101,11 @@ public final class ClockModule implements FeatureModule {
 
     private synchronized void turn(PlaceSettings settings, Log log) {
         Realism realism = settings.realism();
+        int jumpCap = settings.jumpCap();
         Optional<SkyRules> sky = SkySettings.rules(settings);
         for (PlaceSheet place : places.all()) {
             try {
-                turn(place, realism, sky, log);
+                turn(place, realism, jumpCap, sky, log);
                 failures.worked(place.worldName());
             } catch (Throwable e) {
                 failures.report(log, place.worldName(), "The clock of " + place.worldName() + " could not be set", e);
@@ -112,14 +113,14 @@ public final class ClockModule implements FeatureModule {
         }
     }
 
-    private void turn(PlaceSheet place, Realism realism, Optional<SkyRules> sky, Log log) {
+    private void turn(PlaceSheet place, Realism realism, int jumpCap, Optional<SkyRules> sky, Log log) {
         String world = place.worldName();
         Optional<LocalDateTime> now = clocks.time(world);
         if (now.isEmpty() || !ownWorlds.made(world)) {
             return;
         }
         // Before the sky: the jump does not depend on it.
-        jump(place, realism);
+        jump(place, realism, jumpCap);
         // Open space is lit by its stars, so it has no day or night, whatever the settings say.
         if (place.floating()) {
             holdNoon(world);
@@ -192,10 +193,11 @@ public final class ClockModule implements FeatureModule {
                 .isPresent();
     }
 
-    private void jump(PlaceSheet place, Realism realism) {
+    private void jump(PlaceSheet place, Realism realism, int jumpCap) {
         jumps.set(
                 place.worldName(),
-                PlaceRules.of(place.gravity(), place.dayLength(), realism).speedScale());
+                PlaceRules.of(place.gravity(), place.dayLength(), realism, jumpCap)
+                        .speedScale());
     }
 
     /** Lets the time go on in a world that no longer follows the main one, if it was us who stopped it. */

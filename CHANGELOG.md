@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New admin setting "Highest jump" (3 to 20 blocks, 20 as before). Not seen in game yet.
 - For other mods: a body's mass, mean temperature, air molar mass and albedo, where NASA gives them, and the speed
   needed to leave it (`SkyBody.physics()` and `escapeSpeed()`).
 - In open space every star now gives light and heat, each by its own strength and distance and with its own shade. Another mod makes a star by giving its sheet a `luminosity`. With only our Sun nothing changes. Planets and moons keep their own values. Not seen in game yet.
