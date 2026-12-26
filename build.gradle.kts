@@ -149,9 +149,9 @@ tasks.test {
             logger.warn("Hytale's block, environment, texture and weather ids are NOT checked: no $assets")
         }
     }
-    // A test that never ends fails. Its own thread is needed to stop waiting for an endless loop.
     // Hytale classes that log (VoidWorldGenProvider and its like) load only with its own log manager.
     systemProperty("java.util.logging.manager", "com.hypixel.hytale.logger.backend.HytaleLogManager")
+    // A test that never ends fails. Its own thread is needed to stop waiting for an endless loop.
     systemProperty("junit.jupiter.execution.timeout.default", "30s")
     systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
     timeout.set(Duration.ofMinutes(5))
