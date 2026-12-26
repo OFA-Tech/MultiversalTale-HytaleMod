@@ -1101,11 +1101,12 @@ class RoomsTest {
     void roomsThatKeepChangingWithSomeoneInThemDoNotStarveAnother() {
         slow();
         Cell quiet = big(2);
-        for (int room = 0; room < 3; room++) {
+        int[] busy = {0, 1, 3, 4, 5, 6};
+        for (int room = 0; room < 7; room++) {
             rooms.load(MOON, big(room), SavedRoom.NEW, false);
         }
         seconds(30);
-        for (int room = 0; room < 2; room++) {
+        for (int room : busy) {
             Spot head = new Spot(MOON, big(room).x() + 0.5, 100.5, big(room).z() + 0.5);
             rooms.playerAt(PlayerId.of(new UUID(1, room)), head);
         }
@@ -1114,7 +1115,7 @@ class RoomsTest {
 
         for (int tick = 0; tick < 40 * 20; tick++) {
             if (tick % 20 == 0) {
-                for (int room = 0; room < 2; room++) {
+                for (int room : busy) {
                     blocks.set(big(room).next(Side.values()[0]), tick % 40 == 0 ? BlockShape.FULL : BlockShape.EMPTY);
                 }
             }
