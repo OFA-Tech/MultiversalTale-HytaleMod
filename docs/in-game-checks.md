@@ -754,6 +754,8 @@ Admin: turn on **Safe return instead of drifting**, on a station in Open Space.
 
 | # | Do | What should happen |
 |---|---|---|
+| SR3 | Drift fast in open space and use a station's "go" button or `/station go <name>` | You are told you are already in open space, and drift on |
+| SR4 | Drift fast, go to the Moon from the Places page, then at once `/station go <name>` | You arrive on the deck standing still and do not slide off |
 | SR1 | Jump off the deck and keep going | About 16 blocks out you are back on the deck, standing still, and stay there |
 | SR2 | Turn the setting off and jump again | You drift on |
 
