@@ -67,6 +67,10 @@ The Places page also shows these. Nobody can go there and the values change noth
 
 Admins and mods add places with a JSON file. See [For mod authors](For-Mod-Authors).
 
+A place sheet with `world` and `"realm": {}` is a realm with its own land. The Places page lists it under the entry it
+names with `in`. It has no orbit or sky position, but players can use the usual `/places go` command to visit it.
+`/realm` travel is currently for hidden layers only. A hidden layer can be part of an own-land realm.
+
 ## Sources
 
 The numbers come from these pages of US government science agencies, mostly NASA and JPL. NASA does not endorse this

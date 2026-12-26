@@ -535,7 +535,11 @@ public final class PlacesModule implements FeatureModule {
         }
         return new PlacesView.Details(
                 title(player, place),
-                Stream.of(facts.stream(), orbitFacts(player, place.id()), nowFacts(player, place.id()))
+                Stream.of(
+                                place.realmPlayersMayEnter().stream().map(ignored -> text(player, "realm.own_land")),
+                                facts.stream(),
+                                orbitFacts(player, place.id()),
+                                nowFacts(player, place.id()))
                         .flatMap(Function.identity())
                         .toList(),
                 dangers.isEmpty()
@@ -555,6 +559,7 @@ public final class PlacesModule implements FeatureModule {
         return places.problems().stream()
                 .filter(problem -> problem.place()
                         .filter(id -> places.get(id).isEmpty()
+                                && places.realm(id).isEmpty()
                                 && factsOnly().stream()
                                         .noneMatch(body -> body.id().equals(id)))
                         .isPresent())
@@ -1048,15 +1053,16 @@ public final class PlacesModule implements FeatureModule {
         private List<PlacesView.Row> rows(Optional<String> here, Map<String, String> off, String chosenId) {
             Map<String, String> labels = new HashMap<>();
             Map<String, String> statuses = new HashMap<>();
+            Map<String, String> within = new HashMap<>(parents());
             for (PlaceSheet place : places.all()) {
                 labels.put(place.id(), title(player, place));
                 statuses.put(place.id(), status(place, here));
+                place.realmParent().ifPresent(parent -> within.put(place.id(), parent));
             }
             for (SkyBody body : factsOnly()) {
                 labels.put(body.id(), title(player, body));
                 statuses.put(body.id(), body.onlyHolds() ? "" : text(player, "places.status_facts"));
             }
-            Map<String, String> within = new HashMap<>(parents());
             RealmModule layers = realms;
             if (layers != null) {
                 for (Realm realm : places.realms()) {

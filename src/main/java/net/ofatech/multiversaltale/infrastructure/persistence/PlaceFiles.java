@@ -100,8 +100,11 @@ public final class PlaceFiles implements PlaceSource {
 
     @Override
     public String idOf(String sheet) {
-        PlaceSheetReader reader = new PlaceSheetReader(parse(sheet), Set.of());
-        reader.place();
+        JsonObject parsed = parse(sheet);
+        PlaceSheetReader reader = new PlaceSheetReader(parsed, Set.of());
+        if (reader.place().flatMap(PlaceSheet::realmPlayersMayEnter).isPresent()) {
+            parsed.remove("orbit");
+        }
         return reader.body().id();
     }
 
@@ -172,7 +175,11 @@ public final class PlaceFiles implements PlaceSource {
         worlds.add(SkyEvent.MAIN_WORLD);
         List<Realm> realms = new ArrayList<>();
         entries.forEach((name, entry) -> entry.realm().ifPresent(realm -> {
-            if (worlds.contains(realm.world())) {
+            if (places.stream()
+                    .anyMatch(place -> place.id().equals(realm.id())
+                            && place.realmPlayersMayEnter().isPresent())) {
+                report(problems, name, "its \"realm\" is ignored: " + realm.id() + " is already a place");
+            } else if (worlds.contains(realm.world())) {
                 realms.add(realm);
             } else {
                 report(problems, name, "its \"realm\" is ignored: in names " + realm.world() + ", which is no world");
@@ -196,7 +203,12 @@ public final class PlaceFiles implements PlaceSource {
 
     private static Entry read(JsonObject sheet, Set<String> setByAdmin) {
         PlaceSheetReader reader = new PlaceSheetReader(sheet, setByAdmin);
-        return new Entry(reader.place(), reader.main(), reader.body(), reader.realm());
+        Optional<PlaceSheet> place = reader.place();
+        PlaceSheetReader.check(
+                !sheet.has("orbit")
+                        || place.flatMap(PlaceSheet::realmPlayersMayEnter).isEmpty(),
+                "orbit does not belong in a realm with its own land");
+        return new Entry(place, reader.main(), reader.body(), reader.realm());
     }
 
     private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
@@ -216,24 +228,23 @@ public final class PlaceFiles implements PlaceSource {
 
     private List<SkyBody> checkOrbits(List<PlaceCatalog.Problem> problems, Map<String, Entry> entries) {
         Map<String, SkyBody> byId = new HashMap<>();
-        Set<String> layers = new HashSet<>();
+        Set<String> realms = new HashSet<>();
         entries.values().forEach(entry -> {
-            if (entry.realm().isPresent()) {
-                layers.add(entry.body().id());
+            if (entry.isRealm()) {
+                realms.add(entry.body().id());
             } else {
                 byId.put(entry.body().id(), entry.body());
             }
         });
         List<SkyBody> sky = new ArrayList<>();
         entries.forEach((name, entry) -> {
-            // A layer of a world is nothing in the sky.
-            if (entry.realm().isPresent()) {
+            if (entry.isRealm()) {
                 return;
             }
             Optional<String> wrong = entry.body()
                     .orbit()
                     .map(Orbit::around)
-                    .filter(layers::contains)
+                    .filter(realms::contains)
                     .map(named -> "orbit.around names " + named + ", which is a realm and no body")
                     .or(() -> whatIsWrong(entry.body(), byId));
             wrong.ifPresent(reason -> report(problems, name, "its orbit is ignored: " + reason));
@@ -252,7 +263,7 @@ public final class PlaceFiles implements PlaceSource {
                 .map(body -> {
                     Optional<String> wrong = body.declaredIn()
                             .flatMap(named -> entries.values().stream()
-                                            .anyMatch(entry -> entry.realm().isPresent()
+                                            .anyMatch(entry -> entry.isRealm()
                                                     && entry.body().id().equals(named))
                                     ? Optional.of("in names " + named + ", which is a realm and no body")
                                     : whatIsWrongWith(body, named, byId));
@@ -345,6 +356,10 @@ public final class PlaceFiles implements PlaceSource {
             }
             PlaceSheetReader.check(
                     !field.equals("id") || value.equals(original.get("id")), "id cannot be changed; leave it out");
+            if (field.equals("realm") && value.isJsonNull() && original.has("realm") && original.has("world")) {
+                merged.remove("realm");
+                continue;
+            }
             merged.add(
                     field,
                     PlaceSheetReader.FIELDS.contains(field)
@@ -415,5 +430,10 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** What one file gives. */
-    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body, Optional<Realm> realm) {}
+    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body, Optional<Realm> realm) {
+        boolean isRealm() {
+            return realm.isPresent()
+                    || place.flatMap(PlaceSheet::realmPlayersMayEnter).isPresent();
+        }
+    }
 }

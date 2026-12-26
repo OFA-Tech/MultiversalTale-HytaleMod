@@ -496,7 +496,7 @@ you call makes no difference, so standing in a portal is never an answer. The pl
 
 ## Realms
 
-A realm is a layer of a world: the same ground, without the same interactions. `RealmsApi` (`api.realms()`) has `of(player)`, `enter(player, realm)` and `leave(player)`; your mod may enter anyone into a realm of the world they stand in. Players use `/realm enter <id>`, `/realm leave` or the Places page, where the sheet says `playersMayEnter` (default false); admins always can. `RealmEntering` can be cancelled; `RealmLeft` tells that someone is back in the normal world. A player leaves at death (unless `stayOnDeath`), on going to another world, when the realm is gone, and when the mod stops; after a rejoin they are put back.
+A realm can be a hidden layer of a world or a place with its own world. `RealmsApi` (`api.realms()`) currently works with hidden layers: `of(player)`, `enter(player, realm)` and `leave(player)`; your mod may enter anyone into a layer of the world they stand in. Players use `/realm enter <id>`, `/realm leave` or the Places page, where the sheet says `playersMayEnter` (default false); admins always can. `RealmEntering` can be cancelled; `RealmLeft` tells that someone is back in the normal world. A player leaves at death (unless `stayOnDeath`), on going to another world, when the realm is gone, and when the mod stops; after a rejoin they are put back.
 
 A sheet for it:
 
@@ -515,6 +515,18 @@ A sheet for it:
 A realm can be watched from outside. `"watchers": ["<player uuid>", ...]` in `realm` names who may, by `/realm watch <id>` or the Places page; admins always may. `watch(player, id)` lets your mod decide instead, `unwatch(player)` stops it and `watching(player)` tells which. A watcher sees who is inside and is never seen, read, heard or hit from inside; nobody reads or hears what the watcher says, and they use no block, hit nothing and travel nowhere. They are held by ControlCore's `PlayerActsApi` with `/realm` as the way out, which does not stop an admin's commands or ControlCore travel and messages. It ends when they leave the world or the server, enter a realm, lose the right, or the realm or our mod stops.
 
 Not separated until seen in game, so they can only say `both`, which is also what leaving them out means: `creaturesAndItems` (Hytale does not say who made one, so every layer shares them), `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`. Also not separated until seen in game, with no sheet field: what a hit starts besides its damage (a weapon's own effect, such as poison or slowing), harm with no player as its source (what a player placed, explosions: they can also damage the blocks of a realm's world, since Hytale does not say who caused one), a voice another mod sends to listeners it names, such as a radio.
+
+For a realm with its own land, use an ordinary place sheet with `world` and add `"realm": {}`. The only field inside
+`realm` is `playersMayEnter` (boolean, default false). It is read for later realm travel; for now, players use ordinary
+`/places go` permissions and danger checks. `/realm` and `realms()` still operate only on layers. `places().get(id)` and
+`places().list()` include own-land realms. Their `PlaceSheet.realmPlayersMayEnter()` is present (including false), and
+`realmParent()` gives the optional `in` on the Places page. A hidden layer can use the own-land realm's id in its `in`.
+
+An own-land realm has no orbit or sky position and is absent from `worlds().bodies()` and station link choices.
+An `orbit` on its sheet is reported and ignored, as with a layer. An ordinary body's `in` or `orbit.around` naming a
+realm is also reported and ignored: the realm is a Places page entry, not a body. An admin override that would give an
+orbiting place a `realm` is ignored in full; on an orbitless place the override may add `realm`, or use `"realm": null`
+to remove an original own-land realm marker.
 
 ## Space
 

@@ -698,9 +698,12 @@ class PlaceFilesTest {
             assertThat(loaded.realms()).as(extra).isEmpty();
             assertThat(loaded.problems()).as(extra).isNotEmpty();
         }
-        PlaceCatalog place = load(ROCK.replace("\"name\":", "\"realm\": {}, \"name\":"));
+        PlaceCatalog place = load(ROCK.replace("\"name\":", "\"place\": false, \"realm\": {}, \"name\":"));
         assertThat(place.realms()).isEmpty();
         assertThat(place.places()).isEmpty();
+        assertThat(place.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("this place is off: world does not belong in a file with \"realm\"");
     }
 
     @Test
@@ -713,6 +716,124 @@ class PlaceFilesTest {
                 .singleElement()
                 .asString()
                 .contains("realm needs \"place\": false");
+    }
+
+    private static String ownLand(String place, String realm) {
+        return place.replace("\"name\":", "\"realm\": " + realm + ", \"name\":");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {"{}|false", "{\"playersMayEnter\": false}|false", "{\"playersMayEnter\": true}|true"})
+    void ownLandKeepsItsWorldAndPlaceRules(String rules, boolean playersMayEnter) {
+        PlaceCatalog loaded = load(ownLand(ROCK, rules));
+
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.sky()).isEmpty();
+        assertThat(loaded.realms()).isEmpty();
+        PlaceSheet place = only(loaded);
+        assertThat(place.worldName()).isEqualTo("test_rock");
+        assertThat(place.terrain()).isEqualTo("Rock");
+        assertThat(facts(place))
+                .containsExactlyElementsOf(facts(only(load(ROCK))).toList());
+        assertThat(place.realmPlayersMayEnter()).contains(playersMayEnter);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "[]|realm must be a { } block",
+                "null|realm must be a { } block",
+                "{\"playersMayEnter\": \"true\"}|realm.playersMayEnter must be true or false",
+                "{\"seeing\": \"both\"}|realm.seeing is only for layers",
+                "{\"chat\": \"both\"}|realm.chat is only for layers",
+                "{\"voice\": \"both\"}|realm.voice is only for layers",
+                "{\"hitting\": \"both\"}|realm.hitting is only for layers",
+                "{\"weather\": \"both\"}|realm.weather is only for layers",
+                "{\"useBlocks\": false}|realm.useBlocks is only for layers",
+                "{\"stayOnDeath\": false}|realm.stayOnDeath is only for layers",
+                "{\"watchers\": []}|realm.watchers is only for layers",
+                "{\"portal\": true}|realm.portal is not a known field",
+                "{\"death\": {}}|realm.death is not a known field"
+            })
+    void ownLandRefusesInvalidRealmFields(String rules, String reason) {
+        PlaceCatalog loaded = load(ownLand(ROCK, rules));
+
+        assertThat(loaded.places()).isEmpty();
+        assertThat(loaded.sky()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("this place is off: " + reason);
+    }
+
+    @Test
+    void ownLandStopsItsOrbitAndSkyReferencesButHoldsLayers() {
+        PlaceCatalog loaded = new PlaceFiles(
+                        Map.of(
+                                "land.json", ownLand(orbiting("test:rock", "test:sun"), "{}"),
+                                "sun.json", SUN,
+                                "layer.json", veil("test:rock", "{}"),
+                                "child.json", naming(SUN.replace("test:sun", "test:moth"), "test:rock"),
+                                "orbiter.json", orbiting("test:gnat", "test:rock")),
+                        folder,
+                        log)
+                .load();
+
+        assertThat(loaded.places()).extracting(PlaceSheet::id).contains("test:rock");
+        assertThat(loaded.sky()).extracting(SkyBody::id).doesNotContain("test:rock", "test:veil");
+        assertThat(body(loaded, "test:moth").declaredIn()).isEmpty();
+        assertThat(body(loaded, "test:gnat").orbit()).isEmpty();
+        assertThat(loaded.realms())
+                .extracting(Realm::id, Realm::world)
+                .containsExactly(tuple("test:veil", "test:rock"));
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactlyInAnyOrder(
+                        "its orbit is ignored: orbit does not belong in a realm with its own land",
+                        "its \"in\" is ignored: in names test:rock, which is a realm and no body",
+                        "its orbit is ignored: orbit.around names test:rock, which is a realm and no body");
+    }
+
+    @Test
+    void aLayerCannotShareTheIdOfARealmWithOwnLand() {
+        PlaceCatalog loaded = load(ownLand(ROCK, "{}"), veil("test:rock", "{}").replace("test:veil", "test:rock"));
+
+        assertThat(only(loaded).id()).isEqualTo("test:rock");
+        assertThat(loaded.realms()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("its \"realm\" is ignored: test:rock is already a place");
+    }
+
+    @Test
+    void anAdminCanAddAndRemoveRealmRulesOnAnOrbitlessPlace() throws IOException {
+        admin("rock.json", "{ \"realm\": { \"playersMayEnter\": true } }");
+        assertThat(only(load(ROCK)).realmPlayersMayEnter()).contains(true);
+        assertThat(load(ROCK).sky()).isEmpty();
+
+        Files.delete(folder.resolve("rock.json"));
+        assertThat(body(load(ROCK), "test:rock").id()).isEqualTo("test:rock");
+
+        admin("rock.json", "{ \"realm\": null }");
+        PlaceCatalog loaded = load(ownLand(ROCK, "{}"));
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.sky()).extracting(SkyBody::id).containsExactly("test:rock");
+        assertThat(only(loaded).realmPlayersMayEnter()).isEmpty();
+    }
+
+    @Test
+    void anAdminOverrideCannotTurnAnOrbitingShippedPlanetIntoARealm() throws IOException {
+        admin("mars.json", "{ \"realm\": {} }");
+        PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
+
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::file, PlaceCatalog.Problem::reason)
+                .contains(tuple(
+                        "mars.json",
+                        "the server's own file is ignored: orbit does not belong in a realm with its own land"));
+        assertThat(body(loaded, "multiversaltale:mars").orbit()).isPresent();
     }
 
     @Test

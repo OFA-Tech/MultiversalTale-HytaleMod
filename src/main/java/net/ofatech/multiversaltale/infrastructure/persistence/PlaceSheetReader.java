@@ -146,14 +146,18 @@ final class PlaceSheetReader {
      */
     Optional<PlaceSheet> place() {
         keepUnknown(sheet, FIELDS, "");
+        boolean isPlace = flag(sheet, "place", "place", true);
         if (sheet.has("realm")) {
-            check(!flag(sheet, "place", "place", true), "realm needs \"place\": false");
-            sheet.keySet()
-                    .forEach(field -> check(
-                            REALM_SHEET_FIELDS.contains(field) || !FIELDS.contains(field),
-                            field + " does not belong in a file with \"realm\""));
+            if (isPlace) {
+                check(sheet.has("world"), "realm needs \"place\": false or a world");
+            } else {
+                sheet.keySet()
+                        .forEach(field -> check(
+                                REALM_SHEET_FIELDS.contains(field) || !FIELDS.contains(field),
+                                field + " does not belong in a file with \"realm\""));
+            }
         }
-        if (!flag(sheet, "place", "place", true)) {
+        if (!isPlace) {
             sheet.keySet()
                     .forEach(field -> check(
                             SKY_FIELDS.contains(field)
@@ -172,7 +176,7 @@ final class PlaceSheetReader {
 
     /** @throws IllegalArgumentException if a field is wrong */
     Optional<Realm> realm() {
-        if (!sheet.has("realm")) {
+        if (!sheet.has("realm") || flag(sheet, "place", "place", true)) {
             return Optional.empty();
         }
         JsonObject rules = object(sheet.get("realm"), "realm");
@@ -317,6 +321,9 @@ final class PlaceSheetReader {
         if (coldest instanceof Fact.Known<Double> min && hottest instanceof Fact.Known<Double> max) {
             check(min.value() <= max.value(), "temperatureMin is above temperatureMax");
         }
+        Optional<Boolean> realmEntry = sheet.has("realm") && flag(sheet, "place", "place", true)
+                ? Optional.of(ownLandEntry())
+                : Optional.empty();
         return new PlaceSheet(
                 id,
                 text(sheet, "name", "name"),
@@ -335,7 +342,23 @@ final class PlaceSheetReader {
                 extras(),
                 number("airDensity", "kg/m3", false),
                 planetWeather(),
-                starlight());
+                starlight(),
+                realmEntry,
+                realmEntry.isPresent() && sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty());
+    }
+
+    private boolean ownLandEntry() {
+        JsonObject rules = object(sheet.get("realm"), "realm");
+        for (String field : rules.keySet()) {
+            boolean layerOnly = NOT_SEPARATED.contains(field)
+                    || Set.of("useBlocks", "stayOnDeath", "watchers").contains(field);
+            for (Realm.Channel channel : Realm.Channel.values()) {
+                layerOnly |= channel.field().equals(field);
+            }
+            check(!layerOnly, "realm." + field + " is only for layers");
+        }
+        onlyKeys(rules, Set.of("playersMayEnter"), "realm.");
+        return flag(rules, "playersMayEnter", "realm.playersMayEnter", false);
     }
 
     private Starlight starlight() {

@@ -23,6 +23,8 @@ import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
  * @param floating nothing falls here
  * @param bodies planets and moons nearby
  * @param extras fields of the sheet that we do not know, as JSON text
+ * @param realmPlayersMayEnter the entry rule of a realm with its own land; empty for other places
+ * @param realmParent the Places page parent of a realm with its own land, if declared
  */
 public record PlaceSheet(
         String id,
@@ -42,10 +44,54 @@ public record PlaceSheet(
         Map<String, String> extras,
         Fact<Double> airDensity,
         List<PlanetWeather> planetWeather,
-        Starlight starlight) {
+        Starlight starlight,
+        Optional<Boolean> realmPlayersMayEnter,
+        Optional<String> realmParent) {
 
     /** The terrain of a place with no ground. */
     public static final String NO_TERRAIN = "none";
+
+    public PlaceSheet(
+            String id,
+            String name,
+            String terrain,
+            String weather,
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Map<String, Double>> air,
+            Fact<Double> temperatureMin,
+            Fact<Double> temperatureMax,
+            Fact<Double> sunlight,
+            Fact<Double> dayLength,
+            Fact<Double> radiation,
+            boolean floating,
+            List<Body> bodies,
+            Map<String, String> extras,
+            Fact<Double> airDensity,
+            List<PlanetWeather> planetWeather,
+            Starlight starlight) {
+        this(
+                id,
+                name,
+                terrain,
+                weather,
+                gravity,
+                pressure,
+                air,
+                temperatureMin,
+                temperatureMax,
+                sunlight,
+                dayLength,
+                radiation,
+                floating,
+                bodies,
+                extras,
+                airDensity,
+                planetWeather,
+                starlight,
+                Optional.empty(),
+                Optional.empty());
+    }
 
     public PlaceSheet(
             String id,

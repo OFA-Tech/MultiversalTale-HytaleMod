@@ -503,6 +503,7 @@ realm.refused = You may not enter this realm now.
 realm.usage = Use /realm enter <realm>, /realm leave, /realm watch <realm> or /realm unwatch. Realms here: {realms}
 realm.none_here = none
 realm.about = A layer of this world: the same ground, without the same company.
+realm.own_land = A realm with its own world.
 realm.button.enter = Enter realm
 realm.button.leave = Leave realm
 realm.watch_started = You are watching {realm}. You can only watch: no blocks, hitting, chat or travel. /realm unwatch stops.

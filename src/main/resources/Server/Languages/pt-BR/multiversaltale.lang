@@ -503,6 +503,7 @@ realm.refused = Você não pode entrar neste reino agora.
 realm.usage = Use /realm enter <reino>, /realm leave, /realm watch <reino> ou /realm unwatch. Reinos aqui: {realms}
 realm.none_here = nenhum
 realm.about = Uma camada deste mundo: o mesmo chão, sem a mesma companhia.
+realm.own_land = Um reino com mundo próprio.
 realm.button.enter = Entrar no reino
 realm.button.leave = Sair do reino
 realm.watch_started = Você está observando {realm}. Só pode olhar: sem blocos, golpes, chat ou viagem. /realm unwatch encerra.

@@ -1465,6 +1465,85 @@ class PlacesModuleTest {
     }
 
     @Test
+    void thePageListsOwnLandAsARealmAndReloadRemovesIt() {
+        Map<String, String> sheets = new HashMap<>();
+        sheets.put("group.json", """
+                {"id":"test:group","name":"group","place":false}
+                """);
+        sheets.put("land.json", """
+                {"id":"test:land","name":"land","in":"test:group","realm":{"playersMayEnter":true},
+                 "world":{"terrain":"Land","weather":"Land_Sky"},
+                 "gravity":{"value":2,"unit":"m/s2","rule":"a game rule"}}
+                """);
+        sheets.put("layer.json", """
+                {"id":"test:layer","name":"layer","in":"test:land","place":false,"realm":{}}
+                """);
+        PlaceFiles source = new PlaceFiles(sheets, folder, new RecordingLog());
+        catalog = source.load();
+        PlacesScreen page = page();
+        page.act("reload");
+
+        assertThat(page.view().places())
+                .extracting(row -> row.depth() + " " + row.id())
+                .containsExactly("0 test:group", "1 test:land", "2 test:layer");
+        page.act("choose:test:land");
+        assertThat(details(page).facts())
+                .contains("A realm with its own world.")
+                .anyMatch(fact -> fact.contains("2 m/s2"));
+        for (String language : Lang.LANGUAGES) {
+            assertThat(Lang.read(language).get("multiversaltale.realm.own_land"))
+                    .as(language)
+                    .isNotBlank();
+        }
+        assertThat(page.view().buttons())
+                .extracting(PlacesView.Button::action)
+                .contains("go")
+                .doesNotContain("realm:enter", "realm:leave", "realm:watch");
+        assertThat(realm("enter test:land")).isEqualTo(english("unknown"));
+        places("go test:land");
+        assertThat(ana.head.world()).isEqualTo("test_land");
+
+        sheets.remove("land.json");
+        catalog = source.load();
+        page = page();
+        page.act("reload");
+        assertThat(page.view().places()).extracting(PlacesView.Row::id).containsExactly("test:group");
+        assertThat(places("go test:land")).isEqualTo(ENGLISH.get("multiversaltale.travel.unknown_place"));
+    }
+
+    @Test
+    void aHigherPriorityLayerAndOwnLandNeverShareARowOrAPublicPlace() {
+        RecordingLog log = new RecordingLog();
+        Places registered = Places.withoutOwners(new PlaceFiles(Map.of(), folder, log));
+        PlaceService api = new PlaceService(registered, null, null, null, null);
+        var land = api.register("land", 1, """
+                {"id":"test:realm","name":"land","realm":{},
+                 "world":{"terrain":"Land","weather":"Land_Sky"},
+                 "orbit":{"around":"multiversaltale:earth"}}
+                """);
+        var layer = api.register("layer", 2, """
+                {"id":"test:realm","name":"layer","place":false,"in":"multiversaltale:earth","realm":{}}
+                """);
+        catalog = registered.reload();
+        PlacesScreen page = page();
+        page.act("reload");
+
+        assertThat(api.get("test:realm")).isEmpty();
+        assertThat(page.view().places()).extracting(PlacesView.Row::id).containsExactly("test:realm");
+        assertThat(status(page, "layer")).isEmpty();
+
+        layer.close();
+        catalog = registered.reload();
+        page.act("reload");
+        assertThat(api.list()).extracting(PlaceSheet::id).containsExactly("test:realm");
+        assertThat(page.view().places()).extracting(PlacesView.Row::id).containsExactly("test:realm");
+        assertThat(new WorldsService(registered, world -> true, skyClocks, new FakeSkyWorlds("default"), null, log)
+                        .bodies())
+                .isEmpty();
+        land.close();
+    }
+
+    @Test
     void theCommandAloneOpensThePage() {
         assertThat(command.spec().name()).isEqualTo("places");
         assertThat(places("")).isEmpty();
