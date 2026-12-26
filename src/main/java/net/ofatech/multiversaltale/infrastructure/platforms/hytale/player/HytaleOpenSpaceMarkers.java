@@ -10,7 +10,9 @@ import com.hypixel.hytale.server.core.universe.world.events.AddWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.worldmap.WorldMapManager.MarkerProvider;
 import com.hypixel.hytale.server.core.universe.world.worldmap.markers.MapMarkerBuilder;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -25,6 +27,8 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
             (viewer, others) -> Map.of();
 
     private boolean registered;
+    /** Viewers whose map filter is ours now; anybody else's is left alone. */
+    private final Set<UUID> filtered = ConcurrentHashMap.newKeySet();
 
     public HytaleOpenSpaceMarkers(EventRegistry events) {
         this.events = events;
@@ -61,8 +65,14 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
             var hidden = marked.keySet().stream().map(PlayerId::value).collect(Collectors.toSet());
             // shortcut: Hytale has one filter per player and none of ours can be added to another mod's.
             // The world check lets the filter go quiet once the viewer has left.
-            viewer.getWorldMapTracker()
-                    .setPlayerMapFilter(other -> here.equals(other.getWorldUuid()) && hidden.contains(other.getUuid()));
+            if (!hidden.isEmpty()) {
+                filtered.add(viewer.getUuid());
+                viewer.getWorldMapTracker()
+                        .setPlayerMapFilter(
+                                other -> here.equals(other.getWorldUuid()) && hidden.contains(other.getUuid()));
+            } else if (filtered.remove(viewer.getUuid())) {
+                viewer.getWorldMapTracker().setPlayerMapFilter(null);
+            }
             marked.forEach((id, at) -> markers.addIgnoreViewDistance(
                     new MapMarkerBuilder("MT_Space-" + id.value(), "Player.png", new Transform(at.x(), at.y(), at.z()))
                             .withCustomName(others.get(id).getUsername())
