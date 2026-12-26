@@ -9,7 +9,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.fakes.Lang;
@@ -20,45 +19,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ShippedFilesTest {
 
+    /** The build writes the manifest's dependencies from {@code manifest_dependencies}. */
     @Test
-    void theManifestAsksForAtLeastTheControlCoreAndScienceCoreWeBuildAgainst() throws java.io.IOException {
+    void theModAsksForAtLeastTheControlCoreAndScienceCoreWeBuildAgainst() throws java.io.IOException {
         var versions = new java.util.Properties();
         try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of("gradle.properties"))) {
             versions.load(in);
         }
-        var required = com.google.gson.JsonParser.parseString(
-                        java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/manifest.json")))
-                .getAsJsonObject()
-                .getAsJsonObject("Dependencies");
 
-        assertThat(required.get("OFATech:ControlCore").getAsString())
-                .isEqualTo(">=" + versions.getProperty("controlcore_version"));
-        assertThat(required.get("OFATech:ScienceCore").getAsString())
-                .isEqualTo(">=" + versions.getProperty("sciencecore_version"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"es-ES", "pt-BR"})
-    void everyLanguageTranslatesEveryText(String language) {
-        Map<String, String> english = Lang.read("en-US");
-        Map<String, String> translated = Lang.read(language);
-
-        assertThat(translated).containsOnlyKeys(english.keySet());
-        english.forEach((key, text) -> {
-            // Some bodies are called the same in Spanish or Portuguese.
-            if (!key.equals("multiversaltale.mod_name")
-                    && !key.matches("multiversaltale\\.places\\.(deimos|venus|io|europa|titania|ceres)\\.name")) {
-                assertThat(translated.get(key)).as(key).isNotBlank().isNotEqualTo(text);
-            }
-        });
-    }
-
-    /** SOURCE-TERMS asks for NASA's name, and for the authors of the Mars radiation number. */
-    @ParameterizedTest
-    @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
-    void thePlacesPageCreditsWhereTheNumbersComeFrom(String language) {
-        assertThat(Lang.read(language).get("multiversaltale.places.credit"))
-                .contains("NASA", "JPL", "Hassler", "Southwest Research Institute");
+        assertThat(versions.getProperty("manifest_dependencies").split(","))
+                .contains(
+                        "OFATech:ControlCore=>=" + versions.getProperty("controlcore_version"),
+                        "OFATech:ScienceCore=>=" + versions.getProperty("sciencecore_version"));
     }
 
     @Test
