@@ -36,9 +36,13 @@ public final class RoomCostMeasurement {
 
     public static void main(String[] args) {
         for (int warmUp = 0; warmUp < 10; warmUp++) {
-            measure(10, 16, false, false);
-            measure(10, 16, true, false);
-            measure(2, 32, warmUp % 2 == 0, false);
+            measure(10, 16, false, 1, false);
+            measure(10, 16, true, 1, false);
+            measure(2, 32, warmUp % 2 == 0, 1, false);
+        }
+        load("before");
+        for (boolean partial : new boolean[] {false, true}) {
+            fullSlice(partial);
         }
         sorting(16 * 16 * 16);
         sorting(32 * 32 * 32);
@@ -47,10 +51,53 @@ public final class RoomCostMeasurement {
         for (int side : new int[] {16, 32}) {
             for (boolean partial : new boolean[] {false, true}) {
                 for (int rooms : new int[] {1, 10, 50}) {
-                    measure(rooms, side, partial, true);
+                    measure(rooms, side, partial, 1, true);
                 }
             }
         }
+        System.out.println("many small rooms");
+        for (boolean partial : new boolean[] {false, true}) {
+            for (int rooms : new int[] {100, 500}) {
+                measure(rooms, 5, partial, 1, true);
+            }
+        }
+        System.out.println("many machines, 5 to a room (the rooms column counts machines)");
+        for (boolean partial : new boolean[] {false, true}) {
+            for (int machines : new int[] {50, 250}) {
+                measure(machines, 16, partial, 5, true);
+            }
+        }
+        load("after");
+    }
+
+    /** The whole machine's processor use, so that a busy PC shows in the report. */
+    private static void load(String when) {
+        var system = ManagementFactory.getPlatformMXBean(com.sun.management.OperatingSystemMXBean.class);
+        system.getCpuLoad();
+        LockSupport.parkNanos(1_000_000_000L);
+        System.out.printf(
+                "PC load %s: %.0f%% of %d processors%n",
+                when, system.getCpuLoad() * 100, system.getAvailableProcessors());
+    }
+
+    /** The block limit without the time limit: what 2,000 blocks of one search cost. */
+    private static void fullSlice(boolean partial) {
+        Blocks blocks = new Blocks(32, partial, 1);
+        long[] nanos = new long[200];
+        for (int round = 0; round < nanos.length; round++) {
+            AirSearch search = new AirSearch(blocks, blocks.machine(0), 32 * 32 * 32, 64);
+            // The first call also sets the search up.
+            search.run(64);
+            long before = System.nanoTime();
+            if (search.run(2000) != 2000) {
+                throw new IllegalStateException("the search ended early");
+            }
+            nanos[round] = System.nanoTime() - before;
+        }
+        Arrays.sort(nanos);
+        System.out.printf(
+                "2000 blocks, %s: %.3f ms median, %.3f ms 99%%%n",
+                partial ? "30% partial" : "empty", nanos[100] / 1e6, nanos[198] / 1e6);
     }
 
     /** The end of a search: the room sorts its blocks, all in that one tick. */
@@ -66,8 +113,8 @@ public final class RoomCostMeasurement {
         System.out.printf("sorting a room of %d blocks: %.3f ms (median)%n", size, nanos[nanos.length / 2] / 1e6);
     }
 
-    private static void measure(int count, int side, boolean partial, boolean print) {
-        Blocks blocks = new Blocks(side, partial);
+    private static void measure(int count, int side, boolean partial, int perRoom, boolean print) {
+        Blocks blocks = new Blocks(side, partial, perRoom);
         FakeClock clock = new FakeClock();
         FakePlaceSettings settings = new FakePlaceSettings();
         settings.roomSize = side * side * side;
@@ -156,20 +203,22 @@ public final class RoomCostMeasurement {
         private final int side;
         private final int pitch;
         private final boolean partial;
+        private final int perRoom;
         private int version = 1;
 
-        private Blocks(int side, boolean partial) {
+        private Blocks(int side, boolean partial, int perRoom) {
+            this.perRoom = perRoom;
             this.side = side;
             this.pitch = side + 4;
             this.partial = partial;
         }
 
         Cell machine(int room) {
-            return new Cell(room * pitch, 100, 0);
+            return new Cell(room / perRoom * pitch + room % perRoom, 100, 0);
         }
 
         Spot inside(int room) {
-            return new Spot(TestPlaces.MOON, room * pitch + 1.5, 101.5, 1.5);
+            return new Spot(TestPlaces.MOON, room / perRoom * pitch + 1.5, 101.5, 1.5);
         }
 
         @Override

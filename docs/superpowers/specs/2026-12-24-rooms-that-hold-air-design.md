@@ -177,7 +177,8 @@ within its size limit's reach, for at most 30 seconds. The log then names the ro
 
 ## What it costs
 
-To measure again, with 1, 10 and 50 rooms at the size limit: `gradlew measureRooms -Pstrict` (not part of the build).
+To measure again: `gradlew measureRooms -Pstrict` (not part of the build). It runs 1, 10 and 50 rooms at the size limit,
+100 and 500 small rooms, and many machines with five to a room, and says how busy the PC was.
 
 Measured on 2026-12-24 with the real search and shape check, in a throwaway program without a server. The blocks came from
 a plain list in memory, so reading them from Hytale is **not** included. Machine: Ryzen 7 9800X3D, which is faster than most

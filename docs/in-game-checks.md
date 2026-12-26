@@ -751,7 +751,7 @@ Join a world with the right to travel to Open Space, and carry 40 iron bars and 
 | ST5 | Close a room with an Air Maker and jump inside; walk out of its door | You fall back inside; the change at the door does not jolt |
 | ST6 | Make a hole in the room's wall | The room says it is open |
 | ST7 | Press **Close station**, then again, then **Travel there** | It leaves the list; the blocks and claim stay, and you cannot build |
-| ST8 | Build a new one with fewer bars than the price | Nothing is taken and nothing is built |
+| ST8 | Build a new one with fewer bars than the price; then with enough iron but too few copper, and the other way round | Nothing is taken and nothing is built |
 
 ### Safe return
 
