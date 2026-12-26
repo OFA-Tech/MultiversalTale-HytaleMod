@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -34,16 +35,32 @@ public final class OpenSpace {
     private final Map<String, Double> radiiKm;
     private final Set<String> worlds;
     private final Positions positions;
+    private final ToDoubleFunction<String> room;
 
     /**
      * @param radiiKm of the bodies whose sheet knows it
      * @param worlds bodies that have a surface to go to
      */
     public OpenSpace(Map<String, Orbit> orbits, Map<String, Double> radiiKm, Set<String> worlds, Positions positions) {
+        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE);
+    }
+
+    private OpenSpace(
+            Map<String, Orbit> orbits,
+            Map<String, Double> radiiKm,
+            Set<String> worlds,
+            Positions positions,
+            ToDoubleFunction<String> room) {
+        this.room = room;
         this.orbits = orbits;
         this.radiiKm = radiiKm;
         this.worlds = worlds;
         this.positions = positions;
+    }
+
+    /** The same space with no area wider than the layout has room for. */
+    public OpenSpace within(ToDoubleFunction<String> room) {
+        return new OpenSpace(orbits, radiiKm, worlds, positions, room);
     }
 
     /** Where a body is; empty when the sheets do not say enough. */
@@ -96,6 +113,10 @@ public final class OpenSpace {
     }
 
     public double areaRadius(String body) {
+        return Math.min(room.applyAsDouble(body), wanted(body));
+    }
+
+    private double wanted(String body) {
         double own = 8 * radius(body) + 144;
         if (isMoon(body)) {
             return body.equals(MOON) ? Math.max(900, own) : own;
@@ -131,7 +152,7 @@ public final class OpenSpace {
                 out = ring(moon) + reach(moon) + 1;
             }
         }
-        return out;
+        return Math.min(out, areaRadius(body) - 2 * EDGE);
     }
 
     /** The area's middle and how it is turned: the parent is always toward negative x. */

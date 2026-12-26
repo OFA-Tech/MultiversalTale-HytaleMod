@@ -12,6 +12,9 @@ public interface SpaceLayout {
 
     Local local(Block block);
 
+    /** How wide, as a radius, an area can ever be; 0 when it has no place at all. */
+    double room(String area);
+
     record Block(String world, Vec at) {}
 
     record Local(String area, Vec at) {}
