@@ -98,7 +98,10 @@ sheets. `SkyBody.luminosity()` gives the field. Without it on the Sun's sheet, t
 **The body as a whole.** `SkyBody.physics()` gives `mass` (kg), `meanTemperature` (K, at the surface), `airMolarMass`
 (g/mol), `albedo` (Bond albedo, 0 to 1) and `emissivity` (above 0, to 1), each a `Fact`. A sheet gives them under the
 same names, with the unit `ratio` for the last two; all may be left out. `SkyBody.escapeSpeed()` gives the speed in m/s
-to leave from the surface, worked out by ScienceCore from mass and radius. Where no source we may use gives a value,
+to leave from the surface. `physics()` also gives `rotationPeriod` (earth days). `synchronousAltitude()` gives the
+height in m where one turn takes as long as the body's own, and `orbitSpeed(around)`, given the body it goes around,
+its speed in m/s on a circle of its mean distance. ScienceCore works all three out; none is stored, and each is empty
+where a value it needs is unknown. Where no source we may use gives a value,
 our sheets leave it out: no shipped body has an emissivity, and of the moons only ours has an albedo.
 
 A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any

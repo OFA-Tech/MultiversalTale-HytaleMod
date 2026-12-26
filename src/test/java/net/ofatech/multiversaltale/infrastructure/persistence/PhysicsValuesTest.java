@@ -41,9 +41,32 @@ class PhysicsValuesTest {
                         old.physics().mass(),
                         old.physics().mass(),
                         old.physics().mass(),
+                        old.physics().mass(),
                         old.physics().mass()));
         assertThat(old.physics().mass()).isInstanceOf(Fact.Unknown.class);
         assertThat(old.escapeSpeed()).isEmpty();
+        assertThat(old.synchronousAltitude()).isEmpty();
+    }
+
+    @Test
+    void theShippedValuesGiveTheOrbitSpeedAndTheSynchronousAltitude() throws IOException {
+        SkyBody earth = shipped("earth");
+
+        // NASA's Earth and Moon fact sheets: 29.78 and 1.022 km/s; a geostationary orbit is 35,786 km up.
+        assertThat(earth.orbitSpeed(shipped("sun")).orElseThrow()).isCloseTo(29_780, within(100.0));
+        assertThat(shipped("moon").orbitSpeed(earth).orElseThrow()).isCloseTo(1022, within(10.0));
+        assertThat(earth.synchronousAltitude().orElseThrow()).isCloseTo(35_786_000, within(50_000.0));
+    }
+
+    @Test
+    void anOrbitSpeedNeedsTheBodyItGoesAroundAndThatBodysMass() throws IOException {
+        SkyBody earth = shipped("earth");
+        SkyBody massless = body("{\"id\": \"%s\", \"name\": \"mod.rock\", \"place\": false}"
+                .formatted(shipped("sun").id()));
+
+        assertThat(shipped("moon").orbitSpeed(shipped("mars"))).isEmpty();
+        assertThat(earth.orbitSpeed(massless)).isEmpty();
+        assertThat(shipped("sun").orbitSpeed(earth)).isEmpty();
     }
 
     @Test

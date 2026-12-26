@@ -37,15 +37,17 @@ public record SkyBody(
      * @param airMolarMass g/mol
      * @param albedo share of all sunlight that is reflected (Bond albedo), from 0 to 1
      * @param emissivity above 0, to 1
+     * @param rotationPeriod earth days for one turn against the stars
      */
     public record Physics(
             Fact<Double> mass,
             Fact<Double> meanTemperature,
             Fact<Double> airMolarMass,
             Fact<Double> albedo,
-            Fact<Double> emissivity) {
+            Fact<Double> emissivity,
+            Fact<Double> rotationPeriod) {
 
-        public static final Physics UNKNOWN = new Physics(none(), none(), none(), none(), none());
+        public static final Physics UNKNOWN = new Physics(none(), none(), none(), none(), none(), none());
 
         private static Fact<Double> none() {
             return new Fact.Unknown<>("the sheet does not say");
@@ -70,6 +72,33 @@ public record SkyBody(
     public Optional<Double> escapeSpeed() {
         return physics.mass() instanceof Fact.Known<Double> mass && radius instanceof Fact.Known<Double> km
                 ? Optional.of(Calculations.get().gravity().escapeSpeed(mass.value(), km.value() * 1000))
+                : Optional.empty();
+    }
+
+    /**
+     * Speed in m/s on the orbit, as a circle of its mean distance.
+     *
+     * @param around the body this one goes around; empty for any other body, and without its mass or the distance
+     */
+    public Optional<Double> orbitSpeed(SkyBody around) {
+        return orbit.filter(path -> path.around().equals(around.id)).isPresent()
+                        && around.physics.mass() instanceof Fact.Known<Double> mass
+                        && orbit.get().distance() instanceof Fact.Known<Double> km
+                ? Optional.of(Calculations.get().orbits().circularSpeed(mass.value(), km.value() * 1000))
+                : Optional.empty();
+    }
+
+    /**
+     * Height in m above the surface where one turn takes as long as the body's own; empty without a known mass, radius
+     * and rotation, and where that would be at or below the surface.
+     */
+    public Optional<Double> synchronousAltitude() {
+        return physics.mass() instanceof Fact.Known<Double> mass
+                        && radius instanceof Fact.Known<Double> km
+                        && physics.rotationPeriod() instanceof Fact.Known<Double> days
+                ? Calculations.get()
+                        .orbits()
+                        .synchronousAltitude(mass.value(), days.value() * 86_400, km.value() * 1000)
                 : Optional.empty();
     }
 
