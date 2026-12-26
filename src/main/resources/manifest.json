@@ -15,11 +15,16 @@
     "IncludesAssetPack": true,
     "Dependencies": {
         "Hytale:AssetModule": "*",
+        "Hytale:EntityModule": "*",
+        "Hytale:DamageModule": "*",
+        "Hytale:PermissionsModule": "*",
+        "Hytale:I18nModule": "*",
         "OFATech:ControlCore": ">=0.27.0",
         "OFATech:ScienceCore": ">=0.2.0"
     },
     "OptionalDependencies": {
-        
+        "Hytale:VoiceModule": "*",
+        "Hytale:ServerPlayerListModule": "*"
     },
     "ServerVersion": ">=0.8.0 <0.9.0",
     "Main": "net.ofatech.multiversaltale.Main",

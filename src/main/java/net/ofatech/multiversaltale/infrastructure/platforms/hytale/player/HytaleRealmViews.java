@@ -18,6 +18,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DamageEventSystem;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter;
 import com.hypixel.hytale.server.core.modules.serverplayerlist.ServerPlayerListModule;
+import com.hypixel.hytale.server.core.modules.voice.PlayerVoiceInterceptor;
 import com.hypixel.hytale.server.core.modules.voice.VoiceModule;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
@@ -25,6 +26,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -40,20 +42,24 @@ import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 public final class HytaleRealmViews implements RealmViews {
 
     private final HytaleOpenSpaceMarkers map;
-    private final Registration voice;
+    private final Optional<Registration> voice;
     private volatile Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
     private final UnlistedPlayers list = new UnlistedPlayers(
             (viewer, other) -> {
                 PlayerRef ref = Universe.get().getPlayer(viewer.value());
-                if (ref != null) {
-                    ServerPlayerListModule.get().onPlayerHiddenForViewer(ref, other.value());
+                ServerPlayerListModule players = ServerPlayerListModule.get();
+                if (ref != null && players != null) {
+                    players.onPlayerHiddenForViewer(ref, other.value());
                 }
             },
             (viewer, other) -> {
                 PlayerRef ref = Universe.get().getPlayer(viewer.value());
                 // Somebody another mod or /hide keeps hidden stays off the list.
-                if (ref != null && !ref.getHiddenPlayersManager().isPlayerHidden(other.value())) {
-                    ServerPlayerListModule.get().onPlayerShownForViewer(ref, other.value());
+                ServerPlayerListModule players = ServerPlayerListModule.get();
+                if (ref != null
+                        && players != null
+                        && !ref.getHiddenPlayersManager().isPlayerHidden(other.value())) {
+                    players.onPlayerShownForViewer(ref, other.value());
                 }
             });
 
@@ -85,7 +91,7 @@ public final class HytaleRealmViews implements RealmViews {
                 }));
         // shortcut: only voice by distance is kept apart. A mod that sends a voice to listeners it names, as a
         // radio does, is still heard by them; cancel those too if a realm has to silence radios.
-        voice = VoiceModule.get().addPlayerVoiceInterceptor(EventPriority.LAST, frame -> {
+        voice = keepVoiceApart(VoiceModule.get(), frame -> {
             PlayerId speaker = PlayerId.of(frame.speaker().getUuid());
             String there = world(frame.worldId());
             for (PlayerRef listener : Universe.get().getPlayers()) {
@@ -99,6 +105,11 @@ public final class HytaleRealmViews implements RealmViews {
                 }
             }
         });
+    }
+
+    /** Nothing where the server runs without the voice module: there is no voice to keep apart. */
+    static Optional<Registration> keepVoiceApart(VoiceModule module, PlayerVoiceInterceptor apart) {
+        return Optional.ofNullable(module).map(found -> found.addPlayerVoiceInterceptor(EventPriority.LAST, apart));
     }
 
     @Override
@@ -147,7 +158,7 @@ public final class HytaleRealmViews implements RealmViews {
         map.separate(sight);
         map.clear();
         list.showAll();
-        voice.unregister();
+        voice.ifPresent(Registration::unregister);
     }
 
     /** Players the one looking may not see. Asked every tick, so they are seen again on the next one. */
