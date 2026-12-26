@@ -310,18 +310,33 @@ class PlacesModuleTest {
                 Optional.empty());
     }
 
-    /** The Earth 1 AU out and Mars 2 AU out; on day 0 both stand in one line with the Sun. */
-    private void sky(Double marsDistance) {
+    private static final double AU = 149_597_870.7;
+
+    /** On day 0 every planet stands in one line with the Sun, on the same side of it. */
+    private void sky() {
         catalog = new PlaceCatalog(
                 List.of(),
                 List.of(
                         body("multiversaltale:sun", null, null),
-                        body("multiversaltale:earth", "multiversaltale:sun", 149_597_870.7),
+                        planet("multiversaltale:earth", AU, 365.256),
                         body("multiversaltale:moon", "multiversaltale:earth", 384_400.0),
-                        body("test:mars", "multiversaltale:sun", marsDistance == null ? null : marsDistance)),
+                        planet("test:inner", AU / 2, 130.0),
+                        planet("test:mars", 2 * AU, 687.0),
+                        body("test:lost", "multiversaltale:sun", AU)),
                 List.of());
         skyClocks.main = SkyModel.time(0);
         page().act("reload");
+    }
+
+    private static SkyBody planet(String id, double distance, double period) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        Orbit orbit = new Orbit(
+                "multiversaltale:sun",
+                new Fact.Known<>(distance, "", Optional.empty(), true),
+                new Fact.Known<>(period, "", Optional.empty(), true),
+                unknown,
+                false);
+        return new SkyBody(id, id, unknown, unknown, Optional.of(orbit), Optional.empty());
     }
 
     private List<String> lines(String id) {
@@ -334,18 +349,26 @@ class PlacesModuleTest {
 
     @Test
     void thePageSaysHowFarABodyIsAndWhetherItIsSeenByDay() {
-        sky(299_195_741.4);
+        sky();
 
-        // The Sun is seen from here, so a planet farther out stands on the other side of us.
         assertThat(lines("multiversaltale:sun")).containsExactly("Now: 1 AU from here");
         assertThat(lines("multiversaltale:earth")).isEmpty();
-        assertThat(lines("test:mars")).containsExactly("Now: unknown");
-        assertThat(lines("multiversaltale:moon")).first().asString().endsWith("km from here");
+        // Farther out than we are, so on the side away from the Sun; farther in, towards it.
+        assertThat(lines("test:mars")).containsExactly("Now: 1 AU from here", "Seen by night");
+        assertThat(lines("test:inner")).containsExactly("Now: 0.5 AU from here", "Seen by day");
+        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 384400 km from here", "Seen by night");
+    }
+
+    @Test
+    void aPlanetWithoutAPeriodIsUnknown() {
+        sky();
+
+        assertThat(lines("test:lost")).containsExactly("Now: unknown");
     }
 
     @Test
     void openSpaceStandsWhereTheEarthIs() {
-        sky(299_195_741.4);
+        sky();
         List<String> fromTheEarth = lines("multiversaltale:sun");
         PlaceSheet m = moon();
         PlaceSheet space = new PlaceSheet(
@@ -373,7 +396,7 @@ class PlacesModuleTest {
 
     @Test
     void thereAreNoSuchLinesWhileTheSkyIsHytales() {
-        sky(299_195_741.4);
+        sky();
         settings.realism = Realism.OFF;
 
         assertThat(lines("multiversaltale:sun")).isEmpty();
