@@ -222,7 +222,8 @@ public final class SpaceAreas {
         return logical.map(spot -> {
             String body = station.still().isPresent() ? OpenSpace.DEEP : link;
             // Blocks do not turn here, and the deck is its own middle.
-            return new Where(OpenSpace.DEEP, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day);
+            String scale = station.still().isPresent() ? OpenSpace.DEEP : now.scaleAround(link);
+            return new Where(scale, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day);
         });
     }
 

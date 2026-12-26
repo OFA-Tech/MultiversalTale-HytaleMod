@@ -281,6 +281,37 @@ class SpaceAreasTest {
         assertThat(areas.real(deck).orElseThrow().body()).isEqualTo(OpenSpace.DEEP);
     }
 
+    @Test
+    void aDeckThatGoesWithABodyIsAsFarFromItAsItsBlocksSay() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+
+        assertThat(deckKm(areas, deck, "multiversaltale:moon", "multiversaltale:moon"))
+                .isBetween(1_800.0, 6_000.0);
+        assertThat(deckKm(areas, deck, "multiversaltale:earth", "multiversaltale:earth"))
+                .isBetween(6_400.0, 20_000.0);
+        // No area of its own, so on its planet's scale.
+        assertThat(deckKm(areas, deck, "multiversaltale:ganymede", "multiversaltale:ganymede"))
+                .isLessThan(100_000);
+    }
+
+    /** From the deck of a station with this link to the middle of a body. */
+    private double deckKm(SpaceAreas areas, Spot deck, String link, String body) {
+        areas.stationsAt(feet -> Optional.of(station(link, Optional.empty())));
+        double day = SkyModel.days(clocks.main);
+        Vec middle = space.km(
+                        OpenSpace.DEEP.equals(body) ? body : area(body),
+                        space.at(body, day).orElseThrow(),
+                        day)
+                .orElseThrow();
+        return areas.real(deck).orElseThrow().km().minus(middle).length();
+    }
+
+    private String area(String body) {
+        return space.areas().contains(body) ? body : "multiversaltale:jupiter";
+    }
+
     private static Station station(String link, Optional<Vec> still) {
         return new Station(
                 "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still);

@@ -202,6 +202,17 @@ public final class OpenSpace {
                 .toList();
     }
 
+    /** The area whose scale measures what is beside a body: its own, or its planet's for a moon without one. */
+    public String scaleAround(String body) {
+        List<String> areas = areas();
+        if (areas.contains(body)) {
+            return body;
+        }
+        return isMoon(body) && areas.contains(orbits.get(body).around())
+                ? orbits.get(body).around()
+                : DEEP;
+    }
+
     public boolean isMoon(String body) {
         Orbit orbit = orbits.get(body);
         return orbit != null && !orbit.around().equals(Positions.SUN);
