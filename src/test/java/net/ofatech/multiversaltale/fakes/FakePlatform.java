@@ -24,6 +24,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.OpenSpaceMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
@@ -199,6 +200,7 @@ public final class FakePlatform implements Platform {
             public void release() {}
         });
         binder.bind(CallMarkers.class, calls -> {});
+        binder.bind(OpenSpaceMarkers.class, elsewhere -> {});
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
         binder.bind(
                 net.ofatech.multiversaltale.domain.ports.game.MoonPictures.class,

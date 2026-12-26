@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -205,6 +206,41 @@ public final class SpaceAreas {
                     toSun.length() > 0 ? toSun.times(1 / toSun.length()) : toSun,
                     shaded);
         });
+    }
+
+    /** Where on the viewer's map to mark those whose own blocks would put them somewhere they are not. */
+    Map<PlayerId, Spot> elsewhere(Spot viewer, Map<PlayerId, Spot> others) {
+        Map<PlayerId, Spot> marked = new HashMap<>();
+        where(viewer)
+                .ifPresent(mine -> others.forEach((other, at) -> where(at)
+                        .filter(theirs -> !sameBlocks(viewer, at))
+                        .ifPresent(theirs -> {
+                            Vec to = mine.frame()
+                                    .local(theirs.logical())
+                                    .minus(mine.frame().local(mine.logical()));
+                            marked.put(
+                                    other,
+                                    new Spot(
+                                            viewer.world(),
+                                            viewer.x() + to.x(),
+                                            viewer.y() + to.y(),
+                                            viewer.z() + to.z()));
+                        })));
+        return marked;
+    }
+
+    private boolean sameBlocks(Spot one, Spot other) {
+        Optional<String> area = area(one);
+        return area.equals(area(other))
+                && (!area.equals(Optional.of(OpenSpace.STATIONS))
+                        || stations.apply(one)
+                                .map(Station::id)
+                                .equals(stations.apply(other).map(Station::id)));
+    }
+
+    private Optional<String> area(Spot at) {
+        return layout.local(new SpaceLayout.Block(at.world(), new Vec(at.x(), at.y(), at.z())))
+                .map(SpaceLayout.Local::area);
     }
 
     /**

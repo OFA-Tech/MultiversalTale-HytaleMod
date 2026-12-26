@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -318,6 +319,63 @@ class SpaceAreasTest {
     private static Station station(String link, Optional<Vec> still) {
         return new Station(
                 "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still);
+    }
+
+    @Test
+    void thoseInOtherBlocksAreMarkedWhereTheyReallyAre() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Spot viewer = new Spot(openSpace, 640, 0, 0);
+        Vec earth = new OneWorldLayouts(folder, new RecordingLog())
+                .lay(openSpace, areas.space().orElseThrow())
+                .block("multiversaltale:earth", new Vec(700, 0, 0))
+                .orElseThrow()
+                .at();
+        PlayerId near = PlayerId.of(UUID.randomUUID());
+        PlayerId far = PlayerId.of(UUID.randomUUID());
+        Map<PlayerId, Spot> others =
+                Map.of(near, new Spot(openSpace, 700, 0, 0), far, new Spot(openSpace, earth.x(), earth.y(), earth.z()));
+
+        Map<PlayerId, Spot> marked = areas.elsewhere(viewer, others);
+
+        assertThat(marked).containsOnlyKeys(far);
+        double day = SkyModel.days(clocks.main);
+        Vec apart = space.frame("multiversaltale:earth", day)
+                .logical(new Vec(700, 0, 0))
+                .minus(space.frame("multiversaltale:moon", day).logical(new Vec(640, 0, 0)));
+        Spot mark = marked.get(far);
+        assertThat(Math.hypot(mark.x() - viewer.x(), mark.z() - viewer.z())).isCloseTo(apart.length(), within(1e-6));
+        assertThat(areas.elsewhere(new Spot(marsWorld, 0, 0, 0), others)).isEmpty();
+    }
+
+    @Test
+    void decksOfTwoStationsAreOtherBlocksAndOneDeckIsNot() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Station first = station("", Optional.of(new Vec(0, 0, 150_000)));
+        Station second = new Station(
+                "b",
+                1,
+                "Away",
+                PlayerId.of(UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "c",
+                "",
+                Optional.of(new Vec(500, 0, 150_000)));
+        areas.stationsAt(feet -> Optional.of(Math.abs(feet.x() - StationGrid.x(0)) < 100 ? first : second));
+        Spot viewer = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+        PlayerId mate = PlayerId.of(UUID.randomUUID());
+        PlayerId neighbour = PlayerId.of(UUID.randomUUID());
+
+        Map<PlayerId, Spot> marked = areas.elsewhere(
+                viewer,
+                Map.of(
+                        mate, new Spot(openSpace, viewer.x() + 2, 64, viewer.z()),
+                        neighbour, new Spot(openSpace, StationGrid.x(1), 64, StationGrid.z(1))));
+
+        assertThat(marked).containsOnlyKeys(neighbour);
+        assertThat(marked.get(neighbour).x() - viewer.x()).isCloseTo(500, within(1e-6));
     }
 
     @Test

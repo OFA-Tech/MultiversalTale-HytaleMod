@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
 import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.OpenSpaceMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
@@ -66,6 +67,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleLooseThings;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMessenger;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleMovers;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleOpenSpaceMarkers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlacesDisplay;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
@@ -139,6 +141,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(StationStore.class, new JsonStationStore(plugin.getDataDirectory(), log));
         binder.bind(Thrusters.class, new HytaleThrusters(plugin, suits));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));
+        binder.bind(OpenSpaceMarkers.class, new HytaleOpenSpaceMarkers(plugin.getEventRegistry()));
         binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
         OwnerFiles owners = new OwnerFiles(
                 world -> Universe.get().validateWorldPath(world),

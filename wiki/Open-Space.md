@@ -8,6 +8,8 @@ place that is near no body you arrive beside the Moon.
 The planets and moons hang where they really are, and each looks as large as it would from where you are, spinning on its axis. No Sun is
 drawn yet.
 
+The map and compass show other players where they really are.
+
 - **Thrusters.** Hold the Thruster Control to push or brake. Each push uses 10 seconds of suit gas. It asks first when
   only enough is left to get back.
 - **Planets and moons** pull you near them. Drift down to one and you land on it, if you may travel there; landing on
