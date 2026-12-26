@@ -566,8 +566,10 @@ public final class ControlCoreSettings implements PlaceSettings {
         return switch (danger.path()) {
             case "pressure" -> "Players pass out and die in places with almost no pressure.";
             case "air" -> "Players choke in places without breathable air.";
-            case "cold" -> "Players freeze in the shade of places with almost no pressure.";
-            case "heat" -> "Players burn in the direct sunlight of places with almost no pressure.";
+            case "cold" ->
+                "Players freeze in the shade of places with almost no pressure, and in open space far from a star, in its light too.";
+            case "heat" ->
+                "Players burn in the direct sunlight of places with almost no pressure, and in open space close to a star.";
             default -> "Players stop healing after a long time in radiation.";
         };
     }

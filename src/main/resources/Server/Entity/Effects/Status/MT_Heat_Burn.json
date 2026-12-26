@@ -1,0 +1,17 @@
+{
+  "ApplicationEffects": {
+    "EntityBottomTint": "#100600",
+    "EntityTopTint": "#cf2302",
+    "ScreenEffect": "ScreenEffects/Fire.png",
+    "Particles": [
+      {
+        "SystemId": "Effect_Fire"
+      }
+    ],
+    "ModelVFXId": "Burn"
+  },
+  "OverlapBehavior": "Overwrite",
+  "Duration": 3,
+  "Debuff": true,
+  "StatusEffectIcon": "UI/StatusEffects/Burn.png"
+}

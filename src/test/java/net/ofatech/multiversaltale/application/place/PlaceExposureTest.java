@@ -64,7 +64,13 @@ class PlaceExposureTest {
     private void assertHeated(boolean expected) {
         Exposure here = exposure.of(body);
         assertThat(here.strength(Danger.HEAT) > 0.9).isEqualTo(expected);
-        assertThat(here.strength(Danger.COLD) > 0.9).isEqualTo(!expected);
+        // So near a star, shade is the way out of the heat and is not cold.
+        assertThat(here.strength(Danger.COLD)).isZero();
+    }
+
+    @Test
+    void theWorstOfAHotPlaceIsItsHeat() {
+        assertThat(exposure.worst(space()).strength(Danger.HEAT)).isEqualTo(1);
     }
 
     private static PlaceSheet space() {
@@ -79,7 +85,7 @@ class PlaceExposureTest {
                 new Fact.Unknown<>("?"),
                 known(116),
                 unknown,
-                known(1361),
+                known(18_000),
                 unknown,
                 unknown,
                 true,

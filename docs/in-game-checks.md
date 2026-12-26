@@ -507,6 +507,10 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | ControlCore refuses and names MultiversalTale; if Hytale's own command gets through, noon is back within a minute |
 | F20 | Two players in open space, thousands of blocks apart, open the map and look at the compass | Each sees the other with their name. If the map or compass does not work in an empty world, note it: finding each other then needs our own marker |
 | F21 | In open space, open the Places page, choose the Moon, fly 2,000 blocks, choose it again | Only a distance, no "Seen by day" or "night" line, and the distance to the Moon changed by about 27 km for each block |
+| F22 | Cold and heat on, no suit, stand in open sun in open space. Then wear the suit | Frostbite comes as in the shade, and the sun never warms you. With the suit, nothing |
+| F23 | Admin: set `sunlight` in the open space sheet to 18000 (a made-up hot star), restart, heat on, stand in the sun without a suit | "Direct sunlight. Find shade", then "Burns soon". When health starts to drop, you look on fire. The health drops no faster than on the Moon |
+| F24 | While on fire: step into shade. Then burn again and, in turn, die, leave the server, travel to the main world | In shade the harm stops and the fire goes within seconds, with no frost. After each of the others no fire is left |
+| F25 | Burning from Hytale's own fire or lava, arrive in open space and leave it again | Hytale's burn keeps its own time and harm; ours neither shortens nor removes it |
 
 Guesses behind Drifting:
 

@@ -41,7 +41,47 @@ public record PlaceSheet(
         List<Body> bodies,
         Map<String, String> extras,
         Fact<Double> airDensity,
-        List<PlanetWeather> planetWeather) {
+        List<PlanetWeather> planetWeather,
+        Starlight starlight) {
+
+    public PlaceSheet(
+            String id,
+            String name,
+            String terrain,
+            String weather,
+            Fact<Double> gravity,
+            Fact<Double> pressure,
+            Fact<Map<String, Double>> air,
+            Fact<Double> temperatureMin,
+            Fact<Double> temperatureMax,
+            Fact<Double> sunlight,
+            Fact<Double> dayLength,
+            Fact<Double> radiation,
+            boolean floating,
+            List<Body> bodies,
+            Map<String, String> extras,
+            Fact<Double> airDensity,
+            List<PlanetWeather> planetWeather) {
+        this(
+                id,
+                name,
+                terrain,
+                weather,
+                gravity,
+                pressure,
+                air,
+                temperatureMin,
+                temperatureMax,
+                sunlight,
+                dayLength,
+                radiation,
+                floating,
+                bodies,
+                extras,
+                airDensity,
+                planetWeather,
+                Starlight.DEFAULT);
+    }
 
     public PlaceSheet(
             String id,

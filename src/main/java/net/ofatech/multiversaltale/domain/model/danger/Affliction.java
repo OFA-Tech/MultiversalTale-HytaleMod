@@ -5,5 +5,6 @@ public enum Affliction {
     /** Cannot move, use items or attack. */
     PASSED_OUT,
     SLOWED,
-    NOT_HEALING
+    NOT_HEALING,
+    BURNING
 }

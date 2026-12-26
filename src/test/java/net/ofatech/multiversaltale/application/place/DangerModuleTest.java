@@ -17,6 +17,8 @@ import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Rating;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -31,6 +33,8 @@ import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class DangerModuleTest {
 
@@ -44,7 +48,8 @@ class DangerModuleTest {
     private Consumer<LivingBody> turn;
     private long nanos;
     private boolean warningsFail;
-    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+    private final List<PlaceSheet> sheets = new ArrayList<>(List.of(space()));
+    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
     private final DangerModule module = new DangerModule(
             new PlaceExposure(places, SettledAir.of(places)),
             everySecond -> turn = everySecond,
@@ -155,6 +160,9 @@ class DangerModuleTest {
 
     @Test
     void aFrozenPlayerIsSlowAndTheSunWarmsThemFirst() {
+        // On ground with a hot day, not in open space, where the sun warms nobody this far out.
+        sheets.set(0, space(false, 1361));
+        places.reload();
         settings.speed(Danger.COLD, 1);
         settings.speed(Danger.HEAT, 1);
         start(settings);
@@ -452,6 +460,105 @@ class DangerModuleTest {
         seconds(1);
 
         assertThat(said).containsExactly("+true");
+    }
+
+    /** Open space beside a made-up hot star, with the player in its light. */
+    private void besideAHotStar() {
+        sheets.set(0, space(true, 18_000));
+        places.reload();
+        settings.speed(Danger.HEAT, 1);
+        body.inSun = true;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"NORMAL, 60", "RESISTANT, 120", "WEAK, 30"})
+    void theBurnShowsFromTheMomentTheStarsHeatHarms(Rating answer, int untilFull) {
+        besideAHotStar();
+        rating = answer;
+        start(settings);
+
+        seconds(untilFull - 1);
+        assertThat(body.afflictions).doesNotContain(Affliction.BURNING);
+        seconds(2);
+        assertThat(body.afflictions).contains(Affliction.BURNING);
+        assertThat(body.harm).containsKey(Danger.HEAT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"IMMUNE", "STRONGER"})
+    void whomTheHeatDoesNotHarmDoesNotBurn(Rating answer) {
+        besideAHotStar();
+        rating = answer;
+        start(settings);
+
+        seconds(200);
+
+        assertThat(body.afflictions).isEmpty();
+        assertThat(body.harm).isEmpty();
+    }
+
+    @Test
+    void theSuitKeepsTheStarsHeatAway() {
+        besideAHotStar();
+        body.suit = Optional.of(Suit.basic(Suit.BASIC_GAS));
+        start(settings);
+
+        seconds(200);
+
+        assertThat(body.afflictions).doesNotContain(Affliction.BURNING);
+        assertThat(body.harm).doesNotContainKey(Danger.HEAT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"shade", "death", "another world"})
+    void theBurnGoesWhenTheHarmStops(String how) {
+        besideAHotStar();
+        start(settings);
+        seconds(61);
+        assertThat(body.afflictions).contains(Affliction.BURNING);
+
+        switch (how) {
+            case "shade" -> body.inSun = false;
+            case "death" -> body.dead = true;
+            default -> body.head = AT_HOME;
+        }
+        seconds(1);
+
+        assertThat(body.afflictions).doesNotContain(Affliction.BURNING);
+    }
+
+    /** A hot surface keeps today's rules, also for someone who comes there burning. */
+    @Test
+    void theHeatOfASurfaceShowsNoBurn() {
+        sheets.set(0, space(false, 18_000));
+        places.reload();
+        settings.speed(Danger.HEAT, 1);
+        body.inSun = true;
+        start(settings);
+
+        seconds(200);
+
+        assertThat(body.harm).containsKey(Danger.HEAT);
+        assertThat(body.afflictions).doesNotContain(Affliction.BURNING);
+    }
+
+    static PlaceSheet space(boolean floating, double sunlight) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                "test:space",
+                "name",
+                "none",
+                "weather",
+                unknown,
+                known(0),
+                new Fact.Unknown<>("?"),
+                known(116),
+                known(400),
+                known(sunlight),
+                unknown,
+                unknown,
+                floating,
+                List.of());
     }
 
     static PlaceSheet space() {

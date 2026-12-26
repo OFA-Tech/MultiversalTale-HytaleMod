@@ -86,7 +86,7 @@ class ShippedFilesTest {
 
     /** They are renewed every second, and must end alone if that ever stops. */
     @ParameterizedTest
-    @CsvSource({"MT_Passed_Out, 2, 5", "MT_Frostbite, 2, 5", "MT_Tornado_Slow, 1.2, 2"})
+    @CsvSource({"MT_Passed_Out, 2, 5", "MT_Frostbite, 2, 5", "MT_Tornado_Slow, 1.2, 2", "MT_Heat_Burn, 2, 5"})
     void ourEffectsEndByThemselves(String effect, double least, double most) throws IOException {
         JsonObject json = json("/Server/Entity/Effects/Status/" + effect + ".json");
 
@@ -98,6 +98,16 @@ class ShippedFilesTest {
         try (var in = new InputStreamReader(getClass().getResourceAsStream(file), StandardCharsets.UTF_8)) {
             return JsonParser.parseReader(in).getAsJsonObject();
         }
+    }
+
+    /** The heat takes the health, so the look must not take any of its own. */
+    @Test
+    void ourBurnIsOnlyALook() throws IOException {
+        JsonObject burn = json("/Server/Entity/Effects/Status/MT_Heat_Burn.json");
+
+        assertThat(burn.keySet())
+                .containsExactlyInAnyOrder(
+                        "ApplicationEffects", "OverlapBehavior", "Duration", "Debuff", "StatusEffectIcon");
     }
 
     @Test

@@ -16,6 +16,7 @@ import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
@@ -41,6 +42,7 @@ final class PlaceSheetReader {
             "radiation",
             "airDensity",
             "floating",
+            "starlight",
             "bodies",
             "planetWeather",
             "place",
@@ -202,7 +204,20 @@ final class PlaceSheetReader {
                 bodies(),
                 extras(),
                 number("airDensity", "kg/m3", false),
-                planetWeather());
+                planetWeather(),
+                starlight());
+    }
+
+    private Starlight starlight() {
+        if (!sheet.has("starlight")) {
+            return Starlight.DEFAULT;
+        }
+        JsonObject light = object(sheet.get("starlight"), "starlight");
+        keepUnknown(light, Set.of("cold", "heat", "full"), "starlight.");
+        return new Starlight(
+                number(light.get("cold"), "starlight.cold"),
+                number(light.get("heat"), "starlight.heat"),
+                number(light.get("full"), "starlight.full"));
     }
 
     private List<PlanetWeather> planetWeather() {

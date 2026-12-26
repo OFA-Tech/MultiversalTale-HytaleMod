@@ -75,6 +75,7 @@ public final class HytaleBodies implements Bodies {
 
     private static final String PASSED_OUT = "MT_Passed_Out";
     private static final String FROSTBITE = "MT_Frostbite";
+    private static final String HEAT_BURN = "MT_Heat_Burn";
 
     /** Blocks. */
     private static final double SHADE_REACH = 64;
@@ -505,6 +506,7 @@ public final class HytaleBodies implements Bodies {
         public void suffer(Set<Affliction> now) {
             effect(PASSED_OUT, now.contains(Affliction.PASSED_OUT));
             effect(FROSTBITE, now.contains(Affliction.SLOWED));
+            effect(HEAT_BURN, now.contains(Affliction.BURNING));
             int health = DefaultEntityStatTypes.getHealth();
             if (now.contains(Affliction.NOT_HEALING)) {
                 notHealing.add(player);

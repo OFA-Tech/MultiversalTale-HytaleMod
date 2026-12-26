@@ -8,6 +8,8 @@
 - Ghosts, off until an admin turns them on: whoever dies stays as a ghost near the spot, unseen and unable to act, until they use **Come back to life**, `/ghost return` or the time is up. No ghost after a kill by a player (with HelixCore, also by a player's or a group's creature, summons included) or on claimed land you may not use, and none while the claims cannot be read. Other mods' commands still work for a ghost. Other mods can bring a ghost back (`ghosts().revive`).
 - Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
 - Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
+- Open space is cold: without a suit you freeze there in the sun too, unless you are close to a star. Close to a star
+  the sun heats you, you look on fire, and shade is the way out. The borders are `starlight` in the sheet.
 - Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;
   the log names another mod's place that relied on it.
 - A place with 100 Pa to 6.3 kPa of air takes its heat and cold from `temperatureMax` and `temperatureMin`, not from the

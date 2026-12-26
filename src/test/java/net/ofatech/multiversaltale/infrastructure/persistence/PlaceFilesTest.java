@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
@@ -153,6 +154,8 @@ class PlaceFilesTest {
             bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 0 } ]
             radius         | { "value": 0, "unit": "km", "source": "book" }
             axisTilt       | { "value": 181, "unit": "degrees", "source": "book" }
+            starlight      | { "cold": 9000, "heat": 4000, "full": 18000 }
+            starlight      | { "cold": 4000, "heat": 9000 }
             seasons        | "spring"
             place          | "no"
             place          | false
@@ -409,10 +412,10 @@ class PlaceFilesTest {
     }
 
     @Test
-    void theShippedMoonAndOpenSpaceKeepTheirHeatAndCold() {
+    void theShippedMoonKeepsItsHeatAndCold() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();
 
-        for (String id : List.of("multiversaltale:moon", "multiversaltale:open_space")) {
+        for (String id : List.of("multiversaltale:moon")) {
             PlaceSheet place = shipped(loaded, id);
             for (boolean inSun : List.of(true, false)) {
                 Exposure here = Exposure.of(
@@ -540,6 +543,7 @@ class PlaceFilesTest {
 
         PlaceSheet space = shipped(loaded, "multiversaltale:open_space");
         assertThat(space.floating()).isTrue();
+        assertThat(space.starlight()).isEqualTo(new Starlight(4000, 9000, 18_000));
         assertThat(space.bodies()).containsExactly(new Body("multiversaltale:moon", new Vec(0, 0, 0), 64));
         assertThat(facts(space))
                 .filteredOn(Fact.Known.class::isInstance)
@@ -551,6 +555,16 @@ class PlaceFilesTest {
         assertThat(known(space.pressure()).gameRule()).isTrue();
         assertThat(space.radiation()).isInstanceOf(Fact.Unknown.class);
         assertThat(Air.of(space.pressure(), space.air())).isEqualTo(Air.NOT_BREATHABLE);
+    }
+
+    @Test
+    void aSheetSetsItsOwnStarlightBorders() {
+        JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
+        assertThat(only(load(sheet.toString())).starlight()).isEqualTo(Starlight.DEFAULT);
+
+        sheet.add("starlight", JsonParser.parseString("{ \"cold\": 1, \"heat\": 2, \"full\": 3 }"));
+
+        assertThat(only(load(sheet.toString())).starlight()).isEqualTo(new Starlight(1, 2, 3));
     }
 
     @Test

@@ -309,7 +309,7 @@ public final class DangerModule implements FeatureModule {
             latest.remove(body.player());
             // Death clears every meter, also of dangers no mod brings right now.
             kept.put(body.player(), Map.of());
-            update(registry.all(), body, Meters.EMPTY, false);
+            update(registry.all(), body, Meters.EMPTY, false, false);
             return;
         }
         if (died.remove(body.player())) {
@@ -327,7 +327,7 @@ public final class DangerModule implements FeatureModule {
         double air = factors.getOrDefault(Danger.AIR, 0.0);
         // Before the events, so that a listener who asks gets the new answer.
         remember(body.player(), dangers, step.meters(), factors);
-        update(dangers, body, step.meters(), air > 0);
+        update(dangers, body, step.meters(), air > 0, acting.starHeat());
         if (state.owesEnd()) {
             return;
         }
@@ -351,13 +351,13 @@ public final class DangerModule implements FeatureModule {
     }
 
     /** How fast each danger acts on a player now; needsNoAir says the air is bad and their rating spares them. */
-    private record Acting(Map<Danger, Double> factors, boolean needsNoAir) {}
+    private record Acting(Map<Danger, Double> factors, boolean needsNoAir, boolean starHeat) {}
 
     private Acting acting(List<Danger> dangers, LivingBody body, PlaceSettings now) {
         boolean allOff = dangers.stream().allMatch(danger -> registry.speed(now, danger) == 0);
         if (allOff || !body.canBeHurt()) {
             zones.left(body.player());
-            return new Acting(Map.of(), false);
+            return new Acting(Map.of(), false, false);
         }
         PlayerId player = body.player();
         Suit suit = body.suit().orElse(Suit.NONE);
@@ -387,7 +387,8 @@ public final class DangerModule implements FeatureModule {
                         danger -> applied.getOrDefault(danger, Rating.NORMAL),
                         suit,
                         danger -> registry.speed(now, danger)),
-                needsNoAir);
+                needsNoAir,
+                here.starHeat());
     }
 
     private Map<Danger, Double> fromOtherMods(
@@ -430,7 +431,7 @@ public final class DangerModule implements FeatureModule {
         return since != null;
     }
 
-    private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir) {
+    private void update(List<Danger> dangers, LivingBody body, Meters next, boolean noAir, boolean starHeat) {
         PlayerId player = body.player();
         keep(player, next);
         if (!next.passedOut()) {
@@ -438,7 +439,12 @@ public final class DangerModule implements FeatureModule {
         } else if (out.add(player)) {
             events.announce(new PassedOut(player));
         }
-        body.suffer(afflictions(dangers, next));
+        Set<Affliction> afflictions = afflictions(dangers, next);
+        // Only a star's heat burns; a hot surface is as it was.
+        if (starHeat && next.stage(Danger.HEAT) == Stage.HARM) {
+            afflictions.add(Affliction.BURNING);
+        }
+        body.suffer(afflictions);
 
         Map<Danger, Stage> stages = new HashMap<>();
         for (Danger danger : dangers) {

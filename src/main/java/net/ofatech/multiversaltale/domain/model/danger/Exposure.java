@@ -8,12 +8,17 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.sciencecore.domain.science.Calculations;
 import net.ofatech.sciencecore.domain.science.Unit;
 
 /** How strong each danger is at one spot, from 0 to 1. What is unknown is no danger. */
-public record Exposure(Map<Danger, Double> strengths) {
+public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
+
+    public Exposure(Map<Danger, Double> strengths) {
+        this(strengths, false);
+    }
 
     /** Pa, 47 mmHg: body water starts to boil below it. NASA ebullism review 2023, page 7. */
     private static final double BOILING_PRESSURE = 6_266;
@@ -71,6 +76,19 @@ public record Exposure(Map<Danger, Double> strengths) {
         return new Exposure(strengths);
     }
 
+    /**
+     * In the vacuum around a star, the strength of its light decides cold and heat, not a measured temperature.
+     *
+     * @param light W/m2
+     */
+    public Exposure lit(Starlight starlight, double light, boolean inSun) {
+        double heat = inSun ? share((light - starlight.heat()) / (starlight.full() - starlight.heat())) : 0;
+        Map<Danger, Double> lit = new HashMap<>(strengths);
+        lit.put(Danger.COLD, light < starlight.cold() ? 1.0 : 0);
+        lit.put(Danger.HEAT, heat);
+        return new Exposure(lit, heat > 0);
+    }
+
     /** Whether a body needs a suit's pressure here. Unknown is a no. */
     public static boolean noPressure(Fact<Double> pressure) {
         return pressure instanceof Fact.Known<Double> known && known.value() < BOILING_PRESSURE;
@@ -86,7 +104,7 @@ public record Exposure(Map<Danger, Double> strengths) {
     public Exposure plus(Map<Danger, Double> more) {
         Map<Danger, Double> sum = new HashMap<>(strengths);
         more.forEach((danger, strength) -> sum.merge(danger, strength, (one, two) -> share(one + two)));
-        return new Exposure(sum);
+        return new Exposure(sum, starHeat);
     }
 
     /** The higher strength of each danger. */
@@ -95,7 +113,7 @@ public record Exposure(Map<Danger, Double> strengths) {
         for (Danger danger : all(other.strengths.keySet())) {
             worse.put(danger, Math.max(strength(danger), other.strength(danger)));
         }
-        return new Exposure(worse);
+        return new Exposure(worse, starHeat || other.starHeat);
     }
 
     public double strength(Danger danger) {

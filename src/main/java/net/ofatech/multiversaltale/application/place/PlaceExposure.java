@@ -5,6 +5,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Surroundings;
@@ -29,14 +30,7 @@ public final class PlaceExposure {
         Spot head = body.head();
         Surroundings here = air.around(body.player(), head);
         return places.in(head.world())
-                .map(place -> Exposure.of(
-                        here.pressure(),
-                        here.air(),
-                        place.temperatureMin(),
-                        place.temperatureMax(),
-                        place.sunlight(),
-                        place.radiation(),
-                        inSun(place, head, body)))
+                .map(place -> of(place, here.pressure(), here.air(), inSun(place, head, body)))
                 .orElse(NONE);
     }
 
@@ -51,17 +45,24 @@ public final class PlaceExposure {
     }
 
     private static Exposure of(PlaceSheet place, boolean inSun) {
-        return Exposure.of(
-                place.pressure(),
-                Air.of(place.pressure(), place.air()),
+        return of(place, place.pressure(), Air.of(place.pressure(), place.air()), inSun);
+    }
+
+    private static Exposure of(PlaceSheet place, Fact<Double> pressure, Air air, boolean inSun) {
+        Exposure found = Exposure.of(
+                pressure,
+                air,
                 place.temperatureMin(),
                 place.temperatureMax(),
                 place.sunlight(),
                 place.radiation(),
                 inSun);
+        // A room in open space has its pressure back, and keeps the rules of rooms.
+        return place.floating() && Exposure.noPressure(pressure) && place.sunlight() instanceof Fact.Known<Double> light
+                ? found.lit(place.starlight(), light.value(), inSun)
+                : found;
     }
 
-    /** Whether a suit has to give air or pressure here, as far as those dangers are switched on. */
     public boolean needsGas(PlayerId player, Spot spot, PlaceSettings settings) {
         Surroundings here = air.around(player, spot);
         return settings.speed(Danger.AIR) > 0 && here.air() == Air.NOT_BREATHABLE
