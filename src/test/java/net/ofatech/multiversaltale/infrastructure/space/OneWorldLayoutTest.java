@@ -1,0 +1,244 @@
+package net.ofatech.multiversaltale.infrastructure.space;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
+import net.ofatech.multiversaltale.domain.model.sky.Month;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class OneWorldLayoutTest {
+
+    @TempDir
+    java.nio.file.Path folder;
+
+    /** The shipped sheets, so that a change to one of them is checked too. */
+    private OpenSpace space(Map<String, Orbit> more, Set<String> moreWorlds) throws Exception {
+        PlaceCatalog catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        Map<String, Orbit> orbits = new HashMap<>(more);
+        Map<String, Double> radii = new HashMap<>();
+        for (SkyBody body : catalog.sky()) {
+            body.orbit().ifPresent(orbit -> orbits.put(body.id(), orbit));
+            if (body.radius() instanceof Fact.Known<Double> km) {
+                radii.put(body.id(), km.value());
+            }
+        }
+        Set<String> worlds = new HashSet<>(moreWorlds);
+        catalog.places().stream().map(PlaceSheet::id).forEach(worlds::add);
+        SkyModel sky = new SkyModel(
+                new SkyRules(Month.TWENTY_NINE, true, OptionalInt.empty(), EclipseRate.REAL), Optional.empty());
+        return new OpenSpace(orbits, radii, worlds, new Positions(sky, orbits));
+    }
+
+    private OpenSpace shipped() throws Exception {
+        return space(Map.of(), Set.of());
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+
+    private static void apart(OpenSpace space, OneWorldLayout layout) {
+        List<String> areas = space.areas();
+        for (String one : areas) {
+            for (String other : areas) {
+                if (!one.equals(other)) {
+                    Vec between = layout.block(one, Vec.ZERO)
+                            .at()
+                            .minus(layout.block(other, Vec.ZERO).at());
+                    assertThat(between.length())
+                            .as(one + " and " + other)
+                            .isGreaterThan(space.areaRadius(one) + space.areaRadius(other));
+                }
+            }
+        }
+    }
+
+    @Test
+    void noTwoAreasOverlapAlsoWithAnAddedMoonAndPlanet() throws Exception {
+        OpenSpace space = space(
+                Map.of(
+                        "test:rock",
+                        new Orbit("multiversaltale:sun", known(3e8), known(900), known(0), false),
+                        "test:pebble",
+                        new Orbit("test:rock", known(200_000), known(9), known(0), false)),
+                Set.of("test:rock", "test:pebble"));
+
+        assertThat(space.areas())
+                .contains("multiversaltale:moon", "multiversaltale:io", "multiversaltale:titan", "test:pebble")
+                .doesNotContain("multiversaltale:ganymede");
+        apart(space, new OneWorldLayout("space", space));
+    }
+
+    @Test
+    void theStationGridFullTouchesNoAreaAndEnds() throws Exception {
+        OpenSpace space = shipped();
+        OneWorldLayout layout = new OneWorldLayout("space", space);
+        int free = 0;
+        int refused = 0;
+        for (int spot = 0; spot < 20_000; spot++) {
+            double x = StationGrid.x(spot);
+            double z = StationGrid.z(spot);
+            if (!layout.free(x, z, OpenSpace.STATION)) {
+                refused++;
+                continue;
+            }
+            free++;
+            for (String area : space.areas()) {
+                Vec middle = layout.block(area, Vec.ZERO).at();
+                assertThat(new Vec(x, 0, z).minus(middle).length())
+                        .isGreaterThan(space.areaRadius(area) + OpenSpace.STATION);
+            }
+        }
+        assertThat(free).isGreaterThan(3_000);
+        assertThat(refused).isPositive();
+        assertThat(layout.free(OneWorldLayout.GRID_END - OpenSpace.STATION, 15_000, OpenSpace.STATION))
+                .isTrue();
+        assertThat(layout.free(OneWorldLayout.GRID_END, 15_000, OpenSpace.STATION))
+                .isFalse();
+    }
+
+    @Test
+    void everyArrivalSpotIsInItsAreaAndClearOfEveryMoonForAWholeOrbit() throws Exception {
+        OpenSpace space = shipped();
+        for (String area : space.areas()) {
+            double out = space.arrival(area);
+            assertThat(out).as(area).isLessThan(space.areaRadius(area));
+            assertThat(out).as(area).isGreaterThan(8 * space.radius(area));
+            for (double day = 0; day < 400; day += 0.05) {
+                Vec spot = space.frame(area, day).logical(new Vec(out, 0, 0));
+                for (String body : List.of(
+                        "multiversaltale:moon",
+                        "multiversaltale:phobos",
+                        "multiversaltale:deimos",
+                        "multiversaltale:io",
+                        "multiversaltale:europa",
+                        "multiversaltale:ganymede",
+                        "multiversaltale:callisto",
+                        "multiversaltale:enceladus",
+                        "multiversaltale:titan",
+                        "multiversaltale:titania",
+                        "multiversaltale:triton")) {
+                    if (!body.equals(area)) {
+                        assertThat(spot.minus(space.at(body, day).orElseThrow()).length())
+                                .as(area + " arrival and " + body + " on day " + day)
+                                .isGreaterThan(space.radius(body));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void arrivalStepsPastAMoonThatWouldBeThere() throws Exception {
+        double at = shipped().arrival("multiversaltale:venus");
+        // A moon of Venus whose ring is exactly where one would arrive.
+        double km = 384_400 * Math.pow(at / 4_800, 2);
+        OpenSpace space = space(
+                Map.of("test:pebble", new Orbit("multiversaltale:venus", known(km), known(3), known(0), false)),
+                Set.of("test:pebble"));
+
+        assertThat(Math.abs(space.arrival("multiversaltale:venus") - at))
+                .isGreaterThan(space.areaRadius("test:pebble"));
+    }
+
+    @Test
+    void aPlanetsAreaHoldsEveryOneOfItsMoons() throws Exception {
+        OpenSpace space = shipped();
+        for (String[] moon : new String[][] {
+            {"moon", "earth"},
+            {"phobos", "mars"},
+            {"deimos", "mars"},
+            {"io", "jupiter"},
+            {"europa", "jupiter"},
+            {"ganymede", "jupiter"},
+            {"callisto", "jupiter"},
+            {"enceladus", "saturn"},
+            {"titan", "saturn"},
+            {"titania", "uranus"},
+            {"triton", "neptune"}
+        }) {
+            String id = "multiversaltale:" + moon[0];
+            String planet = "multiversaltale:" + moon[1];
+            double reach = space.areas().contains(id) ? space.areaRadius(id) : space.radius(id);
+            double ring = space.at(id, 0)
+                    .orElseThrow()
+                    .minus(space.at(planet, 0).orElseThrow())
+                    .length();
+            assertThat(space.areaRadius(planet)).as(id).isGreaterThan(ring + reach);
+        }
+    }
+
+    @Test
+    void aSpotGoesToItsAreaAndBackToTheSameLogicalSpot() throws Exception {
+        OpenSpace space = shipped();
+        SpaceLayout layout = new OneWorldLayout("space", space);
+        double day = 17.3;
+        for (String area : space.areas()) {
+            Vec logical = space.at(area, day).orElseThrow().plus(new Vec(space.arrival(area), 5, 30));
+
+            SpaceLayout.Block block = layout.block(area, space.frame(area, day).local(logical));
+            SpaceLayout.Local back = layout.local(block);
+
+            assertThat(back.area()).isEqualTo(area);
+            assertThat(space.frame(back.area(), day)
+                            .logical(back.at())
+                            .minus(logical)
+                            .length())
+                    .isCloseTo(0, within(1e-6));
+        }
+        assertThat(layout.local(layout.block(OpenSpace.DEEP, new Vec(-600_000, 0, 9)))
+                        .area())
+                .isEqualTo(OpenSpace.DEEP);
+        assertThat(layout.local(new SpaceLayout.Block("space", new Vec(1_024, 0, 0)))
+                        .area())
+                .isEqualTo(OneWorldLayout.STATIONS);
+    }
+
+    @Test
+    void theParentIsAlwaysOnTheSameSideAndAMoonsAreaComesBeforeItsPlanets() throws Exception {
+        OpenSpace space = shipped();
+        for (double day : new double[] {0, 3.4, 11}) {
+            Vec earth = space.frame("multiversaltale:moon", day)
+                    .local(space.at("multiversaltale:earth", day).orElseThrow());
+            assertThat(earth.x()).isCloseTo(-4_800, within(100.0));
+            assertThat(earth.z()).isCloseTo(0, within(1e-6));
+
+            Vec io = space.at("multiversaltale:io", day).orElseThrow();
+            assertThat(space.areaOf(io.plus(new Vec(300, 0, 0)), day, OpenSpace.DEEP))
+                    .isEqualTo("multiversaltale:io");
+        }
+    }
+
+    @Test
+    void theEdgeIsLeftFartherOutThanItIsEntered() throws Exception {
+        OpenSpace space = shipped();
+        String venus = "multiversaltale:venus";
+        Vec nearEdge = space.at(venus, 0).orElseThrow().plus(new Vec(space.areaRadius(venus) - 4, 0, 0));
+
+        assertThat(space.areaOf(nearEdge, 0, OpenSpace.DEEP)).isEqualTo(OpenSpace.DEEP);
+        assertThat(space.areaOf(nearEdge, 0, venus)).isEqualTo(venus);
+    }
+}
