@@ -36,6 +36,9 @@ public interface LivingBody extends SuitWearer {
     /** Whether a full block is in this direction, up to 64 blocks from the head. Only looks at loaded blocks. */
     boolean blockTowards(Vec direction);
 
+    /** Full blocks in the column above the head, counted up to {@code most}. Only looks at loaded blocks. */
+    int fullBlocksAbove(int most);
+
     /** Whether the player could touch a block from here. Only looks at loaded blocks. */
     boolean blockInReach();
 

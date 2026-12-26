@@ -100,6 +100,12 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
         return sunlight > 0 ? Calculations.get().heat().sunlitTemperature(sunlight) : 0;
     }
 
+    public Exposure without(Danger danger) {
+        Map<Danger, Double> rest = new HashMap<>(strengths);
+        rest.remove(danger);
+        return new Exposure(rest, starHeat);
+    }
+
     /** With strengths from elsewhere added on top, to 1 at most. */
     public Exposure plus(Map<Danger, Double> more) {
         Map<Danger, Double> sum = new HashMap<>(strengths);

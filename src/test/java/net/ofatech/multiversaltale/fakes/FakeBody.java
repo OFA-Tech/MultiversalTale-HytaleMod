@@ -34,6 +34,7 @@ public final class FakeBody implements LivingBody {
     public double breath;
     public boolean openSky = true;
     public boolean loaded = true;
+    public int fullAbove;
     public boolean canShow = true;
     public RuntimeException showBroken;
     public double struck;
@@ -102,6 +103,11 @@ public final class FakeBody implements LivingBody {
     public boolean blockTowards(Vec direction) {
         looksAtTheSun++;
         return !inSun;
+    }
+
+    @Override
+    public int fullBlocksAbove(int most) {
+        return Math.min(fullAbove, most);
     }
 
     @Override

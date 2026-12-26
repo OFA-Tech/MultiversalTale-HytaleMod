@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.ports.game.NatureBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.OtherMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
+import net.ofatech.multiversaltale.domain.ports.game.RadiationOffers;
 import net.ofatech.multiversaltale.domain.ports.game.RoomWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.SkyHistory;
 import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
@@ -78,6 +79,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(ProgressSources.class, () -> ControlCoreProgressSources.connect(binder.service(Log.class)));
         binder.provide(HelixCoreOffers.class, () -> ControlCoreHelixCore.connect(binder.service(Log.class)));
         binder.provide(SunOffers.class, ControlCoreTechnicalCore::connect);
+        binder.provide(RadiationOffers.class, ControlCoreScienceCore::connect);
         binder.provide(DangerWarnings.class, () -> ControlCoreWarnings.connect(binder.service(Translations.class)));
         binder.provide(SkyHistory.class, () -> ControlCoreSkyHistory.connect(binder.service(Log.class)));
         binder.provide(RoomWarnings.class, () -> ControlCoreRoomWarnings.connect(binder.service(Translations.class)));

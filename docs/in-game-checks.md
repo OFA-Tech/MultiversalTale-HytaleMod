@@ -436,7 +436,7 @@ Where and who: Moon; `ofatech.multiversaltale.travel`, Adventure mode, admin for
 
 Needs a way to reach a place without air, and one player in Adventure mode with full health and no suit. Each danger has
 its own switch (`multiversaltale:pressure-danger`, `cold-danger`, `heat-danger`, `radiation-danger`), all off at first, and
-a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times can be a second off.
+a speed (`...-speed`), 1 at first. Radiation is on at first. Switch on only the one being checked. Times can be a second off.
 
 | # | Do | Expected |
 |---|---|---|
@@ -459,7 +459,15 @@ a speed (`...-speed`), 1 at first. Switch on only the one being checked. Times c
 | D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
 | D16 | Stay passed out, then keep frostbite for 20 s | The dark screen, the frost and the slowness stay steady, without a flicker each second |
 
-Radiation has no check yet: only Mars has a radiation value, and its row comes with the new radiation design.
+Radiation, on Mars, with ScienceCore 0.2.0 and `/science radiation` or its screen to read the dose:
+
+| # | Do | Expected |
+|---|---|---|
+| D17 | Stand in the open for 5 minutes | ScienceCore's dose grows at Mars's rate. No warning or meter of ours |
+| D18 | Repeat under 1, then 4 full blocks, then under glass | Half, then a sixteenth of the rate. Glass changes nothing |
+| D19 | Wear the Basic Space Suit in the open | ScienceCore counts what the suit stops |
+| D20 | Fill our meter in another mod's radiation zone, then clear the dose with ScienceCore's admin command | Our meter and warning empty within a second |
+| D21 | A race immune to radiation, with a HelixCore without the ScienceCore link, then with it | Takes the dose without the link, none with it |
 
 Guesses behind Pressure, cold, heat and radiation:
 

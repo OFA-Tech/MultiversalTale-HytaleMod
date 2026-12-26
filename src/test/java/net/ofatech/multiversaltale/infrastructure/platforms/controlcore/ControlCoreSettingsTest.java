@@ -56,7 +56,7 @@ class ControlCoreSettingsTest {
     }
 
     @Test
-    void everyDangerHasAServerSwitchThatShipsOffAndASpeed() {
+    void everyDangerHasAServerSwitchAndASpeedAndOnlyRadiationShipsOn() {
         assertThat(registered)
                 .extracting(setting -> setting.id().toString())
                 .containsExactlyInAnyOrder(
@@ -120,7 +120,10 @@ class ControlCoreSettingsTest {
         assertThat(registered)
                 .filteredOn(setting -> setting.id().toString().contains("danger"))
                 .allSatisfy(setting -> {
-                    Object expected = setting.id().toString().endsWith("-speed") ? (Object) 1.0 : (Object) false;
+                    String id = setting.id().toString();
+                    Object expected = id.endsWith("-speed")
+                            ? (Object) 1.0
+                            : (Object) id.equals("multiversaltale:radiation-danger");
                     assertThat(setting.scope()).isEqualTo(SettingScope.SERVER);
                     assertThat((Object) setting.defaultValue()).isEqualTo(expected);
                 });

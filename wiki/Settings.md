@@ -13,7 +13,7 @@ each gets its own switch there.
 | Danger: cold, speed | `multiversaltale:cold-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast |
 | Danger: heat | `multiversaltale:heat-danger` | off | Whether it harms players |
 | Danger: heat, speed | `multiversaltale:heat-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast |
-| Danger: radiation | `multiversaltale:radiation-danger` | off | Whether it harms players |
+| Danger: radiation | `multiversaltale:radiation-danger` | on | Whether it harms players |
 | Danger: radiation, speed | `multiversaltale:radiation-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast |
 | Length of days | `multiversaltale:realism` | balanced | real, balanced or off |
 | Sky events | `multiversaltale:sky-events` | on | Eclipses and other events show in the sky |

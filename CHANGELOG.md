@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The radiation of a place now counts for ScienceCore's dose, halved by each full block above you (up to 4), and no
+  longer fills a meter of ours. The radiation danger is on by default. A race's protection from it needs a HelixCore with
+  the ScienceCore link. Not seen in game yet.
 - Admins can place a launch base, a small ready-made meeting point, in one of our places or in the main world, with `/launchbase` or the Places page, and remove it again. It only goes into empty space on even ground, its land becomes a server claim that anyone may use and only admins build on, and removing it takes only its own blocks. It has no storage. Other mods can do the same through `launchBases()`. Not seen in game yet.
 ### Changed
 - A sheet can say what it is in (`"in"`), so mods and admins can group places into galaxies, star systems or pocket dimensions on the Places page.
@@ -111,7 +114,7 @@
 - Air: players choke in places without breathable air. Off until an admin switches on `multiversaltale:air-danger`, and
   not seen in game yet.
 - Pressure, cold, heat and radiation: warnings, passing out, frostbite and harm in places without air. Each danger has its
-  own switch and speed, all are off until an admin switches them on, and none has been seen in game yet.
+  own switch and speed, all but radiation are off until an admin switches them on, and none has been seen in game yet.
   Texts are in English, Spanish and Brazilian Portuguese.
 - One lasting world per place, made when it is first needed. One that cannot open says why and never stops the others.
 - The Moon's ground: low grey hills of basalt and stone. Not seen in game yet.

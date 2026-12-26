@@ -8,7 +8,7 @@
 
 ## First steps
 
-- Nothing harms anybody at first. Each danger is off until an admin switches it on. See [Settings](Settings).
+- Each danger is off until an admin switches it on, except radiation: a place's radiation counts for ScienceCore's dose. See [Settings](Settings).
 - Nobody may travel at first. Give `ofatech.multiversaltale.travel`, or a permission for one place. See
   [Commands and permissions](Commands-And-Permissions).
 

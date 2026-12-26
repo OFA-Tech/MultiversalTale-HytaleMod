@@ -294,13 +294,14 @@ public final class ControlCoreSettings implements PlaceSettings {
         // Ours use the texts of our language files; an addon's own title names its danger.
         String id = ours ? "settings." + danger.path() : "";
         String name = "Danger: " + (ours ? name(danger) : danger.id());
-        Setting<Boolean> on = registry.register(SettingDefinition.server(MOD, key, SettingType.bool(), false)
-                        .named(ours ? text(id, name) : Text.key(danger.title(), name))
-                        .describedAs(
-                                ours
-                                        ? text(id + ".desc", description(danger))
-                                        : Text.key(danger.texts().harm(), "Added by another mod."))
-                        .inCategory(category))
+        Setting<Boolean> on = registry.register(
+                        SettingDefinition.server(MOD, key, SettingType.bool(), danger.equals(Danger.RADIATION))
+                                .named(ours ? text(id, name) : Text.key(danger.title(), name))
+                                .describedAs(
+                                        ours
+                                                ? text(id + ".desc", description(danger))
+                                                : Text.key(danger.texts().harm(), "Added by another mod."))
+                                .inCategory(category))
                 .value();
         Setting<Double> speed = registry.register(SettingDefinition.server(
                                 MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
@@ -585,7 +586,8 @@ public final class ControlCoreSettings implements PlaceSettings {
                 "Players freeze in the shade of places with almost no pressure, and in open space far from a star, in its light too.";
             case "heat" ->
                 "Players burn in the direct sunlight of places with almost no pressure, and in open space close to a star.";
-            default -> "Players stop healing after a long time in radiation.";
+            default ->
+                "The radiation of places counts for ScienceCore's dose, and other mods' radiation zones stop healing.";
         };
     }
 }

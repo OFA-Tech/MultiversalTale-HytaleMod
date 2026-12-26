@@ -51,7 +51,7 @@ settings.heat = Danger: heat
 settings.heat.desc = Players burn in the direct sunlight of places with almost no pressure, and in open space close to a star.
 settings.heat.speed = Danger: heat, speed
 settings.radiation = Danger: radiation
-settings.radiation.desc = Players stop healing after a long time in radiation.
+settings.radiation.desc = The radiation of places counts for ScienceCore's dose, and other mods' radiation zones stop healing.
 settings.radiation.speed = Danger: radiation, speed
 settings.speed.desc = How fast it acts. 1 is normal, 2 is twice as fast.
 
@@ -357,6 +357,8 @@ links.helixcore = Link with HelixCore
 links.helixcore.desc = A zone ends when HelixCore has set the flag its "until" names, and HelixCore's calendar decides the season in the main world.
 links.technicalcore = Link with TechnicalCore
 links.technicalcore.desc = TechnicalCore's solar panels follow the sun of each place, and a solar eclipse.
+links.sciencecore = Link with ScienceCore
+links.sciencecore.desc = The radiation of places and what suits stop count for ScienceCore's radiation dose.
 places.rating.immune = immune
 places.rating.resistant = resistant
 places.rating.weak = weak

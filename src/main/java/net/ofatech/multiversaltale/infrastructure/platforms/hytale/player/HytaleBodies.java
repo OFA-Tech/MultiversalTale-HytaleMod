@@ -12,6 +12,7 @@ import com.hypixel.hytale.component.system.RefChangeSystem;
 import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.math.util.MathUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
+import com.hypixel.hytale.protocol.DrawType;
 import com.hypixel.hytale.protocol.Opacity;
 import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
@@ -351,6 +352,33 @@ public final class HytaleBodies implements Bodies {
                 }
             }
             return false;
+        }
+
+        @Override
+        public int fullBlocksAbove(int most) {
+            Spot head = head();
+            OptionalDouble top = ground(head.x(), head.z());
+            if (top.isEmpty()) {
+                return 0;
+            }
+            var blocks = new SectionReader(store.getExternalData().getWorld().getChunkStore()).sectionCursor();
+            int found = 0;
+            for (int y = MathUtil.floor(head.y()) + 1; y <= top.getAsDouble() && found < most; y++) {
+                blocks.moveTo(MathUtil.floor(head.x()), y, MathUtil.floor(head.z()));
+                if (full(blocks.block())) {
+                    found++;
+                }
+            }
+            return found;
+        }
+
+        /** Glass, slabs, stairs, doors and plants are not full blocks. */
+        private static boolean full(int block) {
+            BlockType type = block == 0 ? null : BlockType.getAssetMap().getAsset(block);
+            return type != null
+                    && (type.getDrawType() == DrawType.Cube || type.getDrawType() == DrawType.CubeWithModel)
+                    && type.getMaterial() == BlockMaterial.Solid
+                    && type.getOpacity() == Opacity.Solid;
         }
 
         private static boolean stopsLight(int block) {

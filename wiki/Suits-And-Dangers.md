@@ -1,6 +1,6 @@
 # Suits and dangers
 
-All dangers are off until an admin switches them on.
+All dangers but radiation are off until an admin switches them on.
 
 | Danger | Id | Seconds to full | What helps |
 |---|---|---|---|
@@ -9,6 +9,11 @@ All dangers are off until an admin switches them on.
 | Cold | `multiversaltale:cold` | 60 | A suit, or a room |
 | Heat | `multiversaltale:heat` | 60 | A suit, or a room |
 | Radiation | `multiversaltale:radiation` | 600 | A suit stops half |
+
+The radiation of a place counts for ScienceCore's dose, not for a meter of ours; other mods' radiation zones still fill
+ours. Each full block above your head halves it, up to 4 blocks. Glass, slabs and other part blocks do not count. A
+place whose radiation is unknown adds nothing and says so. An admin who clears a player's dose in ScienceCore empties
+our meter too. A race's protection from the radiation of places needs a HelixCore with the ScienceCore link.
 
 Where no air holds the heat, the sunny side is hot and the shade is cold.
 

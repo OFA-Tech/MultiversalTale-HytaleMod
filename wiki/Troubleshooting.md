@@ -3,7 +3,7 @@
 | What you see | What to do |
 |---|---|
 | "You may not travel to places yet" | An admin gives `ofatech.multiversaltale.travel` |
-| Nothing harms anybody | Dangers are off by default. See [Settings](Settings) |
+| Nothing harms anybody | All dangers but radiation are off by default. See [Settings](Settings) |
 | A place is greyed out or says why it cannot open | Run `/places reload` with the reload permission and read what it says |
 | The sky does not show an event | The world has a fixed weather |
 | No craters or lightning | Both switches are off by default |

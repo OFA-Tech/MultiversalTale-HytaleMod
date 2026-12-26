@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
@@ -178,15 +179,105 @@ class DangerModuleTest {
         assertThat(warnings).endsWith("COLD FIRST_SIGN").noneMatch(warning -> warning.startsWith("HEAT"));
     }
 
+    /** The place's dose is ScienceCore's; counted here too it would be taken twice. */
     @Test
-    void radiationSicknessStopsHealing() {
+    void aPlacesRadiationGoesToScienceCoreAndNotToOurMeter() {
         settings.speed(Danger.RADIATION, 10);
         start(settings);
 
-        seconds(61);
+        seconds(700);
 
-        assertThat(body.afflictions).containsExactly(Affliction.NOT_HEALING);
-        assertThat(body.harm).isEmpty();
+        assertThat(dose.millisievertPerDay(body.player())).contains(1000.0);
+        assertThat(module.now(body.player())).doesNotContainKey(Danger.RADIATION.id());
+        assertThat(body.afflictions).isEmpty();
+        assertThat(warnings).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 1000", "1, 500", "2, 250", "4, 62.5", "9, 62.5"})
+    void eachFullBlockAboveHalvesThePlacesRadiation(int blocks, double left) {
+        settings.speed(Danger.RADIATION, 1);
+        body.fullAbove = blocks;
+        start(settings);
+
+        seconds(1);
+
+        assertThat(dose.millisievertPerDay(body.player())).contains(left);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"off", "unknown", "death", "left", "elsewhere"})
+    void thereIsNoRateToTellWhen(String why) {
+        settings.speed(Danger.RADIATION, 1);
+        start(settings);
+        seconds(1);
+        assertThat(dose.millisievertPerDay(body.player())).isPresent();
+
+        switch (why) {
+            case "off" -> settings.speed(Danger.RADIATION, 0);
+            case "unknown" -> {
+                sheets.set(0, space(true, 1361));
+                places.reload();
+            }
+            case "death" -> body.dead = true;
+            case "left" -> left();
+            default -> body.head = AT_HOME;
+        }
+        seconds(1);
+
+        assertThat(dose.millisievertPerDay(body.player())).isEmpty();
+    }
+
+    @Test
+    void theStrongerAreStillToldOfAPlacesRadiationAsStronglyAsBefore() {
+        settings.speed(Danger.RADIATION, 1);
+        rating = Rating.STRONGER;
+        body.fullAbove = 4;
+        start(settings);
+
+        seconds(1);
+        body.suit = Optional.of(Suit.basic(Suit.BASIC_GAS));
+        seconds(1);
+
+        assertThat(exposed).containsExactly(1.0, 0.5);
+    }
+
+    @Test
+    void theSuitAnswersForTheDoseAlsoWithOurDangerOff() {
+        start(settings);
+        seconds(1);
+        assertThat(dose.suitCover(body.player())).isZero();
+
+        body.suit = Optional.of(Suit.basic(0));
+        seconds(1);
+        assertThat(dose.suitCover(body.player())).isEqualTo(0.5);
+
+        left();
+        assertThat(dose.suitCover(body.player())).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void aClearedDoseEmptiesOurMeterToo(boolean leavesFirst) {
+        settings.speed(Danger.RADIATION, 1);
+        FakePlayerKeep store = new FakePlayerKeep();
+        store.kept.put(body.player().value() + "meters", Map.of(Danger.RADIATION.id(), 1.0));
+        keep = store;
+        start(settings);
+        seconds(1);
+        assertThat(module.now(body.player())).containsKey(Danger.RADIATION.id());
+
+        dose.cleared(body.player());
+        if (leavesFirst) {
+            left();
+        } else {
+            seconds(1);
+            assertThat(module.now(body.player())).doesNotContainKey(Danger.RADIATION.id());
+        }
+        module.saveKept();
+
+        assertThat(store.kept.getOrDefault(body.player().value() + "meters", Map.of()))
+                .doesNotContainKey(Danger.RADIATION.id());
     }
 
     @Test
@@ -313,6 +404,9 @@ class DangerModuleTest {
     private net.ofatech.multiversaltale.domain.model.danger.Rating rating =
             net.ofatech.multiversaltale.domain.model.danger.Rating.NORMAL;
 
+    private final List<Double> exposed = new ArrayList<>();
+    private net.ofatech.multiversaltale.domain.ports.game.RadiationOffers.Source dose;
+
     private void allOn() {
         for (Danger danger : Danger.OURS) {
             settings.speed(danger, 1);
@@ -348,7 +442,23 @@ class DangerModuleTest {
         }
         offered.put(
                 net.ofatech.multiversaltale.domain.ports.game.DangerRatings.class,
-                (net.ofatech.multiversaltale.domain.ports.game.DangerRatings) (player, danger) -> rating);
+                new net.ofatech.multiversaltale.domain.ports.game.DangerRatings() {
+                    @Override
+                    public Rating rating(PlayerId player, String danger) {
+                        return rating;
+                    }
+
+                    @Override
+                    public void exposed(PlayerId player, String danger, double strength) {
+                        exposed.add(strength);
+                    }
+                });
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.RadiationOffers.class,
+                (net.ofatech.multiversaltale.domain.ports.game.RadiationOffers) source -> {
+                    dose = source;
+                    return () -> {};
+                });
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {

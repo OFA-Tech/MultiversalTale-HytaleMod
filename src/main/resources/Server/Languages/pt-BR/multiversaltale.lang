@@ -51,7 +51,7 @@ settings.heat = Perigo: calor
 settings.heat.desc = Os jogadores se queimam sob a luz direta do sol em lugares quase sem pressão, e no espaço aberto perto de uma estrela.
 settings.heat.speed = Perigo: calor, velocidade
 settings.radiation = Perigo: radiação
-settings.radiation.desc = Os jogadores param de se curar depois de muito tempo sob radiação.
+settings.radiation.desc = A radiação dos lugares conta para a dose do ScienceCore, e zonas de radiação de outros mods impedem a cura.
 settings.radiation.speed = Perigo: radiação, velocidade
 settings.speed.desc = A rapidez com que age. 1 é normal, 2 é duas vezes mais rápido.
 
@@ -357,6 +357,8 @@ links.helixcore = Vínculo com HelixCore
 links.helixcore.desc = Uma zona termina quando o HelixCore ativou a marca que o "until" dela nomeia, e o calendário do HelixCore decide a estação do mundo principal.
 links.technicalcore = Ligação com TechnicalCore
 links.technicalcore.desc = Os painéis solares do TechnicalCore seguem o sol de cada lugar e os eclipses solares.
+links.sciencecore = Ligação com o ScienceCore
+links.sciencecore.desc = A radiação dos lugares e o que os trajes barram contam para a dose de radiação do ScienceCore.
 places.rating.immune = imune
 places.rating.resistant = resistente
 places.rating.weak = fraco

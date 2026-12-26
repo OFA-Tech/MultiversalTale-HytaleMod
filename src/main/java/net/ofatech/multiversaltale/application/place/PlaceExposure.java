@@ -53,6 +53,17 @@ public final class PlaceExposure {
                 .orElse(NONE);
     }
 
+    /** Each full block above the head halves a place's radiation, up to this many; a game rule. */
+    private static final int ROOF = 4;
+
+    /** mSv/day where the player is, after the roof; empty where the place's is unknown. */
+    Optional<Double> radiationRate(LivingBody body) {
+        return places.in(body.head().world())
+                .flatMap(place -> place.radiation() instanceof Fact.Known<Double> known
+                        ? Optional.of(known.value() * Math.pow(0.5, body.fullBlocksAbove(ROOF)))
+                        : Optional.empty());
+    }
+
     /** Whether a full room is around this spot. */
     public boolean keptOut(PlayerId player, Spot head) {
         return air.keptOut(player, head);

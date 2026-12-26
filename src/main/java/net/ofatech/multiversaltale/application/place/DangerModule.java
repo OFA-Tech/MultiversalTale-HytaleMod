@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -37,6 +38,7 @@ import net.ofatech.multiversaltale.domain.ports.game.DangerWarnings;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.ProgressSources;
+import net.ofatech.multiversaltale.domain.ports.game.RadiationOffers;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
@@ -62,6 +64,15 @@ public final class DangerModule implements FeatureModule {
     private static final long QUIET = java.time.Duration.ofSeconds(60).toNanos();
 
     private final Set<PlayerId> died = ConcurrentHashMap.newKeySet();
+    /** What ScienceCore asks about, as of each player's last turn. */
+    private final Map<PlayerId, Double> placeRates = new ConcurrentHashMap<>();
+
+    private final Map<PlayerId, Double> suitCovers = new ConcurrentHashMap<>();
+    /** Whose radiation meter the next turn empties. */
+    // shortcut: a clear of an offline player is forgotten on restart; keep it on disk if addon zones make that matter.
+    private final Set<PlayerId> wiped = ConcurrentHashMap.newKeySet();
+
+    private Subscription radiation = () -> {};
     private final Map<PlayerId, Long> respawned = new ConcurrentHashMap<>();
     private Subscription booted = () -> {};
     private Subscription helixCore = () -> {};
@@ -164,6 +175,7 @@ public final class DangerModule implements FeatureModule {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
+        context.capabilities().find(RadiationOffers.class).ifPresent(offers -> radiation = offers.start(forDose()));
         context.capabilities().find(DangerSources.class).ifPresent(registry::sources);
         context.capabilities().find(ProgressSources.class).ifPresent(zones::sources);
         context.capabilities().find(HelixCoreOffers.class).ifPresent(offers -> helixCore = offers.start());
@@ -181,6 +193,7 @@ public final class DangerModule implements FeatureModule {
     public void shutdown() {
         booted.close();
         helixCore.close();
+        radiation.close();
         zones.stop();
         leaving.close();
         joining.close();
@@ -207,6 +220,33 @@ public final class DangerModule implements FeatureModule {
         }
     }
 
+    private RadiationOffers.Source forDose() {
+        return new RadiationOffers.Source() {
+            @Override
+            public Optional<Double> millisievertPerDay(PlayerId player) {
+                return Optional.ofNullable(placeRates.get(player));
+            }
+
+            @Override
+            public double suitCover(PlayerId player) {
+                return suitCovers.getOrDefault(player, 0.0);
+            }
+
+            @Override
+            public void cleared(PlayerId player) {
+                wiped.add(player);
+            }
+        };
+    }
+
+    private void emptyIfCleared(PlayerId player) {
+        if (wiped.remove(player)) {
+            Map<String, Double> rest = new HashMap<>(kept.get(player));
+            rest.remove(Danger.RADIATION.id());
+            kept.put(player, Map.copyOf(rest));
+        }
+    }
+
     private void join(PlayerId player) {
         Watched state = watched.get(player);
         if (state != null) {
@@ -221,6 +261,9 @@ public final class DangerModule implements FeatureModule {
         registry.forget(player);
         zones.forget(player);
         bodies.forget(player);
+        placeRates.remove(player);
+        suitCovers.remove(player);
+        emptyIfCleared(player);
         Watched state = watched.computeIfAbsent(player, unused -> new Watched());
         latest.remove(player);
         kept.write(player);
@@ -304,6 +347,7 @@ public final class DangerModule implements FeatureModule {
     /** A player who left meanwhile is told nothing new, is not hurt and gets no breath. */
     private void turn(LivingBody body, PlaceSettings now, Watched state) {
         if (body.dead()) {
+            placeRates.remove(body.player());
             died.add(body.player());
             zones.left(body.player());
             latest.remove(body.player());
@@ -315,8 +359,15 @@ public final class DangerModule implements FeatureModule {
         if (died.remove(body.player())) {
             respawned.put(body.player(), nanos.getAsLong());
         }
+        Suit suit = body.suit().orElse(Suit.NONE);
+        suitCovers.put(body.player(), suit.cover(Danger.RADIATION));
+        // A switched off danger tells ScienceCore nothing rather than "no radiation".
+        Optional<Double> rate =
+                registry.speed(now, Danger.RADIATION) > 0 ? exposure.radiationRate(body) : Optional.empty();
+        rate.ifPresentOrElse(found -> placeRates.put(body.player(), found), () -> placeRates.remove(body.player()));
+        emptyIfCleared(body.player());
         List<Danger> dangers = registry.all();
-        Acting acting = acting(dangers, body, now);
+        Acting acting = acting(dangers, body, suit, now);
         Map<Danger, Double> factors = acting.factors();
         if (state.owesEnd()) {
             // The zones may have noted this player again after the leave had cleared them.
@@ -353,19 +404,20 @@ public final class DangerModule implements FeatureModule {
     /** How fast each danger acts on a player now; needsNoAir says the air is bad and their rating spares them. */
     private record Acting(Map<Danger, Double> factors, boolean needsNoAir, boolean starHeat) {}
 
-    private Acting acting(List<Danger> dangers, LivingBody body, PlaceSettings now) {
+    private Acting acting(List<Danger> dangers, LivingBody body, Suit suit, PlaceSettings now) {
         boolean allOff = dangers.stream().allMatch(danger -> registry.speed(now, danger) == 0);
         if (allOff || !body.canBeHurt()) {
             zones.left(body.player());
             return new Acting(Map.of(), false, false);
         }
         PlayerId player = body.player();
-        Suit suit = body.suit().orElse(Suit.NONE);
         // Once a turn and only for what is here: other mods are asked.
         Map<Danger, Rating> asked = new HashMap<>();
         Function<Danger, Rating> rating =
                 danger -> asked.computeIfAbsent(danger, unused -> ratings.rating(player, danger.id()));
-        Exposure here = exposure.of(body).plus(fromOtherMods(dangers, body, suit, rating, now));
+        Exposure place = exposure.of(body);
+        Map<Danger, Double> added = fromOtherMods(dangers, body, suit, rating, now);
+        Exposure here = place.plus(added);
         boolean needsNoAir = false;
         Map<Danger, Rating> applied = new HashMap<>();
         for (Danger danger : dangers) {
@@ -382,11 +434,14 @@ public final class DangerModule implements FeatureModule {
             }
             needsNoAir |= danger.equals(Danger.AIR) && Exposure.takes(found, suit, danger, 1) == 0;
         }
+        // A place's radiation is ScienceCore's dose: it still feeds the stronger above, but not our meter.
         return new Acting(
-                here.factors(
-                        danger -> applied.getOrDefault(danger, Rating.NORMAL),
-                        suit,
-                        danger -> registry.speed(now, danger)),
+                place.without(Danger.RADIATION)
+                        .plus(added)
+                        .factors(
+                                danger -> applied.getOrDefault(danger, Rating.NORMAL),
+                                suit,
+                                danger -> registry.speed(now, danger)),
                 needsNoAir,
                 here.starHeat());
     }
