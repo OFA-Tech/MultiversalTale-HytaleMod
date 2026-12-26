@@ -15,7 +15,7 @@ Open the **Space stations** button on the MultiversalTale page, or use the [comm
 
 ## What a station follows
 
-A station goes round with a body, or stays still by the Sun. **Follows** offers the 5 bodies nearest the station, and **Nothing**. Before the change you are told the sunlight there, whether it is cold or hot, and the next time a body would cross it; press again to do it. No block moves: only the place the station counts as being. Following something far away puts it beside that body. The Sun does not move, so following it is following nothing. You cannot change it while a body covers the station, or in the 24 hours before an announced crossing.
+A station goes round with a body, or stays still by the Sun. **Follows** offers the 5 bodies nearest the station, and **Nothing**. Before the change you are told the sunlight there, whether it is cold or hot, and the next time a body would cross it; press again to do it. No block moves: only the place the station counts as being. Following something far away puts it beside that body. No station can follow a star: the Sun and other stars are not offered. You cannot change it while a body covers the station, or in the 24 hours before an announced crossing.
 
 ## Planets and moons that cross a station
 

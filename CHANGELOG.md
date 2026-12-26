@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A station can no longer follow a star: none is offered, and one that did now stays still where it was. Not seen in
+  game yet.
 - New admin setting "Drifting: drag" (0 to 50 percent a second, 0 as before). Not seen in game yet.
 - New admin setting "Highest jump" (3 to 20 blocks, 20 as before). Not seen in game yet.
 - For other mods: a body's mass, mean temperature, air molar mass and albedo, where NASA gives them, and the speed

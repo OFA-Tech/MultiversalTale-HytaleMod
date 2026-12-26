@@ -464,6 +464,7 @@ station.follow.again = Aperte de novo para fazer.
 station.follows = Feito
 station.locked = Não durante um impacto nem nas 24 horas antes de um
 station.notoffered = Esse corpo não é oferecido
+station.star = Nenhuma estação pode seguir uma estrela
 menu.station.follow = Segue
 menu.station.refollow = Seguir este
 places.base.place = Colocar base de lançamento

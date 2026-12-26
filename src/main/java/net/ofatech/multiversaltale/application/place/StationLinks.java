@@ -79,11 +79,11 @@ public final class StationLinks {
 
     private List<LinkChoice> choices(Asked asked) {
         List<String> bodies = new ArrayList<>(asked.space().nearestFirst(asked.spot(), asked.day()).stream()
-                .filter(body -> !body.equals(Positions.SUN))
+                .filter(body -> !asked.space().isStar(body))
                 .limit(LISTED)
                 .toList());
         String link = asked.station().link();
-        if (!link.isEmpty() && !link.equals(Positions.SUN) && !bodies.contains(link)) {
+        if (!link.isEmpty() && !asked.space().isStar(link) && !bodies.contains(link)) {
             bodies.add(link);
         }
         String area = asked.station().still().isPresent()
@@ -100,6 +100,9 @@ public final class StationLinks {
     private Result<Vec> spotFor(Asked asked, String body) {
         if (body.isEmpty()) {
             return Result.success(asked.spot());
+        }
+        if (asked.space().isStar(body)) {
+            return no("Star", "No station can follow a star");
         }
         Optional<Vec> spot =
                 choices(asked).stream().anyMatch(choice -> choice.body().equals(body))

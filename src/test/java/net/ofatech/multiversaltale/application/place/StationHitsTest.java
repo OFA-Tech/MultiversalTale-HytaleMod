@@ -191,7 +191,8 @@ class StationHitsTest {
         if (areas != null) {
             return;
         }
-        PlaceCatalog catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        PlaceCatalog catalog =
+                new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load(fromMods, Set.of(), true);
         Places places = Places.withoutOwners(() -> catalog);
         openSpace = places.get(Stations.OPEN_SPACE).orElseThrow().worldName();
         clocks.main = START;
@@ -203,8 +204,8 @@ class StationHitsTest {
     private void start(Station station) throws Exception {
         build();
         saved.add(station);
-        Places places =
-                Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
+        Places places = Places.withoutOwners(
+                () -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load(fromMods, Set.of(), true));
         stations = new Stations(
                 new StationStore() {
                     @Override
@@ -430,6 +431,75 @@ class StationHitsTest {
         assertThat(links().follow(ana, "a", body).isSuccess()).isTrue();
         assertThat(saved.getFirst().link()).isEqualTo(body);
         assertThat(saved.getFirst().still()).isEmpty();
+    }
+
+    private static final String STAR = "test:star";
+
+    private final List<String> fromMods = new ArrayList<>();
+
+    private void withAStar() {
+        fromMods.add("""
+                { "id": "test:star", "name": "test.star", "place": false,
+                  "radius": { "value": 695700, "unit": "km", "rule": "test" },
+                  "luminosity": { "value": 3.828e26, "unit": "W", "rule": "test" },
+                  "orbit": { "around": "multiversaltale:sun",
+                    "distance": { "value": 2.0e8, "unit": "km", "rule": "test" },
+                    "period": { "value": 900, "unit": "earth days", "rule": "test" } } }
+                """);
+    }
+
+    private Station followingTheStar() {
+        return new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", STAR);
+    }
+
+    @Test
+    void noStarIsOfferedToAStationNotEvenTheNearestOne() throws Exception {
+        withAStar();
+        build();
+        OpenSpace space = areas.space().orElseThrow();
+        Vec beside = space.stationSpot(STAR, SkyModel.days(START)).orElseThrow();
+        start(new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(beside)));
+        assertThat(space.nearest(beside, SkyModel.days(START))).contains(STAR);
+
+        assertThat(links().choices(ana, "a").value())
+                .hasSize(StationLinks.LISTED)
+                .extracting(LinkChoice::body)
+                .doesNotContain(STAR, Positions.SUN);
+    }
+
+    @Test
+    void askingToFollowAStarIsRefusedWithThatReason() throws Exception {
+        withAStar();
+        start(moonLinked());
+
+        for (String star : List.of(STAR, Positions.SUN)) {
+            assertThat(links().follow(ana, "a", star).error().code()).isEqualTo("Station.Star");
+            assertThat(links().preview(ana, "a", star).join().error().code()).isEqualTo("Station.Star");
+        }
+        assertThat(saved.getFirst()).isEqualTo(moonLinked());
+    }
+
+    @Test
+    void aSavedLinkToAStarCountsAsNoneAlsoWhileHitsAreOff() throws Exception {
+        withAStar();
+        start(followingTheStar());
+        hits.use(() -> false);
+        Vec beside = areas.space()
+                .orElseThrow()
+                .stationSpot(STAR, SkyModel.days(START))
+                .orElseThrow();
+        clocks.main = START;
+        Station making = new Station("b", 1, "New", ana(), Set.of(), Station.State.MAKING, "", STAR);
+        saved.add(making);
+        assertThat(links().choices(ana, "a").value())
+                .extracting(LinkChoice::body)
+                .doesNotContain(STAR);
+
+        hits.check();
+
+        assertThat(saved.get(1)).isEqualTo(making);
+        assertThat(saved.getFirst().link()).isEmpty();
+        assertThat(saved.getFirst().still()).contains(beside);
     }
 
     @Test

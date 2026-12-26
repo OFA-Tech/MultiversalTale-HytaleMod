@@ -464,6 +464,7 @@ station.follow.again = Press again to do it.
 station.follows = Done
 station.locked = Not during a hit or in the 24 hours before one
 station.notoffered = That body is not offered
+station.star = No station can follow a star
 menu.station.follow = Follows
 menu.station.refollow = Follow this
 places.base.place = Place a launch base

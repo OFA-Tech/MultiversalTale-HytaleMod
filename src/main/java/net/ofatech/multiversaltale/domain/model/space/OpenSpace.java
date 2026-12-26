@@ -247,6 +247,11 @@ public final class OpenSpace {
                 .findFirst();
     }
 
+    /** Our Sun, or a body whose sheet gives a luminosity. No station follows one: beside it, a deck burns. */
+    public boolean isStar(String body) {
+        return body.equals(Positions.SUN) || stars.containsKey(body);
+    }
+
     /** Whether a station can go with this body: not one that should have an area and has none. */
     public boolean linkable(String body) {
         return body.equals(Positions.SUN) || areas().contains(body) || isMoon(body) && !worlds.contains(body);
