@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -47,6 +48,7 @@ public final class RealmModule implements FeatureModule {
     private final EventAsker entering;
     private final EventPublisher events;
     private final Scheduler scheduler;
+    private final RealmViews views;
 
     /** The realm's id, or empty text. */
     private final Kept<String> kept = new Kept<>(
@@ -75,7 +77,8 @@ public final class RealmModule implements FeatureModule {
             Messenger messenger,
             EventAsker entering,
             EventPublisher events,
-            Scheduler scheduler) {
+            Scheduler scheduler,
+            RealmViews views) {
         this.places = places;
         this.page = page;
         this.bodies = bodies;
@@ -87,6 +90,7 @@ public final class RealmModule implements FeatureModule {
         this.entering = entering;
         this.events = events;
         this.scheduler = scheduler;
+        this.views = views;
     }
 
     @Override
@@ -101,6 +105,8 @@ public final class RealmModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
+        views.separate((viewer, viewerWorld, other, otherWorld) ->
+                perceives(Realm.Channel.SEEING, viewer, viewerWorld, other, otherWorld));
     }
 
     /** Everyone still here goes back to the normal layer; who left before keeps theirs. */
@@ -109,6 +115,27 @@ public final class RealmModule implements FeatureModule {
         goneOffline.close();
         kept.known().forEach(player -> kept.put(player, ""));
         kept.save();
+        views.together();
+    }
+
+    /**
+     * The one question of every channel: may {@code actor} see, hear or hit {@code target}? Layers separate only
+     * two who stand in the same world, so a realm counts only there, as they stand now. Whoever
+     * is not known yet (no world, or their realm not read) is perceived: seen for a moment in the wrong layer is
+     * better than invisible for good.
+     */
+    boolean perceives(Realm.Channel channel, PlayerId actor, String actorWorld, PlayerId target, String targetWorld) {
+        Optional<String> mine = kept.loaded(actor);
+        Optional<String> theirs = kept.loaded(target);
+        if (actorWorld == null || !actorWorld.equals(targetWorld) || mine.isEmpty() || theirs.isEmpty()) {
+            return true;
+        }
+        return Realm.reaches(channel, layer(mine.get(), actorWorld), layer(theirs.get(), targetWorld));
+    }
+
+    private Optional<Realm> layer(String id, String world) {
+        return places.realm(id)
+                .filter(found -> worldOf(found).map(world::equals).orElse(false));
     }
 
     Optional<String> of(PlayerId player) {
@@ -169,6 +196,7 @@ public final class RealmModule implements FeatureModule {
     private synchronized void keep(PlayerId player, String realm) {
         kept.put(player, realm);
         kept.write(player);
+        views.update();
     }
 
     /** The world's name; empty while there is no such world. */
@@ -182,16 +210,14 @@ public final class RealmModule implements FeatureModule {
     private void turn(LivingBody body) {
         PlayerId player = body.player();
         String id = kept.get(player);
-        if (id.isEmpty()) {
-            return;
-        }
-        Realm realm = places.realm(id)
-                .filter(found -> worldOf(found).map(body.head().world()::equals).orElse(false))
-                .filter(found -> !body.dead() || found.stayOnDeath())
-                .orElse(null);
-        if (realm == null && leave(player)) {
+        boolean out = !id.isEmpty()
+                && layer(id, body.head().world())
+                        .filter(found -> !body.dead() || found.stayOnDeath())
+                        .isEmpty();
+        if (out && leave(player)) {
             messenger.send(player, said(player, "left"));
         }
+        views.update(player);
     }
 
     /** A respawn can be quicker than a turn. */

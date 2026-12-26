@@ -115,6 +115,8 @@ class PlacesModuleTest {
             new net.ofatech.multiversaltale.fakes.FakePlayerKeep();
     private RealmModule realms;
     private RealmCommand realmCommand;
+    private final net.ofatech.multiversaltale.fakes.FakeRealmViews views =
+            new net.ofatech.multiversaltale.fakes.FakeRealmViews();
     private java.util.function.Supplier<RealmModule> layers;
     private FakeScheduler fakeScheduler;
     private PlaceExposure exposure;
@@ -626,7 +628,8 @@ class PlacesModuleTest {
                 messenger,
                 events,
                 events::publish,
-                scheduler);
+                scheduler,
+                views);
         realms = layers.get();
         realmCommand = new RealmCommand(realms, hands);
         spaceCommand = new SpaceCommand(
@@ -853,6 +856,144 @@ class PlacesModuleTest {
         assertThat(realms.ask(player, VEIL)).isEqualTo(Entered.OK);
         seconds(1);
         assertThat(saved(player)).contains(VEIL);
+    }
+
+    /** Whether ana sees the friend, then whether the friend sees ana. */
+    private List<Boolean> see() {
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+        return List.of(
+                views.sight.sees(player, anas, friend.player(), friends),
+                views.sight.sees(friend.player(), friends, player, anas));
+    }
+
+    /** Ana in the realm, the friend beside her in the normal layer, both known for a turn. */
+    private void apart() {
+        veil(true, false);
+        friend.head = ON_THE_MOON;
+        realms.enter(player, VEIL);
+        seconds(1);
+    }
+
+    @Test
+    void someoneInARealmAndSomeoneOutsideDoNotSeeEachOther() {
+        apart();
+
+        assertThat(see()).containsExactly(false, false);
+    }
+
+    @Test
+    void twoInTheSameRealmSeeEachOther() {
+        apart();
+
+        realms.enter(friend.player(), VEIL);
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void aRealmThatLetsSightInIsSeenIntoButNotOutOf() {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
+                        VEIL,
+                        "The Veil",
+                        "multiversaltale:moon",
+                        Map.of(
+                                net.ofatech.multiversaltale.domain.model.place.Realm.Channel.SEEING,
+                                net.ofatech.multiversaltale.domain.model.place.Realm.Crossing.IN),
+                        true,
+                        false,
+                        false)));
+        places("reload");
+        friend.head = ON_THE_MOON;
+        realms.enter(player, VEIL);
+        seconds(1);
+
+        assertThat(see()).containsExactly(false, true);
+    }
+
+    @Test
+    void whoJustChangedWorldIsSeenBeforeAnyTurnHasLetThemOut() {
+        apart();
+
+        ana.head = HOME;
+        friend.head = HOME;
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void someoneInAnotherWorldIsNotSeparated() {
+        apart();
+
+        friend.head = HOME;
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void whoseRealmWasRemovedIsSeenBeforeAnyTurnHasLetThemOut() {
+        apart();
+
+        catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+        places("reload");
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void whoeverIsNotKnownYetIsSeenAndSees() {
+        apart();
+        assertThat(views.sight.sees(player, null, friend.player(), "multiversaltale_moon"))
+                .isTrue();
+        assertThat(views.sight.sees(friend.player(), "multiversaltale_moon", player, null))
+                .isTrue();
+
+        // As at a join: nothing about them has been read yet.
+        RealmModule fresh = layers.get();
+        fresh.setup(context);
+        fresh.start(context);
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void whoLeavesIsSeenAgainAtOnce() {
+        apart();
+        views.updated.clear();
+
+        realms.leave(player);
+
+        assertThat(see()).containsExactly(true, true);
+        assertThat(views.updated).containsExactly((PlayerId) null);
+    }
+
+    @Test
+    void enteringAndTheTurnBringThePlayerListsUpToDate() {
+        veil(true, false);
+        views.updated.clear();
+
+        realms.enter(player, VEIL);
+        assertThat(views.updated).containsExactly((PlayerId) null);
+
+        views.updated.clear();
+        seconds(1);
+        assertThat(views.updated).containsExactly(player, friend.player());
+    }
+
+    @Test
+    void stoppingTheModLetsEveryoneSeeEveryoneAtOnce() {
+        apart();
+
+        realms.shutdown();
+
+        assertThat(see()).containsExactly(true, true);
+        assertThat(views.together).isTrue();
     }
 
     @Test

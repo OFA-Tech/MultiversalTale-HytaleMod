@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -44,6 +45,11 @@ final class Kept<T> {
         T found = decode.apply(now.read(player, key));
         T first = values.putIfAbsent(player, found);
         return first == null ? found : first;
+    }
+
+    /** The value, only if it is in memory already: nothing is read for it. */
+    Optional<T> loaded(PlayerId player) {
+        return Optional.ofNullable(values.get(player));
     }
 
     /** Everybody whose value is in memory: those here, and no one who left. */

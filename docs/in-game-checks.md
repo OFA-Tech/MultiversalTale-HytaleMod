@@ -1098,6 +1098,7 @@ Where and who: the main world; a place sheet of your own with `"place": false`, 
 | # | Do | Expect |
 |---|---|---|
 | RL1 | Start with the sheet, open the Places page, pick the realm and press **Enter realm**; then `/realm enter <its id>` | The realm is listed under its world; both say realms cannot be entered yet |
+| RL2 | Once entering is open, two players on the realm's world: one enters; open the map and the player list; then leaves | While apart neither sees the other in the world, on the map or in the player list; after leaving, both at once again |
 
 ### Places and trips of other mods
 

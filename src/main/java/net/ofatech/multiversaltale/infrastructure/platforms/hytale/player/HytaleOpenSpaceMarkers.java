@@ -16,9 +16,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.OpenSpaceMarkers;
+import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 
 /** Not seen in game. */
 public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
@@ -28,6 +30,8 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
             (viewer, others) -> Map.of();
 
     private boolean registered;
+    private volatile RealmViews.Sight sight = (viewer, viewerWorld, other, otherWorld) -> true;
+
     /** Viewers whose map filter is ours now; anybody else's is left alone. */
     private final Set<UUID> filtered = ConcurrentHashMap.newKeySet();
 
@@ -38,6 +42,25 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
     @Override
     public void show(BiFunction<Spot, Map<PlayerId, Spot>, Map<PlayerId, Spot>> found) {
         elsewhere = found;
+        register();
+    }
+
+    /** Realms leave players off the map through here: a player has only one filter. */
+    void separate(RealmViews.Sight question) {
+        sight = question;
+        register();
+    }
+
+    /** Takes our filter off everybody now; the next run of the map sets what is still needed. */
+    void clear() {
+        for (PlayerRef viewer : Universe.get().getPlayers()) {
+            if (filtered.remove(viewer.getUuid())) {
+                viewer.getWorldMapTracker().setPlayerMapFilter(null);
+            }
+        }
+    }
+
+    private synchronized void register() {
         if (registered) {
             return;
         }
@@ -63,12 +86,19 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
                     .filter(other -> !viewer.getHiddenPlayersManager().isPlayerHidden(other.getUuid()))
                     .filter(other -> spectating || other.getComponentConcurrent(Spectating.getComponentType()) == null)
                     .collect(Collectors.toMap(other -> PlayerId.of(other.getUuid()), other -> other, (a, b) -> a));
+            PlayerId me = PlayerId.of(viewer.getUuid());
+            Set<PlayerId> unseen = others.keySet().stream()
+                    .filter(other -> !sight.sees(me, world.getName(), other, world.getName()))
+                    .collect(Collectors.toSet());
+            unseen.forEach(others::remove);
             Map<PlayerId, Spot> marked = elsewhere.apply(
                     spot(world, viewer),
                     others.entrySet().stream()
                             .collect(Collectors.toMap(Map.Entry::getKey, other -> spot(world, other.getValue()))));
             UUID here = world.getWorldConfig().getUuid();
-            var hidden = marked.keySet().stream().map(PlayerId::value).collect(Collectors.toSet());
+            var hidden = Stream.concat(marked.keySet().stream(), unseen.stream())
+                    .map(PlayerId::value)
+                    .collect(Collectors.toSet());
             // shortcut: Hytale has one filter per player and none of ours can be added to another mod's.
             // The world check lets the filter go quiet once the viewer has left.
             if (!hidden.isEmpty()) {

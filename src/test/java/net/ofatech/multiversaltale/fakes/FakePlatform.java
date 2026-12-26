@@ -38,6 +38,7 @@ import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
+import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
 import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
@@ -278,6 +279,7 @@ public final class FakePlatform implements Platform {
         });
         binder.bind(CallMarkers.class, calls -> {});
         binder.bind(OpenSpaceMarkers.class, elsewhere -> {});
+        binder.bind(RealmViews.class, new FakeRealmViews());
         binder.bind(WorldOpener.class, place -> CompletableFuture.completedFuture(null));
         binder.bind(
                 net.ofatech.multiversaltale.domain.ports.game.MoonPictures.class,
