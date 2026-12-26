@@ -6,25 +6,33 @@ import static org.assertj.core.api.Assertions.within;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.PlaceWorlds;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
 import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
+import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
@@ -422,6 +430,36 @@ class ClockModuleTest {
         assertThat(keptTimes).isEmpty();
     }
 
+    private Consumer<LivingBody> everySecond;
+
+    @Test
+    void eachPlayerIsAskedToJumpAsTheirWorldDoes() {
+        Map<PlayerId, Double> asked = new HashMap<>();
+        movement = new PlayerMovement() {
+            @Override
+            public boolean frozen(PlayerId player) {
+                return false;
+            }
+
+            @Override
+            public void jump(PlayerId player, double factor) {
+                asked.put(player, factor);
+            }
+        };
+        open(MOON);
+        start();
+        FakeBody body = new FakeBody(new Spot(MOON, 0, 0, 0));
+
+        everySecond.accept(body);
+        assertThat(asked.get(body.player())).isCloseTo(Math.sqrt(9.80665 / 1.62), within(1e-9));
+
+        body.head = new Spot("elsewhere", 0, 0, 0);
+        everySecond.accept(body);
+        assertThat(asked.get(body.player())).isEqualTo(1);
+    }
+
+    private PlayerMovement movement;
+
     private void start() {
         places = Places.withoutOwners(() -> new PlaceCatalog(
                 List.of(place("test:moon", known(29.53)), place("test:mars", known(4)), place("test:fog", UNKNOWN)),
@@ -436,8 +474,11 @@ class ClockModuleTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
-                Object found =
-                        capability == PlaceSettings.class ? settings : capability == TimeKeeper.class ? keeper : null;
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class ? movement : null;
                 return Optional.ofNullable(found).map(capability::cast);
             }
         };
@@ -446,6 +487,7 @@ class ClockModuleTest {
                 ours::contains,
                 clocks,
                 jumps,
+                turns -> everySecond = turns,
                 worlds = new PlaceWorlds(
                         places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH));
         module.start(new ModuleContext(capabilities, null, null, scheduler, log));

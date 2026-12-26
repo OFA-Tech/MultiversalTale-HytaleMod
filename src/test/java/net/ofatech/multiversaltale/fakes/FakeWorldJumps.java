@@ -11,6 +11,11 @@ public final class FakeWorldJumps implements WorldJumps {
     public boolean released;
 
     @Override
+    public double scale(String world) {
+        return scales.getOrDefault(world, 1.0);
+    }
+
+    @Override
     public void release() {
         released = true;
     }

@@ -68,6 +68,16 @@ final class HytaleJumpRules implements HytaleJumps.Game {
     }
 
     @Override
+    public boolean foreign(String name) {
+        World world = Universe.get().getWorld(name);
+        return world != null && foreignRules(world.getWorldConfig().getGameplayConfig());
+    }
+
+    private static boolean foreignRules(String id) {
+        return !id.equals(HytaleJumps.HYTALES) && !id.startsWith(HytaleJumps.PREFIX);
+    }
+
+    @Override
     public boolean inUse(String id) {
         return Universe.get().getWorlds().values().stream()
                 .anyMatch(world -> id.equals(world.getWorldConfig().getGameplayConfig()));
@@ -93,7 +103,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                         }
                         if (!now.equals(id)) {
                             // Rules somebody else gave this world stay.
-                            if (!now.equals(HytaleJumps.HYTALES) && !now.startsWith(HytaleJumps.PREFIX)) {
+                            if (foreignRules(now)) {
                                 if (warned.add(name)) {
                                     log.warn("The world " + name + " has the rules " + now
                                             + ", so its jump is left as it is");
@@ -137,10 +147,7 @@ final class HytaleJumpRules implements HytaleJumps.Game {
         }
     }
 
-    /**
-     * Only the jump and the landing speeds the client knows, in what the player has now and in what Hytale goes back to: a reset would
-     * also take away the speed or flight another mod gave.
-     */
+    /** Only the landing speeds the client knows: a reset would also take away the speed or flight another mod gave. The jump is ControlCore's. */
     private void tell(PlayerRef player) {
         var ref = player.getReference();
         if (ref == null || !ref.isValid()) {
@@ -157,17 +164,12 @@ final class HytaleJumpRules implements HytaleJumps.Game {
                 .getPlayerConfig()
                 .getMovementConfigIndex();
         MovementConfig rules = MovementConfig.getAssetMap().getAsset(index);
-        // ControlCore makes its jump percent of the default one; it stays that share of ours.
-        float jump = HytaleJumps.kept(
-                movement.getSettings().jumpForce, movement.getDefaultSettings().jumpForce, rules.getJumpForce());
         put(movement.getSettings(), rules);
         put(movement.getDefaultSettings(), rules);
-        movement.getSettings().jumpForce = jump;
         movement.update(player.getPacketHandler());
     }
 
     private static void put(MovementSettings settings, MovementConfig rules) {
-        settings.jumpForce = rules.getJumpForce();
         settings.minFallSpeedToEngageRoll = rules.getMinFallSpeedToEngageRoll();
         settings.maxFallSpeedToEngageRoll = rules.getMaxFallSpeedToEngageRoll();
     }

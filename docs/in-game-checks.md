@@ -233,6 +233,7 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] The same numbers after travel there and back, death, respawn, rejoin, a teleport and a change of game mode; the main world jumps as always
 - [ ] Change realism to Off while somebody stands on the Moon: within a minute the jump is normal, and nothing else about their movement changed
 - [ ] Set "Highest jump" to 5 while somebody stands on the Moon: within a minute a full jump is about 5 blocks; set it back to 20 and it is about 13 again
+- [ ] A place's jump now comes through ControlCore: on the Moon it is high within a second or two of arrival, ControlCore's player movement line names MultiversalTale's factor there and not in the main world, and a frozen player on the Moon cannot jump
 - [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
 - [ ] From the Moon to Mars and then back: you return to where you first left the main world
 - [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a reddish sand storm, the ground

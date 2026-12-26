@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A place's higher or lower jump is now a ControlCore movement factor on each player, so it combines with the
+  admin's jump percent and other mods' factors (at most 5 times in all) and a freeze wins. It starts up to two
+  seconds after arrival. Not seen in game.
 - A player an admin froze in ControlCore is now held still in open space: drifting and thrusters no longer move
   them. Not seen in game.
 - Realms: a place sheet can describe a layer of a world. Enter with `/realm enter`, the Places page or `realms()`; players only where the sheet says `playersMayEnter`. People in different layers do not see, chat with, hear or hit each other, and someone in a realm leaves the world's blocks alone unless the sheet allows it. Teleport requests between layers are refused. Creatures, items, sounds and weather are shared by every layer. Not seen in game yet.

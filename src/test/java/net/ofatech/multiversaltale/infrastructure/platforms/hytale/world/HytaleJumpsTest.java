@@ -33,11 +33,11 @@ class HytaleJumpsTest {
     }
 
     @Test
-    void theJumpAndAllThreeLandingSpeedsGoToTheGameTogether() {
+    void theWorldGetsTheThreeLandingSpeedsAndKeepsHytalesJump() {
         jumps.set(MOON, 2);
 
         JsonObject movement = json(game.movement.getLast());
-        assertThat(movement.get("JumpForce").getAsDouble()).isCloseTo(23.6, within(1e-3));
+        assertThat(movement.get("JumpForce").getAsDouble()).isCloseTo(11.8, within(1e-3));
         assertThat(movement.get("MinFallSpeedToEngageRoll").getAsDouble()).isCloseTo(42, within(1e-3));
         assertThat(movement.get("MaxFallSpeedRollFullMitigation").getAsDouble()).isCloseTo(50, within(1e-3));
         assertThat(movement.get("MaxFallSpeedToEngageRoll").getAsDouble()).isCloseTo(62, within(1e-3));
@@ -81,7 +81,8 @@ class HytaleJumpsTest {
         jumps.set(MOON, 3);
 
         assertThat(game.gifted).containsExactly(MOON);
-        assertThat(json(game.movement.getLast()).get("JumpForce").getAsDouble()).isCloseTo(35.4, within(1e-3));
+        assertThat(json(game.movement.getLast()).get("MinFallSpeedToEngageRoll").getAsDouble())
+                .isCloseTo(63, within(1e-3));
     }
 
     @Test
@@ -166,12 +167,34 @@ class HytaleJumpsTest {
         assertThat(game.worlds).isEmpty();
     }
 
+    /** The jump is a factor on each player, and a jump without its landing speeds would hurt. */
     @Test
-    void whatAnotherModMadeOfTheJumpStays() {
-        assertThat(HytaleJumps.kept(11.8f, 11.8f, 23.6f)).isEqualTo(23.6f);
-        assertThat(HytaleJumps.kept(5.9f, 11.8f, 23.6f)).isEqualTo(11.8f);
-        assertThat(HytaleJumps.kept(0, 11.8f, 23.6f)).isZero();
-        assertThat(HytaleJumps.kept(3, 0, 23.6f)).isEqualTo(23.6f);
+    void aWorldsJumpCountsOnlyOnceTheWorldHasItsRules() {
+        assertThat(jumps.scale(MOON)).isEqualTo(1);
+
+        jumps.set(MOON, 2);
+        assertThat(jumps.scale(MOON)).isEqualTo(2);
+
+        jumps.release();
+        assertThat(jumps.scale(MOON)).isEqualTo(1);
+    }
+
+    @Test
+    void aWorldSomebodyElseGaveRulesKeepsItsOwnJump() {
+        jumps.set(MOON, 2);
+
+        game.foreign.add(MOON);
+
+        assertThat(jumps.scale(MOON)).isEqualTo(1);
+    }
+
+    @Test
+    void aWorldThatGetsNoRulesHasNoJumpOfItsOwn() {
+        game.savesClean = false;
+
+        jumps.set(MOON, 2);
+
+        assertThat(jumps.scale(MOON)).isEqualTo(1);
     }
 
     /** Hytale does not load a saved world that names rules it does not know, so ours must not stay in the save. */
@@ -226,6 +249,8 @@ class HytaleJumpsTest {
         /** Worlds whose players have a speed or a flight that another mod gave. */
         private final Set<String> gifted = new HashSet<>();
 
+        private final Set<String> foreign = new HashSet<>();
+
         private final List<Boolean> news = new ArrayList<>();
         private final List<String> left = new ArrayList<>();
         private boolean loads = true;
@@ -254,6 +279,11 @@ class HytaleJumpsTest {
             gifted.clear();
             rules.put(id, json);
             return loads;
+        }
+
+        @Override
+        public boolean foreign(String world) {
+            return foreign.contains(world);
         }
 
         @Override

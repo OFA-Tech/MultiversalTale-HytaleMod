@@ -49,6 +49,9 @@ public final class HytaleJumps implements WorldJumps {
         /** Resets every player on the server. @return false if Hytale refused it */
         boolean loadRules(String id, String json);
 
+        /** Whether the world has rules that are neither Hytale's nor ours. */
+        boolean foreign(String world);
+
         /** Whether a world has these rules now. */
         boolean inUse(String id);
 
@@ -73,6 +76,9 @@ public final class HytaleJumps implements WorldJumps {
     private final Map<String, String> given = new ConcurrentHashMap<>();
     /** What each world's players have heard. */
     private final Map<String, Numbers> told = new ConcurrentHashMap<>();
+
+    /** The jump of each world that has its landing speeds. */
+    private final Map<String, Double> scales = new ConcurrentHashMap<>();
 
     private final List<String> said = new CopyOnWriteArrayList<>();
     /** Never back: Hytale builds a new plugin, and with it a new one of these, each time it loads the mod. */
@@ -117,11 +123,6 @@ public final class HytaleJumps implements WorldJumps {
         }
     }
 
-    /** The jump another mod made of Hytale's, say half of it, made of ours. */
-    static float kept(float now, float normal, float wanted) {
-        return normal > 0 ? wanted * (now / normal) : wanted;
-    }
-
     /**
      * Loads our rules, with Hytale's own numbers. Only while nobody is on the server, and before Hytale reads the saved
      * worlds: it does not load one that names rules it does not know.
@@ -152,7 +153,13 @@ public final class HytaleJumps implements WorldJumps {
     @Override
     public void release() {
         released = true;
+        scales.clear();
         given.keySet().forEach(game::leave);
+    }
+
+    @Override
+    public double scale(String world) {
+        return game.foreign(world) ? 1 : scales.getOrDefault(world, 1.0);
     }
 
     private synchronized void apply(String world, double speedScale) {
@@ -169,7 +176,7 @@ public final class HytaleJumps implements WorldJumps {
             Numbers normal = game.normal();
             Numbers wanted = new Numbers(
                     normal.id(),
-                    normal.jump() * speedScale,
+                    normal.jump(),
                     normal.landing() * speedScale,
                     normal.rolledOff() * speedScale,
                     normal.rolledLess() * speedScale);
@@ -184,6 +191,7 @@ public final class HytaleJumps implements WorldJumps {
                     !wanted.equals(told.get(world)),
                     () -> {
                         told.put(world, wanted);
+                        scales.put(world, speedScale);
                         broken.remove(world);
                     },
                     e -> failed(world, e));

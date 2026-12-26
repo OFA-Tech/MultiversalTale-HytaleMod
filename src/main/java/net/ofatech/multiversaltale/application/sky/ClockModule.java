@@ -25,6 +25,8 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
@@ -62,7 +64,16 @@ public final class ClockModule implements FeatureModule {
 
     private final PlaceWorlds worlds;
 
-    public ClockModule(Places places, OwnWorlds ownWorlds, WorldClocks clocks, WorldJumps jumps, PlaceWorlds worlds) {
+    private final Bodies bodies;
+
+    public ClockModule(
+            Places places,
+            OwnWorlds ownWorlds,
+            WorldClocks clocks,
+            WorldJumps jumps,
+            Bodies bodies,
+            PlaceWorlds worlds) {
+        this.bodies = bodies;
         this.jumps = jumps;
         this.worlds = worlds;
         this.places = places;
@@ -73,6 +84,10 @@ public final class ClockModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(TimeKeeper.class).ifPresent(found -> keeper = found);
+        context.capabilities()
+                .find(PlayerMovement.class)
+                .ifPresent(movement -> bodies.everySecond(body ->
+                        movement.jump(body.player(), jumps.scale(body.head().world()))));
         context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
             Runnable turn = () -> turn(settings, context.log());
             turning = context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
