@@ -232,8 +232,9 @@ Permission: `ofatech.multiversaltale.travel.multiversaltale.mars`.
 - [ ] Set "Highest jump" to 5 while somebody stands on the Moon: within a minute a full jump is about 5 blocks; set it back to 20 and it is about 13 again
 - [ ] Without a suit: pressure and air harm; with it, mild cold by day and stronger cold at night, never heat
 - [ ] From the Moon to Mars and then back: you return to where you first left the main world
-- [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a brown sand storm that is hard to
-      see through, no damage, no push, walking as fast as before; under a roof no sand blows; switching it off ends it
+- [ ] Add `multiversaltale:dust_storm` to Mars's `planetWeather`, reload, start it there: a reddish sand storm, the ground
+      gone at about 96 blocks but the path near you readable, by day and by night; no damage, no push, walking as fast
+      as before; under a roof no sand blows; switching it off ends it
 
 ### Days on the Moon
 

@@ -63,6 +63,27 @@ class SkyWeatherFilesTest {
     }
 
     @Test
+    void theMarsDustStormIsRedBlowsSandAndHidesWhatIsFartherThanNinetySixBlocks() throws IOException {
+        JsonObject storm = weather("MT_Mars_Dust_Storm");
+
+        assertThat(storm.getAsJsonArray("FogDistance").get(1).getAsInt()).isEqualTo(96);
+        assertThat(storm.getAsJsonObject("Particle").get("SystemId").getAsString())
+                .isEqualTo("Sand_Storm");
+        assertThat(storm.getAsJsonObject("Particle").get("OvergroundOnly").getAsBoolean())
+                .isTrue();
+        assertThat(storm.get("ScreenEffect").getAsString()).isEqualTo("ScreenEffects/Sand.png");
+        for (String colours : new String[] {"SkyTopColors", "FogColors"}) {
+            for (var element : storm.getAsJsonArray(colours)) {
+                String rgb = element.getAsJsonObject().get("Color").getAsString();
+                int red = Integer.parseInt(rgb.substring(1, 3), 16);
+                int green = Integer.parseInt(rgb.substring(3, 5), 16);
+                int blue = Integer.parseInt(rgb.substring(5, 7), 16);
+                assertThat(red > green && green >= blue).as(colours + " " + rgb).isTrue();
+            }
+        }
+    }
+
+    @Test
     void anAuroraTurnsTheNightSkyGreenAndLeavesNoonAlone() throws IOException {
         for (var element : weather("MT_Aurora").getAsJsonArray("SkyTopColors")) {
             var color = element.getAsJsonObject();

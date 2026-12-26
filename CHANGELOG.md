@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A dust storm on Mars now has its own reddish weather, with sight ending near 96 blocks. Mars still does not ship with
+  dust storms; an admin adds them. Not seen in game yet.
 - A station can no longer follow a star: none is offered, and one that did now stays still where it was. Not seen in
   game yet.
 - New admin setting "Drifting: drag" (0 to 50 percent a second, 0 as before). Not seen in game yet.

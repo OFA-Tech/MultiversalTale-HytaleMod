@@ -1222,6 +1222,16 @@ class SkyRunnerTest {
     }
 
     @Test
+    void onMarsADustStormShowsOurOwnWeatherUnlessTheSheetNamesAnother() {
+        var mars = airy("multiversaltale:mars", 636);
+        var asked = new PlanetWeather(PlanetWeather.DUST_STORM, 10, 10, 1, Optional.empty());
+        var named = new PlanetWeather(PlanetWeather.DUST_STORM, 10, 10, 1, Optional.of("Zone2_Sand_Storm"));
+
+        assertThat(asked.event(mars).orElseThrow().weather()).contains("MT_Mars_Dust_Storm");
+        assertThat(named.event(mars).orElseThrow().weather()).contains("Zone2_Sand_Storm");
+    }
+
+    @Test
     void meteorsComeBeforeAStormAtTheSameTime() {
         asks(airy("test:one", 600, daily(PlanetWeather.STORM), daily(PlanetWeather.METEORS)));
         clocks.times.put("test_one", SkyModel.time(2.5));
