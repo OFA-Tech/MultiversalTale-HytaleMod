@@ -260,7 +260,7 @@ class SkySeasonTest {
         clocks.times.put(moon(), SkyModel.time(2.5));
 
         assertThat(runner.season(MAIN))
-                .contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1));
+                .contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1, 3, 1));
         assertThat(runner.season(moon())).isEmpty();
         assertThat(runner.season("some_other_world")).isEmpty();
         assertThat(runner.growth(moon(), 2)).isEqualTo(1);
@@ -271,7 +271,8 @@ class SkySeasonTest {
         at(2.5);
         SkyService api = new SkyService(entries, runner);
 
-        assertThat(api.season(MAIN)).contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1));
+        assertThat(api.season(MAIN))
+                .contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1, 3, 1));
         assertThat(api.season("some_other_world")).isEmpty();
     }
 
@@ -362,6 +363,26 @@ class SkySeasonTest {
 
         assertThat(runner.season(MAIN)).isEmpty();
         assertThat(runner.growth(MAIN, 1)).isEqualTo(1);
+    }
+
+    @Test
+    void aSeasonNowTellsTheDayOfTheYearAndTheYear() {
+        // The year of these settings has 8 days.
+        at(7.5);
+        assertThat(runner.season(MAIN).orElseThrow())
+                .extracting(SeasonNow::dayOfYear, SeasonNow::year)
+                .containsExactly(8, 1L);
+        at(8.5);
+        assertThat(runner.season(MAIN).orElseThrow())
+                .extracting(SeasonNow::dayOfYear, SeasonNow::year)
+                .containsExactly(1, 2L);
+
+        // A year another mod wrote is as long as its seasons together.
+        written = List.of(new CalendarSeason("Winter", 5), new CalendarSeason("Harvest", 5));
+        at(27.5);
+        assertThat(runner.season(MAIN).orElseThrow())
+                .extracting(SeasonNow::dayOfYear, SeasonNow::year)
+                .containsExactly(8, 3L);
     }
 
     @Test

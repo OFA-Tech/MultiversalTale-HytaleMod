@@ -59,6 +59,16 @@ class SeasonYearTest {
     }
 
     @Test
+    void aDayTellsItsNumberInTheYearAndTheNumberOfTheYear() {
+        SeasonYear year = SeasonYear.of(FOUR, OptionalInt.of(10));
+
+        assertThat(year.dayOfYear(0)).isEqualTo(1);
+        assertThat(year.number(0)).isEqualTo(1);
+        assertThat(year.dayOfYear(29)).isEqualTo(10);
+        assertThat(year.number(29)).isEqualTo(3);
+    }
+
+    @Test
     void cropsAverageTheSeasonsThatReallyPassed() {
         SeasonYear eight = SeasonYear.of(FOUR, OptionalInt.of(8));
 

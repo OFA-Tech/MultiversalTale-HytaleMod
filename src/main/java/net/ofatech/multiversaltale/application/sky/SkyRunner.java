@@ -592,7 +592,12 @@ public final class SkyRunner implements FeatureModule {
         SeasonYear.Span span = year.at(day);
         long today = (long) Math.floor(day);
         return new SeasonNow(
-                year.set(), span.season(), (int) (today - span.start()) + 1, (int) (span.end() - today) - 1);
+                year.set(),
+                span.season(),
+                (int) (today - span.start()) + 1,
+                (int) (span.end() - today) - 1,
+                year.dayOfYear(today),
+                year.number(today));
     }
 
     /** Asked outside our lock: another mod answers. A failure keeps what it said last. */

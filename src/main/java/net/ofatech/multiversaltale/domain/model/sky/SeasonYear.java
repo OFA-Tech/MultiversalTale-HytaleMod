@@ -97,6 +97,20 @@ public final class SeasonYear {
         return spans.apply((long) Math.floor(day));
     }
 
+    /** Which day of its year this is, from 1. */
+    public int dayOfYear(long day) {
+        return period > 0
+                ? (int) Math.floorMod(day, period) + 1
+                : FIRST_DAY.plusDays(day).getDayOfYear();
+    }
+
+    /** The number of the year this day is in, from 1. */
+    public long number(long day) {
+        return period > 0
+                ? Math.floorDiv(day, period) + 1
+                : FIRST_DAY.plusDays(day).getYear();
+    }
+
     /** The crop number over the time from one moment to another; that of {@code to} when no time lies between. */
     public double crops(double from, double to) {
         if (!(from < to)) {
