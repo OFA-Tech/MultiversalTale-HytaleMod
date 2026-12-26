@@ -9,6 +9,6 @@
   "dayLength": {"value": 116.75, "unit": "earth days", "source": "nssdc-venus", "note": "noon to noon"},
   "radius": {"value": 6051.8, "unit": "km", "source": "nssdc-venus", "note": "equator"},
   "axisTilt": {"value": 177.36, "unit": "degrees", "source": "nssdc-venus"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 108210000, "unit": "km", "source": "nssdc-venus", "note": "half the length of the orbit"}, "period": {"value": 224.701, "unit": "earth days", "source": "nssdc-venus"}, "tilt": {"value": 3.395, "unit": "degrees", "source": "nssdc-venus"}},
-  "sources": {"nssdc-venus": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.0068, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 131.6, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 108210000, "unit": "km", "source": "nssdc-venus", "note": "half the length of the orbit"}, "period": {"value": 224.701, "unit": "earth days", "source": "nssdc-venus"}, "tilt": {"value": 3.395, "unit": "degrees", "source": "nssdc-venus"}},
+  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-venus": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html", "checked": "2026-12-25"}}
 }

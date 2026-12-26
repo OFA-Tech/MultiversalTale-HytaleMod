@@ -248,7 +248,8 @@ public final class PlaceFiles implements PlaceSource {
             return Optional.of("orbit.around must be " + onlyAround);
         }
         if (body.orbit().map(Orbit::distance).orElse(null) instanceof Fact.Known<Double> distance
-                && distance.value() <= radius(body) + radius(byId.get(around.orElseThrow()))) {
+                && distance.value() * (1 - body.orbit().orElseThrow().oval())
+                        <= radius(body) + radius(byId.get(around.orElseThrow()))) {
             return Optional.of("orbit.distance must be more than the two radii together");
         }
         if (around.isPresent() && !byId.containsKey(around.get())) {

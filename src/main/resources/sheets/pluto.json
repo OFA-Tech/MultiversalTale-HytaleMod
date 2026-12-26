@@ -8,6 +8,6 @@
   "temperatureMax": {"value": 38, "unit": "K", "source": "nssdc-pluto"},
   "radius": {"value": 1188, "unit": "km", "source": "nssdc-pluto", "note": "equator"},
   "axisTilt": {"value": 119.51, "unit": "degrees", "source": "nssdc-pluto"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 5869656000, "unit": "km", "source": "nssdc-pluto", "note": "half the length of the orbit"}, "period": {"value": 90560, "unit": "earth days", "source": "nssdc-pluto"}, "tilt": {"value": 17.16, "unit": "degrees", "source": "nssdc-pluto"}},
-  "sources": {"nssdc-pluto": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.252, "unit": "ratio", "source": "jpl-sbdb"}, "closestPoint": {"value": 224, "unit": "degrees", "source": "jpl-sbdb"},"around": "multiversaltale:sun", "distance": {"value": 5869656000, "unit": "km", "source": "nssdc-pluto", "note": "half the length of the orbit"}, "period": {"value": 90560, "unit": "earth days", "source": "nssdc-pluto"}, "tilt": {"value": 17.16, "unit": "degrees", "source": "nssdc-pluto"}},
+  "sources": { "jpl-sbdb": {"url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=pluto", "checked": "2026-12-26"},"nssdc-pluto": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html", "checked": "2026-12-25"}}
 }

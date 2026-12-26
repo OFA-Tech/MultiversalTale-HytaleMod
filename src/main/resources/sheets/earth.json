@@ -13,12 +13,12 @@
   "dayLength": { "value": 1, "unit": "earth days", "rule": "The clocks of all places are measured against the main world's day" },
   "radius": { "value": 6378.1, "unit": "km", "source": "nssdc-earth", "note": "equator" },
   "axisTilt": { "value": 23.44, "unit": "degrees", "source": "nssdc-earth" },
-  "orbit": {
+  "orbit": { "eccentricity": {"value": 0.0167, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 102.9, "unit": "degrees", "source": "jpl-approx"},
     "around": "multiversaltale:sun",
     "distance": { "value": 149598000, "unit": "km", "source": "nssdc-earth", "note": "half the length of the orbit" },
     "period": { "value": 365.256, "unit": "earth days", "source": "nssdc-earth" }
   },
-  "sources": {
+  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},
     "nssdc-earth": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html", "checked": "2026-12-24" }
   }
 }

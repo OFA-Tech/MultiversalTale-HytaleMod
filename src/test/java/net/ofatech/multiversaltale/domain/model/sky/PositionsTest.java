@@ -59,6 +59,30 @@ class PositionsTest {
     }
 
     @Test
+    void anOvalPathStartsOnTheSameLineAndGoesNearestWhereItsSheetSays() {
+        orbits.put(MARS, new Orbit(SUN, known(1500), known(2 * 365.256), known(0.0), false, known(0.2), known(90)));
+        Positions at = positions(OptionalInt.of(40));
+
+        assertThat(degrees(Vec.ZERO, at.of(MARS, 0).orElseThrow()) % 360).isCloseTo(0, within(1e-6));
+        assertThat(at.of(MARS, 80)
+                        .orElseThrow()
+                        .minus(at.of(MARS, 0).orElseThrow())
+                        .length())
+                .isLessThan(1e-6);
+        Vec nearest = at.of(MARS, 0).orElseThrow();
+        Vec farthest = nearest;
+        for (double day = 0; day < 80; day += 0.01) {
+            Vec spot = at.of(MARS, day).orElseThrow();
+            nearest = spot.length() < nearest.length() ? spot : nearest;
+            farthest = spot.length() > farthest.length() ? spot : farthest;
+        }
+        assertThat(nearest.length()).isCloseTo(1200, within(0.01));
+        assertThat(farthest.length()).isCloseTo(1800, within(0.01));
+        assertThat(degrees(Vec.ZERO, nearest)).isCloseTo(90, within(0.5));
+        assertThat(degrees(Vec.ZERO, farthest)).isCloseTo(270, within(0.5));
+    }
+
+    @Test
     void oneFullPeriodComesBackToTheStart() {
         Positions at = positions(OptionalInt.of(40));
 

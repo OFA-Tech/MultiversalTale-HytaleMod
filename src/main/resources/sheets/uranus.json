@@ -7,6 +7,6 @@
   "temperatureMax": {"value": 76, "unit": "K", "source": "nssdc-uranus", "note": "at the 1 bar level"},
   "radius": {"value": 25559, "unit": "km", "source": "nssdc-uranus", "note": "equator"},
   "axisTilt": {"value": 97.77, "unit": "degrees", "source": "nssdc-uranus"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 2867043000, "unit": "km", "source": "nssdc-uranus", "note": "half the length of the orbit"}, "period": {"value": 30685.4, "unit": "earth days", "source": "nssdc-uranus"}, "tilt": {"value": 0.77, "unit": "degrees", "source": "nssdc-uranus"}},
-  "sources": {"nssdc-uranus": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.0473, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 171.0, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 2867043000, "unit": "km", "source": "nssdc-uranus", "note": "half the length of the orbit"}, "period": {"value": 30685.4, "unit": "earth days", "source": "nssdc-uranus"}, "tilt": {"value": 0.77, "unit": "degrees", "source": "nssdc-uranus"}},
+  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-uranus": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html", "checked": "2026-12-25"}}
 }

@@ -4,6 +4,6 @@
   "place": false,
   "gravity": {"value": 0.28, "unit": "m/s2", "source": "jpl-sbdb", "note": "worked out: GM / radius squared"},
   "radius": {"value": 469.7, "unit": "km", "source": "jpl-sbdb", "note": "half the mean diameter"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 414090000, "unit": "km", "source": "nssdc-asteroid", "note": "2.768 AU"}, "period": {"value": 1680, "unit": "earth days", "source": "jpl-sbdb", "note": "4.60 years"}},
-  "sources": {"jpl-sbdb": {"url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=Ceres&phys-par=1", "checked": "2026-12-25"}, "nssdc-asteroid": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.0797, "unit": "ratio", "source": "jpl-sbdb"}, "closestPoint": {"value": 153.5, "unit": "degrees", "source": "jpl-sbdb"},"around": "multiversaltale:sun", "distance": {"value": 414090000, "unit": "km", "source": "nssdc-asteroid", "note": "2.768 AU"}, "period": {"value": 1680, "unit": "earth days", "source": "jpl-sbdb", "note": "4.60 years"}},
+  "sources": { "jpl-sbdb": {"url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=ceres", "checked": "2026-12-26"},"jpl-sbdb": {"url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=Ceres&phys-par=1", "checked": "2026-12-25"}, "nssdc-asteroid": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html", "checked": "2026-12-25"}}
 }

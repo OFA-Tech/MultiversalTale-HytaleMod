@@ -32,7 +32,7 @@ is toward the Sun. The Places page there shows distances from where you are, wit
 
 For the Sun, the planets and the moons the page also says where each one is now, seen from where you are: how far,
 and whether it is seen by day or by night (less than 90 degrees from the Sun is day; this does not say whether it is
-above the horizon, and nothing is drawn in the sky). Planets are measured in AU, a planet and its own moons in km. All bodies start in one line at the world's first day: that is a game
+above the horizon, and nothing is drawn in the sky). Planets are measured in AU, a planet and its own moons in km. Planets go round on oval paths, moons on circles. All bodies start in one line at the world's first day: that is a game
 rule, not the real sky. Planets speed up with a short year; moons keep their real period. There are no such lines when
 the sky is left to Hytale.
 
@@ -71,6 +71,9 @@ Admins and mods add places with a JSON file. See [For mod authors](For-Mod-Autho
 The numbers come from these pages of US government science agencies, mostly NASA and JPL. NASA does not endorse this
 mod.
 
+- https://ssd.jpl.nasa.gov/planets/approx_pos.html (read 2026-12-26)
+- https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=ceres (read 2026-12-26)
+- https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=pluto (read 2026-12-26)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html (read 2026-12-24)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html (read 2026-12-25)

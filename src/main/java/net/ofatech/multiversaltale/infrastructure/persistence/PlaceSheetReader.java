@@ -82,7 +82,8 @@ final class PlaceSheetReader {
             "dayLength",
             "radiation");
 
-    static final Set<String> ORBIT_FIELDS = Set.of("around", "distance", "period", "tilt", "facesParent");
+    static final Set<String> ORBIT_FIELDS =
+            Set.of("around", "distance", "period", "tilt", "facesParent", "eccentricity", "closestPoint");
 
     private final JsonObject sheet;
     private final Set<String> setByAdmin;
@@ -158,12 +159,18 @@ final class PlaceSheetReader {
 
     private Orbit orbit(JsonObject orbit) {
         keepUnknown(orbit, ORBIT_FIELDS, "orbit.");
+        Fact<Double> eccentricity = number(orbit, "eccentricity", "orbit.eccentricity", "ratio", false);
+        check(
+                !(eccentricity instanceof Fact.Known<Double> oval) || oval.value() >= 0 && oval.value() < 0.9,
+                "orbit.eccentricity must be 0 or more and less than 0.9");
         return new Orbit(
                 idIn(orbit, "around", "orbit.around"),
                 number(orbit, "distance", "orbit.distance", "km", true),
                 number(orbit, "period", "orbit.period", "earth days", true),
                 number(orbit, "tilt", "orbit.tilt", "degrees", false),
-                flag(orbit, "facesParent", "orbit.facesParent", false));
+                flag(orbit, "facesParent", "orbit.facesParent", false),
+                eccentricity,
+                number(orbit, "closestPoint", "orbit.closestPoint", "degrees", false));
     }
 
     private String id() {

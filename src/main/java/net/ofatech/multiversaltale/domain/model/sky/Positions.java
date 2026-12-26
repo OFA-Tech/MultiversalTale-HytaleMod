@@ -6,8 +6,8 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 
 /**
- * Where the bodies stand, in km from the Sun, on one flat plane: circles, all starting at one angle at the world's first
- * midnight, which is a game rule. It follows from the time alone.
+ * Where the bodies stand, in km from the Sun, on one flat plane: circles or ovals, all starting at one angle at the world's
+ * first midnight, which is a game rule. It follows from the time alone.
  */
 public final class Positions {
 
@@ -64,8 +64,28 @@ public final class Positions {
         }
         return of(orbit.around(), day, steps - 1)
                 .flatMap(middle -> turned(body, orbit, middle, day)
-                        .map(angle ->
-                                middle.plus(new Vec(Math.cos(angle), 0, Math.sin(angle)).times(distance.value()))));
+                        .map(angle -> middle.plus(onPath(orbit, angle, distance.value()))));
+    }
+
+    /** From the middle. The angle is what a circle would have turned; an oval is faster where it is near. */
+    private static Vec onPath(Orbit orbit, double turned, double half) {
+        double e = orbit.oval();
+        double angle = turned;
+        double out = half;
+        if (e > 0 && orbit.closestPoint() instanceof Fact.Known<Double> degrees) {
+            double closest = Math.toRadians(degrees.value());
+            // Where an even clock stands on day 1, so that the body itself starts on the line at angle 0.
+            double first = 2 * Math.atan(Math.sqrt((1 - e) / (1 + e)) * Math.tan(-closest / 2));
+            double mean = Math.IEEEremainder(first - e * Math.sin(first) + turned, 2 * Math.PI);
+            double eccentric = Math.copySign(Math.PI, mean);
+            for (int i = 0; i < 30; i++) {
+                eccentric -= (eccentric - e * Math.sin(eccentric) - mean) / (1 - e * Math.cos(eccentric));
+            }
+            double fromClosest = 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(eccentric / 2));
+            angle = closest + fromClosest;
+            out = half * (1 - e * Math.cos(eccentric));
+        }
+        return new Vec(Math.cos(angle), 0, Math.sin(angle)).times(out);
     }
 
     /** How far round, in radians. */

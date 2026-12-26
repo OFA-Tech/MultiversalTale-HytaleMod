@@ -7,6 +7,6 @@
   "temperatureMax": {"value": 134, "unit": "K", "source": "nssdc-saturn", "note": "at the 1 bar level"},
   "radius": {"value": 60268, "unit": "km", "source": "nssdc-saturn", "note": "equator"},
   "axisTilt": {"value": 26.73, "unit": "degrees", "source": "nssdc-saturn"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 1432041000, "unit": "km", "source": "nssdc-saturn", "note": "half the length of the orbit"}, "period": {"value": 10755.699, "unit": "earth days", "source": "nssdc-saturn"}, "tilt": {"value": 2.486, "unit": "degrees", "source": "nssdc-saturn"}},
-  "sources": {"nssdc-saturn": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.0539, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 92.6, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 1432041000, "unit": "km", "source": "nssdc-saturn", "note": "half the length of the orbit"}, "period": {"value": 10755.699, "unit": "earth days", "source": "nssdc-saturn"}, "tilt": {"value": 2.486, "unit": "degrees", "source": "nssdc-saturn"}},
+  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-saturn": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html", "checked": "2026-12-25"}}
 }

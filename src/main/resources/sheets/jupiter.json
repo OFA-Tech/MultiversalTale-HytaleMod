@@ -7,6 +7,6 @@
   "temperatureMax": {"value": 165, "unit": "K", "source": "nssdc-jupiter", "note": "at the 1 bar level"},
   "radius": {"value": 71492, "unit": "km", "source": "nssdc-jupiter", "note": "equator"},
   "axisTilt": {"value": 3.13, "unit": "degrees", "source": "nssdc-jupiter"},
-  "orbit": {"around": "multiversaltale:sun", "distance": {"value": 778479000, "unit": "km", "source": "nssdc-jupiter", "note": "half the length of the orbit"}, "period": {"value": 4332.589, "unit": "earth days", "source": "nssdc-jupiter"}, "tilt": {"value": 1.304, "unit": "degrees", "source": "nssdc-jupiter"}},
-  "sources": {"nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
+  "orbit": { "eccentricity": {"value": 0.0484, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 14.7, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 778479000, "unit": "km", "source": "nssdc-jupiter", "note": "half the length of the orbit"}, "period": {"value": 4332.589, "unit": "earth days", "source": "nssdc-jupiter"}, "tilt": {"value": 1.304, "unit": "degrees", "source": "nssdc-jupiter"}},
+  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
 }

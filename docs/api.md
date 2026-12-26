@@ -83,6 +83,9 @@ depth. A group that only holds others is a sheet with `id`, `name`, `"place": fa
 nothing else. `SkyBody.parent()` gives the id: what `in` names, else what the body goes around. An `in` that names
 nothing there, or that leads back to itself, is ignored and reported.
 
+An `orbit` may add `eccentricity` (unit `ratio`, under 0.9) and `closestPoint` (unit `degrees`, counted from the
+line all bodies start on) for an oval path; without them it is a circle.
+
 ## Weather
 
 `sky().weather(world)`, from any thread, gives the weather the whole world is made to show (`weather()`, so `forced()` is
