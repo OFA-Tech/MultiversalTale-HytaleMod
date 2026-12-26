@@ -645,6 +645,58 @@ class PlaceFilesTest {
     }
 
     @Test
+    void whatASheetIsInIsItsParentAndAnOrbitIsOneToo() {
+        PlaceCatalog named = load(naming(ROCK, "test:sun"), SUN);
+        assertThat(body(named, "test:rock").parent()).contains("test:sun");
+        assertThat(named.problems()).isEmpty();
+
+        PlaceCatalog circling = load(orbiting("test:rock", "test:sun"), SUN);
+        assertThat(body(circling, "test:rock").parent()).contains("test:sun");
+        assertThat(body(circling, "test:sun").parent()).isEmpty();
+    }
+
+    @Test
+    void aParentThatIsNotThereIsDroppedAndTold() {
+        PlaceCatalog loaded = load(naming(ROCK, "test:nowhere"), SUN);
+
+        assertThat(loaded.places()).extracting(PlaceSheet::id).containsExactly("test:rock");
+        assertThat(body(loaded, "test:rock").parent()).isEmpty();
+        assertThat(loaded.problems()).singleElement().satisfies(problem -> {
+            assertThat(problem.file()).isEqualTo("rock.json");
+            assertThat(problem.reason()).contains("in names test:nowhere");
+        });
+    }
+
+    @Test
+    void parentsThatGoInACircleAreCut() {
+        PlaceCatalog loaded = load(naming(ROCK, "test:sun"), naming(SUN, "test:rock"));
+
+        assertThat(loaded.sky())
+                .hasSize(2)
+                .allSatisfy(body -> assertThat(body.parent()).isEmpty());
+        assertThat(loaded.problems())
+                .hasSize(2)
+                .allSatisfy(problem -> assertThat(problem.reason()).contains("circle"));
+    }
+
+    @Test
+    void aCircleThroughAnOrbitIsCutAtTheNamedParent() {
+        PlaceCatalog loaded = load(orbiting("test:rock", "test:sun"), naming(SUN, "test:rock"));
+
+        assertThat(body(loaded, "test:sun").parent()).isEmpty();
+        assertThat(body(loaded, "test:rock").parent()).contains("test:sun");
+        assertThat(loaded.problems())
+                .singleElement()
+                .satisfies(problem -> assertThat(problem.file()).isEqualTo("sun.json"));
+    }
+
+    private static String naming(String text, String parent) {
+        JsonObject sheet = JsonParser.parseString(text).getAsJsonObject();
+        sheet.addProperty("in", parent);
+        return sheet.toString();
+    }
+
+    @Test
     void anOrbitNamesTheParentAndNothingElseIsNeeded() {
         JsonObject sheet = JsonParser.parseString(ROCK).getAsJsonObject();
         sheet.add("orbit", JsonParser.parseString("{ \"around\": \"test:sun\" }"));

@@ -568,6 +568,12 @@ public final class PlacesModule implements FeatureModule {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
+    private Map<String, String> parents() {
+        return places.bodies().stream()
+                .flatMap(body -> body.parent().map(parent -> Map.entry(body.id(), parent)).stream())
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
     /** Where a body stands now, seen from where the player is; any world that is no place counts as the Earth. */
     private Stream<String> nowFacts(PlayerId player, String id) {
         PlaceSettings now = settings;
@@ -652,6 +658,9 @@ public final class PlacesModule implements FeatureModule {
     }
 
     private PlacesView.Details details(PlayerId player, SkyBody body) {
+        if (body.onlyHolds()) {
+            return new PlacesView.Details(title(player, body), List.of(), text(player, "places.facts_only"));
+        }
         SkyBody.Surface surface = body.surface();
         List<String> facts = new ArrayList<>(List.of(
                 fact(player, "gravity", surface.gravity(), value -> number(value) + " m/s2"),
@@ -1001,13 +1010,13 @@ public final class PlacesModule implements FeatureModule {
             }
             for (SkyBody body : factsOnly()) {
                 labels.put(body.id(), title(player, body));
-                statuses.put(body.id(), text(player, "places.status_facts"));
+                statuses.put(body.id(), body.onlyHolds() ? "" : text(player, "places.status_facts"));
             }
             Map<String, Orbit> orbits = orbits();
             Comparator<String> byName = Comparator.comparing((String id) -> labels.getOrDefault(id, shortName(id)))
                     .thenComparing(Comparator.naturalOrder());
             return Stream.concat(
-                            StarMap.order(labels.keySet(), orbits, byName).stream(),
+                            StarMap.order(labels.keySet(), parents(), orbits, byName).stream(),
                             off.keySet().stream().sorted(byName).map(id -> new StarMap.Entry(id, 0)))
                     .map(entry -> new PlacesView.Row(
                             entry.id(),

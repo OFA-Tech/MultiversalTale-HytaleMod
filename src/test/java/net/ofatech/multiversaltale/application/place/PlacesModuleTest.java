@@ -183,6 +183,49 @@ class PlacesModuleTest {
     }
 
     @Test
+    void placesAreListedUnderWhatTheyAreInAtAnyDepth() {
+        catalog = new PlaceCatalog(
+                List.of(),
+                List.of(
+                        within("test:galaxy", null),
+                        within("test:system", "test:galaxy"),
+                        within("test:sun", "test:system"),
+                        body("test:earth", "test:sun", 150.0),
+                        within("test:pocket", "test:earth")),
+                List.of());
+        page().act("reload");
+
+        assertThat(page().view().places())
+                .extracting(row -> row.depth() + " " + row.label())
+                .containsExactly("0 galaxy", "1 system", "2 sun", "3 earth", "4 pocket");
+    }
+
+    @Test
+    void aGroupThatOnlyHoldsPlacesShowsNoFacts() {
+        catalog = new PlaceCatalog(List.of(), List.of(within("test:galaxy", null)), List.of());
+        page().act("reload");
+        PlacesScreen page = page();
+        page.act("choose:test:galaxy");
+
+        assertThat(details(page).facts()).isEmpty();
+        assertThat(status(page, "galaxy")).isEmpty();
+    }
+
+    private static SkyBody within(String id, String parent) {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new SkyBody(
+                id,
+                id,
+                unknown,
+                unknown,
+                Optional.empty(),
+                Optional.empty(),
+                Map.of(),
+                SkyBody.Surface.UNKNOWN,
+                Optional.ofNullable(parent));
+    }
+
+    @Test
     void orbitsThatGoInACircleStillGiveEveryBodyOneRow() {
         catalog = new PlaceCatalog(
                 List.of(),
@@ -198,13 +241,13 @@ class PlacesModuleTest {
     @Test
     void aLongChainStopsMovingRight() {
         List<SkyBody> chain = new ArrayList<>();
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 9; i++) {
             chain.add(body("test:n" + i, i == 1 ? null : "test:n" + (i - 1), 1.0));
         }
         catalog = new PlaceCatalog(List.of(), chain, List.of());
         page().act("reload");
 
-        assertThat(page().view().places()).extracting(PlacesView.Row::depth).containsExactly(0, 1, 2, 3, 3, 3);
+        assertThat(page().view().places()).extracting(PlacesView.Row::depth).containsExactly(0, 1, 2, 3, 4, 5, 6, 6, 6);
     }
 
     @Test

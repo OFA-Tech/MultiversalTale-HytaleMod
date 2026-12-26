@@ -31,6 +31,7 @@ final class PlaceSheetReader {
     static final Set<String> FIELDS = Set.of(
             "id",
             "name",
+            "in",
             "world",
             "gravity",
             "pressure",
@@ -56,6 +57,7 @@ final class PlaceSheetReader {
     private static final Set<String> SKY_FIELDS = Set.of(
             "id",
             "name",
+            "in",
             "place",
             "radius",
             "axisTilt",
@@ -150,7 +152,8 @@ final class PlaceSheetReader {
                         number("pressure", "Pa", false),
                         number("temperatureMin", "K", false),
                         number("temperatureMax", "K", false),
-                        number("dayLength", "earth days", true)));
+                        number("dayLength", "earth days", true)),
+                sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty());
     }
 
     private Orbit orbit(JsonObject orbit) {

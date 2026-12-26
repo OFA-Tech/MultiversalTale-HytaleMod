@@ -36,7 +36,8 @@ above the horizon, and nothing is drawn in the sky). Planets are measured in AU,
 rule, not the real sky. Planets speed up with a short year; moons keep their real period. There are no such lines when
 the sky is left to Hytale.
 
-The list on the Places page is also the star map: what goes around a body comes under it, nearest first. A place
+The list on the Places page is also the star map: what is in or goes around something comes under it (galaxies, star systems, planets, moons, pocket dimensions,
+however a mod or admin arranges them), nearest first. A place
 that is switched off by a fault shows as **Unavailable**; only admins who may reload read why.
 
 The Places page also shows these. Nobody can go there and the values change nothing.

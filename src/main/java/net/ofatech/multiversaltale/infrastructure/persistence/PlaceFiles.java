@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -148,7 +149,7 @@ public final class PlaceFiles implements PlaceSource {
             off.forEach(id -> known.add(fileOf(id)));
             reportUnknownFiles(problems, known);
         }
-        List<SkyBody> sky = checkOrbits(problems, entries);
+        List<SkyBody> sky = checkParents(problems, entries, checkOrbits(problems, entries));
         return new PlaceCatalog(
                 entries.values().stream()
                         .flatMap(entry -> entry.place().stream())
@@ -203,6 +204,37 @@ public final class PlaceFiles implements PlaceSource {
             sky.add(wrong.isPresent() ? entry.body().withoutOrbit() : entry.body());
         });
         return List.copyOf(sky);
+    }
+
+    /** Every circle is judged on the sheets as they are, so all of its members are treated alike. */
+    private List<SkyBody> checkParents(
+            List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, List<SkyBody> sky) {
+        Map<String, SkyBody> byId = sky.stream().collect(Collectors.toMap(SkyBody::id, body -> body, (a, b) -> a));
+        Map<String, String> files = new HashMap<>();
+        entries.forEach((name, entry) -> files.put(entry.body().id(), name));
+        return sky.stream()
+                .map(body -> {
+                    Optional<String> wrong = body.declaredIn().flatMap(named -> whatIsWrongWith(body, named, byId));
+                    wrong.ifPresent(
+                            reason -> report(problems, files.get(body.id()), "its \"in\" is ignored: " + reason));
+                    return wrong.isPresent() ? body.withoutDeclaredIn() : body;
+                })
+                .toList();
+    }
+
+    private static Optional<String> whatIsWrongWith(SkyBody body, String named, Map<String, SkyBody> byId) {
+        if (!byId.containsKey(named)) {
+            return Optional.of("in names " + named + ", which is not there");
+        }
+        Set<String> seen = new HashSet<>();
+        Optional<String> up = Optional.of(named);
+        while (up.isPresent() && seen.add(up.get())) {
+            if (up.get().equals(body.id())) {
+                return Optional.of("it leads around in a circle, back to " + body.id());
+            }
+            up = Optional.ofNullable(byId.get(up.get())).flatMap(SkyBody::parent);
+        }
+        return Optional.empty();
     }
 
     private static double radius(SkyBody body) {

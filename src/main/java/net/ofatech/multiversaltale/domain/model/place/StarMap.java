@@ -10,29 +10,30 @@ import java.util.Map;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 
-/** The order of the list of places: what goes around a body comes under it, nearest first. */
+/** The order of the list of places: what is in or goes around something comes under it, nearest first. */
 public final class StarMap {
 
-    private static final int DEEPEST = 3;
+    private static final int DEEPEST = 6;
 
     public record Entry(String id, int depth) {}
 
     private StarMap() {}
 
-    /** Every id once, also where orbits go in a circle. */
-    public static List<Entry> order(Collection<String> ids, Map<String, Orbit> orbits, Comparator<String> byName) {
+    /** Every id once, also where parents go in a circle. */
+    public static List<Entry> order(
+            Collection<String> ids, Map<String, String> parents, Map<String, Orbit> orbits, Comparator<String> byName) {
         Map<String, List<String>> children = new HashMap<>();
         List<String> roots = new ArrayList<>();
         for (String id : ids) {
-            Orbit orbit = orbits.get(id);
-            if (orbit != null && ids.contains(orbit.around())) {
-                children.computeIfAbsent(orbit.around(), parent -> new ArrayList<>())
-                        .add(id);
+            String parent = parents.get(id);
+            if (parent != null && ids.contains(parent)) {
+                children.computeIfAbsent(parent, under -> new ArrayList<>()).add(id);
             } else {
                 roots.add(id);
             }
         }
-        Comparator<String> nearest = Comparator.comparingDouble((String id) -> distance(orbits.get(id)))
+        Comparator<String> nearest = Comparator.comparingDouble(
+                        (String id) -> distance(orbits.get(id), parents.get(id)))
                 .thenComparing(byName);
         children.values().forEach(under -> under.sort(nearest));
         roots.sort(
@@ -53,7 +54,10 @@ public final class StarMap {
         }
     }
 
-    private static double distance(Orbit orbit) {
-        return orbit.distance() instanceof Fact.Known<Double> known ? known.value() : Double.POSITIVE_INFINITY;
+    /** Only an orbit round the parent says how near something is to it. */
+    private static double distance(Orbit orbit, String parent) {
+        return orbit != null && orbit.around().equals(parent) && orbit.distance() instanceof Fact.Known<Double> known
+                ? known.value()
+                : Double.POSITIVE_INFINITY;
     }
 }

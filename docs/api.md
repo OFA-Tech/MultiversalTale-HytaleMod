@@ -78,6 +78,11 @@ orbit and `surface()`: gravity, pressure, coldest and hottest, each a `Fact` tha
 showing only; a place's own values are on its sheet and in `at(world)`. A sheet with `"place": false` may name
 `gravity`, `pressure`, `temperatureMin` and `temperatureMax`.
 
+A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any
+depth. A group that only holds others is a sheet with `id`, `name`, `"place": false`, `in` if it is in something, and
+nothing else. `SkyBody.parent()` gives the id: what `in` names, else what the body goes around. An `in` that names
+nothing there, or that leads back to itself, is ignored and reported.
+
 ## Weather
 
 `sky().weather(world)`, from any thread, gives the weather the whole world is made to show (`weather()`, so `forced()` is
