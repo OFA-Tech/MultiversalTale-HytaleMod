@@ -18,12 +18,16 @@
 
 - **Places and travel:** the Moon, Mars, Titan, Europa, Callisto, Mercury, Io and open space, with a way back. Each has
   its own gravity, air, temperature, day length and sky.
-- **Open space:** drifting, thrusters, emergency calls and rescue.
+- **Open space:** drifting, thrusters, emergency calls and rescue. Planets and moons move on
+  their orbits; fly to one with a surface to land on it. Sunlight, cold and heat depend on how far you are from the
+  Sun. The Sun itself is not drawn yet.
 - **Suits and dangers:** no air, no pressure, cold, heat and radiation.
 - **Rooms with air:** close a room, run an Air Maker and take the suit off.
 - **Sky and seasons:** eclipses, moon phases and seasons; crops follow the seasons.
 - **Planet weather:** storms, auroras, meteors, tornados and dust storms.
-- **Space stations:** a claimed platform of your own in open space.
+- **Space stations:** a claimed platform of your own in open space. It goes with a planet or moon, or stays still;
+  a still one is warned and closed while a planet or moon passes through it.
+- **Launch base:** admins can place a small ready-made meeting point.
 - **Ghosts:** watch after dying. Off until an admin turns it on.
 - **For mod authors:** an API to add places, sky events, suits and more.
 
