@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Realms: a place sheet can describe a layer of a world. Enter with `/realm enter`, the Places page or `realms()`; players only where the sheet says `playersMayEnter`. People in different layers do not see, chat with, hear or hit each other, and someone in a realm leaves the world's blocks alone unless the sheet allows it. Teleport requests between layers are refused. Creatures, sounds and weather are still shared. Not seen in game yet.
+- Realms: a place sheet can describe a layer of a world. Enter with `/realm enter`, the Places page or `realms()`; players only where the sheet says `playersMayEnter`. People in different layers do not see, chat with, hear or hit each other, and someone in a realm leaves the world's blocks alone unless the sheet allows it. Teleport requests between layers are refused. Creatures, items, sounds and weather are shared by every layer. Not seen in game yet.
 - A dust storm on Mars now has its own reddish weather, with sight ending near 96 blocks. Mars still does not ship with
   dust storms; an admin adds them. Not seen in game yet.
 - A station can no longer follow a star: none is offered, and one that did now stays still where it was. Not seen in

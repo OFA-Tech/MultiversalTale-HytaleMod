@@ -632,7 +632,7 @@ class PlaceFilesTest {
                         veil(
                                 "test:rock",
                                 "{ \"seeing\": \"in\", \"chat\": \"both\", \"voice\": \"out\", \"useBlocks\": true,"
-                                        + " \"collision\": \"both\", \"stayOnDeath\": true }"))
+                                        + " \"collision\": \"both\", \"creaturesAndItems\": \"both\", \"stayOnDeath\": true }"))
                 .realms()
                 .getFirst();
 
@@ -654,6 +654,9 @@ class PlaceFilesTest {
                 "{\"creatureNotice\": \"out\"}|realm.creatureNotice is not separated until seen in game",
                 "{\"walkOverPickup\": \"none\"}|realm.walkOverPickup is not separated until seen in game",
                 "{\"weather\": \"none\"}|realm.weather is not separated until seen in game",
+                "{\"creaturesAndItems\": \"none\"}|realm.creaturesAndItems is not separated until seen in game",
+                "{\"creaturesAndItems\": \"in\"}|realm.creaturesAndItems is not separated until seen in game",
+                "{\"creaturesAndItems\": \"out\"}|realm.creaturesAndItems is not separated until seen in game",
                 "{\"chat\": \"never\"}|realm.chat must be both, in, out or none",
                 "{\"useBlocks\": \"in\"}|realm.useBlocks must be true or false",
                 "{\"stayOnDeath\": \"yes\"}|realm.stayOnDeath must be true or false",

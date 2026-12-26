@@ -24,7 +24,6 @@ public record Realm(
     /** What the server can keep apart. */
     public enum Channel {
         SEEING("seeing"),
-        CREATURES_AND_ITEMS("creaturesAndItems"),
         CHAT("chat"),
         VOICE("voice"),
         HITTING("hitting");

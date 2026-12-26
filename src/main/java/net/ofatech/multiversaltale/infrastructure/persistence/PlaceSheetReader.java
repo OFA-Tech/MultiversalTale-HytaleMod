@@ -76,6 +76,7 @@ final class PlaceSheetReader {
             "collision",
             "creatureNotice",
             "walkOverPickup",
+            "creaturesAndItems",
             "weather",
             "time");
 
