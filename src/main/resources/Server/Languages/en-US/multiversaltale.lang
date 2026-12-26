@@ -53,6 +53,7 @@ settings.heat.speed = Danger: heat, speed
 settings.radiation = Danger: radiation
 settings.radiation.desc = The radiation of places counts for ScienceCore's dose, and other mods' radiation zones stop healing.
 settings.radiation.speed = Danger: radiation, speed
+settings.radiation.speed.desc = How fast other mods' radiation zones act. 1 is normal. It does not change a place's dose.
 settings.speed.desc = How fast it acts. 1 is normal, 2 is twice as fast.
 
 warnings.pressure.first_sign = No pressure! Get inside or put on a suit

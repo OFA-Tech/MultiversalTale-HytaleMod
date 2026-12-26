@@ -303,14 +303,21 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 : Text.key(danger.texts().harm(), "Added by another mod."))
                                 .inCategory(category))
                 .value();
-        Setting<Double> speed = registry.register(SettingDefinition.server(
-                                MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
-                        .named(
-                                ours
-                                        ? text(id + ".speed", name + ", speed")
-                                        : Text.key(danger.title(), name + ", speed"))
-                        .describedAs(text("settings.speed.desc", "How fast it acts. 1 is normal, 2 is twice as fast."))
-                        .inCategory(category))
+        Setting<Double> speed = registry.register(
+                        SettingDefinition.server(MOD, key + "-speed", SettingType.decimal(0.1, 10), 1.0)
+                                .named(
+                                        ours
+                                                ? text(id + ".speed", name + ", speed")
+                                                : Text.key(danger.title(), name + ", speed"))
+                                .describedAs(
+                                        danger.equals(Danger.RADIATION)
+                                                ? text(
+                                                        id + ".speed.desc",
+                                                        "How fast other mods' radiation zones act. 1 is normal. It does not change a place's dose.")
+                                                : text(
+                                                        "settings.speed.desc",
+                                                        "How fast it acts. 1 is normal, 2 is twice as fast."))
+                                .inCategory(category))
                 .value();
         switches.put(danger, on);
         speeds.put(danger, speed);

@@ -14,7 +14,7 @@ each gets its own switch there.
 | Danger: heat | `multiversaltale:heat-danger` | off | Whether it harms players |
 | Danger: heat, speed | `multiversaltale:heat-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast |
 | Danger: radiation | `multiversaltale:radiation-danger` | on | Whether it harms players |
-| Danger: radiation, speed | `multiversaltale:radiation-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast |
+| Danger: radiation, speed | `multiversaltale:radiation-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast. Only for other mods' radiation zones; a place's dose does not change |
 | Length of days | `multiversaltale:realism` | balanced | real, balanced or off |
 | Sky events | `multiversaltale:sky-events` | on | Eclipses and other events show in the sky |
 | Sky events: notice | `multiversaltale:sky-notices` | on | Players are told one game hour before |

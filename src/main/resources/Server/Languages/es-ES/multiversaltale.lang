@@ -53,6 +53,7 @@ settings.heat.speed = Peligro: calor, velocidad
 settings.radiation = Peligro: radiación
 settings.radiation.desc = La radiación de los lugares cuenta para la dosis de ScienceCore, y las zonas de radiación de otros mods impiden curarse.
 settings.radiation.speed = Peligro: radiación, velocidad
+settings.radiation.speed.desc = Con qué rapidez actúan las zonas de radiación de otros mods. 1 es normal. No cambia la dosis de un lugar.
 settings.speed.desc = Con qué rapidez actúa. 1 es normal, 2 es el doble de rápido.
 
 warnings.pressure.first_sign = ¡Sin presión! Ponte a cubierto o usa un traje

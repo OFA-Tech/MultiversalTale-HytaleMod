@@ -459,14 +459,14 @@ a speed (`...-speed`), 1 at first. Radiation is on at first. Switch on only the 
 | D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
 | D16 | Stay passed out, then keep frostbite for 20 s | The dark screen, the frost and the slowness stay steady, without a flicker each second |
 
-Radiation, on Mars, with ScienceCore 0.2.0 and `/science radiation` or its screen to read the dose:
+Radiation, on Mars, with ScienceCore 0.2.0 and `/sc-dose` or its screen to read the dose:
 
 | # | Do | Expected |
 |---|---|---|
 | D17 | Stand in the open for 5 minutes | ScienceCore's dose grows at Mars's rate. No warning or meter of ours |
 | D18 | Repeat under 1, then 4 full blocks, then under glass | Half, then a sixteenth of the rate. Glass changes nothing |
 | D19 | Wear the Basic Space Suit in the open | ScienceCore counts what the suit stops |
-| D20 | Fill our meter in another mod's radiation zone, then clear the dose with ScienceCore's admin command | Our meter and warning empty within a second |
+| D20 | Fill our meter in another mod's radiation zone, then `/sc-dose-clear <player>` | Our meter and warning empty within a second |
 | D21 | A race immune to radiation, with a HelixCore without the ScienceCore link, then with it | Takes the dose without the link, none with it |
 | D22 | Read Mars on the Places page, change ScienceCore's pace, open it again | Real rate unchanged, game rate follows the pace. The Moon says unknown |
 
