@@ -158,6 +158,19 @@ class ControlCoreSettingsTest {
     }
 
     @Test
+    void theGhostDistanceAndMinutesAreTheAdminsWithinTheirLimits() {
+        stored.put("multiversaltale:ghost-range", 64);
+        stored.put("multiversaltale:ghost-minutes", 0);
+
+        assertThat(settings.ghostRange()).isEqualTo(64);
+        assertThat(settings.ghostMinutes()).isZero();
+        assertThat(registered)
+                .filteredOn(setting -> setting.id().toString().contains("ghost-"))
+                .extracting(setting -> setting.type().describe())
+                .containsExactly("whole number from 8 to 128", "whole number from 0 to 120");
+    }
+
+    @Test
     void ourOwnMoonPicturesFollowTheSetting() {
         assertThat(settings.ownMoonPictures()).isFalse();
 

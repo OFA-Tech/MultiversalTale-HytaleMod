@@ -79,6 +79,7 @@ class TravelTest {
     private Travel travel;
     private GhostModule ghosts;
     private Predicate<GhostBodies.Death> dies;
+    private Consumer<GhostBodies.Ghost> ghostTurn;
     private Consumer<PlayerId> lost = who -> {};
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
@@ -141,7 +142,9 @@ class TravelTest {
                     }
 
                     @Override
-                    public void everySecond(Consumer<Ghost> turn) {}
+                    public void everySecond(Consumer<Ghost> turn) {
+                        ghostTurn = turn;
+                    }
 
                     @Override
                     public void atJoin(Predicate<PlayerId> wasGhost) {}
@@ -245,6 +248,46 @@ class TravelTest {
 
         assertThat(ghosts.isGhost(player)).isFalse();
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void theAdminsDistanceAndMinutesAreTheOnesAGhostGets() {
+        settings.ghosts = true;
+        settings.ghostRange = 8;
+        settings.ghostMinutes = 1;
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        Spot[] at = {new Spot(HOME.world(), HOME.x() + 9, HOME.y(), HOME.z())};
+        boolean[] back = {false};
+        GhostBodies.Ghost ghost = new GhostBodies.Ghost() {
+            @Override
+            public PlayerId player() {
+                return player;
+            }
+
+            @Override
+            public Spot at() {
+                return at[0];
+            }
+
+            @Override
+            public void moveTo(Spot to) {
+                at[0] = to;
+            }
+
+            @Override
+            public void revive() {
+                back[0] = true;
+            }
+        };
+
+        ghostTurn.accept(ghost);
+        assertThat(at[0]).isEqualTo(HOME);
+        for (int second = 1; second < 59; second++) {
+            ghostTurn.accept(ghost);
+        }
+        assertThat(back[0]).isFalse();
+        ghostTurn.accept(ghost);
+        assertThat(back[0]).isTrue();
     }
 
     @Test

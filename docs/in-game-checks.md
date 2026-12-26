@@ -137,15 +137,17 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 
 | # | Do | Expected |
 |---|---|---|
-| GH4 | Die of a fall | No death screen; you fly and see the world. You can break, place, open, pick up and hit nothing |
+| GH4 | Die of a fall | No death screen; you fly and see the world. You can break, place, open, pick up and hit nothing. The view stays in first person, also after the camera key, and you cannot watch through another player |
 | GH5 | Fly 40 blocks away, and into walls | You are put back within 32 blocks; walls stop you |
 | GH6 | Press **Come back to life**; die again and type `/ghost return` | Both give an ordinary respawn with health |
 | GH7 | As a ghost, type in chat while a living player watches where you are | They see no model, name, held item or sound of you, and do not get your message |
 | GH8 | Let another player kill you, then die on their claimed land | The normal death screen both times |
 | GH11 | With HelixCore, let another player's named summon or adopted creature, then a group's creature, kill you | The normal death screen each time |
 | GH12 | With HelixCore, let another player's summon without a name of its own kill you | The normal death screen |
-| GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers |
+| GH9 | Die on the Moon as a ghost, then try to travel from the Places page | Refused: a ghost cannot travel. You take no dangers, you do not drift, and no call for help is offered |
 | GH10 | As a ghost, kill the server process, start it again with our mod and join | Either a full ghost (you fly, touch nothing, can come back) or an ordinary living player, never a mix |
+| GH13 | With ghosts on, give up in open space | You become a ghost, as after any death |
+| GH14 | As a ghost, have an admin move you to another world; die again with **Ghosts: minutes** at 1 and wait | Both times the ghost ends with an ordinary respawn |
 
 ### The places' worlds
 

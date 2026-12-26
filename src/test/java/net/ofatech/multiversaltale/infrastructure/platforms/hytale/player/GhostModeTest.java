@@ -26,5 +26,7 @@ class GhostModeTest {
         assertThat(mode.get("Spectator").getAsBoolean()).isTrue();
         assertThat(mode.get("Invulnerable").getAsBoolean()).isTrue();
         assertThat(mode.get("Intangible").getAsBoolean()).isTrue();
+        // First person only, as the design says.
+        assertThat(mode.get("LockedCameraView").getAsString()).isEqualTo("FirstPerson");
     }
 }

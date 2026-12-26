@@ -95,6 +95,8 @@ public final class FakePlaceSettings implements PlaceSettings {
     }
 
     public boolean ghosts;
+    public int ghostRange = 32;
+    public int ghostMinutes = 10;
 
     @Override
     public boolean ghosts() {
@@ -103,12 +105,12 @@ public final class FakePlaceSettings implements PlaceSettings {
 
     @Override
     public int ghostRange() {
-        return 32;
+        return ghostRange;
     }
 
     @Override
     public int ghostMinutes() {
-        return 10;
+        return ghostMinutes;
     }
 
     public final List<String> offeredKinds = new ArrayList<>();
