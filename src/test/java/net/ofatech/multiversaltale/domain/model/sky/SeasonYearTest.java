@@ -69,6 +69,14 @@ class SeasonYearTest {
     }
 
     @Test
+    void yearsByDateHaveTheirOwnLengths() {
+        assertThat(byDate.dayOfYear(364)).isEqualTo(365);
+        assertThat(byDate.number(364)).isEqualTo(1);
+        assertThat(byDate.dayOfYear(365)).isEqualTo(1);
+        assertThat(byDate.number(365)).isEqualTo(2);
+    }
+
+    @Test
     void cropsAverageTheSeasonsThatReallyPassed() {
         SeasonYear eight = SeasonYear.of(FOUR, OptionalInt.of(8));
 
