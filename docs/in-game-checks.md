@@ -513,7 +513,8 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F25 | Burning from Hytale's own fire or lava, arrive in open space and leave it again | Hytale's burn keeps its own time and harm; ours neither shortens nor removes it |
 | F26 | Travel to open space from the main world, from Mars and from a station trip; open the map each time | From the main world and Mars you float thousands of blocks from the Moon's spot, each in its own place, with nothing around yet; the game draws steadily that far out and you can move. A station trip arrives on the station |
 | F27 | Operator, realism on. In open space fly straight out from the Moon past 900 blocks, with thrusters on, then with them off, then turn round and fly back | A short hitch at the edge. You keep your speed, fly the same way past the things you see and look the same way (note it if the view or speed is turned wrong). No bouncing at the edge |
-| F28 | Cross the edge riding something, and again while another player chases and hits you | The mount comes with you. The chaser crosses at the same place and arrives beside you |
+| F28 | Cross the edge riding something, and again while another player chases and hits you | The mount comes with you and you are still on it. The chaser crosses at the same place and arrives beside you |
+| F30 | Cross the edge in creative flight, and again while passed out and drifting | Both are moved to the next surroundings like anyone, once |
 | F29 | Log out in open space, then on a copy of the server delete the area of where you were (an added body's mod) and join | You stand beside the Moon at once, without speed, before you can do anything |
 
 Guesses behind Drifting:

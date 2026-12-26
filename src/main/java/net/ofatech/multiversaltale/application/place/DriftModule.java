@@ -199,11 +199,18 @@ public final class DriftModule implements FeatureModule {
         Spot feet = body.feet();
         Optional<SpaceAreas.Step> step = areas.step(body.player(), feet, seconds);
         if (step.isPresent()) {
-            if (!step.get().failed()) {
-                cross(body, step.get());
-                return;
+            switch (step.get().kind()) {
+                case MOVE -> {
+                    if (step.get().stand()) {
+                        body.moveTo(step.get().to());
+                        return;
+                    }
+                    // Flown on as before for the rest of this turn, and for good if the move does not happen.
+                    body.carry(step.get().to(), step.get().turn());
+                }
+                case ARRIVED -> arrived(body, step.get(), feet);
+                case FAILED -> areas.stuck(body.player());
             }
-            areas.stuck(body.player());
         }
         giveUpOnArrival(body.player(), seconds);
         boolean space = places.in(feet.world()).filter(PlaceSheet::floating).isPresent();
@@ -296,8 +303,8 @@ public final class DriftModule implements FeatureModule {
         speeds.put(body.player(), now.speed());
     }
 
-    /** Moves a player to another area with their speed, turned as the blocks there are. */
-    private void cross(FloatingBody body, SpaceAreas.Step step) {
+    /** A player is in another area: their speed turns as the blocks there do. */
+    private void arrived(FloatingBody body, SpaceAreas.Step step, Spot at) {
         PlayerId player = body.player();
         // Where they last stood is in the area they leave.
         footholds.remove(player);
@@ -305,7 +312,6 @@ public final class DriftModule implements FeatureModule {
             flights.remove(player);
             speeds.put(player, Vec.ZERO);
             body.stop();
-            body.moveTo(step.to());
             return;
         }
         OpenSpace.Frame turned = new OpenSpace.Frame(Vec.ZERO, step.turn());
@@ -313,11 +319,7 @@ public final class DriftModule implements FeatureModule {
         flights.computeIfPresent(
                 player,
                 (id, flight) -> new Flight(
-                        flight.course().withSpeed(turned.logical(flight.course().speed()), vec(step.to())),
-                        step.to(),
-                        List.of(),
-                        1));
-        body.carry(step.to(), step.turn());
+                        flight.course().withSpeed(turned.logical(flight.course().speed()), vec(at)), at, List.of(), 1));
     }
 
     /** Whether they drifted over the line since the last tick; a teleport over it does not count. */

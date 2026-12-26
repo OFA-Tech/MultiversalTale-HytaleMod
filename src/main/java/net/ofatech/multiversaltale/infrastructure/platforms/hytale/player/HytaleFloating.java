@@ -13,6 +13,7 @@ import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.ChangeVelocityType;
 import com.hypixel.hytale.protocol.MovementSettings;
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.movement.MovementManager;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.EntityModule;
@@ -222,14 +223,21 @@ public final class HytaleFloating implements Floating {
                 look = new Rotation3f(head.getRotation());
             }
             look.setYaw(look.yaw() - (float) turn);
+            var world = store.getExternalData().getWorld();
+            var target = new Vector3d(spot.x(), spot.y(), spot.z());
+            // Hytale brings the rider along with a teleported mount, but not the mount with a teleported rider.
+            Player rider = store.getComponent(chunk.getReferenceTo(index), Player.getComponentType());
+            var mount = rider == null || rider.getMountEntityId() == 0
+                    ? null
+                    : store.getExternalData().getRefFromNetworkId(rider.getMountEntityId());
+            if (mount != null && mount.isValid()) {
+                commands.addComponent(mount, Teleport.getComponentType(), new Teleport(world, target, look));
+                return;
+            }
             commands.addComponent(
                     chunk.getReferenceTo(index),
                     Teleport.getComponentType(),
-                    Teleport.createForPlayer(
-                                    store.getExternalData().getWorld(),
-                                    new Vector3d(spot.x(), spot.y(), spot.z()),
-                                    look)
-                            .withoutVelocityReset());
+                    Teleport.createForPlayer(world, target, look).withoutVelocityReset());
         }
 
         @Override

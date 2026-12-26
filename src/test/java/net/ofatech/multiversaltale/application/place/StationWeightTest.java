@@ -137,7 +137,24 @@ class StationWeightTest {
         turn.take(body, 0.05);
 
         Spot to = new Spot(body.world, -5_000, 100, 7);
-        step[0] = new SpaceAreas.Step(to, Math.PI / 2, false, false);
+        SpaceAreas.Step move = new SpaceAreas.Step(to, Math.PI / 2, false, SpaceAreas.Step.Kind.MOVE);
+
+        // Asked for, and Hytale does not do it: they fly on exactly as before, also once told.
+        body.refusesToMove = true;
+        step[0] = move;
+        turn.take(body, 0.05);
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
+        step[0] = move.as(SpaceAreas.Step.Kind.FAILED);
+        turn.take(body, 0.05);
+        step[0] = null;
+        turn.take(body, 0.05);
+        assertThat(stuck[0]).isEqualTo(1);
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
+
+        body.refusesToMove = false;
+        step[0] = move;
+        turn.take(body, 0.05);
+        step[0] = move.as(SpaceAreas.Step.Kind.ARRIVED);
         turn.take(body, 0.05);
         step[0] = null;
         turn.take(body, 0.05);
@@ -147,14 +164,16 @@ class StationWeightTest {
         assertThat(body.moving.x()).isCloseTo(0, within(1e-9));
         assertThat(body.moving.z()).isCloseTo(3, within(1e-9));
 
-        step[0] = new SpaceAreas.Step(body.feet(), 0, false, true);
+        step[0] = new SpaceAreas.Step(body.feet(), 0, true, SpaceAreas.Step.Kind.ARRIVED);
         turn.take(body, 0.05);
-        assertThat(stuck[0]).isEqualTo(1);
-        assertThat(body.moving.z()).isCloseTo(3, within(1e-9));
+        assertThat(body.stops).isEqualTo(1);
 
-        step[0] = new SpaceAreas.Step(to, 0, true, false);
+        // Flying, passed out or riding, Hytale or the mount holds them: they are moved all the same.
+        body.canFloat = false;
+        body.movedTo = null;
+        step[0] = move;
         turn.take(body, 0.05);
-        assertThat(body.moving).isNull();
+        assertThat(body.movedTo).isEqualTo(to);
     }
 
     private static Capabilities nothing() {

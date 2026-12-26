@@ -64,9 +64,25 @@ public final class SpaceAreas {
      *
      * @param turn radians by which speed and view turn with the area's blocks
      * @param stand the spot they were in is gone, so nothing is kept of their speed
-     * @param failed an earlier move did not happen; nothing is to be moved, only told
      */
-    record Step(Spot to, double turn, boolean stand, boolean failed) {}
+    record Step(Spot to, double turn, boolean stand, Kind kind) {
+
+        enum Kind {
+            /** Move them; nothing about how they fly changes until they are seen there. */
+            MOVE,
+            /** They are there. */
+            ARRIVED,
+            /** An earlier move did not happen; only told. */
+            FAILED
+        }
+
+        Step as(Kind next) {
+            return new Step(to, turn, stand, next);
+        }
+    }
+
+    /** Somebody this close to where they were sent has arrived; areas are far wider apart than this. */
+    private static final double ARRIVED_WITHIN = 64;
 
     /** Seconds after which somebody still waiting to be moved is taken not to have been. */
     private static final double MOVE_SECONDS = 2;
@@ -76,13 +92,18 @@ public final class SpaceAreas {
 
     /** Each move is asked for once, so that one that fails is not tried again every tick. */
     Optional<Step> step(PlayerId player, Spot feet, double seconds) {
+        Pending last = pending.get(player);
+        if (last != null && near(feet, last.wanted.to())) {
+            pending.remove(player);
+            return Optional.of(last.wanted.as(Step.Kind.ARRIVED));
+        }
         Optional<Step> wanted = crossing(feet);
         if (wanted.isEmpty()) {
             pending.remove(player);
             return wanted;
         }
-        Pending last = pending.putIfAbsent(player, new Pending());
         if (last == null) {
+            pending.put(player, new Pending(wanted.get()));
             return wanted;
         }
         last.waited += seconds;
@@ -90,7 +111,7 @@ public final class SpaceAreas {
             return Optional.empty();
         }
         last.told = true;
-        return Optional.of(new Step(feet, 0, false, true));
+        return Optional.of(last.wanted.as(Step.Kind.FAILED));
     }
 
     void forget(PlayerId player) {
@@ -112,7 +133,7 @@ public final class SpaceAreas {
         Optional<OpenSpace.Spot> instead = now.instead(local.map(SpaceLayout.Local::area));
         if (instead.isPresent()) {
             return layout.block(instead.get().area(), instead.get().local())
-                    .map(block -> new Step(spot(block), 0, true, false));
+                    .map(block -> new Step(spot(block), 0, true, Step.Kind.MOVE));
         }
         SpaceLayout.Local here = local.orElseThrow();
         Optional<LocalDateTime> time = turning ? clocks.mainTime() : Optional.empty();
@@ -129,7 +150,7 @@ public final class SpaceAreas {
         }
         OpenSpace.Frame to = now.frame(next, day);
         return layout.block(next, to.local(logical))
-                .map(block -> new Step(spot(block), from.turn() - to.turn(), false, false));
+                .map(block -> new Step(spot(block), from.turn() - to.turn(), false, Step.Kind.MOVE));
     }
 
     private static Spot spot(SpaceLayout.Block block) {
@@ -137,7 +158,18 @@ public final class SpaceAreas {
                 block.world(), block.at().x(), block.at().y(), block.at().z());
     }
 
+    private static boolean near(Spot one, Spot other) {
+        return one.world().equals(other.world())
+                && Math.hypot(one.x() - other.x(), one.z() - other.z()) <= ARRIVED_WITHIN;
+    }
+
     private static final class Pending {
+        private final Step wanted;
+
+        private Pending(Step wanted) {
+            this.wanted = wanted;
+        }
+
         private double waited;
         private boolean told;
     }

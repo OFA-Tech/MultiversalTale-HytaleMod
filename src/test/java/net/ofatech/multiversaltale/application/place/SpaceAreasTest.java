@@ -146,6 +146,10 @@ class SpaceAreasTest {
         assertThat(step.turn())
                 .isCloseTo(space.frame("multiversaltale:moon", day).turn() - earth.turn(), within(1e-9));
         assertThat(step.stand()).isFalse();
+        assertThat(step.kind()).isEqualTo(SpaceAreas.Step.Kind.MOVE);
+        // Seen there, the turn is theirs, once.
+        SpaceAreas.Step there = areas.step(ana, step.to(), 0.05).orElseThrow();
+        assertThat(there).isEqualTo(step.as(SpaceAreas.Step.Kind.ARRIVED));
         // And there they stay: the edge does not throw them back.
         assertThat(areas.step(ana, step.to(), 0.05)).isEmpty();
     }
@@ -158,12 +162,12 @@ class SpaceAreasTest {
         assertThat(areas.step(ana, out, 1)).isPresent();
 
         assertThat(areas.step(ana, out, 1)).isEmpty();
-        assertThat(areas.step(ana, out, 1).orElseThrow().failed()).isTrue();
+        assertThat(areas.step(ana, out, 1).orElseThrow().kind()).isEqualTo(SpaceAreas.Step.Kind.FAILED);
         assertThat(areas.step(ana, out, 10)).isEmpty();
 
         // After leaving, the next crossing is a new one.
         areas.forget(ana);
-        assertThat(areas.step(ana, out, 1).orElseThrow().failed()).isFalse();
+        assertThat(areas.step(ana, out, 1).orElseThrow().kind()).isEqualTo(SpaceAreas.Step.Kind.MOVE);
     }
 
     @Test
