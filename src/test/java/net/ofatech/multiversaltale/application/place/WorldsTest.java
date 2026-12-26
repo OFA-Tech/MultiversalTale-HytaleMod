@@ -134,6 +134,8 @@ class WorldsTest {
         ours = false;
 
         assertThat(service.at("default").gravity()).isEqualTo(known(9.81));
+        assertThat(service.at("default").airDensity()).isEqualTo(known(1.2));
+        assertThat(service.at("default").dayLength()).isEqualTo(known(1.0));
         assertThat(service.at("lobby").gravity()).isInstanceOf(Fact.Unknown.class);
         assertThat(service.at(MOON).gravity()).isEqualTo(known(1.62));
     }
@@ -171,9 +173,12 @@ class WorldsTest {
                 unknown,
                 unknown,
                 unknown,
-                unknown,
+                known(1.0),
                 unknown,
                 false,
+                List.of(),
+                Map.of(),
+                known(1.2),
                 List.of());
         return new PlaceCatalog(usual.places(), usual.sky(), usual.problems(), Optional.of(main));
     }

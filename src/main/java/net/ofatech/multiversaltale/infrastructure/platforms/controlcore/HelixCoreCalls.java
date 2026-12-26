@@ -59,7 +59,11 @@ final class HelixCoreCalls {
 
     /** Answered from HelixCore's memory. Empty with no calendar. */
     static List<CalendarSeason> seasons() {
-        return ours(HelixCoreApi.get().calendar().seasons());
+        return seasons(HelixCoreApi.get()::calendar);
+    }
+
+    static List<CalendarSeason> seasons(Supplier<CalendarApi> calendar) {
+        return ours(calendar.get().seasons());
     }
 
     static List<CalendarSeason> ours(List<Calendar.Season> theirs) {

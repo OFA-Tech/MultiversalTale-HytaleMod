@@ -314,7 +314,10 @@ class ControlCoreSettingsTest {
 
     private Setting<?> handle(SettingDefinition<?> definition) {
         return fake(Setting.class, (method, arguments) -> switch (method) {
-            case "get" -> stored.getOrDefault(definition.id().toString(), definition.defaultValue());
+            // A player's own value is stored under the setting and the player.
+            case "get" ->
+                stored.getOrDefault(
+                        definition.id() + (arguments == null ? "" : "@" + arguments[0]), definition.defaultValue());
             case "onChange" -> {
                 Consumer<?> listener = (Consumer<?>) arguments[0];
                 listeners.add(listener);
@@ -353,6 +356,18 @@ class ControlCoreSettingsTest {
 
         stored.put("multiversaltale:moon-eclipses", "real");
         assertThat(settings.moreEclipses()).isFalse();
+    }
+
+    @Test
+    void aPlayersOwnNoticeSwitchDecidesSkyNoticesFor() {
+        var ana = net.ofatech.multiversaltale.domain.model.PlayerId.of(java.util.UUID.randomUUID());
+        var ben = net.ofatech.multiversaltale.domain.model.PlayerId.of(java.util.UUID.randomUUID());
+        stored.put(
+                "multiversaltale:my-sky-notices@" + net.ofatech.controlcore.domain.model.PlayerId.of(ana.value()),
+                false);
+
+        assertThat(settings.skyNoticesFor(ana)).isFalse();
+        assertThat(settings.skyNoticesFor(ben)).isTrue();
     }
 
     @Test

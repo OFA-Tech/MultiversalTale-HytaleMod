@@ -216,6 +216,23 @@ class RescueModuleTest {
     }
 
     @Test
+    void everyClickOnTheHubIsCheckedAgain() {
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ben.id(), "Ben"));
+        MenuModule menu = new MenuModule(null, null, rescue, players, (player, key) -> key, null);
+        String said = "multiversaltale.space.help.";
+
+        // The page was drawn while Ben could be helped; each click asks what holds now.
+        assertThat(menu.help(ana.id(), ben.id(), true)).isEqualTo(said + "not_calling");
+        ben.floating.position = new Vec(50, 0, 0);
+        ticks(1);
+        assertThat(menu.help(ana.id(), ben.id(), false)).isEqualTo(said + "too_far");
+        assertThat(menu.stopHelping(ana.id())).isEqualTo(said + "not_helping");
+        players.leave(ben.id());
+        assertThat(menu.help(ana.id(), ben.id(), true)).isEqualTo(said + "unknown");
+    }
+
+    @Test
     void whoeverCalledIsPulledAlongUntilLetGoWhichEndsTheCall() {
         call(ben);
         assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.PULLING);

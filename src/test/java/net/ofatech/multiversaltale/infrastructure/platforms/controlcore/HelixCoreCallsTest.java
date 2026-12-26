@@ -53,6 +53,25 @@ class HelixCoreCallsTest {
     }
 
     @Test
+    void seasonsAreReadFromHelixCoresCalendar() throws Exception {
+        try (var loader = new URLClassLoader(
+                new URL[] {MAIN.toUri().toURL(), STUBS.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+            var season = loader.loadClass("net.ofatech.helixcore.domain.model.world.Calendar$Season")
+                    .getConstructor(String.class, int.class)
+                    .newInstance("Harvest", 12);
+            var api = loader.loadClass("net.ofatech.helixcore.api.CalendarApi");
+            Object calendar =
+                    Proxy.newProxyInstance(loader, new Class<?>[] {api}, (proxy, method, args) -> List.of(season));
+            var method = loader.loadClass(HelixCoreCallsTest.class.getPackageName() + ".HelixCoreCalls")
+                    .getDeclaredMethod("seasons", Supplier.class);
+            method.setAccessible(true);
+            Supplier<Object> get = () -> calendar;
+
+            assertThat(method.invoke(null, get)).hasToString("[CalendarSeason[name=Harvest, days=12]]");
+        }
+    }
+
+    @Test
     void aPlayersCreatureIsAnsweredFor() throws Exception {
         assertThat(answered(answerer -> Optional.of(answerer.of(true, null)))).isTrue();
     }
