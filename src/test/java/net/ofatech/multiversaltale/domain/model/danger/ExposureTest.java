@@ -52,7 +52,8 @@ class ExposureTest {
         "500, 0, 1"
     })
     void coldAndHeatGrowInAStraightLine(double kelvin, double cold, double heat) {
-        Exposure shade = Exposure.of(VACUUM, Air.NOT_BREATHABLE, known(kelvin), UNKNOWN, SUNLIGHT, UNKNOWN, false);
+        Exposure shade =
+                Exposure.of(VACUUM, Air.NOT_BREATHABLE, known(kelvin), UNKNOWN, SUNLIGHT, UNKNOWN, false, false);
 
         assertThat(shade.strength(Danger.COLD)).isCloseTo(cold, within(1e-9));
         assertThat(shade.strength(Danger.HEAT)).isCloseTo(heat, within(1e-9));
@@ -73,7 +74,7 @@ class ExposureTest {
     void inAirNobodyCanBreatheTheSheetsDayAndNightValuesAreTheTemperature(
             double pascal, boolean inSun, double cold, double heat) {
         Exposure here =
-                Exposure.of(known(pascal), Air.NOT_BREATHABLE, known(184), known(242), SUNLIGHT, UNKNOWN, inSun);
+                Exposure.of(known(pascal), Air.NOT_BREATHABLE, known(184), known(242), SUNLIGHT, UNKNOWN, inSun, false);
 
         assertThat(here.strength(Danger.COLD)).isCloseTo(cold, within(0.001));
         assertThat(here.strength(Danger.HEAT)).isCloseTo(heat, within(0.01));
@@ -81,7 +82,7 @@ class ExposureTest {
 
     @Test
     void thinAirWithAnUnknownDayValueSaysNothingAboutTheSun() {
-        Exposure here = Exposure.of(known(636), Air.UNKNOWN, known(184), UNKNOWN, SUNLIGHT, UNKNOWN, true);
+        Exposure here = Exposure.of(known(636), Air.UNKNOWN, known(184), UNKNOWN, SUNLIGHT, UNKNOWN, true, false);
 
         assertThat(here.strength(Danger.HEAT)).isZero();
         assertThat(here.strength(Danger.COLD)).isZero();
@@ -90,16 +91,18 @@ class ExposureTest {
     @Test
     void anUnknownShadeIsAsColdAsTheSunWhereNoAirHoldsTheHeatAndNeverHot() {
         for (double sunlight : new double[] {50, 1361, 5000}) {
-            Exposure sun = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, true);
-            Exposure shade = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, false);
+            Exposure sun =
+                    Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, true, false);
+            Exposure shade =
+                    Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(sunlight), UNKNOWN, false, false);
 
             assertThat(shade.strength(Danger.COLD)).isEqualTo(sun.strength(Danger.COLD));
             assertThat(shade.strength(Danger.HEAT)).isZero();
         }
-        assertThat(Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false)
+        assertThat(Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false, false)
                         .strength(Danger.COLD))
                 .isPositive();
-        assertThat(Exposure.of(known(636), Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false)
+        assertThat(Exposure.of(known(636), Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, known(50), UNKNOWN, false, false)
                         .strength(Danger.COLD))
                 .isZero();
     }
@@ -107,21 +110,21 @@ class ExposureTest {
     @ParameterizedTest
     @CsvSource({"0, 1", "6265, 1", "6266, 0", "101325, 0"})
     void pressureIsADangerBelowThePointWhereBodyWaterBoils(double pascal, double strength) {
-        assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
+        assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false)
                         .strength(Danger.PRESSURE))
                 .isEqualTo(strength);
     }
 
     @Test
     void airNobodyCanBreatheWithAnUnknownPressureSaysNothingAboutTheTemperature() {
-        Exposure here = Exposure.of(UNKNOWN, Air.NOT_BREATHABLE, known(94), known(94), SUNLIGHT, UNKNOWN, false);
+        Exposure here = Exposure.of(UNKNOWN, Air.NOT_BREATHABLE, known(94), known(94), SUNLIGHT, UNKNOWN, false, false);
 
         assertThat(here.strength(Danger.COLD)).isZero();
     }
 
     @Test
     void whereThereIsAirTheSunlightAloneSaysNothingAboutTheTemperature() {
-        Exposure thick = Exposure.of(known(101_325), Air.BREATHABLE, SHADE, UNKNOWN, SUNLIGHT, UNKNOWN, true);
+        Exposure thick = Exposure.of(known(101_325), Air.BREATHABLE, SHADE, UNKNOWN, SUNLIGHT, UNKNOWN, true, false);
 
         assertThat(thick.strength(Danger.HEAT)).isZero();
         assertThat(thick.strength(Danger.COLD)).isZero();
@@ -130,7 +133,7 @@ class ExposureTest {
     @ParameterizedTest
     @CsvSource({"0, 0", "100, 0.1", "1000, 1", "5000, 1"})
     void radiationGrowsUpToItsLimit(double level, double strength) {
-        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, known(level), false)
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, known(level), false, false)
                         .strength(Danger.RADIATION))
                 .isEqualTo(strength);
     }
@@ -142,20 +145,20 @@ class ExposureTest {
     @ParameterizedTest
     @MethodSource("ourDangers")
     void unknownNeverHarms(Danger danger) {
-        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, true)
+        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, true, false)
                         .strength(danger))
                 .isZero();
-        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false)
+        assertThat(Exposure.of(UNKNOWN, Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false)
                         .strength(danger))
                 .isZero();
     }
 
     @Test
     void anUnknownSunlightOrShadeGivesNoTemperature() {
-        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, SHADE, UNKNOWN, UNKNOWN, UNKNOWN, true)
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, SHADE, UNKNOWN, UNKNOWN, UNKNOWN, true, false)
                         .strength(Danger.COLD))
                 .isZero();
-        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, UNKNOWN, SUNLIGHT, UNKNOWN, false)
+        assertThat(Exposure.of(VACUUM, Air.UNKNOWN, UNKNOWN, UNKNOWN, SUNLIGHT, UNKNOWN, false, false)
                         .strength(Danger.HEAT))
                 .isZero();
     }
@@ -196,7 +199,7 @@ class ExposureTest {
 
     @Test
     void theBasicSuitStopsHalfOfTheRadiation() {
-        Exposure hot = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, UNKNOWN, known(1000), false);
+        Exposure hot = Exposure.of(VACUUM, Air.NOT_BREATHABLE, UNKNOWN, UNKNOWN, UNKNOWN, known(1000), false, false);
 
         assertThat(human(hot, Suit.basic(Suit.BASIC_GAS)).get(Danger.RADIATION)).isEqualTo(0.5);
     }
@@ -209,6 +212,74 @@ class ExposureTest {
                 .isZero();
         assertThat(IN_SHADE.factors(danger -> Rating.NORMAL, thin, danger -> 1).get(Danger.COLD))
                 .isEqualTo(0.8);
+    }
+
+    @Test
+    void aRealmWithBreathableAirAndNoTemperaturesDoesNothing() {
+        Exposure here = Exposure.of(known(101_325), Air.BREATHABLE, UNKNOWN, UNKNOWN, SUNLIGHT, UNKNOWN, false, true);
+
+        assertThat(here.strength(Danger.COLD)).isZero();
+        assertThat(here.strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void aRealmWithOnlyAMinimumGetsColdInTheShade() {
+        Exposure here =
+                Exposure.of(known(101_325), Air.BREATHABLE, known(194.65), UNKNOWN, UNKNOWN, UNKNOWN, false, true);
+
+        assertThat(here.strength(Danger.COLD)).isCloseTo(0.5, within(1e-9));
+        assertThat(here.strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void aRealmWithOnlyAMaximumGetsHotInTheSun() {
+        Exposure here =
+                Exposure.of(known(101_325), Air.BREATHABLE, UNKNOWN, known(356.15), UNKNOWN, UNKNOWN, true, true);
+
+        assertThat(here.strength(Danger.HEAT)).isCloseTo(0.5, within(1e-9));
+        assertThat(here.strength(Danger.COLD)).isZero();
+    }
+
+    @Test
+    void extremeRealmTemperaturesReachFullColdAndHeat() {
+        assertThat(Exposure.of(known(101_325), Air.BREATHABLE, known(3), UNKNOWN, UNKNOWN, UNKNOWN, false, true)
+                        .strength(Danger.COLD))
+                .isEqualTo(1);
+        assertThat(Exposure.of(known(101_325), Air.BREATHABLE, UNKNOWN, known(500), UNKNOWN, UNKNOWN, true, true)
+                        .strength(Danger.HEAT))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void comfortableRealmTemperaturesHarmNobody() {
+        Exposure here =
+                Exposure.of(known(101_325), Air.BREATHABLE, known(293), known(293), UNKNOWN, UNKNOWN, false, true);
+
+        assertThat(here.strength(Danger.COLD)).isZero();
+        assertThat(here.strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void aPlanetWithBreathableAirAndExtremeTemperaturesDoesNothing() {
+        Exposure here =
+                Exposure.of(known(101_325), Air.BREATHABLE, known(3), known(500), UNKNOWN, UNKNOWN, true, false);
+
+        assertThat(here.strength(Danger.COLD)).isZero();
+        assertThat(here.strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void suitAndRaceProtectionStillProtectInARealm() {
+        Exposure cold =
+                Exposure.of(known(101_325), Air.BREATHABLE, known(116.15), UNKNOWN, UNKNOWN, UNKNOWN, false, true);
+
+        assertThat(cold.factors(danger -> Rating.IMMUNE, Suit.NONE, danger -> 1).get(Danger.COLD))
+                .isZero();
+        assertThat(cold.factors(danger -> Rating.NORMAL, Suit.basic(0), danger -> 1)
+                        .get(Danger.COLD))
+                .isZero();
+        assertThat(cold.factors(danger -> Rating.NORMAL, Suit.NONE, danger -> 0).get(Danger.COLD))
+                .isZero();
     }
 
     @ParameterizedTest
@@ -234,7 +305,7 @@ class ExposureTest {
     }
 
     private static Exposure space(boolean inSun) {
-        return Exposure.of(VACUUM, Air.NOT_BREATHABLE, SHADE, UNKNOWN, SUNLIGHT, UNKNOWN, inSun);
+        return Exposure.of(VACUUM, Air.NOT_BREATHABLE, SHADE, UNKNOWN, SUNLIGHT, UNKNOWN, inSun, false);
     }
 
     private static Fact<Double> known(double value) {

@@ -18,6 +18,9 @@ our meter too. A race's protection from the radiation of places needs a HelixCor
 
 Where no air holds the heat, the sunny side is hot and the shade is cold.
 
+An own-land realm with air to breathe is the exception: its sheet's `temperatureMax` and `temperatureMin` still burn in
+the sun and freeze in the shade. A suit or a race's protection works against them as everywhere else.
+
 Open space is different: it is cold. Without a suit you freeze there, in the sun as in the shade, unless you are close to
 a star. What counts is how strong its light is where you are:
 

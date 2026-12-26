@@ -52,10 +52,16 @@ public final class PlaceExposure {
                                         here.air(),
                                         new Fact.Known<>(found.sunlight(), "", Optional.empty(), true),
                                         shining > 0,
-                                        shining);
+                                        shining,
+                                        place.realmPlayersMayEnter().isPresent());
                             })
-                            .orElseGet(() ->
-                                    of(place, here.pressure(), here.air(), place.sunlight(), inSun(place, head, body)));
+                            .orElseGet(() -> of(
+                                    place,
+                                    here.pressure(),
+                                    here.air(),
+                                    place.sunlight(),
+                                    inSun(place, head, body),
+                                    place.realmPlayersMayEnter().isPresent()));
                 })
                 .orElse(NONE);
     }
@@ -82,18 +88,38 @@ public final class PlaceExposure {
     }
 
     private static Exposure of(PlaceSheet place, boolean inSun) {
-        return of(place, place.pressure(), Air.of(place.pressure(), place.air()), place.sunlight(), inSun);
-    }
-
-    private static Exposure of(PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun) {
-        double shining = inSun && sunlight instanceof Fact.Known<Double> light ? light.value() : 0;
-        return of(place, pressure, air, sunlight, inSun, shining);
+        return of(
+                place,
+                place.pressure(),
+                Air.of(place.pressure(), place.air()),
+                place.sunlight(),
+                inSun,
+                place.realmPlayersMayEnter().isPresent());
     }
 
     private static Exposure of(
-            PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun, double shining) {
+            PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun, boolean realm) {
+        double shining = inSun && sunlight instanceof Fact.Known<Double> light ? light.value() : 0;
+        return of(place, pressure, air, sunlight, inSun, shining, realm);
+    }
+
+    private static Exposure of(
+            PlaceSheet place,
+            Fact<Double> pressure,
+            Air air,
+            Fact<Double> sunlight,
+            boolean inSun,
+            double shining,
+            boolean realm) {
         Exposure found = Exposure.of(
-                pressure, air, place.temperatureMin(), place.temperatureMax(), sunlight, place.radiation(), inSun);
+                pressure,
+                air,
+                place.temperatureMin(),
+                place.temperatureMax(),
+                sunlight,
+                place.radiation(),
+                inSun,
+                realm);
         // A room in open space has its pressure back, and keeps the rules of rooms.
         return place.floating() && Exposure.noPressure(pressure) && sunlight instanceof Fact.Known<Double> light
                 ? found.lit(place.starlight(), light.value(), shining)

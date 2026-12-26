@@ -73,6 +73,9 @@ when its sheet allows players or you are an admin. `/places go` works with ordin
 layer can be part of an own-land realm. Travel between realms keeps the first return point: leave with `/realm leave`
 or **Leave realm**, or return automatically after respawning. Logging out keeps your world and return point.
 
+The realm's `temperatureMax` and `temperatureMin` burn and freeze even where the air is breathable, with the same cold
+and heat danger, suits and race protections as anywhere else.
+
 ## Sources
 
 The numbers come from these pages of US government science agencies, mostly NASA and JPL. NASA does not endorse this

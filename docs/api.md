@@ -459,6 +459,10 @@ shade it has `temperatureMin`. From 100 Pa up to 6,266 Pa (about 6.3 kPa) there 
 temperature: `temperatureMax` in the sun, `temperatureMin` otherwise, and `sunlight` is not used. An unknown value adds
 no danger.
 
+An own-land realm is the exception: with breathable air its `temperatureMax` and `temperatureMin` still burn in the sun
+and freeze in the shade, using the same cold and heat danger, suits, race protections, warnings and admin settings as
+everywhere else. Planets, moons, open space, stations and hidden layers are unchanged.
+
 A `floating` place below 100 Pa is different, because there the star's light decides, not the temperatures. With
 `sunlight` under `starlight.cold` it is cold, in sun and shade. From `starlight.heat` the sun heats, growing to full at
 `starlight.full`. In between is neither, and from `starlight.cold` up shade is neither. The default is

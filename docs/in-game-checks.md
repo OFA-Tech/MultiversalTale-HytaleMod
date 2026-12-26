@@ -1127,6 +1127,7 @@ Where and who: the main world; a place sheet of your own with `"place": false`, 
 | RL3 | The same two, apart: each writes in chat, then one leaves and each writes again | Apart, neither reads the other's message; afterwards both do |
 | RL4 | The same two, apart and close together, with voice chat on: each talks, then one leaves | Apart, neither hears the other; afterwards both do |
 | RL5 | The same two, apart, with fighting between players on: each hits the other with a weapon and with an arrow, then one leaves | Apart, no damage and no pushing; note any effect or particle that still lands. Afterwards hits count again |
+| RL10 | Stand in a realm whose sheet says `temperatureMin` or `temperatureMax` and whose air is breathable, without a suit, then put the suit on | The cold or heat meter fills as in any hot or cold place: a warning, then harm. With the suit it fills nothing |
 
 ### Places and trips of other mods
 

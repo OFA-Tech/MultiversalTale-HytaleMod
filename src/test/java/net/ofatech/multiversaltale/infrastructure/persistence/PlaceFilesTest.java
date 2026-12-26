@@ -429,7 +429,8 @@ class PlaceFilesTest {
                         place.temperatureMax(),
                         place.sunlight(),
                         place.radiation(),
-                        inSun);
+                        inSun,
+                        false);
                 assertThat(here.strength(Danger.HEAT) > 0.9).as(id).isEqualTo(inSun);
                 assertThat(here.strength(Danger.COLD) > 0.9).as(id).isEqualTo(!inSun);
             }

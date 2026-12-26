@@ -61,7 +61,14 @@ class ScienceResultsTest {
                             add(
                                     "of " + text(pressure) + " " + air + " " + i + " " + text(light) + " " + inSun,
                                     Exposure.of(
-                                            pressure, air, shades.get(i), days.get(i), light, pressures.get(0), inSun));
+                                            pressure,
+                                            air,
+                                            shades.get(i),
+                                            days.get(i),
+                                            light,
+                                            pressures.get(0),
+                                            inSun,
+                                            false));
                         }
                     }
                 }
@@ -71,7 +78,14 @@ class ScienceResultsTest {
             add(
                     "radiation " + text(radiation),
                     Exposure.of(
-                            pressures.get(0), Air.UNKNOWN, days.get(1), days.get(1), days.get(1), radiation, false));
+                            pressures.get(0),
+                            Air.UNKNOWN,
+                            days.get(1),
+                            days.get(1),
+                            days.get(1),
+                            radiation,
+                            false,
+                            false));
         }
         same("exposure");
     }

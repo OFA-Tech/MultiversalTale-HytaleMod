@@ -16,6 +16,9 @@
   whose sheet says `realm.portal: true`, and `MT_LeaveRealm` to leave it and go home exactly as `/realm leave` does.
   The portal replaces the travel permission and does not require `playersMayEnter`. Unknown realms, realms without their
   own land, and sheets without `portal: true` are refused with a message. Not seen in game.
+- Own-land realms: `temperatureMin` and `temperatureMax` now burn and freeze even where the air is breathable, using the
+  same cold and heat danger, suits, race protections, warnings and admin settings as everywhere else. Planets, moons, open
+  space, stations and hidden layers behave exactly as today. Not seen in game.
 - Ghosts and stranded players can no longer use another player's claim through trust, type commands, use ControlCore's
   warps, spawn or teleport requests, or send private messages. A ghost keeps `/ghost` and a stranded player keeps
   `/space`. Admins are not stopped, except on claims while admin mode is off. A ghost no longer starts on a claim that

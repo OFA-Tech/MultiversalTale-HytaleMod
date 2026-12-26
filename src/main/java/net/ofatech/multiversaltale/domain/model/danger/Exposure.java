@@ -46,7 +46,8 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
             Fact<Double> day,
             Fact<Double> sunlight,
             Fact<Double> radiation,
-            boolean inSun) {
+            boolean inSun,
+            boolean realm) {
         Map<Danger, Double> strengths = new HashMap<>();
         if (air == Air.NOT_BREATHABLE) {
             strengths.put(Danger.AIR, 1.0);
@@ -59,7 +60,9 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
             strengths.put(Danger.PRESSURE, 1.0);
         }
         // With air to breathe around, we say nothing: the sunlight alone does not decide the temperature.
-        if (tooThin || (air == Air.NOT_BREATHABLE && pressure instanceof Fact.Known)) {
+        // An own-land realm is the exception: its sheet's temperatures burn and freeze even with breathable air.
+        boolean realmEvenWithBreathableAir = realm && air == Air.BREATHABLE;
+        if (tooThin || (air == Air.NOT_BREATHABLE && pressure instanceof Fact.Known) || realmEvenWithBreathableAir) {
             // Any air at all holds the temperature, so the sun alone no longer sets it.
             boolean holds = PlanetWeather.hasAir(pressure);
             Fact<Double> inTheSun = holds ? day : sunlight;
