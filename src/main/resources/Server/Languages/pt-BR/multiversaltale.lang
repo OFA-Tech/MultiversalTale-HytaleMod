@@ -395,6 +395,7 @@ station.hit.warn = {station}: {body} vai cobri-la em {time}.
 station.hit.closed = {station} está fechada enquanto {body} a cobre. Abre em {time}.
 station.hit.moved = {body} está cobrindo {station}, então você foi retirado. Abre em {time}.
 station.hit.open = {station} está aberta de novo.
+station.hit.passed = {body} passou por {station} sem tempo de avisar, então ela ficou aberta.
 station.nobody = Escolha um jogador conectado ou um membro
 station.ghost = Um fantasma não pode mudar uma estação. Volte à vida primeiro.
 space.notmoved = Não foi possível mover você para a próxima parte do espaço aberto. Você continua onde estava.

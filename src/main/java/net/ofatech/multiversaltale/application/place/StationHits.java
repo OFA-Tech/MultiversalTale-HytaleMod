@@ -1,5 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,11 +16,13 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /**
  * Bodies covering the stations that stay still: the warnings, the closing and the reopening. A station that goes with a
@@ -32,6 +36,9 @@ public final class StationHits {
     /** Days between looks; the fastest body moves less than a station's width in it. */
     private static final double STEP = 0.005;
 
+    /** Real seconds after which a look that failed is tried again. */
+    static final double RETRY = 300;
+
     private final Stations stations;
     private final SpaceAreas areas;
     private final Places places;
@@ -39,8 +46,17 @@ public final class StationHits {
     private final Players players;
     private final Messenger messenger;
     private final Translations translations;
+    private final Log log;
+
+    /** {@link Hits#next} for a station that stays still. */
+    interface Search {
+        Optional<Hits.Hit> next(OpenSpace space, Vec spot, double from, double until);
+    }
 
     Executor background = ForkJoinPool.commonPool();
+    Search search = (space, spot, from, until) ->
+            Hits.next(space, space.canHit(Optional.empty()), day -> spot, from, until, STEP);
+
     private volatile BooleanSupplier on = () -> true;
     private final Map<String, Watch> watches = new ConcurrentHashMap<>();
     private double checked = Double.NaN;
@@ -48,8 +64,15 @@ public final class StationHits {
     /** What is known of one still station. */
     private static final class Watch {
         private Vec spot;
-        private volatile Optional<Hits.Hit> hit = Optional.empty();
+        /** The hits that close it, soonest first. */
+        private volatile List<Hits.Hit> announced = List.of();
+        /** Found too late to warn of: the station stays open, and is only told. */
+        private List<Hits.Hit> sudden = List.of();
+
         private double lookedAt;
+        private double searched;
+        private double retryAt = Double.NEGATIVE_INFINITY;
+        private boolean failed;
         private boolean looking;
         private boolean known;
         private boolean closed;
@@ -63,7 +86,8 @@ public final class StationHits {
             WorldClocks clocks,
             Players players,
             Messenger messenger,
-            Translations translations) {
+            Translations translations,
+            Log log) {
         this.stations = stations;
         this.areas = areas;
         this.places = places;
@@ -71,6 +95,7 @@ public final class StationHits {
         this.players = players;
         this.messenger = messenger;
         this.translations = translations;
+        this.log = log;
     }
 
     void use(BooleanSupplier closing) {
@@ -101,35 +126,118 @@ public final class StationHits {
     private void watch(OpenSpace space, Station station, double now) {
         Watch watch = watches.computeIfAbsent(station.id(), id -> new Watch());
         Vec spot = station.still().orElseThrow();
-        double ahead = WARNINGS[0] / clocks.mainDaySeconds();
         if (!spot.equals(watch.spot)) {
             watch.spot = spot;
+            watch.announced = stations.hitNotes(station.id())
+                    .filter(notes -> notes.spot().equals(spot))
+                    .map(HitNotes::announced)
+                    .orElse(List.of());
+            watch.sudden = List.of();
             watch.known = false;
         }
-        boolean stale = !watch.known
-                || now < watch.lookedAt
-                || watch.hit.map(hit -> now >= hit.to()).orElse(now > watch.lookedAt + ahead);
-        if (stale && !watch.looking) {
+        double ahead = WARNINGS[0] / clocks.mainDaySeconds();
+        double retry = RETRY / clocks.mainDaySeconds();
+        // A clock set back ends the wait too.
+        boolean waiting = now < watch.retryAt && now >= watch.retryAt - retry;
+        boolean again = !watch.known || now < watch.lookedAt;
+        if ((again || now + 1.5 * ahead > watch.searched) && !watch.looking && !waiting) {
             watch.looking = true;
-            background.execute(() -> look(space, watch, spot, now, now + 2 * ahead));
+            double from = again ? now : Math.max(watch.searched, now);
+            double until = now + 2 * ahead;
+            background.execute(() -> look(space, station.id(), watch, spot, again, now, from, until));
         }
-        if (watch.known) {
-            tell(station, watch, now);
+        tell(station, watch, now);
+    }
+
+    private void look(
+            OpenSpace space,
+            String station,
+            Watch watch,
+            Vec spot,
+            boolean again,
+            double now,
+            double from,
+            double until) {
+        List<Hits.Hit> found = new ArrayList<>();
+        double searched = until;
+        try {
+            double start = from;
+            while (start <= until) {
+                Optional<Hits.Hit> next = search.next(space, spot, start, until);
+                if (next.isEmpty()) {
+                    break;
+                }
+                found.add(next.get());
+                start = next.get().to() + STEP;
+                searched = Math.max(searched, start);
+            }
+        } catch (RuntimeException e) {
+            synchronized (this) {
+                if (!watch.failed) {
+                    log.error("The hits on station " + station + " could not be worked out; it is tried again", e);
+                }
+                watch.failed = true;
+                watch.looking = false;
+                watch.retryAt = now + RETRY / clocks.mainDaySeconds();
+            }
+            return;
+        }
+        synchronized (this) {
+            watch.looking = false;
+            watch.failed = false;
+            // The station moved while this ran.
+            if (spot.equals(watch.spot)) {
+                take(station, watch, found, again, now);
+                watch.lookedAt = now;
+                watch.searched = searched;
+                watch.known = true;
+            }
         }
     }
 
-    private void look(OpenSpace space, Watch watch, Vec spot, double now, double until) {
-        Optional<Hits.Hit> found = Hits.next(space, space.canHit(Optional.empty()), day -> spot, now, until, STEP);
-        synchronized (this) {
-            watch.hit = found;
-            watch.lookedAt = now;
-            watch.looking = false;
-            watch.known = true;
+    /** A look from now replaces what was known; one further ahead adds to it. */
+    private void take(String station, Watch watch, List<Hits.Hit> found, boolean again, double now) {
+        double ahead = WARNINGS[0] / clocks.mainDaySeconds();
+        List<Hits.Hit> announced = new ArrayList<>(again ? List.of() : watch.announced);
+        List<Hits.Hit> sudden = new ArrayList<>(again ? List.of() : watch.sudden);
+        for (Hits.Hit hit : found) {
+            Optional<Hits.Hit> before = watch.announced.stream()
+                    .filter(old -> old.from() <= hit.to() + STEP && hit.from() <= old.to() + STEP)
+                    .findFirst();
+            if (before.isPresent()) {
+                announced.remove(before.get());
+                announced.add(new Hits.Hit(hit.body(), Math.min(before.get().from(), hit.from()), hit.to()));
+            } else if (hit.from() - now >= ahead) {
+                announced.add(hit);
+            } else {
+                sudden.add(hit);
+            }
+        }
+        announced.removeIf(hit -> hit.to() <= now);
+        announced.sort(Comparator.comparingDouble(Hits.Hit::from));
+        watch.announced = List.copyOf(announced);
+        watch.sudden = List.copyOf(sudden);
+        Optional<HitNotes> saved = stations.hitNotes(station);
+        if (saved.isPresent() || !announced.isEmpty()) {
+            stations.note(
+                    station,
+                    new HitNotes(
+                            watch.spot,
+                            watch.announced,
+                            saved.map(HitNotes::passed).orElse("")));
         }
     }
 
     private void tell(Station station, Watch watch, double now) {
-        Optional<Hits.Hit> coming = watch.hit.filter(hit -> now < hit.to());
+        List<Hits.Hit> started =
+                watch.sudden.stream().filter(hit -> now >= hit.from()).toList();
+        if (!started.isEmpty()) {
+            watch.sudden =
+                    watch.sudden.stream().filter(hit -> !started.contains(hit)).toList();
+            passed(station, watch, started.getFirst().body());
+        }
+        Optional<Hits.Hit> coming =
+                watch.announced.stream().filter(hit -> now < hit.to()).findFirst();
         boolean covered = coming.map(hit -> now >= hit.from()).orElse(false);
         if (watch.closed && !covered) {
             watch.closed = false;
@@ -161,17 +269,27 @@ public final class StationHits {
         watch.warned = Double.POSITIVE_INFINITY;
     }
 
-    /** The hit that covers this station now. */
+    /** Kept for an owner who is away, to be told when they join. */
+    private void passed(Station station, Watch watch, String body) {
+        toAll(station, player -> line(player, "passed", station, body, 0));
+        if (players.find(station.owner()).isEmpty()) {
+            stations.note(station.id(), new HitNotes(watch.spot, watch.announced, body));
+        }
+    }
+
+    /** The hit that closes this station now. */
     synchronized Optional<Hits.Hit> covering(Station station) {
         Watch watch = watches.get(station.id());
         return watch == null
                 ? Optional.empty()
-                : day().flatMap(now -> watch.hit.filter(hit -> now >= hit.from() && now < hit.to()));
+                : day().flatMap(now -> watch.announced.stream()
+                        .filter(hit -> now >= hit.from() && now < hit.to())
+                        .findFirst());
     }
 
     /** The closed station this spot belongs to. */
     Optional<Station> closedAt(Spot spot) {
-        if (watches.values().stream().noneMatch(watch -> watch.hit.isPresent())) {
+        if (watches.values().stream().noneMatch(watch -> !watch.announced.isEmpty())) {
             return Optional.empty();
         }
         return stations.at(spot).filter(station -> covering(station).isPresent());
@@ -186,7 +304,7 @@ public final class StationHits {
                 .orElse(OptionalDouble.empty());
     }
 
-    /** What to say about this station's next or present hit; empty if none is within a day. */
+    /** What to say about this station's next or present hit; empty if none closes it within a day. */
     synchronized Optional<String> notice(PlayerId viewer, Station station) {
         Watch watch = watches.get(station.id());
         Optional<Double> day = day();
@@ -194,18 +312,27 @@ public final class StationHits {
             return Optional.empty();
         }
         double now = day.get();
-        return watch.hit
-                .filter(hit -> now < hit.to() && seconds(hit.from() - now) <= WARNINGS[0])
+        return watch.announced.stream()
+                .filter(hit -> now < hit.to())
+                .findFirst()
+                .filter(hit -> seconds(hit.from() - now) <= WARNINGS[0])
                 .map(hit -> now >= hit.from()
                         ? line(viewer, "closed", station, hit.body(), seconds(hit.to() - now))
                         : line(viewer, "warn", station, hit.body(), seconds(hit.from() - now)));
     }
 
     /** What a player is told on joining, about every station of theirs. */
-    void joined(PlayerId player) {
-        stations.all().stream()
-                .filter(station -> station.has(player))
-                .forEach(station -> notice(player, station).ifPresent(text -> messenger.send(player, text)));
+    synchronized void joined(PlayerId player) {
+        stations.all().stream().filter(station -> station.has(player)).forEach(station -> {
+            stations.hitNotes(station.id())
+                    .filter(notes ->
+                            station.owner().equals(player) && !notes.passed().isEmpty())
+                    .ifPresent(notes -> {
+                        messenger.send(player, line(player, "passed", station, notes.passed(), 0));
+                        stations.note(station.id(), new HitNotes(notes.spot(), notes.announced(), ""));
+                    });
+            notice(player, station).ifPresent(text -> messenger.send(player, text));
+        });
     }
 
     /** What a player is told who is moved out of a closed station. */

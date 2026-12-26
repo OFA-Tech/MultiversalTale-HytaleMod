@@ -14,6 +14,6 @@ Open the **Space stations** button on the MultiversalTale page, or use the [comm
 
 ## Planets and moons that cross a station
 
-A station that stays still can be crossed by a planet or a moon. It is warned a day, an hour, 10 minutes and 1 minute ahead, in chat, on joining and on the station page. While it is covered nobody can travel there, whoever is on it is moved beside the body, and loose items are kept until after it opens again. Nothing is lost, and it opens by itself. An admin can turn this off with the setting `station-hits`.
+A station that stays still can be crossed by a planet or a moon. It is warned a day, an hour, 10 minutes and 1 minute ahead, in chat, on joining and on the station page. While it is covered nobody can travel there, whoever is on it is moved beside the body, and loose items are kept until after it opens again. Nothing is lost, and it opens by itself. A crossing that could not be known a day ahead, after the time was set forward for example, does not close it: you are only told that the body passed. An admin can turn this off with the setting `station-hits`.
 
 A station that goes with a body is never crossed. Today every station goes with a body, so this does not happen yet: choosing to stay still comes with changing the link.

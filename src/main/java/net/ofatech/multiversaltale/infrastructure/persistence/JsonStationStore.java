@@ -20,7 +20,9 @@ import java.util.Set;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -40,6 +42,7 @@ public final class JsonStationStore implements StationStore {
     private final List<JsonElement> damaged = new ArrayList<>();
 
     private final Map<String, String> names = new LinkedHashMap<>();
+    private final Map<String, HitNotes> hits = new LinkedHashMap<>();
     private int nextSpot;
     private final boolean readable;
 
@@ -64,6 +67,15 @@ public final class JsonStationStore implements StationStore {
                         .entrySet()
                         .forEach(entry ->
                                 names.put(entry.getKey(), entry.getValue().getAsString()));
+            }
+            if (saved.has("hits")) {
+                saved.getAsJsonObject("hits").entrySet().forEach(entry -> {
+                    try {
+                        hits.put(entry.getKey(), notes(entry.getValue().getAsJsonObject()));
+                    } catch (RuntimeException e) {
+                        log.error("The hit notes of a station in " + file + " cannot be read and are dropped", e);
+                    }
+                });
             }
             for (JsonElement record : saved.getAsJsonArray("stations")) {
                 try {
@@ -99,14 +111,37 @@ public final class JsonStationStore implements StationStore {
     }
 
     private static Optional<Vec> still(JsonObject saved) {
-        if (!saved.has("still")) {
-            return Optional.empty();
-        }
-        JsonArray spot = saved.getAsJsonArray("still");
-        return Optional.of(new Vec(
+        return saved.has("still") ? Optional.of(vec(saved.getAsJsonArray("still"))) : Optional.empty();
+    }
+
+    private static Vec vec(JsonArray spot) {
+        return new Vec(
                 spot.get(0).getAsDouble(),
                 spot.get(1).getAsDouble(),
-                spot.get(2).getAsDouble()));
+                spot.get(2).getAsDouble());
+    }
+
+    private static JsonArray array(Vec spot) {
+        JsonArray array = new JsonArray();
+        array.add(spot.x());
+        array.add(spot.y());
+        array.add(spot.z());
+        return array;
+    }
+
+    private static HitNotes notes(JsonObject saved) {
+        List<Hits.Hit> announced = new ArrayList<>();
+        saved.getAsJsonArray("announced").forEach(element -> {
+            JsonObject hit = element.getAsJsonObject();
+            announced.add(new Hits.Hit(
+                    hit.get("body").getAsString(),
+                    hit.get("from").getAsDouble(),
+                    hit.get("to").getAsDouble()));
+        });
+        return new HitNotes(
+                vec(saved.getAsJsonArray("spot")),
+                announced,
+                saved.get("passed").getAsString());
     }
 
     private static PlayerId player(JsonElement id) {
@@ -171,6 +206,18 @@ public final class JsonStationStore implements StationStore {
         return Optional.ofNullable(names.get(player.value().toString()));
     }
 
+    @Override
+    public synchronized Optional<HitNotes> hitNotes(String station) {
+        return Optional.ofNullable(hits.get(station));
+    }
+
+    @Override
+    public synchronized void note(String station, HitNotes notes) {
+        if (!notes.equals(hits.put(station, notes))) {
+            write();
+        }
+    }
+
     private boolean write() {
         if (!readable) {
             return false;
@@ -189,13 +236,7 @@ public final class JsonStationStore implements StationStore {
             record.addProperty("state", station.state().name());
             record.addProperty("claim", station.claim());
             record.addProperty("link", station.link());
-            station.still().ifPresent(spot -> {
-                JsonArray still = new JsonArray();
-                still.add(spot.x());
-                still.add(spot.y());
-                still.add(spot.z());
-                record.add("still", still);
-            });
+            station.still().ifPresent(spot -> record.add("still", array(spot)));
             records.add(record);
         }
         JsonObject saved = new JsonObject();
@@ -205,6 +246,26 @@ public final class JsonStationStore implements StationStore {
         JsonObject known = new JsonObject();
         names.forEach(known::addProperty);
         saved.add("names", known);
+        JsonObject noted = new JsonObject();
+        hits.forEach((id, notes) -> {
+            if (!stations.containsKey(id)) {
+                return;
+            }
+            JsonArray announced = new JsonArray();
+            notes.announced().forEach(hit -> {
+                JsonObject one = new JsonObject();
+                one.addProperty("body", hit.body());
+                one.addProperty("from", hit.from());
+                one.addProperty("to", hit.to());
+                announced.add(one);
+            });
+            JsonObject entry = new JsonObject();
+            entry.add("spot", array(notes.spot()));
+            entry.add("announced", announced);
+            entry.addProperty("passed", notes.passed());
+            noted.add(id, entry);
+        });
+        saved.add("hits", noted);
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path next = file.resolveSibling("stations.json.tmp");

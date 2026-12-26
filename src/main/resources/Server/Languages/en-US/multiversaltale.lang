@@ -395,6 +395,7 @@ station.hit.warn = {station}: {body} will cover it in {time}.
 station.hit.closed = {station} is closed while {body} covers it. It opens in {time}.
 station.hit.moved = {body} is covering {station}, so you were moved out. It opens in {time}.
 station.hit.open = {station} is open again.
+station.hit.passed = {body} crossed {station} with no time to warn you, so it stayed open.
 station.nobody = Choose a player who is online, or a member
 station.ghost = A ghost cannot change a station. Come back to life first.
 space.notmoved = You could not be moved to the next part of open space. You are where you were.

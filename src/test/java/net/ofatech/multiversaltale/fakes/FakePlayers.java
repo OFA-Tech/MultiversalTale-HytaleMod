@@ -24,6 +24,10 @@ public final class FakePlayers implements Players {
         online.put(player.id(), player);
     }
 
+    public void leave(PlayerId player) {
+        online.remove(player);
+    }
+
     @Override
     public Optional<PlayerInfo> find(PlayerId id) {
         return Optional.ofNullable(online.get(id));

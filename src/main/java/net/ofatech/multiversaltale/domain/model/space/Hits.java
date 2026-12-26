@@ -10,6 +10,9 @@ public final class Hits {
 
     private Hits() {}
 
+    /** Days after which a station that never gets free, inside the Sun, is no longer followed. */
+    private static final double LONGEST = 1_000;
+
     /**
      * @param body the first to cover it
      * @param from day it is first covered
@@ -22,7 +25,7 @@ public final class Hits {
      *
      * @param bodies those that can hit it
      * @param station its logical spot on a day
-     * @param until no later start is looked for, and no later end is followed
+     * @param until no later start is looked for; the end of a hit is followed past it
      * @param step days between looks; short enough that no body passes a station between two
      */
     public static Optional<Hit> next(
@@ -32,9 +35,9 @@ public final class Hits {
             Optional<String> body = covering(space, bodies, station.apply(start), start);
             if (body.isPresent()) {
                 double end = start;
-                while (end < until
+                while (end < start + LONGEST
                         && covering(space, bodies, station.apply(end), end).isPresent()) {
-                    end = Math.min(until, end + step);
+                    end += step;
                 }
                 return Optional.of(new Hit(body.get(), start, end));
             }

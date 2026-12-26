@@ -1,12 +1,15 @@
 package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.offset;
 
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -18,6 +21,9 @@ import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
 import net.ofatech.multiversaltale.domain.model.sky.Month;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.multiversaltale.domain.model.space.Hits;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
@@ -51,11 +57,16 @@ class StationHitsTest {
     private PlayerId ana;
     private String openSpace;
     /** Days from the start at which the Earth is where the station stands. */
-    private static final double THERE = 3;
+    private static final double THERE = 40;
+
+    private final Map<String, HitNotes> notes = new HashMap<>();
+    private final RecordingLog log = new RecordingLog();
+    private Stations stations;
 
     @Test
     void aStillStationIsWarnedThenClosedThenOpenAgain() throws Exception {
         start(still());
+        at(0);
 
         at(THERE - 0.6);
         assertThat(told()).hasSize(1).first().asString().contains("hit.warn", "earth");
@@ -105,6 +116,7 @@ class StationHitsTest {
     @Test
     void somebodyOnItsDeckIsSentBesideTheBodyAndItsItemsAreKeptUntilItOpens() throws Exception {
         start(still());
+        at(0);
         Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
         areas.bar(feet -> hits.closedAt(feet).flatMap(hits::covering).flatMap(hit -> areas.outTo(hit.body())));
         at(THERE - 0.6);
@@ -127,6 +139,7 @@ class StationHitsTest {
     @Test
     void whoJoinsIsToldAboutTheirClosedStation() throws Exception {
         start(still());
+        at(0);
         at(THERE);
         messenger.sent.clear();
 
@@ -145,6 +158,10 @@ class StationHitsTest {
         Station station = new Station(
                 "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(1.5, 0, -2)));
         store.save(station);
+        HitNotes noted = new HitNotes(new Vec(1.5, 0, -2), List.of(new Hits.Hit(EARTH, 3, 4)), EARTH);
+        store.note("a", noted);
+        assertThat(new JsonStationStore(folder, new RecordingLog()).hitNotes("a"))
+                .contains(noted);
 
         assertThat(new JsonStationStore(folder, new RecordingLog()).all()).containsExactly(station);
     }
@@ -180,7 +197,7 @@ class StationHitsTest {
         saved.add(station);
         Places places =
                 Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
-        Stations stations = new Stations(
+        stations = new Stations(
                 new StationStore() {
                     @Override
                     public List<Station> all() {
@@ -208,6 +225,16 @@ class StationHitsTest {
                     }
 
                     @Override
+                    public Optional<HitNotes> hitNotes(String station) {
+                        return Optional.ofNullable(notes.get(station));
+                    }
+
+                    @Override
+                    public void note(String station, HitNotes noted) {
+                        notes.put(station, noted);
+                    }
+
+                    @Override
                     public void remember(PlayerId player, String name) {}
 
                     @Override
@@ -224,6 +251,11 @@ class StationHitsTest {
                 new RecordingLog(),
                 null,
                 areas);
+        restart(places);
+    }
+
+    /** A new watcher over the same saved stations, as after the server starts again. */
+    private void restart(Places places) {
         hits = new StationHits(
                 stations,
                 areas,
@@ -231,8 +263,106 @@ class StationHitsTest {
                 clocks,
                 players,
                 messenger,
-                (player, key) -> key.endsWith("name") ? key : key + " {station} {body} {time}");
+                (player, key) -> key.endsWith("name") ? key : key + " {station} {body} {time}",
+                log);
         hits.background = Runnable::run;
+    }
+
+    @Test
+    void theEndOfAHitIsFollowedPastWhereItWasLookedFor() throws Exception {
+        build();
+        OpenSpace space = areas.space().orElseThrow();
+        double day = SkyModel.days(START) + THERE;
+        Vec spot = space.at(EARTH, day).orElseThrow();
+        Hits.Hit whole = Hits.next(space, space.canHit(Optional.empty()), d -> spot, day - 1, day + 1, 0.005)
+                .orElseThrow();
+
+        Hits.Hit cut = Hits.next(space, space.canHit(Optional.empty()), d -> spot, day - 1, whole.from() + 0.001, 0.005)
+                .orElseThrow();
+
+        assertThat(cut.to()).isGreaterThan(whole.from() + 0.1).isCloseTo(whole.to(), offset(1e-6));
+    }
+
+    @Test
+    void aHitNobodyCouldBeWarnedOfDoesNotCloseAndTheOwnerIsTold() throws Exception {
+        start(still());
+
+        at(THERE - 0.5);
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).hasSize(1).first().asString().contains("hit.passed", "earth");
+    }
+
+    @Test
+    void anOwnerWhoWasAwayIsToldOnceOfTheBodyThatPassed() throws Exception {
+        start(still());
+        players.leave(ana);
+        at(THERE - 0.5);
+        at(THERE);
+        assertThat(told()).isEmpty();
+        players.join("Ana");
+
+        hits.joined(ana);
+        hits.joined(ana);
+
+        assertThat(told()).hasSize(1).first().asString().contains("hit.passed");
+    }
+
+    @Test
+    void anAnnouncedHitStillClosesAfterARestart() throws Exception {
+        start(still());
+        at(0);
+        restart(places());
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+        assertThat(told()).last().asString().contains("hit.closed");
+    }
+
+    @Test
+    void aLookThatFailsIsLoggedOnceAndTriedAgainLater() throws Exception {
+        start(still());
+        StationHits.Search working = hits.search;
+        int[] looks = {0};
+        hits.search = (space, spot, from, until) -> {
+            looks[0]++;
+            throw new IllegalStateException("broken");
+        };
+
+        at(0);
+        assertThat(looks[0]).isOne();
+        at(StationHits.RETRY / DAY + 0.01);
+        assertThat(looks[0]).isEqualTo(2);
+        assertThat(log.lines).filteredOn(line -> line.startsWith("ERROR")).hasSize(1);
+
+        hits.search = working;
+        at(1);
+        at(THERE);
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+    }
+
+    @Test
+    void aLookForTheSpotAStationHasLeftIsDropped() throws Exception {
+        start(still());
+        List<Runnable> waiting = new ArrayList<>();
+        hits.background = waiting::add;
+        at(0);
+        Station moved = new Station(
+                "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(9e6, 0, 9e6)));
+        saved.set(0, moved);
+        at(0.1);
+
+        waiting.forEach(Runnable::run);
+        clocks.main = START.plusDays((long) THERE);
+
+        assertThat(hits.covering(moved)).isEmpty();
+        assertThat(notes).isEmpty();
+    }
+
+    private Places places() {
+        return Places.withoutOwners(() -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load());
     }
 
     private double firstCovered() {

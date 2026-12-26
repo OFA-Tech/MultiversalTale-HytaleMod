@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 
 /** The saved stations. A record that cannot be read is left out of the list and kept in the file. */
@@ -21,6 +22,12 @@ public interface StationStore {
     boolean save(Station station);
 
     boolean remove(String id);
+
+    default Optional<HitNotes> hitNotes(String station) {
+        return Optional.empty();
+    }
+
+    default void note(String station, HitNotes notes) {}
 
     /** Keeps a player's name, so that a member who is offline can still be picked. */
     default void remember(PlayerId player, String name) {}

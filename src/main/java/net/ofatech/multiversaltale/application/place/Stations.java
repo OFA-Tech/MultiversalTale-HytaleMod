@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.event.StationTransferred;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -142,6 +143,14 @@ public final class Stations {
 
     Optional<String> nameOf(PlayerId player) {
         return store.name(player);
+    }
+
+    Optional<HitNotes> hitNotes(String station) {
+        return store.hitNotes(station);
+    }
+
+    void note(String station, HitNotes notes) {
+        store.note(station, notes);
     }
 
     /** The stations this player owns that count against their limit. */
