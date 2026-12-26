@@ -215,6 +215,7 @@ public final class PlacesModule implements FeatureModule {
     /** Adds the realms under their worlds, with the buttons that enter and leave them. */
     void realms(RealmModule module) {
         realms = module;
+        travel.onlyWatching(module::isWatching);
     }
 
     /** Adds the buttons that place and remove a launch base, for those who may. */
@@ -849,6 +850,9 @@ public final class PlacesModule implements FeatureModule {
                 // Only the realm that was shown.
                 case "realm:enter" -> note = realms.answer(player, realms.ask(player, chosen));
                 case "realm:leave" -> note = realms.said(player, realms.leave(player) ? "back" : "none");
+                case "realm:watch" -> note = realms.watchAnswer(player, realms.askWatch(player, chosen));
+                case "realm:unwatch" ->
+                    note = realms.said(player, realms.unwatch(player) ? "unwatched" : "not_watching");
                 case "base:place" -> {
                     launchBases.place(player);
                     note = launchBases.working(player);
@@ -1129,10 +1133,19 @@ public final class PlacesModule implements FeatureModule {
 
         private List<PlacesView.Button> realmButtons(Realm realm) {
             boolean inside = realms.of(player).filter(realm.id()::equals).isPresent();
-            return List.of(
-                    inside
-                            ? button("realm:leave", "realm.button.leave", true)
-                            : button("realm:enter", "realm.button.enter", true));
+            if (inside) {
+                return List.of(button("realm:leave", "realm.button.leave", true));
+            }
+            Optional<String> watched = realms.watching(player);
+            if (watched.isPresent()) {
+                return watched.filter(realm.id()::equals).isPresent()
+                        ? List.of(button("realm:unwatch", "realm.button.unwatch", true))
+                        : List.of();
+            }
+            PlacesView.Button enter = button("realm:enter", "realm.button.enter", true);
+            return realms.mayWatch(player, realm)
+                    ? List.of(enter, button("realm:watch", "realm.button.watch", true))
+                    : List.of(enter);
         }
 
         private Optional<PlacesView.Button> survivorReturn() {

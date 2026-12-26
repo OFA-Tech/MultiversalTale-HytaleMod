@@ -68,8 +68,8 @@ public final class HytaleRealmViews implements RealmViews {
             ComponentRegistryProxy<EntityStore> registry, EventRegistry events, HytaleOpenSpaceMarkers map) {
         this.map = map;
         registry.registerSystem(new Apart());
-        registry.registerSystem(new Hitting());
         hands = new HytaleRealmHands(registry);
+        registry.registerSystem(new Hitting());
         events.registerGlobal(
                 PlayerDisconnectEvent.class,
                 (PlayerDisconnectEvent event) ->
@@ -200,7 +200,7 @@ public final class HytaleRealmViews implements RealmViews {
         }
     }
 
-    /** A player's hit on a player of another layer does nothing: no damage and no knockback. */
+    /** A player's hit on a player of another layer, and any hit of a watcher, does no damage and no knockback. */
     private final class Hitting extends DamageEventSystem {
 
         @Override
@@ -211,7 +211,7 @@ public final class HytaleRealmViews implements RealmViews {
         @Nonnull
         @Override
         public Query<EntityStore> getQuery() {
-            return PlayerRef.getComponentType();
+            return Query.any();
         }
 
         @Override
@@ -228,14 +228,19 @@ public final class HytaleRealmViews implements RealmViews {
             }
             PlayerRef attacker = store.getComponent(source.getRef(), PlayerRef.getComponentType());
             PlayerRef target = chunk.getComponent(index, PlayerRef.getComponentType());
-            if (attacker == null
-                    || target == null
-                    || sight.perceives(
-                            Realm.Channel.HITTING,
-                            PlayerId.of(attacker.getUuid()),
-                            world(attacker.getWorldUuid()),
-                            PlayerId.of(target.getUuid()),
-                            world(target.getWorldUuid()))) {
+            if (attacker == null) {
+                return;
+            }
+            PlayerId from = PlayerId.of(attacker.getUuid());
+            // A watcher's hit does nothing to anything; another layer's only matters between players.
+            if (!hands.onlyWatches(from, world(attacker.getWorldUuid()))
+                    && (target == null
+                            || sight.perceives(
+                                    Realm.Channel.HITTING,
+                                    from,
+                                    world(attacker.getWorldUuid()),
+                                    PlayerId.of(target.getUuid()),
+                                    world(target.getWorldUuid())))) {
                 return;
             }
             damage.setCancelled(true);

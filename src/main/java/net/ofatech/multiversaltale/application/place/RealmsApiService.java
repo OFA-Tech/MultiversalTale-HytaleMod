@@ -28,4 +28,19 @@ public final class RealmsApiService implements RealmsApi {
     public boolean leave(PlayerId player) {
         return realms.leave(player);
     }
+
+    @Override
+    public Entered watch(PlayerId player, String realm) {
+        return realms.watch(player, realm);
+    }
+
+    @Override
+    public boolean unwatch(PlayerId player) {
+        return realms.unwatch(player);
+    }
+
+    @Override
+    public Optional<String> watching(PlayerId player) {
+        return realms.watching(player);
+    }
 }

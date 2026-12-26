@@ -50,5 +50,7 @@ The commands stay for those who prefer them. A test fails when a command or one 
 | `/realm` | Places page | pick the realm under its world |
 | `/realm enter <realm>` | Places page | pick the realm, then **Enter realm** |
 | `/realm leave` | Places page | pick the realm, then **Leave realm** |
+| `/realm watch <realm>` | Places page | pick the realm, then **Watch realm** |
+| `/realm unwatch` | Places page | pick the realm, then **Stop watching** |
 
 The Space stations page opens with the **Space stations** button on the MultiversalTale page.

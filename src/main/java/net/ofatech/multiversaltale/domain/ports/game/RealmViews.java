@@ -31,6 +31,9 @@ public interface RealmViews {
         /** Whether this player, standing in this world, may not use, change or pick up its blocks. */
         boolean barred(PlayerId player, String world);
 
+        /** Whether this player only watches, so no hit of theirs does anything. */
+        boolean onlyWatches(PlayerId player, String world);
+
         /** Something of theirs was just refused: say why, if they were not told yet. */
         void refused(PlayerId player);
     }

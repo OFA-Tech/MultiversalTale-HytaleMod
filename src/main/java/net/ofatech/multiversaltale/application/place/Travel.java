@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
@@ -577,12 +578,22 @@ public final class Travel implements FeatureModule {
         trip.end.complete(end);
     }
 
+    private volatile Predicate<PlayerId> watching = player -> false;
+
+    /** Who only watches a realm, and so goes nowhere at their own wish. */
+    void onlyWatching(Predicate<PlayerId> who) {
+        watching = who;
+    }
+
     private TripEnd refused(PlayerId player, Why why) {
         if (why == Why.CLOSED) {
             return null;
         }
         if (ghosts.isGhost(player)) {
             return TripEnd.GHOST;
+        }
+        if (why == Why.ASKED && watching.test(player)) {
+            return TripEnd.WATCHING;
         }
         PlaceSettings now = settings;
         if (combat.fighting(player) && (now == null || !now.travelInFights())) {

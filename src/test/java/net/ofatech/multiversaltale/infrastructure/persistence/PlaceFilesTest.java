@@ -13,7 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
@@ -607,6 +609,16 @@ class PlaceFilesTest {
     }
 
     @Test
+    void aSheetNamesWhoMayWatchByUuid() {
+        UUID ana = UUID.fromString("0b0c6a3e-3a2f-4a55-9f0e-1f2a3b4c5d6e");
+
+        PlaceCatalog loaded = load(ROCK, veil("test:rock", "{ \"watchers\": [\"" + ana + "\"] }"));
+
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.realms().getFirst().watchers()).containsExactly(PlayerId.of(ana));
+    }
+
+    @Test
     void aRealmIsNoBodyInTheSkyAndWhatNamesItIsToldSo() {
         PlaceCatalog loaded = load(
                 ROCK,
@@ -658,6 +670,9 @@ class PlaceFilesTest {
                 "{\"creaturesAndItems\": \"in\"}|realm.creaturesAndItems is not separated until seen in game",
                 "{\"creaturesAndItems\": \"out\"}|realm.creaturesAndItems is not separated until seen in game",
                 "{\"chat\": \"never\"}|realm.chat must be both, in, out or none",
+                "{\"watchers\": \"Ana\"}|realm.watchers must be a list of player UUIDs",
+                "{\"watchers\": [\"Ana\"]}|realm.watchers must be a list of player UUIDs",
+                "{\"watchers\": [7]}|realm.watchers must be a list of player UUIDs",
                 "{\"useBlocks\": \"in\"}|realm.useBlocks must be true or false",
                 "{\"stayOnDeath\": \"yes\"}|realm.stayOnDeath must be true or false",
             })

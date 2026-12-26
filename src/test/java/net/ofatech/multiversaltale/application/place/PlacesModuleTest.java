@@ -668,6 +668,12 @@ class PlacesModuleTest {
         context = new ModuleContext(capabilities, null, events, scheduler, log);
         this.skies = skies;
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.ActGuards.class,
+                (net.ofatech.multiversaltale.domain.ports.game.ActGuards) (held, reason, wayOut) -> {
+                    holds.put(wayOut + " " + reason, held);
+                    return () -> holds.remove(wayOut + " " + reason);
+                });
         offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
             teleports.add(rule);
             return () -> teleports.remove(rule);
@@ -691,6 +697,270 @@ class PlacesModuleTest {
         return teleports.stream()
                 .allMatch(rule ->
                         rule.mayTravel(traveller.player(), other.player(), traveller.head.world(), other.head.world()));
+    }
+
+    private final Map<String, java.util.function.Predicate<PlayerId>> holds = new HashMap<>();
+    private static final String HOLD = "realm multiversaltale.realm.watch_held";
+
+    /** A veil that names these as its watchers and lets those inside see out. */
+    private void veilWatchedBy(PlayerId... watchers) {
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new Realm(
+                        VEIL,
+                        "The Veil",
+                        "multiversaltale:moon",
+                        Map.of(Channel.SEEING, Crossing.OUT, Channel.CHAT, Crossing.BOTH),
+                        true,
+                        false,
+                        false,
+                        Set.of(watchers))));
+        places("reload");
+    }
+
+    /** The friend in the veil, ana beside them in the normal layer and named by its sheet. */
+    private void watchable() {
+        ana.head = ON_THE_MOON;
+        friend.head = ON_THE_MOON;
+        veilWatchedBy(player);
+        realms.enter(friend.player(), VEIL);
+        seconds(1);
+    }
+
+    private boolean held() {
+        return holds.get(HOLD).test(player);
+    }
+
+    /** Whether anything of watching still holds ana. */
+    private boolean stillWatching() {
+        return realms.watching(player).isPresent()
+                || held()
+                || views.hands.barred(player, ana.head.world())
+                || views.hands.onlyWatches(player, ana.head.world());
+    }
+
+    @Test
+    void onlyWhomTheSheetNamesAndAdminsWatch() {
+        ana.head = ON_THE_MOON;
+        veilWatchedBy(friend.player());
+        assertThat(realms.askWatch(player, VEIL)).isEqualTo(Entered.CLOSED);
+        assertThat(realm("watch " + VEIL)).isEqualTo(english("watch_closed"));
+
+        rights.add(RealmModule.ADMIN);
+        assertThat(realms.askWatch(player, VEIL)).isEqualTo(Entered.OK);
+
+        realms.unwatch(player);
+        rights.remove(RealmModule.ADMIN);
+        veilWatchedBy(player);
+        assertThat(realm("watch " + VEIL)).isEqualTo(english("watch_ok"));
+        assertThat(messenger.textsTo(player)).contains(english("watch_started").replace("{realm}", "The Veil"));
+    }
+
+    @Test
+    void watchingIsFromOutsideAndInItsWorld() {
+        watchable();
+        realms.enter(player, VEIL);
+        assertThat(realms.askWatch(player, VEIL)).isEqualTo(Entered.INSIDE);
+        realms.leave(player);
+
+        ana.head = HOME;
+        assertThat(realms.askWatch(player, VEIL)).isEqualTo(Entered.OTHER_WORLD);
+        assertThat(realms.askWatch(player, "test:none")).isEqualTo(Entered.UNKNOWN);
+    }
+
+    @Test
+    void aWatcherSeesInAndIsNeverSeenFromInside() {
+        watchable();
+        assertThat(see()).containsExactly(false, true);
+        views.updated.clear();
+
+        realms.askWatch(player, VEIL);
+
+        assertThat(see()).containsExactly(true, false);
+        assertThat(views.updated).containsExactly((PlayerId) null);
+    }
+
+    @Test
+    void aWatcherIsSeenInTheNormalWorldAsBefore() {
+        watchable();
+        realms.leave(friend.player());
+
+        realms.askWatch(player, VEIL);
+
+        assertThat(see()).containsExactly(true, true);
+    }
+
+    @Test
+    void nobodyReadsOrHearsAWatcherAndNobodyInsideHitsThem() {
+        watchable();
+        realms.askWatch(player, VEIL);
+        String moon = ana.head.world();
+
+        assertThat(read().get(1)).isFalse();
+        assertThat(heard(Channel.VOICE).get(1)).isFalse();
+        assertThat(views.sight.hears(Channel.CHAT, player, moon, player, moon)).isFalse();
+        assertThat(views.sight.perceives(Channel.HITTING, friend.player(), moon, player, moon))
+                .isFalse();
+
+        realms.leave(friend.player());
+        assertThat(read().get(1)).isFalse();
+        assertThat(views.sight.perceives(Channel.HITTING, player, moon, friend.player(), moon))
+                .isFalse();
+    }
+
+    @Test
+    void aWatchersHandsAreHeldAndTheyAreToldWhyOnce() {
+        watchable();
+        assertThat(stillWatching()).isFalse();
+        realms.askWatch(player, VEIL);
+
+        assertThat(held()).isTrue();
+        assertThat(views.hands.onlyWatches(player, ana.head.world())).isTrue();
+        assertThat(reachesForABlock()).isFalse();
+        assertThat(reachesForABlock()).isFalse();
+        assertThat(messenger.textsTo(player))
+                .filteredOn(english("watch_held")::equals)
+                .hasSize(1);
+    }
+
+    @Test
+    void theOnlyCommandOfAWatcherIsTheWayOut() {
+        watchable();
+        realms.askWatch(player, VEIL);
+
+        assertThat(realm("enter " + VEIL)).isEqualTo(english("watching"));
+        assertThat(realm("watch " + VEIL)).isEqualTo(english("watching"));
+        assertThat(saved(player)).isEmpty();
+        assertThat(realm("unwatch")).isEqualTo(english("unwatched"));
+        assertThat(realm("unwatch")).isEqualTo(english("not_watching"));
+        assertThat(stillWatching()).isFalse();
+
+        realms.askWatch(player, VEIL);
+        assertThat(realm("leave")).isEqualTo(english("unwatched"));
+        assertThat(stillWatching()).isFalse();
+    }
+
+    @Test
+    void aWatcherTravelsNowhere() {
+        watchable();
+        realms.askWatch(player, VEIL);
+
+        assertThat(module.travelFor(player, SPACE).join()).isEqualTo(TripEnd.WATCHING);
+        assertThat(mayTeleport(ana, friend)).isFalse();
+        realms.leave(friend.player());
+        assertThat(mayTeleport(ana, friend)).isFalse();
+        assertThat(mayTeleport(friend, ana)).isFalse();
+
+        realms.unwatch(player);
+        assertThat(mayTeleport(ana, friend)).isTrue();
+    }
+
+    @Test
+    void quittingEndsWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerLeft(new PlayerInfo(player, "Ana")));
+
+        assertThat(stillWatching()).isFalse();
+    }
+
+    @Test
+    void anotherWorldEndsWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+        ana.head = HOME;
+        assertThat(views.hands.barred(player, HOME.world())).isFalse();
+        assertThat(views.hands.onlyWatches(player, HOME.world())).isFalse();
+
+        seconds(1);
+
+        assertThat(stillWatching()).isFalse();
+        assertThat(messenger.textsTo(player)).contains(english("unwatched"));
+    }
+
+    @Test
+    void losingTheRightEndsWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+        seconds(2);
+        assertThat(held()).isTrue();
+
+        veilWatchedBy(friend.player());
+        seconds(1);
+        assertThat(stillWatching()).isFalse();
+
+        rights.add(RealmModule.ADMIN);
+        realms.askWatch(player, VEIL);
+        rights.remove(RealmModule.ADMIN);
+        seconds(1);
+        assertThat(stillWatching()).isFalse();
+    }
+
+    @Test
+    void aModsWatcherNeedsNoRight() {
+        watchable();
+        veilWatchedBy();
+
+        assertThat(realms.watch(player, VEIL)).isEqualTo(Entered.OK);
+        seconds(2);
+
+        assertThat(realms.watching(player)).contains(VEIL);
+    }
+
+    @Test
+    void aRealmThatIsGoneEndsWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+        catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+        places("reload");
+
+        seconds(1);
+
+        assertThat(stillWatching()).isFalse();
+    }
+
+    @Test
+    void aModThatPutsAWatcherInTheRealmEndsTheWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+
+        assertThat(realms.enter(player, VEIL)).isEqualTo(Entered.OK);
+
+        assertThat(realms.watching(player)).isEmpty();
+        assertThat(held()).isFalse();
+    }
+
+    @Test
+    void stoppingTheModEndsWatching() {
+        watchable();
+        realms.askWatch(player, VEIL);
+
+        realms.shutdown();
+
+        assertThat(realms.watching(player)).isEmpty();
+        assertThat(holds).doesNotContainKey(HOLD);
+    }
+
+    @Test
+    void thePageOffersWatchingToThoseWhoMay() {
+        watchable();
+        PlacesScreen page = page();
+        page.act("choose:" + VEIL);
+        assertThat(button(page, "realm:watch").enabled()).isTrue();
+
+        page.act("realm:watch");
+        assertThat(realms.watching(player)).contains(VEIL);
+        assertThat(page.view().buttons()).extracting(PlacesView.Button::action).doesNotContain("realm:enter");
+
+        page.act("realm:unwatch");
+        assertThat(stillWatching()).isFalse();
+
+        veilWatchedBy();
+        assertThat(page.view().buttons()).extracting(PlacesView.Button::action).doesNotContain("realm:watch");
     }
 
     private void veil(boolean playersMayEnter, boolean stayOnDeath) {

@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -178,6 +180,7 @@ final class PlaceSheetReader {
         known.add("playersMayEnter");
         known.add("useBlocks");
         known.add("stayOnDeath");
+        known.add("watchers");
         Map<Realm.Channel, Realm.Crossing> channels = new EnumMap<>(Realm.Channel.class);
         for (Realm.Channel channel : Realm.Channel.values()) {
             known.add(channel.field());
@@ -198,8 +201,25 @@ final class PlaceSheetReader {
                 channels,
                 flag(rules, "playersMayEnter", "realm.playersMayEnter", false),
                 flag(rules, "useBlocks", "realm.useBlocks", false),
-                flag(rules, "stayOnDeath", "realm.stayOnDeath", false)));
+                flag(rules, "stayOnDeath", "realm.stayOnDeath", false),
+                watchers(rules)));
     }
+
+    private static Set<PlayerId> watchers(JsonObject rules) {
+        Set<PlayerId> watchers = new HashSet<>();
+        if (rules.has("watchers")) {
+            String wrong = "realm.watchers must be a list of player UUIDs";
+            check(rules.get("watchers").isJsonArray(), wrong);
+            for (JsonElement each : rules.get("watchers").getAsJsonArray()) {
+                check(each.isJsonPrimitive() && each.getAsString().matches(UUID_FORM), wrong);
+                watchers.add(PlayerId.of(UUID.fromString(each.getAsString())));
+            }
+        }
+        return watchers;
+    }
+
+    private static final String UUID_FORM =
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
     private static Realm.Crossing crossing(JsonObject rules, String key) {
         String said = text(rules, key, "realm." + key);

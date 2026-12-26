@@ -18,6 +18,19 @@ public interface RealmsApi {
     /** False if they were in no realm. */
     boolean leave(PlayerId player);
 
+    /**
+     * Lets the player watch a realm of the world they are in, from outside: they see who is in it and can do nothing
+     * else. No right is asked: your mod decides who may, and takes it back with {@link #unwatch}. It ends when they
+     * leave the world or the server, enter a realm, or the realm or our mod stops.
+     */
+    Entered watch(PlayerId player, String realm);
+
+    /** False if they were watching no realm. */
+    boolean unwatch(PlayerId player);
+
+    /** The id of the realm the player watches; empty for one who watches none. */
+    Optional<String> watching(PlayerId player);
+
     enum Entered {
         OK,
         UNKNOWN,
@@ -27,6 +40,10 @@ public interface RealmsApi {
         OTHER_WORLD,
         ALREADY,
         /** A listener of {@code RealmEntering} said no. */
-        REFUSED
+        REFUSED,
+        /** Watching is from outside: they are in a realm. */
+        INSIDE,
+        /** They are watching, and stop first. */
+        WATCHING
     }
 }

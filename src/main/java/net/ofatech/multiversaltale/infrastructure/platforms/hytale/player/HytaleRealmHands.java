@@ -81,6 +81,11 @@ final class HytaleRealmHands {
         hands = question;
     }
 
+    boolean onlyWatches(PlayerId player, String world) {
+        RealmViews.Hands now = hands;
+        return now != null && now.onlyWatches(player, world);
+    }
+
     void letGo() {
         hands = null;
     }

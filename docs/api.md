@@ -18,7 +18,7 @@ API survives Hytale updates.
 | `StationsApi` | `list()`, `at(spot)` and `of(player)` read space stations; `linkChoices`, `previewLink` and `follow` link one to a body ([Stations](#stations)) |
 | `LaunchBasesApi` | `list()` the launch bases; `place(actor)` and `remove(actor, confirmed)` |
 | `GhostsApi` | `isGhost(player)` and `revive(player)` ([Ghosts](#ghosts)) |
-| `RealmsApi` | `of(player)`, `enter(player, realm)` and `leave(player)` |
+| `RealmsApi` | `of`, `enter` and `leave` a realm; `watch`, `unwatch` and `watching` |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons ([Sky events of your mod](#sky-events-of-your-mod)). `forecast(world, days)` lists what is due. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer (`season` also tells the day of the world's year and the year number, both from 1); `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
 
@@ -511,6 +511,8 @@ A sheet for it:
 ```
 
 `in` names the world. `seeing`, `chat`, `voice` and `hitting` each say what crosses: `both`, `in` (only from outside to inside), `out` or `none` (the default). `useBlocks` (default false) lets people in the realm use, break, place and pick up blocks, which every layer shares; without it they also pick up no dropped item by key, and are told why once. Private messages cross realms on purpose, as help calls do. ControlCore's teleport requests work only between two in the same layer: one can still be sent, and is refused when accepted, or just before the move, without saying where the other is. `stayOnDeath` defaults to false.
+
+A realm can be watched from outside. `"watchers": ["<player uuid>", ...]` in `realm` names who may, by `/realm watch <id>` or the Places page; admins always may. `watch(player, id)` lets your mod decide instead, `unwatch(player)` stops it and `watching(player)` tells which. A watcher sees who is inside and is never seen, read, heard or hit from inside; nobody reads or hears what the watcher says, and they use no block, hit nothing and travel nowhere. They are held by ControlCore's `PlayerActsApi` with `/realm` as the way out, which does not stop an admin's commands or ControlCore travel and messages. It ends when they leave the world or the server, enter a realm, lose the right, or the realm or our mod stops.
 
 Not separated until seen in game, so they can only say `both`, which is also what leaving them out means: `creaturesAndItems` (Hytale does not say who made one, so every layer shares them), `sounds`, `particles`, `systemMessages`, `collision`, `creatureNotice`, `walkOverPickup`, `weather`, `time`. Also not separated until seen in game, with no sheet field: what a hit starts besides its damage (a weapon's own effect, such as poison or slowing), harm with no player as its source (what a player placed, explosions: they can also damage the blocks of a realm's world, since Hytale does not say who caused one), a voice another mod sends to listeners it names, such as a radio.
 

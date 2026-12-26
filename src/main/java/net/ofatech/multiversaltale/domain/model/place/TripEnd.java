@@ -14,6 +14,8 @@ public enum TripEnd {
     STRANDED,
     /** A ghost goes nowhere. */
     GHOST,
+    /** Whoever watches a realm goes nowhere until they stop. */
+    WATCHING,
     /** Only players in space can go back as survivors. */
     NOT_IN_SPACE,
     /** The survivor has to wait longer. */

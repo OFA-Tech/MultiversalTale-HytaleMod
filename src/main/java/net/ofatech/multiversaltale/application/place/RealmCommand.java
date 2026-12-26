@@ -14,7 +14,7 @@ import net.ofatech.multiversaltale.domain.ports.command.Reply;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.result.Result;
 
-/** {@code /realm enter <id>} and {@code /realm leave}; the Places page does the same. */
+/** {@code /realm enter|leave|watch|unwatch}; the Places page does the same. */
 @AutoService(ModCommand.class)
 public final class RealmCommand implements ModCommand {
 
@@ -25,13 +25,17 @@ public final class RealmCommand implements ModCommand {
     public RealmCommand(RealmModule realms, Movers movers) {
         this.realms = realms;
         this.movers = movers;
-        this.verbs = Verb.table(Verb.of(this::enter, "enter <realm>"), Verb.of(this::leave, "leave"));
+        this.verbs = Verb.table(
+                Verb.of(this::enter, "enter <realm>"),
+                Verb.of(this::leave, "leave"),
+                Verb.of(this::watch, "watch <realm>"),
+                Verb.of(this::unwatch, "unwatch"));
     }
 
     @Override
     public CommandSpec spec() {
         return CommandSpec.named("realm")
-                .description("Enter or leave a realm, a layer of the world")
+                .description("Enter, leave or watch a realm, a layer of the world")
                 .optionalArg("action", ArgType.GREEDY_STRING, Verb.forms(verbs))
                 .requirePlayer();
     }
@@ -52,7 +56,24 @@ public final class RealmCommand implements ModCommand {
     }
 
     private String leave(PlayerId player, String rest) {
-        return !rest.isEmpty() ? usage(player) : realms.said(player, realms.leave(player) ? "back" : "none");
+        if (!rest.isEmpty()) {
+            return usage(player);
+        }
+        // Whoever only watches means to stop that.
+        if (realms.unwatch(player)) {
+            return realms.said(player, "unwatched");
+        }
+        return realms.said(player, realms.leave(player) ? "back" : "none");
+    }
+
+    private String watch(PlayerId player, String id) {
+        return id.isEmpty() ? usage(player) : realms.watchAnswer(player, realms.askWatch(player, id));
+    }
+
+    private String unwatch(PlayerId player, String rest) {
+        return !rest.isEmpty()
+                ? usage(player)
+                : realms.said(player, realms.unwatch(player) ? "unwatched" : "not_watching");
     }
 
     private String usage(PlayerId player) {

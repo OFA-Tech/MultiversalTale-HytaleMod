@@ -20,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
+import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
@@ -31,7 +32,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 
-/** Which realm each player is in: a layer of the world they stand in. Kept over a rejoin. */
+/** Which realm each player is in: a layer of the world they stand in, kept over a rejoin. And who watches one. */
 @AutoService(FeatureModule.class)
 public final class RealmModule implements FeatureModule {
 
@@ -66,7 +67,13 @@ public final class RealmModule implements FeatureModule {
     /** Who has heard why their hands are held, in the realm they are in now. */
     private final Set<PlayerId> told = ConcurrentHashMap.newKeySet();
 
+    /** A realm someone watches from outside; by right, or because another mod said so. Not kept over a rejoin. */
+    private record Watch(String realm, boolean byRight) {}
+
+    private final Map<PlayerId, Watch> watching = new ConcurrentHashMap<>();
+
     private Subscription goneOffline = () -> {};
+    private Subscription holding = () -> {};
     private Subscription teleports = () -> {};
 
     public RealmModule(
@@ -103,6 +110,7 @@ public final class RealmModule implements FeatureModule {
         bodies.onRevived(this::revived);
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
             told.remove(event.player().id());
+            watching.remove(event.player().id());
             kept.leave(event.player().id());
         });
     }
@@ -111,12 +119,17 @@ public final class RealmModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
         views.separate(this::perceives);
+        // The way out is all of /realm: ControlCore tells commands apart, not their words. The command does that.
+        context.capabilities()
+                .find(ActGuards.class)
+                .ifPresent(
+                        found -> holding = found.guard(this::isWatching, "multiversaltale.realm.watch_held", "realm"));
         context.capabilities()
                 .find(TeleportRequests.class)
                 .ifPresent(found -> teleports = found.guard(new TeleportRequests.Rule() {
                     @Override
                     public boolean mayTravel(PlayerId traveller, PlayerId other, String from, String to) {
-                        return sameLayer(traveller, other, from, to);
+                        return !isWatching(traveller) && !isWatching(other) && sameLayer(traveller, other, from, to);
                     }
 
                     /** None: a reason would tell where the other one is. */
@@ -128,15 +141,21 @@ public final class RealmModule implements FeatureModule {
         views.keepHandsOff(new RealmViews.Hands() {
             @Override
             public boolean barred(PlayerId player, String world) {
-                return layer(kept.get(player), world)
-                        .filter(found -> !found.useBlocks())
-                        .isPresent();
+                return watched(player, world).isPresent()
+                        || layer(kept.get(player), world)
+                                .filter(found -> !found.useBlocks())
+                                .isPresent();
+            }
+
+            @Override
+            public boolean onlyWatches(PlayerId player, String world) {
+                return watched(player, world).isPresent();
             }
 
             @Override
             public void refused(PlayerId player) {
                 if (told.add(player)) {
-                    messenger.send(player, said(player, "hands_off"));
+                    messenger.send(player, said(player, isWatching(player) ? "watch_held" : "hands_off"));
                 }
             }
         });
@@ -147,6 +166,8 @@ public final class RealmModule implements FeatureModule {
     public void shutdown() {
         goneOffline.close();
         teleports.close();
+        holding.close();
+        watching.clear();
         kept.known().forEach(player -> kept.put(player, ""));
         kept.save();
         views.together();
@@ -156,9 +177,28 @@ public final class RealmModule implements FeatureModule {
      * The one question of every channel: may {@code actor} see, hear or hit {@code target}? Layers separate only
      * two who stand in the same world, so a realm counts only there, as they stand now. Whoever
      * is not known yet (no world, or their realm not read) is perceived: seen for a moment in the wrong layer is
-     * better than invisible for good.
+     * better than invisible for good. A watcher sees into the realm they watch and is never seen, read or hit from
+     * inside one; nobody at all reads or hears them.
      */
     boolean perceives(Realm.Channel channel, PlayerId actor, String actorWorld, PlayerId target, String targetWorld) {
+        if (actorWorld != null && actorWorld.equals(targetWorld)) {
+            if (watched(target, targetWorld).isPresent()) {
+                return switch (channel) {
+                    case CHAT, VOICE -> false;
+                    case SEEING, HITTING ->
+                        kept.loaded(actor).flatMap(id -> layer(id, actorWorld)).isEmpty();
+                };
+            }
+            Optional<Realm> watched = watched(actor, actorWorld);
+            if (watched.isPresent() && channel == Realm.Channel.HITTING) {
+                return false;
+            }
+            if (watched.isPresent()
+                    && channel == Realm.Channel.SEEING
+                    && kept.loaded(target).flatMap(id -> layer(id, targetWorld)).equals(watched)) {
+                return true;
+            }
+        }
         Optional<String> mine = kept.loaded(actor);
         Optional<String> theirs = kept.loaded(target);
         if (actorWorld == null || !actorWorld.equals(targetWorld) || mine.isEmpty() || theirs.isEmpty()) {
@@ -177,12 +217,28 @@ public final class RealmModule implements FeatureModule {
                 .filter(found -> worldOf(found).map(world::equals).orElse(false));
     }
 
+    /** The realm this player watches, where they stand in its world. */
+    private Optional<Realm> watched(PlayerId player, String world) {
+        return Optional.ofNullable(watching.get(player)).flatMap(watch -> layer(watch.realm(), world));
+    }
+
+    boolean isWatching(PlayerId player) {
+        return watching.containsKey(player);
+    }
+
+    boolean mayWatch(PlayerId player, Realm realm) {
+        return realm.watchers().contains(player) || permissions.has(player, ADMIN);
+    }
+
     Optional<String> of(PlayerId player) {
         return Optional.of(kept.get(player)).filter(realm -> !realm.isEmpty());
     }
 
     /** At the player's own wish: by command or the Places page. */
     Entered ask(PlayerId player, String id) {
+        if (isWatching(player)) {
+            return Entered.WATCHING;
+        }
         boolean allowed = places.realm(id).map(Realm::playersMayEnter).orElse(true);
         return enter(player, id, allowed || permissions.has(player, ADMIN));
     }
@@ -212,6 +268,7 @@ public final class RealmModule implements FeatureModule {
         if (entering.cancelledNow(RealmEntering.class, () -> new RealmEntering(player, id), RealmEntering::cancelled)) {
             return Entered.REFUSED;
         }
+        unwatch(player);
         leave(player);
         keep(player, id);
         messenger.send(player, said(player, "entered").replace("{realm}", name(player, realm)));
@@ -246,6 +303,14 @@ public final class RealmModule implements FeatureModule {
     /** Out of a realm that is gone or broken, of another world than its own, and at death. */
     private void turn(LivingBody body) {
         PlayerId player = body.player();
+        Watch watch = watching.get(player);
+        boolean done = watch != null
+                && layer(watch.realm(), body.head().world())
+                        .filter(found -> !watch.byRight() || mayWatch(player, found))
+                        .isEmpty();
+        if (done && unwatch(player)) {
+            messenger.send(player, said(player, "unwatched"));
+        }
         String id = kept.get(player);
         boolean out = !id.isEmpty()
                 && layer(id, body.head().world())
@@ -265,6 +330,61 @@ public final class RealmModule implements FeatureModule {
         }
     }
 
+    /** Another mod's watcher: it decides who may. */
+    Entered watch(PlayerId player, String id) {
+        return watch(player, id, false);
+    }
+
+    /** At the player's own wish: by command or the Places page. */
+    Entered askWatch(PlayerId player, String id) {
+        Realm realm = places.realm(id).orElse(null);
+        if (realm != null && !mayWatch(player, realm)) {
+            return Entered.CLOSED;
+        }
+        if (isWatching(player)) {
+            return Entered.WATCHING;
+        }
+        return watch(player, id, true);
+    }
+
+    private Entered watch(PlayerId player, String id, boolean byRight) {
+        Realm realm = places.realm(id).orElse(null);
+        if (realm == null) {
+            return Entered.UNKNOWN;
+        }
+        String world = movers.feet(player).map(feet -> feet.world()).orElse(null);
+        if (world == null) {
+            return Entered.NOT_ONLINE;
+        }
+        if (!worldOf(realm).map(world::equals).orElse(false)) {
+            return Entered.OTHER_WORLD;
+        }
+        if (!kept.get(player).isEmpty()) {
+            return Entered.INSIDE;
+        }
+        Watch was = watching.put(player, new Watch(id, byRight));
+        if (was != null && was.realm().equals(id)) {
+            return Entered.ALREADY;
+        }
+        told.remove(player);
+        views.update();
+        messenger.send(player, said(player, "watch_started").replace("{realm}", name(player, realm)));
+        return Entered.OK;
+    }
+
+    boolean unwatch(PlayerId player) {
+        if (watching.remove(player) == null) {
+            return false;
+        }
+        told.remove(player);
+        views.update();
+        return true;
+    }
+
+    Optional<String> watching(PlayerId player) {
+        return Optional.ofNullable(watching.get(player)).map(Watch::realm);
+    }
+
     /** The realms of the world with this name. */
     List<Realm> in(String world) {
         return places.realms().stream()
@@ -279,6 +399,15 @@ public final class RealmModule implements FeatureModule {
     /** The answer to a wish to enter. */
     String answer(PlayerId player, Entered entered) {
         return said(player, entered.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** The answer to a wish to watch. */
+    String watchAnswer(PlayerId player, Entered entered) {
+        return switch (entered) {
+            case OK -> said(player, "watch_ok");
+            case CLOSED -> said(player, "watch_closed");
+            default -> answer(player, entered);
+        };
     }
 
     String said(PlayerId player, String key) {

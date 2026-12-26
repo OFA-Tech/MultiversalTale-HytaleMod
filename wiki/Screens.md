@@ -50,6 +50,8 @@ screen. The command is in the first column for those who prefer to type.
 | `/realm` | Places page | pick the realm under its world |
 | `/realm enter <realm>` | Places page | pick the realm, then **Enter realm** |
 | `/realm leave` | Places page | pick the realm, then **Leave realm** |
+| `/realm watch <realm>` | Places page | pick the realm, then **Watch realm** |
+| `/realm unwatch` | Places page | pick the realm, then **Stop watching** |
 
 ## Other screens
 
