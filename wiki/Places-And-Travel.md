@@ -72,7 +72,6 @@ The numbers come from these pages of US government science agencies, mostly NASA
 mod.
 
 - https://ssd.jpl.nasa.gov/planets/approx_pos.html (read 2026-12-26)
-- https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=ceres (read 2026-12-26)
 - https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=pluto (read 2026-12-26)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/asteroidfact.html (read 2026-12-25)
 - https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html (read 2026-12-24)

@@ -13,13 +13,16 @@
   "radiation": { "value": 0.67, "unit": "mSv/day", "source": "jpl-rad", "note": "Gale Crater, August 2012 to June 2013, no large solar storm" },
   "radius": { "value": 3396.2, "unit": "km", "source": "nssdc-mars", "note": "equator" },
   "axisTilt": { "value": 25.19, "unit": "degrees", "source": "nssdc-mars" },
-  "orbit": { "eccentricity": {"value": 0.0934, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 336.1, "unit": "degrees", "source": "jpl-approx"},
+  "orbit": {
+    "eccentricity": {"value": 0.0934, "unit": "ratio", "source": "jpl-approx"},
+    "closestPoint": {"value": 336.1, "unit": "degrees", "source": "jpl-approx"},
     "around": "multiversaltale:sun",
     "distance": { "value": 227956000, "unit": "km", "source": "nssdc-mars", "note": "half the length of the orbit" },
     "period": { "value": 686.98, "unit": "earth days", "source": "nssdc-mars" },
     "tilt": { "value": 1.848, "unit": "degrees", "source": "nssdc-mars" }
   },
-  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},
+  "sources": {
+    "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},
     "nssdc-mars": { "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html", "checked": "2026-12-25" },
     "jpl-rad": { "url": "https://www.jpl.nasa.gov/news/nasa-curiosity-first-mars-age-measurement-and-human-exploration-help", "checked": "2026-12-25" }
   }

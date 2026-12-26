@@ -7,6 +7,11 @@
   "temperatureMax": {"value": 72, "unit": "K", "source": "nssdc-neptune", "note": "at the 1 bar level"},
   "radius": {"value": 24764, "unit": "km", "source": "nssdc-neptune", "note": "equator"},
   "axisTilt": {"value": 28.32, "unit": "degrees", "source": "nssdc-neptune"},
-  "orbit": { "eccentricity": {"value": 0.0086, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 45.0, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 4514953000, "unit": "km", "source": "nssdc-neptune", "note": "half the length of the orbit"}, "period": {"value": 60189.018, "unit": "earth days", "source": "nssdc-neptune"}, "tilt": {"value": 1.77, "unit": "degrees", "source": "nssdc-neptune"}},
-  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-neptune": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html", "checked": "2026-12-25"}}
+  "orbit": {
+    "eccentricity": {"value": 0.0086, "unit": "ratio", "source": "jpl-approx"},
+    "closestPoint": {"value": 45.0, "unit": "degrees", "source": "jpl-approx"},
+    "around": "multiversaltale:sun", "distance": {"value": 4514953000, "unit": "km", "source": "nssdc-neptune", "note": "half the length of the orbit"}, "period": {"value": 60189.018, "unit": "earth days", "source": "nssdc-neptune"}, "tilt": {"value": 1.77, "unit": "degrees", "source": "nssdc-neptune"}},
+  "sources": {
+    "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},
+    "nssdc-neptune": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html", "checked": "2026-12-25"}}
 }

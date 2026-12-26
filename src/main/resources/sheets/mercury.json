@@ -12,6 +12,11 @@
   "radiation": {"unknown": "No source we may ship was found yet"},
   "radius": {"value": 2440.5, "unit": "km", "source": "nssdc-mercury", "note": "equator"},
   "axisTilt": {"value": 0.034, "unit": "degrees", "source": "nssdc-mercury"},
-  "orbit": { "eccentricity": {"value": 0.2056, "unit": "ratio", "source": "jpl-approx"}, "closestPoint": {"value": 77.5, "unit": "degrees", "source": "jpl-approx"},"around": "multiversaltale:sun", "distance": {"value": 57909000, "unit": "km", "source": "nssdc-mercury", "note": "half the length of the orbit"}, "period": {"value": 87.969, "unit": "earth days", "source": "nssdc-mercury"}, "tilt": {"value": 7.004, "unit": "degrees", "source": "nssdc-mercury"}},
-  "sources": { "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},"nssdc-mercury": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html", "checked": "2026-12-25"}, "nasa-mercury": {"url": "https://science.nasa.gov/mercury/facts/", "checked": "2026-12-25"}}
+  "orbit": {
+    "eccentricity": {"value": 0.2056, "unit": "ratio", "source": "jpl-approx"},
+    "closestPoint": {"value": 77.5, "unit": "degrees", "source": "jpl-approx"},
+    "around": "multiversaltale:sun", "distance": {"value": 57909000, "unit": "km", "source": "nssdc-mercury", "note": "half the length of the orbit"}, "period": {"value": 87.969, "unit": "earth days", "source": "nssdc-mercury"}, "tilt": {"value": 7.004, "unit": "degrees", "source": "nssdc-mercury"}},
+  "sources": {
+    "jpl-approx": {"url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html", "checked": "2026-12-26"},
+    "nssdc-mercury": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html", "checked": "2026-12-25"}, "nasa-mercury": {"url": "https://science.nasa.gov/mercury/facts/", "checked": "2026-12-25"}}
 }
