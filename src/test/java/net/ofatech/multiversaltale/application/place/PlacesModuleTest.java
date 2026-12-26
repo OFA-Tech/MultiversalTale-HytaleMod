@@ -948,11 +948,15 @@ class PlacesModuleTest {
 
     /** Whether ana reads the friend's message, then whether the friend reads ana's. */
     private List<Boolean> read() {
+        return heard(Channel.CHAT);
+    }
+
+    private List<Boolean> heard(Channel channel) {
         String anas = ana.head.world();
         String friends = friend.head.world();
         return List.of(
-                views.sight.hears(Channel.CHAT, player, anas, friend.player(), friends),
-                views.sight.hears(Channel.CHAT, friend.player(), friends, player, anas));
+                views.sight.hears(channel, player, anas, friend.player(), friends),
+                views.sight.hears(channel, friend.player(), friends, player, anas));
     }
 
     private void veilLetting(Channel channel, Crossing crossing) {
@@ -983,6 +987,14 @@ class PlacesModuleTest {
 
         assertThat(read()).containsExactly(false, true);
         assertThat(see()).containsExactly(false, false);
+    }
+
+    @Test
+    void voiceFollowsItsOwnRule() {
+        veilLetting(Channel.VOICE, Crossing.OUT);
+
+        assertThat(heard(Channel.VOICE)).containsExactly(true, false);
+        assertThat(read()).containsExactly(false, false);
     }
 
     @Test

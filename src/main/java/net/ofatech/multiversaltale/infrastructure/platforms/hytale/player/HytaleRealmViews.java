@@ -7,10 +7,12 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.event.EventPriority;
 import com.hypixel.hytale.event.EventRegistry;
+import com.hypixel.hytale.registry.Registration;
 import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter;
 import com.hypixel.hytale.server.core.modules.serverplayerlist.ServerPlayerListModule;
+import com.hypixel.hytale.server.core.modules.voice.VoiceModule;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -32,6 +34,7 @@ import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 public final class HytaleRealmViews implements RealmViews {
 
     private final HytaleOpenSpaceMarkers map;
+    private final Registration voice;
     private volatile Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
     private final UnlistedPlayers list = new UnlistedPlayers(
             (viewer, other) -> {
@@ -73,6 +76,22 @@ public final class HytaleRealmViews implements RealmViews {
                             .collect(Collectors.toCollection(ArrayList::new)));
                     return event;
                 }));
+        // shortcut: only voice by distance is kept apart. A mod that sends a voice to listeners it names, as a
+        // radio does, is still heard by them; cancel those too if a realm has to silence radios.
+        voice = VoiceModule.get().addPlayerVoiceInterceptor(EventPriority.LAST, frame -> {
+            PlayerId speaker = PlayerId.of(frame.speaker().getUuid());
+            String there = world(frame.worldId());
+            for (PlayerRef listener : Universe.get().getPlayers()) {
+                if (!sight.hears(
+                        Realm.Channel.VOICE,
+                        PlayerId.of(listener.getUuid()),
+                        world(listener.getWorldUuid()),
+                        speaker,
+                        there)) {
+                    frame.excludeListener(listener.getUuid());
+                }
+            }
+        });
     }
 
     @Override
@@ -121,6 +140,7 @@ public final class HytaleRealmViews implements RealmViews {
         map.separate(sight);
         map.clear();
         list.showAll();
+        voice.unregister();
     }
 
     /** Players the one looking may not see. Asked every tick, so they are seen again on the next one. */
