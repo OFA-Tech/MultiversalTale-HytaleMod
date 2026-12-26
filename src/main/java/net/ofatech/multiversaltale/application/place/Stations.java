@@ -2,18 +2,23 @@ package net.ofatech.multiversaltale.application.place;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
 import net.ofatech.multiversaltale.domain.event.StationTransferred;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
@@ -229,7 +234,13 @@ public final class Stations {
         int copper = copper();
         PlaceSheet place = space.get();
         // Read here: what follows may run away from the thread of the player's world.
-        String link = areas.linkFor(player, spot -> at(spot).map(Station::link));
+        // On the deck of a station that stays still, the nearest body to where that one stays.
+        String link = areas.linkFor(
+                player,
+                spot -> at(spot).map(deckOf -> deckOf.still()
+                        .flatMap(still ->
+                                areas.day().flatMap(day -> areas.space().flatMap(all -> all.nearest(still, day))))
+                        .orElseGet(() -> deckOf.link().isEmpty() ? OpenSpace.HOME : deckOf.link())));
         return purse.has(player, iron, copper)
                 .thenCompose(carried -> carried
                         ? worlds.open(place)
@@ -253,16 +264,25 @@ public final class Stations {
                         Station.State.MAKING,
                         "",
                         link);
+        // Following the Sun is staying still: it does not move.
+        if (unfinished != null && link.equals(Positions.SUN)) {
+            Optional<Vec> still =
+                    areas.day().flatMap(day -> areas.space().flatMap(space -> space.stationSpot(link, day)));
+            if (still.isPresent()) {
+                unfinished = unfinished.following("", still);
+            }
+        }
         if (unfinished == null || !store.save(unfinished)) {
             return done(no("NotSaved", "The station could not be saved"));
         }
-        Spot middle = middle(world, unfinished.spot());
+        Station made = unfinished;
+        Spot middle = middle(world, made.spot());
         Optional<String> claim = claims.create(name, world, (int) middle.x(), (int) middle.z());
         if (claim.isEmpty()) {
-            store.remove(unfinished.id());
+            store.remove(made.id());
             return done(claimRefused());
         }
-        Station claimed = unfinished.claimed(claim.get());
+        Station claimed = made.claimed(claim.get());
         Station open = claimed.withState(Station.State.OPEN);
         if (!store.save(claimed)) {
             return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
@@ -382,6 +402,23 @@ public final class Stations {
             events.announce(new StationTransferred(id, who));
         }
         return handed;
+    }
+
+    /** A change of what the station follows, by its owner or an admin. */
+    synchronized Result<Station> follow(PlayerId actor, String id, Function<Station, Result<Station>> to) {
+        return change(Objects.requireNonNull(actor), id, to::apply);
+    }
+
+    /** The open station with this id, for its owner or an admin. */
+    Result<Station> managed(PlayerId actor, String id) {
+        Optional<Station> found =
+                all().stream().filter(station -> station.id().equals(id)).findFirst();
+        if (found.isEmpty()) {
+            return no("Unknown", "There is no such station");
+        }
+        return manages(actor, found.get())
+                ? Result.success(found.get())
+                : no("NotYours", "Only the owner and admins can do that");
     }
 
     /** No block and no item is touched, and the land stays claimed. */

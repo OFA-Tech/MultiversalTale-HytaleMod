@@ -2,9 +2,13 @@ package net.ofatech.multiversaltale.api;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.station.LinkChoice;
+import net.ofatech.multiversaltale.domain.model.station.LinkPreview;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.result.Result;
 
 /** Players' space stations. Only open ones are listed. */
 public interface StationsApi {
@@ -17,4 +21,16 @@ public interface StationsApi {
 
     /** The stations this player owns or is a member of. */
     List<Station> of(PlayerId player);
+
+    /**
+     * The bodies an open station can follow, nearest first. The actor must be its owner or an admin, here and in the
+     * calls below. Following nothing, the empty string, is always a choice and is not listed.
+     */
+    Result<List<LinkChoice>> linkChoices(PlayerId actor, String station);
+
+    /** What the station would have if it followed this body; completes off the calling thread. */
+    CompletableFuture<Result<LinkPreview>> previewLink(PlayerId actor, String station, String body);
+
+    /** Changes what the station follows. Not during a hit, nor in the day before an announced one. */
+    Result<Station> follow(PlayerId actor, String station, String body);
 }

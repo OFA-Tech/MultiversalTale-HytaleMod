@@ -41,6 +41,9 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/station handover <player> confirm` | Makes them the owner |
 | `/station close` | Asks before closing your station |
 | `/station close confirm` | Closes it. The blocks and the claim stay |
+| `/station follow` | Lists what your station can follow |
+| `/station follow <body>` | Says what following it brings. `none` keeps the station still |
+| `/station follow <body> confirm` | Makes your station follow it |
 | `/ghost` | Says how to come back to life |
 | `/ghost return` | A ghost comes back to life |
 

@@ -62,6 +62,11 @@ public record Station(
         return owner.equals(player) || members.contains(player);
     }
 
+    /** @param where its spot when it follows nothing, else empty */
+    public Station following(String body, Optional<Vec> where) {
+        return new Station(id, spot, name, owner, members, state, claim, body, where);
+    }
+
     public Station named(String newName) {
         return new Station(id, spot, newName, owner, members, state, claim, link, still);
     }

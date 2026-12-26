@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.HubPagesApi;
@@ -42,6 +43,9 @@ final class ControlCoreStations {
         private String who = "";
         private String member = "";
         private String sure = "";
+        private String follow;
+        /** What was last asked about, so that nothing is confirmed before it was read. */
+        private CompletableFuture<String> preview;
     }
 
     static HubPage page(StationMenu menu) {
@@ -89,6 +93,14 @@ final class ControlCoreStations {
         Map<String, Text> online = new LinkedHashMap<>();
         online.put("", key("nobody", "Choose a player"));
         menu.others(player).forEach(other -> online.put(other.id().value().toString(), Text.of(other.name())));
+        Map<String, Text> follows = new LinkedHashMap<>();
+        menu.follows(player, shown.id()).forEach((body, words) -> follows.put(body, Text.of(words)));
+        if (!follows.isEmpty()) {
+            String chosen = pick.follow != null && follows.containsKey(pick.follow) ? pick.follow : shown.link();
+            page.add(HubElement.Dropdown.of(
+                    "follow", key("follow", "Follows"), follows.containsKey(chosen) ? chosen : "", follows));
+            page.add(HubElement.Buttons.of("following", HubButton.of("refollow", key("refollow", "Follow this"))));
+        }
         page.add(HubElement.Paragraph.of(
                 "claim", key("claim", "Who may build follows this page. A change to the claim by hand is undone.")));
         page.add(HubElement.Buttons.of("naming", HubButton.of("rename", key("rename", "Rename to the name above"))));
@@ -115,7 +127,9 @@ final class ControlCoreStations {
             case "station" -> {
                 pick.station = value;
                 pick.member = "";
+                pick.follow = null;
             }
+            case "follow" -> pick.follow = value;
             case "who" -> pick.who = value;
             case "member" -> pick.member = value;
             case "create" -> {
@@ -133,6 +147,9 @@ final class ControlCoreStations {
     private static HubReply act(
             StationMenu menu, String action, PlayerId player, Station station, Pick pick, String sure) {
         String id = station.id();
+        if (action.equals("refollow")) {
+            return refollow(menu, player, station, pick, sure);
+        }
         String asked = action + " " + id + " " + pick.member;
         if ((action.equals("close") || action.equals("handover") && !pick.member.isEmpty()) && !asked.equals(sure)) {
             pick.sure = asked;
@@ -151,6 +168,24 @@ final class ControlCoreStations {
             case "close" -> said(menu.close(player, id));
             default -> HubReply.none();
         };
+    }
+
+    /** The first press says what the choice brings, the second does it. */
+    private static HubReply refollow(StationMenu menu, PlayerId player, Station station, Pick pick, String sure) {
+        String body = pick.follow == null ? station.link() : pick.follow;
+        String asked = "refollow " + station.id() + " " + body;
+        if (!asked.equals(sure)) {
+            pick.sure = asked;
+            pick.preview = menu.preview(player, station.id(), body);
+            String words = pick.preview.getNow("");
+            return said(words.isEmpty() ? menu.working(player) : words + " " + menu.again(player));
+        }
+        if (!pick.preview.isDone()) {
+            pick.sure = asked;
+            return said(menu.working(player));
+        }
+        pick.follow = null;
+        return said(menu.follow(player, station.id(), body));
     }
 
     private static PlayerId player(String picked) {

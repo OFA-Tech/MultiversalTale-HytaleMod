@@ -14,18 +14,24 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
 import net.ofatech.multiversaltale.domain.model.sky.Month;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
+import net.ofatech.multiversaltale.domain.model.station.LinkChoice;
+import net.ofatech.multiversaltale.domain.model.station.LinkPreview;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
+import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlayers;
@@ -216,6 +222,7 @@ class StationHitsTest {
 
                     @Override
                     public boolean save(Station changed) {
+                        saved.replaceAll(old -> old.id().equals(changed.id()) ? changed : old);
                         return true;
                     }
 
@@ -242,12 +249,12 @@ class StationHitsTest {
                         return Optional.empty();
                     }
                 },
-                null,
+                new StationsTest.Claims(),
                 null,
                 null,
                 places,
                 null,
-                null,
+                (player, permission) -> false,
                 new RecordingLog(),
                 null,
                 areas);
@@ -359,6 +366,144 @@ class StationHitsTest {
 
         assertThat(hits.covering(moved)).isEmpty();
         assertThat(notes).isEmpty();
+    }
+
+    private StationLinks links() {
+        StationLinks links = new StationLinks(stations, areas, hits, places(), clocks);
+        links.background = Runnable::run;
+        return links;
+    }
+
+    private Station moonLinked() {
+        return new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "multiversaltale:moon");
+    }
+
+    @Test
+    void followingNothingWarnsClosesOpensAndHoldsTheChoiceMeanwhile() throws Exception {
+        start(new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", EARTH));
+        // A day of the year on which the Earth, left behind, comes back over the spot much later.
+        LinkPreview.NextHit next = null;
+        for (int day = 0; next == null && day < 365; day++) {
+            clocks.main = START.plusDays(day);
+            next = links().preview(ana, "a", "")
+                    .join()
+                    .value()
+                    .hit()
+                    .filter(hit -> hit.inSeconds() > 32 * DAY)
+                    .orElse(null);
+        }
+        double start = Duration.between(START, clocks.main).toDays();
+        double from = start + next.inSeconds() / DAY;
+
+        assertThat(links().follow(ana, "a", "").value().link()).isEmpty();
+        assertThat(saved.getFirst().still()).isPresent();
+        at(from - 31);
+        assertThat(told()).isEmpty();
+        assertThat(hits.held(saved.getFirst())).isFalse();
+        at(from - 20);
+        assertThat(hits.held(saved.getFirst())).isTrue();
+        at(from - 0.6);
+        assertThat(told()).isNotEmpty().first().asString().contains("hit.warn");
+        assertThat(links().follow(ana, "a", EARTH).error().code()).isEqualTo("Station.Locked");
+        assertThat(saved.getFirst().link()).isEmpty();
+
+        restart(places());
+        at(from + 60 / DAY);
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+        assertThat(links().follow(ana, "a", EARTH).error().code()).isEqualTo("Station.Locked");
+
+        at(from
+                + hits.covering(saved.getFirst())
+                        .map(hit -> hit.to() - hit.from())
+                        .orElseThrow()
+                + 120 / DAY);
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).last().asString().contains("hit.open");
+        String body = links().choices(ana, "a").value().getFirst().body();
+        assertThat(links().follow(ana, "a", body).isSuccess()).isTrue();
+        assertThat(saved.getFirst().link()).isEqualTo(body);
+        assertThat(saved.getFirst().still()).isEmpty();
+    }
+
+    @Test
+    void theFiveNearestAreOfferedNearestFirstAndOnlyToWhoManages() throws Exception {
+        start(moonLinked());
+
+        List<LinkChoice> choices = links().choices(ana, "a").value();
+
+        assertThat(choices).hasSize(StationLinks.LISTED);
+        assertThat(choices)
+                .extracting(LinkChoice::body)
+                .startsWith("multiversaltale:moon")
+                .doesNotContain(Positions.SUN);
+        assertThat(choices).extracting(LinkChoice::km).isSorted();
+        PlayerId other = PlayerId.of(java.util.UUID.randomUUID());
+        assertThat(links().choices(other, "a").error().code()).isEqualTo("Station.NotYours");
+        assertThat(links().preview(other, "a", "").join().error().code()).isEqualTo("Station.NotYours");
+        assertThat(links().follow(other, "a", "").error().code()).isEqualTo("Station.NotYours");
+        assertThat(links().follow(ana, "a", "multiversaltale:pluto").error().code())
+                .isEqualTo("Station.NotOffered");
+        assertThat(links().follow(ana, "a", "multiversaltale:moon").error().code())
+                .isEqualTo("Station.Already");
+        assertThat(saved.getFirst()).isEqualTo(moonLinked());
+    }
+
+    @Test
+    void aFarBodyMovesWhereTheStationCountsAsBeing() throws Exception {
+        start(moonLinked());
+        LinkChoice far = links().choices(ana, "a").value().getLast();
+
+        LinkPreview preview = links().preview(ana, "a", far.body()).join().value();
+        links().follow(ana, "a", far.body());
+
+        assertThat(preview.hit()).isEmpty();
+        assertThat(saved.getFirst().link()).isEqualTo(far.body());
+        assertThat(links().choices(ana, "a").value().getFirst().body()).isEqualTo(far.body());
+    }
+
+    @Test
+    void theCommandListsAsksAndThenDoes() throws Exception {
+        start(moonLinked());
+        StationModule module = new StationModule(
+                stations,
+                null,
+                null,
+                places(),
+                null,
+                null,
+                null,
+                (player, key) -> key.endsWith("preview") ? key + " {body}" : key,
+                turn -> {},
+                messenger,
+                StationsTest.ghost(false),
+                areas,
+                hits,
+                links());
+        StationCommand command = new StationCommand(module, players);
+
+        assertThat(say(command, "follow")).startsWith("none (").contains("moon * (", "earth (");
+        assertThat(say(command, "follow Atlantis")).contains("notoffered");
+        assertThat(say(command, "follow earth")).contains("follow.preview", "earth");
+        assertThat(saved.getFirst()).isEqualTo(moonLinked());
+        say(command, "follow earth confirm");
+        assertThat(saved.getFirst().link()).isEqualTo(EARTH);
+        say(command, "follow none confirm");
+        assertThat(saved.getFirst().link()).isEmpty();
+    }
+
+    private String say(StationCommand command, String line) {
+        CommandContext context = new CommandContext() {
+            @Override
+            public CommandSender sender() {
+                return CommandSender.of(new PlayerInfo(ana, "Ana"));
+            }
+
+            @Override
+            public Optional<Object> arg(String name) {
+                return Optional.of(line);
+            }
+        };
+        return command.execute(context).value().text().orElse("");
     }
 
     private Places places() {

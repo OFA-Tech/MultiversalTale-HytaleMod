@@ -187,12 +187,30 @@ public final class OpenSpace {
 
     /** The body a station made at this logical spot goes with: the one whose surface is nearest. */
     public Optional<String> nearest(Vec spot, double day) {
+        return nearestFirst(spot, day).stream().findFirst();
+    }
+
+    /** Every body a station can go with, the one whose surface is nearest to a logical spot first. */
+    public List<String> nearestFirst(Vec spot, double day) {
         return Stream.concat(Stream.of(Positions.SUN), orbits.keySet().stream())
                 .filter(this::linkable)
                 .flatMap(body -> at(body, day).stream()
                         .map(middle -> Map.entry(body, spot.minus(middle).length() - radius(body))))
-                .min(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey);
+                .sorted(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    /** Where a station that goes with a body is. */
+    public Optional<Vec> stationSpot(String body, double day) {
+        return at(body, day).map(middle -> middle.plus(new Vec(radius(body) + STATION, 0, 0)));
+    }
+
+    /** Real km from a logical spot of an area to where a body really is. */
+    public Optional<Double> kmTo(String area, Vec logical, String body, double day) {
+        return km(area, logical, day)
+                .flatMap(
+                        from -> positions.of(body, day).map(to -> to.minus(from).length()));
     }
 
     /** In blocks. */

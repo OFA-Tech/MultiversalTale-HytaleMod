@@ -34,7 +34,7 @@ public final class StationHits {
     static final double[] WARNINGS = {86_400, 3_600, 600, 60};
 
     /** Days between looks; the fastest body moves less than a station's width in it. */
-    private static final double STEP = 0.005;
+    static final double STEP = 0.005;
 
     /** Real seconds after which a look that failed is tried again. */
     static final double RETRY = 300;
@@ -100,6 +100,27 @@ public final class StationHits {
 
     void use(BooleanSupplier closing) {
         on = closing;
+    }
+
+    boolean closing() {
+        return on.getAsBoolean();
+    }
+
+    /**
+     * Whether an announced hit runs or starts within a day, so that what it follows may not change. Takes no lock of
+     * this: it is asked while the stations are locked, which {@link #check} takes after its own.
+     */
+    boolean held(Station station) {
+        Optional<Double> now = day();
+        return closing()
+                && now.isPresent()
+                && station.still()
+                        .flatMap(spot -> stations.hitNotes(station.id())
+                                .filter(notes -> notes.spot().equals(spot)))
+                        .map(notes -> notes.announced().stream()
+                                .anyMatch(
+                                        hit -> now.get() < hit.to() && seconds(hit.from() - now.get()) <= WARNINGS[0]))
+                        .orElse(false);
     }
 
     /** May be called from any world's thread every tick; it works once a second. */

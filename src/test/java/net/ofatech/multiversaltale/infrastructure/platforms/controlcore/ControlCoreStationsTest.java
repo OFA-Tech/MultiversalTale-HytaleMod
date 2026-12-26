@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +26,7 @@ class ControlCoreStationsTest {
             new Station("one", 0, "Home", ana, Set.of(ben.id()), Station.State.OPEN, "claim", "multiversaltale:moon");
     private final List<String> done = new ArrayList<>();
     private boolean manages = true;
+    private final CompletableFuture<String> slow = new CompletableFuture<>();
 
     private final HubPage page = ControlCoreStations.page(new StationMenu() {
         @Override
@@ -92,6 +94,31 @@ class ControlCoreStationsTest {
             return say("close " + id).join();
         }
 
+        @Override
+        public Map<String, String> follows(PlayerId viewer, String id) {
+            return Map.of("", "nothing", "multiversaltale:mars", "Mars");
+        }
+
+        @Override
+        public CompletableFuture<String> preview(PlayerId player, String id, String body) {
+            return slow;
+        }
+
+        @Override
+        public String follow(PlayerId player, String id, String body) {
+            return say("follow " + body).join();
+        }
+
+        @Override
+        public String working(PlayerId player) {
+            return "working";
+        }
+
+        @Override
+        public String again(PlayerId player) {
+            return "again";
+        }
+
         private CompletableFuture<String> say(String what) {
             done.add(what);
             return CompletableFuture.completedFuture("ok");
@@ -139,12 +166,24 @@ class ControlCoreStationsTest {
     }
 
     @Test
+    void followingNeedsASecondPressAfterThePreviewWasThere() {
+        press("follow", "multiversaltale:mars");
+        press("refollow", null);
+        press("refollow", null);
+        assertThat(done).isEmpty();
+
+        slow.complete("cold");
+        press("refollow", null);
+        assertThat(done).containsExactly("follow multiversaltale:mars");
+    }
+
+    @Test
     void aMemberSeesOnlyTravelAndLeaving() {
         manages = false;
 
         assertThat(page.content().apply(new net.ofatech.controlcore.domain.model.PlayerId(ana.value())))
                 .extracting(HubElement::id)
                 .contains("travel", "member-actions")
-                .doesNotContain("owning", "naming", "inviting");
+                .doesNotContain("owning", "naming", "inviting", "follow", "following");
     }
 }

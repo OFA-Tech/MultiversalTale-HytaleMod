@@ -37,7 +37,8 @@ public final class StationCommand implements ModCommand {
                 Verb.of(this::remove, "remove <player>"),
                 Verb.of(this::leave, "leave <name>"),
                 Verb.of(this::handOver, "handover <player>", "handover <player> confirm"),
-                Verb.of(this::close, "close", "close confirm"));
+                Verb.of(this::close, "close", "close confirm"),
+                Verb.of(this::follow, "follow", "follow <body>", "follow <body> confirm"));
     }
 
     @Override
@@ -154,6 +155,39 @@ public final class StationCommand implements ModCommand {
                     ? stations.handOver(player, station.id(), member)
                     : stations.text(player, "confirm_handover");
         });
+    }
+
+    /** A body by its name or the end of its id; "none" is nothing. */
+    private String follow(PlayerId player, String rest) {
+        boolean sure = rest.endsWith(" confirm");
+        String wanted = sure ? rest.substring(0, rest.length() - " confirm".length()) : rest;
+        return mine(player, station -> {
+            Map<String, String> choices = stations.follows(player, station.id());
+            if (choices.isEmpty()) {
+                return stations.text(player, "unavailable");
+            }
+            if (wanted.isEmpty()) {
+                return choices.entrySet().stream()
+                        .map(choice -> word(choice.getKey())
+                                + (choice.getKey().equals(station.link()) ? " *" : "")
+                                + " (" + choice.getValue() + ")")
+                        .collect(Collectors.joining(", "));
+            }
+            Optional<String> body = choices.keySet().stream()
+                    .filter(id -> word(id).equalsIgnoreCase(wanted)
+                            || choices.get(id).split(",")[0].equalsIgnoreCase(wanted))
+                    .findFirst();
+            if (body.isEmpty()) {
+                return stations.text(player, "notoffered");
+            }
+            return sure
+                    ? stations.follow(player, station.id(), body.get())
+                    : stations.preview(player, station.id(), body.get()).getNow("");
+        });
+    }
+
+    private static String word(String body) {
+        return body.isEmpty() ? "none" : body.substring(body.indexOf(':') + 1);
     }
 
     private String close(PlayerId player, String rest) {

@@ -13,6 +13,7 @@
 - Flying out of the surroundings of a moon or planet in open space moves you to the next one at the same spot, with your
   speed. Not seen in game yet.
 - Space stations: buy one for 40 iron and 20 copper bars (adjustable) with **Space stations** on the MultiversalTale page or `/station`. One each, up to 8 members, claimed land, weight in rooms with air. Closing keeps the blocks and refunds nothing.
+- A station's owner can change what it follows: one of the 5 nearest bodies, or nothing (**Follows** on the page, `/station follow`). No block moves. A station that follows nothing can be crossed by a body.
 - Open space is cold: without a suit you freeze there in the sun too, unless you are close to a star. Close to a star
   the sun heats you, you look on fire, and shade is the way out. The borders are `starlight` in the sheet.
 - Seasons: only the main world and a place whose sheet names a season set have them. A tilted axis no longer brings them;

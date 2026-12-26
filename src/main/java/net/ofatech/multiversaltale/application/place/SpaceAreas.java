@@ -257,15 +257,18 @@ public final class SpaceAreas {
     /** A station's deck is where the station is: beside its body, or where it stays. */
     private static Optional<Where> beside(OpenSpace now, Station station, Vec local, double day) {
         String link = station.link();
-        Optional<Vec> logical = station.still()
-                .or(() -> now.at(link, day)
-                        .map(middle -> middle.plus(new Vec(now.radius(link) + OpenSpace.STATION, 0, 0))));
+        Optional<Vec> logical = station.still().or(() -> now.stationSpot(link, day));
         return logical.map(spot -> {
             String body = station.still().isPresent() ? OpenSpace.DEEP : link;
             // Blocks do not turn here, and the deck is its own middle.
             String scale = station.still().isPresent() ? OpenSpace.DEEP : now.scaleAround(link);
             return new Where(scale, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day);
         });
+    }
+
+    /** The day bodies are moved by; empty while the sky is left to Hytale, when nobody knows where they are. */
+    Optional<Double> day() {
+        return turning ? clocks.mainTime().map(SkyModel::days) : Optional.empty();
     }
 
     Optional<OpenSpace> space() {

@@ -122,6 +122,20 @@ class StationsTest {
         assertThat(create(visitor, "Second").value().link()).isEqualTo("multiversaltale:mars");
     }
 
+    @Test
+    void aStationMadeOnTheDeckOfOneThatStaysStillStillFollowsABody() {
+        Station first = made();
+        Station still =
+                first.following("", Optional.of(new net.ofatech.multiversaltale.domain.model.place.Vec(1, 0, 1)));
+        store.save(still);
+        feet = new Spot(SPACE.worldName(), StationGrid.x(still.spot()), 64, StationGrid.z(still.spot()));
+
+        PlayerId visitor = PlayerId.of(UUID.randomUUID());
+        wallet.iron.put(visitor, 40);
+        wallet.copper.put(visitor, 20);
+        assertThat(create(visitor, "Second").value().link()).isEqualTo("multiversaltale:moon");
+    }
+
     private Station made() {
         return create(ana, "Home").value();
     }
@@ -139,7 +153,7 @@ class StationsTest {
         assertThat(wallet.copper).containsEntry(ana, 20);
     }
 
-    private static GhostsApi ghost(boolean is) {
+    static GhostsApi ghost(boolean is) {
         return new GhostsApi() {
             @Override
             public boolean isGhost(PlayerId player) {
@@ -270,6 +284,7 @@ class StationsTest {
                 null,
                 ghost(false),
                 null,
+                null,
                 null);
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
@@ -291,6 +306,7 @@ class StationsTest {
                 turn -> {},
                 null,
                 ghost(true),
+                null,
                 null,
                 null);
 
@@ -320,7 +336,7 @@ class StationsTest {
     void otherModsSeeOpenStationsAsAListByPlaceAndByPlayer() {
         Station station = made();
         stations.invite(ana, station.id(), bo);
-        StationService api = new StationService(stations);
+        StationService api = new StationService(stations, null);
         Station open = store.all().getFirst();
         String world = SPACE.worldName();
 

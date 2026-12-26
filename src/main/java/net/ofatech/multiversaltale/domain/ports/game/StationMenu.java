@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -40,4 +41,18 @@ public interface StationMenu {
     String handOver(PlayerId player, String station, PlayerId member);
 
     String close(PlayerId player, String station);
+
+    /** What the station can follow, by body id with the words for it, the empty id being nothing. */
+    Map<String, String> follows(PlayerId viewer, String station);
+
+    /** What the station would have if it followed this; also reaches the chat when it comes later than the click. */
+    CompletableFuture<String> preview(PlayerId player, String station, String body);
+
+    String follow(PlayerId player, String station, String body);
+
+    /** Shown while {@link #preview} is still being worked out. */
+    String working(PlayerId player);
+
+    /** Shown after a preview, to ask for the press that does it. */
+    String again(PlayerId player);
 }

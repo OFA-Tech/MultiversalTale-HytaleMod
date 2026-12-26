@@ -530,5 +530,6 @@ attaches the mod jar to a GitHub Release (see "Releasing" in the README).
 
 ## Stations
 
-`stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed. `link()` is the id of the body a station goes with in open space.
+`stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed. `link()` is the id of the body a station goes with in open space, empty when it stays still.
+`linkChoices(actor, station)`, `previewLink(actor, station, body)` and `follow(actor, station, body)` change it; the actor must be the station's owner or an admin, and `""` is nothing. `previewLink` completes off the calling thread. `follow` is refused during a hit and in the 24 hours before an announced one.
 The events `StationCreated`, `StationTransferred` and `StationClosed` are told on the news thread.
