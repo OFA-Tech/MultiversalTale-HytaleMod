@@ -27,6 +27,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -34,6 +35,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -366,10 +368,10 @@ class PlacesModuleTest {
         assertThat(lines("test:lost")).containsExactly("Now: unknown");
     }
 
+    /** In open space the player's own blocks count, 100 km each here, and up is toward the Sun. */
     @Test
-    void openSpaceStandsWhereTheEarthIs() {
+    void inOpenSpaceTheDistancesFollowThePlayerAndSayNothingOfDayOrNight() {
         sky();
-        List<String> fromTheEarth = lines("multiversaltale:sun");
         PlaceSheet m = moon();
         PlaceSheet space = new PlaceSheet(
                 "test:space",
@@ -385,13 +387,29 @@ class PlacesModuleTest {
                 m.sunlight(),
                 m.radiation(),
                 true,
-                List.of());
-        catalog = new PlaceCatalog(List.of(space), catalog.sky(), List.of());
+                List.of(new Body("multiversaltale:moon", Vec.ZERO, 64)));
+        List<SkyBody> bodies = catalog.sky().stream()
+                .map(body -> body.id().equals("multiversaltale:moon")
+                        ? new SkyBody(
+                                body.id(),
+                                body.name(),
+                                new Fact.Known<>(6400.0, "", Optional.empty(), true),
+                                body.axisTilt(),
+                                body.orbit(),
+                                body.seasons())
+                        : body)
+                .toList();
+        catalog = new PlaceCatalog(List.of(space), bodies, List.of());
         page().act("reload");
-        ana.head = new Spot(space.worldName(), 0, 0, 0);
 
-        assertThat(lines("multiversaltale:sun")).isEqualTo(fromTheEarth);
-        assertThat(lines("multiversaltale:earth")).isEmpty();
+        ana.head = new Spot(space.worldName(), 0, 640, 0);
+        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 64000 km from here");
+        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 320400 km from here");
+        assertThat(lines("multiversaltale:sun")).containsExactly("Now: 1 AU from here");
+
+        ana.head = new Spot(space.worldName(), 640, 0, 0);
+        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 64000 km from here");
+        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 389691.37 km from here");
     }
 
     @Test

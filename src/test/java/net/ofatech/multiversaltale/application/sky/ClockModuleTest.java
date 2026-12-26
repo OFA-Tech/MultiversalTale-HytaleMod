@@ -23,6 +23,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
@@ -367,6 +368,42 @@ class ClockModuleTest {
         clocks.times.put(world, LocalDateTime.of(1, 1, 1, 5, 30));
     }
 
+    private final Set<String> keptTimes = new HashSet<>();
+    private final TimeKeeper keeper = world -> {
+        keptTimes.add(world);
+        return () -> keptTimes.remove(world);
+    };
+    private boolean floating;
+
+    @Test
+    void openSpaceStaysAtNoonAndItsTimeIsOurs() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+
+        assertThat(clocks.times.get(FOG)).isEqualTo(LocalDateTime.of(2001, 3, 4, 12, 0));
+        assertThat(clocks.stopped).containsEntry(FOG, true);
+        assertThat(keptTimes).containsExactly(FOG);
+
+        module.shutdown();
+        assertThat(keptTimes).isEmpty();
+    }
+
+    /** Only a world whose clock we set is ours to hold; a changed day length leaves /time working. */
+    @Test
+    void theMoonsTimeIsOursWhileItFollowsTheMonth() {
+        open(MOON);
+        open(MARS);
+        start();
+        assertThat(keptTimes).containsExactly(MOON);
+
+        settings.realism = Realism.OFF;
+        scheduler.runAll();
+        assertThat(keptTimes).isEmpty();
+    }
+
     private void start() {
         places = Places.withoutOwners(() -> new PlaceCatalog(
                 List.of(place("test:moon", known(29.53)), place("test:mars", known(4)), place("test:fog", UNKNOWN)),
@@ -381,7 +418,9 @@ class ClockModuleTest {
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
-                return capability == PlaceSettings.class ? Optional.of(capability.cast(settings)) : Optional.empty();
+                Object found =
+                        capability == PlaceSettings.class ? settings : capability == TimeKeeper.class ? keeper : null;
+                return Optional.ofNullable(found).map(capability::cast);
             }
         };
         module = new ClockModule(
@@ -395,7 +434,7 @@ class ClockModuleTest {
         scheduler.runAll();
     }
 
-    private static PlaceSheet place(String id, Fact<Double> dayLength) {
+    private PlaceSheet place(String id, Fact<Double> dayLength) {
         return new PlaceSheet(
                 id,
                 "name",
@@ -409,7 +448,7 @@ class ClockModuleTest {
                 UNKNOWN,
                 dayLength,
                 UNKNOWN,
-                false,
+                floating && id.equals("test:fog"),
                 List.of());
     }
 

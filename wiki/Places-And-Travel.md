@@ -22,12 +22,17 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 | Open Space | unknown | 0 | 116 | unknown | 1361.0 | unknown |
 | Titan | 1.35 | 162000 | 94 | 94 | 14.82 | 15.945448 |
 
+## Open space
+
+The sun stands still overhead: there is no day or night. Open space lies around the Moon, about 27 km to a block, and up
+is toward the Sun. The Places page there shows distances from where you are, without day or night. With ControlCore
+0.28.0 its commands cannot change the time there.
+
 ## Facts only
 
 For the Sun, the planets and the moons the page also says where each one is now, seen from where you are: how far,
 and whether it is seen by day or by night (less than 90 degrees from the Sun is day; this does not say whether it is
-above the horizon, and nothing is drawn in the sky). Planets are measured in AU, a planet and its own moons in km. Open
-space counts as standing where the Earth is. All bodies start in one line at the world's first day: that is a game
+above the horizon, and nothing is drawn in the sky). Planets are measured in AU, a planet and its own moons in km. All bodies start in one line at the world's first day: that is a game
 rule, not the real sky. Planets speed up with a short year; moons keep their real period. There are no such lines when
 the sky is left to Hytale.
 

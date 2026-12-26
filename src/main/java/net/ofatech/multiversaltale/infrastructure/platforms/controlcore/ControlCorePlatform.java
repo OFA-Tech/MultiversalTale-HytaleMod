@@ -31,6 +31,7 @@ import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.place.SuitTables;
+import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.place.ZoneTables;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
@@ -53,6 +54,7 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(Groups.class, ControlCoreGroups::connect);
         binder.provide(Claims.class, ControlCoreClaims::connect);
         binder.provide(BlockRefusals.class, ControlCoreBlockRefusals::connect);
+        binder.provide(TimeKeeper.class, ControlCoreTimeKeeper::connect);
         binder.provide(ReturnStore.class, () -> ControlCoreReturnStore.connect(binder.service(Log.class)));
         binder.provide(PlayerKeep.class, () -> ControlCorePlayerKeep.connect(binder.service(Log.class)));
         binder.provide(

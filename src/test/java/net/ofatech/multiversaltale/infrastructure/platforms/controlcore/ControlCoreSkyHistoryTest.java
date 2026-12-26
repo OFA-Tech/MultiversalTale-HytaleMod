@@ -33,6 +33,19 @@ class ControlCoreSkyHistoryTest {
                         Text what,
                         String before,
                         String after,
+                        boolean adminOnly,
+                        String undoData) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public Result<Long> record(
+                        String modId,
+                        Optional<net.ofatech.controlcore.domain.model.PlayerId> player,
+                        String target,
+                        Text what,
+                        String before,
+                        String after,
                         boolean adminOnly) {
                     if (old != null) {
                         throw old;
@@ -43,6 +56,11 @@ class ControlCoreSkyHistoryTest {
                     entries.add(modId + " " + player.orElseThrow().value() + " " + target + " "
                             + what.key().orElseThrow() + " " + what.fallback() + " " + what.params() + " " + adminOnly);
                     return answer;
+                }
+
+                @Override
+                public net.ofatech.controlcore.domain.event.Subscription onRollback(String modId, UndoHandler handler) {
+                    throw new UnsupportedOperationException();
                 }
 
                 @Override

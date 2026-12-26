@@ -30,6 +30,21 @@ public final class Positions {
         return of(body, day, orbits.size());
     }
 
+    /**
+     * Where a spot of open space is, beside a body on the sun's plane. The sun stands overhead there and never moves, so
+     * up is always toward it.
+     *
+     * @param body km from the Sun
+     * @param blocks from the body's middle
+     */
+    public static Vec beside(Vec body, Vec blocks, double kmPerBlock) {
+        Vec toSun = Vec.ZERO.minus(body).times(1 / body.length());
+        Vec side = new Vec(-toSun.z(), 0, toSun.x());
+        Vec out = new Vec(0, 1, 0);
+        Vec km = toSun.times(blocks.y()).plus(side.times(blocks.x())).plus(out.times(blocks.z()));
+        return body.plus(km.times(kmPerBlock));
+    }
+
     /** Less than 90 degrees from the Sun as seen from here; it says nothing about the horizon. */
     public static boolean byDay(Vec here, Vec body) {
         Vec toSun = Vec.ZERO.minus(here);

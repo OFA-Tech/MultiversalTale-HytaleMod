@@ -503,6 +503,10 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
 | F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
+| F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night. Where it looks and where shade falls agree |
+| F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | ControlCore refuses and names MultiversalTale; if Hytale's own command gets through, noon is back within a minute |
+| F20 | Two players in open space, thousands of blocks apart, open the map and look at the compass | Each sees the other with their name. If the map or compass does not work in an empty world, note it: finding each other then needs our own marker |
+| F21 | In open space, open the Places page, choose the Moon, fly 2,000 blocks, choose it again | Only a distance, no "Seen by day" or "night" line, and the distance to the Moon changed by about 27 km for each block |
 
 Guesses behind Drifting:
 

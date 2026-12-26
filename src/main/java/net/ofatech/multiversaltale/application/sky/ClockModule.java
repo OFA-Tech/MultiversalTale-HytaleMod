@@ -3,7 +3,10 @@ package net.ofatech.multiversaltale.application.sky;
 import com.google.auto.service.AutoService;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -24,6 +27,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
+import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -47,6 +51,10 @@ public final class ClockModule implements FeatureModule {
     private final Failures failures = new Failures();
     private final Set<String> logged = new HashSet<>();
     private final Set<String> stopped = new HashSet<>();
+    /** The worlds whose time is ours, as told to other mods. */
+    private final Map<String, Subscription> kept = new HashMap<>();
+
+    private TimeKeeper keeper = world -> () -> {};
     private Subscription changes = () -> {};
     private ScheduledTask turning = () -> {};
 
@@ -64,6 +72,7 @@ public final class ClockModule implements FeatureModule {
 
     @Override
     public void start(ModuleContext context) {
+        context.capabilities().find(TimeKeeper.class).ifPresent(found -> keeper = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
             Runnable turn = () -> turn(settings, context.log());
             turning = context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
@@ -72,6 +81,9 @@ public final class ClockModule implements FeatureModule {
             worlds.whenOpened(place -> {
                 if (ownWorlds.made(place.worldName())) {
                     jump(place, settings.realism());
+                    if (place.floating()) {
+                        holdNoon(place.worldName());
+                    }
                 }
             });
         });
@@ -83,6 +95,8 @@ public final class ClockModule implements FeatureModule {
         changes.close();
         worlds.whenOpened(place -> {});
         jumps.release();
+        kept.values().forEach(Subscription::close);
+        kept.clear();
     }
 
     private synchronized void turn(PlaceSettings settings, Log log) {
@@ -106,9 +120,15 @@ public final class ClockModule implements FeatureModule {
         }
         // Before the sky: the jump does not depend on it.
         jump(place, realism);
+        // Open space is lit by its stars, so it has no day or night, whatever the settings say.
+        if (place.floating()) {
+            holdNoon(world);
+            return;
+        }
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
             clocks.setDay(world, OptionalDouble.empty());
             letGo(world);
+            release(world);
             return;
         }
         boolean followsMonth = followsMonth(places, place);
@@ -128,8 +148,33 @@ public final class ClockModule implements FeatureModule {
                 stopped.add(world);
             }
             clocks.setStopped(world, speed <= 0);
+            keep(world);
         } else {
             letGo(world);
+            release(world);
+        }
+    }
+
+    private synchronized void holdNoon(String world) {
+        clocks.time(world).ifPresent(now -> {
+            LocalDateTime noon = now.toLocalDate().atTime(LocalTime.NOON);
+            if (!now.equals(noon)) {
+                clocks.setTime(world, noon);
+            }
+            stopped.add(world);
+            clocks.setStopped(world, true);
+            keep(world);
+        });
+    }
+
+    private void keep(String world) {
+        kept.computeIfAbsent(world, keeper::keep);
+    }
+
+    private void release(String world) {
+        Subscription held = kept.remove(world);
+        if (held != null) {
+            held.close();
         }
     }
 

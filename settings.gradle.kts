@@ -16,8 +16,9 @@ plugins {
 rootProject.name = providers.gradleProperty("mod_name").get()
 
 // Builds ControlCore from the sibling checkout: GitHub Packages asks for a login even to read a public package.
-// The -api copy holds ControlCore's next version while it is not released.
-val controlCore = listOf("../ControlCore-HytaleMod-api-0.27", "../ControlCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }
+// The -api copy holds ControlCore's next version while it is not released; -api-mt is this mod's fixed copy, at
+// 75e169eb, and exists only on the owner's PC.
+val controlCore = listOf("../ControlCore-HytaleMod-api-mt", "../ControlCore-HytaleMod-api-0.27", "../ControlCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }
 if (controlCore != null) {
     includeBuild(controlCore) {
         dependencySubstitution {

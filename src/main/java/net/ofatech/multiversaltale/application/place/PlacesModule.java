@@ -36,6 +36,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
@@ -567,26 +568,44 @@ public final class PlacesModule implements FeatureModule {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    /** Where a body stands now, seen from where the player is; open space and any other world count as the Earth. */
+    /** Where a body stands now, seen from where the player is; any world that is no place counts as the Earth. */
     private Stream<String> nowFacts(PlayerId player, String id) {
         PlaceSettings now = settings;
         Optional<SkyRules> sky = now == null ? Optional.empty() : SkySettings.rules(now);
         Optional<LocalDateTime> time = clocks.mainTime();
-        String here = movers.feet(player)
-                .flatMap(feet -> places.in(feet.world()))
-                .filter(place -> !place.floating())
-                .map(PlaceSheet::id)
-                .orElse(Positions.EARTH);
+        Optional<Spot> feet = movers.feet(player);
+        Optional<PlaceSheet> at = feet.flatMap(spot -> places.in(spot.world()));
+        boolean inSpace = at.filter(PlaceSheet::floating).isPresent();
+        // Open space lies around the first body drawn in it, and a block there is as long as on that body.
+        Optional<Body> anchor = at.filter(PlaceSheet::floating)
+                .flatMap(space -> space.bodies().stream().findFirst());
+        String here = inSpace
+                ? anchor.map(Body::place).orElse("")
+                : at.map(PlaceSheet::id).orElse(Positions.EARTH);
         // Open space stands nowhere of its own.
         boolean stands = places.bodies().stream().anyMatch(body -> body.id().equals(id))
                 && places.get(id).filter(PlaceSheet::floating).isEmpty();
-        if (sky.isEmpty() || time.isEmpty() || !stands || id.equals(here)) {
+        if (sky.isEmpty() || time.isEmpty() || !stands || !inSpace && id.equals(here)) {
             return Stream.empty();
         }
         Map<String, Orbit> orbits = orbits();
         Positions positions = new Positions(new SkyModel(sky.get(), Optional.empty()), orbits);
         double day = SkyModel.days(time.get());
         Optional<Vec> from = positions.of(here, day);
+        if (inSpace) {
+            Spot spot = feet.orElseThrow();
+            Optional<Double> radius = places.bodies().stream()
+                    .filter(body -> body.id().equals(here))
+                    .findFirst()
+                    .flatMap(body -> body.radius() instanceof Fact.Known<Double> km
+                            ? Optional.of(km.value())
+                            : Optional.empty());
+            from = from.flatMap(middle -> radius.map(km -> Positions.beside(
+                    middle,
+                    new Vec(spot.x(), spot.y(), spot.z())
+                            .minus(anchor.orElseThrow().position()),
+                    km / anchor.orElseThrow().radius())));
+        }
         Optional<Vec> to = positions.of(id, day);
         if (from.isEmpty() || to.isEmpty()) {
             return Stream.of(text(player, "places.now_unknown"));
@@ -597,7 +616,8 @@ public final class PlacesModule implements FeatureModule {
                 ? number(km) + " km"
                 : text(player, "places.au").replace("{n}", number(km / (Unit.ASTRONOMICAL_UNIT.toSi(1) / 1000)));
         String line = text(player, "places.now").replace("{distance}", distance);
-        return id.equals(Positions.SUN)
+        // With no day or night in open space, only the distance says something there.
+        return id.equals(Positions.SUN) || inSpace
                 ? Stream.of(line)
                 : Stream.of(
                         line,
