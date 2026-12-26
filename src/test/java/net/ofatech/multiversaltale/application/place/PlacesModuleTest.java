@@ -37,6 +37,9 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
+import net.ofatech.multiversaltale.domain.model.place.Realm.Channel;
+import net.ofatech.multiversaltale.domain.model.place.Realm.Crossing;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -893,26 +896,7 @@ class PlacesModuleTest {
 
     @Test
     void aRealmThatLetsSightInIsSeenIntoButNotOutOf() {
-        veil(true, false);
-        catalog = new PlaceCatalog(
-                List.of(moon(), space()),
-                List.of(),
-                List.of(),
-                Optional.empty(),
-                List.of(new net.ofatech.multiversaltale.domain.model.place.Realm(
-                        VEIL,
-                        "The Veil",
-                        "multiversaltale:moon",
-                        Map.of(
-                                net.ofatech.multiversaltale.domain.model.place.Realm.Channel.SEEING,
-                                net.ofatech.multiversaltale.domain.model.place.Realm.Crossing.IN),
-                        true,
-                        false,
-                        false)));
-        places("reload");
-        friend.head = ON_THE_MOON;
-        realms.enter(player, VEIL);
-        seconds(1);
+        veilLetting(Channel.SEEING, Crossing.IN);
 
         assertThat(see()).containsExactly(false, true);
     }
@@ -960,6 +944,45 @@ class PlacesModuleTest {
         fresh.start(context);
 
         assertThat(see()).containsExactly(true, true);
+    }
+
+    /** Whether ana reads the friend's message, then whether the friend reads ana's. */
+    private List<Boolean> read() {
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+        return List.of(
+                views.sight.hears(Channel.CHAT, player, anas, friend.player(), friends),
+                views.sight.hears(Channel.CHAT, friend.player(), friends, player, anas));
+    }
+
+    private void veilLetting(Channel channel, Crossing crossing) {
+        veil(true, false);
+        catalog = new PlaceCatalog(
+                List.of(moon(), space()),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of(new Realm(
+                        VEIL, "The Veil", "multiversaltale:moon", Map.of(channel, crossing), true, false, false)));
+        places("reload");
+        friend.head = ON_THE_MOON;
+        realms.enter(player, VEIL);
+        seconds(1);
+    }
+
+    @Test
+    void chatStaysInItsLayer() {
+        apart();
+
+        assertThat(read()).containsExactly(false, false);
+    }
+
+    @Test
+    void aRealmThatLetsChatInIsReadFromOutsideAndReadsNothingOfIt() {
+        veilLetting(Channel.CHAT, Crossing.IN);
+
+        assertThat(read()).containsExactly(false, true);
+        assertThat(see()).containsExactly(false, false);
     }
 
     @Test

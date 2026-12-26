@@ -5,7 +5,9 @@ import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentRegistryProxy;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.event.EventPriority;
 import com.hypixel.hytale.event.EventRegistry;
+import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter;
 import com.hypixel.hytale.server.core.modules.serverplayerlist.ServerPlayerListModule;
@@ -13,10 +15,13 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.UnlistedPlayers;
 import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 
@@ -27,7 +32,7 @@ import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 public final class HytaleRealmViews implements RealmViews {
 
     private final HytaleOpenSpaceMarkers map;
-    private volatile Sight sight = (viewer, viewerWorld, other, otherWorld) -> true;
+    private volatile Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
     private final UnlistedPlayers list = new UnlistedPlayers(
             (viewer, other) -> {
                 PlayerRef ref = Universe.get().getPlayer(viewer.value());
@@ -51,10 +56,27 @@ public final class HytaleRealmViews implements RealmViews {
                 PlayerDisconnectEvent.class,
                 (PlayerDisconnectEvent event) ->
                         list.forget(PlayerId.of(event.getPlayerRef().getUuid())));
+        // Last, so ControlCore still sees a message as sent to everyone and keeps it for reports.
+        events.registerAsyncGlobal(
+                EventPriority.LAST,
+                PlayerChatEvent.class,
+                chat -> chat.thenApply(event -> {
+                    PlayerId speaker = PlayerId.of(event.getSender().getUuid());
+                    String there = world(event.getSender().getWorldUuid());
+                    event.setTargets(event.getTargets().stream()
+                            .filter(target -> sight.hears(
+                                    Realm.Channel.CHAT,
+                                    PlayerId.of(target.getUuid()),
+                                    world(target.getWorldUuid()),
+                                    speaker,
+                                    there))
+                            .collect(Collectors.toCollection(ArrayList::new)));
+                    return event;
+                }));
     }
 
     @Override
-    public void separate(Sight question) {
+    public void separate(Perception question) {
         sight = question;
         map.separate(question);
     }
@@ -95,7 +117,7 @@ public final class HytaleRealmViews implements RealmViews {
 
     @Override
     public void together() {
-        sight = (viewer, viewerWorld, other, otherWorld) -> true;
+        sight = (channel, actor, actorWorld, target, targetWorld) -> true;
         map.separate(sight);
         map.clear();
         list.showAll();

@@ -30,7 +30,7 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
             (viewer, others) -> Map.of();
 
     private boolean registered;
-    private volatile RealmViews.Sight sight = (viewer, viewerWorld, other, otherWorld) -> true;
+    private volatile RealmViews.Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
 
     /** Viewers whose map filter is ours now; anybody else's is left alone. */
     private final Set<UUID> filtered = ConcurrentHashMap.newKeySet();
@@ -46,7 +46,7 @@ public final class HytaleOpenSpaceMarkers implements OpenSpaceMarkers {
     }
 
     /** Realms leave players off the map through here: a player has only one filter. */
-    void separate(RealmViews.Sight question) {
+    void separate(RealmViews.Perception question) {
         sight = question;
         register();
     }

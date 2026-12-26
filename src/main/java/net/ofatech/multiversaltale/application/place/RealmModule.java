@@ -105,8 +105,7 @@ public final class RealmModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
-        views.separate((viewer, viewerWorld, other, otherWorld) ->
-                perceives(Realm.Channel.SEEING, viewer, viewerWorld, other, otherWorld));
+        views.separate(this::perceives);
     }
 
     /** Everyone still here goes back to the normal layer; who left before keeps theirs. */

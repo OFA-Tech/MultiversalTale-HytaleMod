@@ -6,14 +6,14 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 
 public class FakeRealmViews implements RealmViews {
-    public Sight sight = (viewer, viewerWorld, other, otherWorld) -> true;
+    public Perception sight = (channel, actor, actorWorld, target, targetWorld) -> true;
     /** Viewers whose list was brought up to date; a null entry is all of them at once. */
     public final List<PlayerId> updated = new ArrayList<>();
 
     public boolean together;
 
     @Override
-    public void separate(Sight question) {
+    public void separate(Perception question) {
         sight = question;
     }
 
