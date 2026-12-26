@@ -479,6 +479,19 @@ class ModRuntimeTest {
     }
 
     @Test
+    void modulesStartInTheOrderOfTheirClassNames() {
+        TestComponents.order = new java.util.ArrayList<>();
+        try {
+            runtime.setup();
+            runtime.start();
+
+            assertThat(TestComponents.order).containsExactly("start First", "start Second");
+        } finally {
+            TestComponents.order = null;
+        }
+    }
+
+    @Test
     void modulesStopInTheReverseOfTheirStartOrder() {
         TestComponents.order = new java.util.ArrayList<>();
         try {

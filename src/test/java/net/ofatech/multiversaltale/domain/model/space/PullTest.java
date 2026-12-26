@@ -33,6 +33,12 @@ class PullTest {
     }
 
     @Test
+    void insideTheBodyThePullFallsInAStraightLineToNothingAtTheCentre() {
+        assertThat(MOON.at(CENTRE.plus(new Vec(32, 0, 0))).length()).isCloseTo(0.81, within(1e-9));
+        assertThat(MOON.at(CENTRE.plus(new Vec(16, 0, 0))).length()).isCloseTo(0.405, within(1e-9));
+    }
+
+    @Test
     void neverPullsHarderThanAtTheSurface() {
         assertThat(MOON.at(CENTRE.plus(new Vec(0, 1, 0))).length()).isLessThan(1.62);
     }

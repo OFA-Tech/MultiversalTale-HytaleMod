@@ -341,6 +341,45 @@ class ControlCoreSettingsTest {
         assertThat(type("room-reach")).isEqualTo(SettingType.integer(8, 127));
         assertThat(type("room-size")).isEqualTo(SettingType.integer(64, 32_768));
         assertThat(type("year-days")).isEqualTo(SettingType.integer(0, 364));
+        assertThat(type("station-limit")).isEqualTo(SettingType.integer(1, 10));
+    }
+
+    @Test
+    void moreEclipsesIsOnlyTheMoreChoiceAndRealIsTheDefault() {
+        assertThat(settings.moreEclipses()).isFalse();
+
+        stored.put("multiversaltale:moon-eclipses", "more");
+        assertThat(settings.moreEclipses()).isTrue();
+
+        stored.put("multiversaltale:moon-eclipses", "real");
+        assertThat(settings.moreEclipses()).isFalse();
+    }
+
+    @Test
+    void aFailedSendTellsWhoWatchesTheRulesAtOnce() {
+        AtomicInteger told = new AtomicInteger();
+        var subscription = settings.onRealismChange(told::incrementAndGet);
+        stored.put("multiversaltale:own-moon-pictures", true);
+
+        settings.moonPicturesFailed();
+
+        assertThat(told).hasValue(1);
+        subscription.close();
+        settings.moonPicturesFailed();
+        assertThat(told).hasValue(1);
+    }
+
+    @Test
+    void aFailureIsForgottenOnceTheSettingHasBeenOffAndIsOnAgain() {
+        stored.put("multiversaltale:own-moon-pictures", true);
+        settings.moonPicturesFailed();
+        assertThat(settings.ownMoonPictures()).isFalse();
+
+        stored.put("multiversaltale:own-moon-pictures", false);
+        assertThat(settings.ownMoonPictures()).isFalse();
+        stored.put("multiversaltale:own-moon-pictures", true);
+
+        assertThat(settings.ownMoonPictures()).isTrue();
     }
 
     @Test

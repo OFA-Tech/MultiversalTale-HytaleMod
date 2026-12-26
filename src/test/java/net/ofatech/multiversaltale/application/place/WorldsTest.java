@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -54,6 +55,54 @@ class WorldsTest {
         assertThat(moon.moons()).isEmpty();
         assertThat(moon.gravity()).isEqualTo(known(1.62));
         assertThat(moon.airDensity()).isInstanceOf(Fact.Unknown.class);
+    }
+
+    @Test
+    void everyValueOfASheetIsToldFromItsOwnField() {
+        catalog.set(new PlaceCatalog(
+                List.of(new PlaceSheet(
+                        "test:moon",
+                        "name",
+                        "terrain",
+                        "weather",
+                        known(1.0),
+                        known(2.0),
+                        known(Map.of("oxygen", 0.5)),
+                        known(4.0),
+                        known(5.0),
+                        known(6.0),
+                        known(7.0),
+                        known(8.0),
+                        false,
+                        List.of(),
+                        Map.of(),
+                        known(3.0),
+                        List.of())),
+                List.of(),
+                List.of()));
+        places.reload();
+
+        WorldDetails moon = service.at(MOON);
+
+        assertThat(moon.gravity()).isEqualTo(known(1.0));
+        assertThat(moon.pressure()).isEqualTo(known(2.0));
+        assertThat(moon.airDensity()).isEqualTo(known(3.0));
+        assertThat(moon.temperatureMin()).isEqualTo(known(4.0));
+        assertThat(moon.temperatureMax()).isEqualTo(known(5.0));
+        assertThat(moon.sunlight()).isEqualTo(known(6.0));
+        assertThat(moon.dayLength()).isEqualTo(known(7.0));
+        assertThat(moon.radiation()).isEqualTo(known(8.0));
+        assertThat(moon.air()).isEqualTo(known(Map.of("oxygen", 0.5)));
+    }
+
+    @Test
+    void aWorldWithNoSheetSaysWhyItKnowsNothing() {
+        ours = false;
+
+        WorldDetails lobby = service.at("lobby");
+
+        assertThat(lobby.pressure()).isEqualTo(new Fact.Unknown<Double>("there is no place sheet for this world"));
+        assertThat(lobby.radiation()).isEqualTo(new Fact.Unknown<Double>("there is no place sheet for this world"));
     }
 
     @Test

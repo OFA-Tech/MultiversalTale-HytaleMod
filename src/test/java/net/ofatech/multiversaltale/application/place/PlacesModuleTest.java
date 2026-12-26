@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -37,6 +38,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -514,10 +516,11 @@ class PlacesModuleTest {
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log, clock);
         DriftModule drifting = new DriftModule(
                 places,
                 everyTick -> tick = everyTick,
-                new OpenBodies(places, null, null),
+                new OpenBodies(places, worlds, (who, node) -> rights.contains(node)),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         GiveUpModule givingUp = new GiveUpModule(
@@ -538,7 +541,6 @@ class PlacesModuleTest {
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
-        PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log, clock);
         Hands hands = new Hands();
         areas = new SpaceAreas(
                 places,
@@ -1675,6 +1677,41 @@ class PlacesModuleTest {
             turns.forEach(turn -> turn.accept(ana));
             turns.forEach(turn -> turn.accept(friend));
         }
+    }
+
+    @Test
+    void aDriftingPlayerThatReachesTheMoonStandsOnItsEntrance() {
+        PlaceSheet bare = space();
+        catalog = new PlaceCatalog(
+                List.of(
+                        moon(),
+                        new PlaceSheet(
+                                bare.id(),
+                                bare.name(),
+                                bare.terrain(),
+                                bare.weather(),
+                                bare.gravity(),
+                                bare.pressure(),
+                                bare.air(),
+                                bare.temperatureMin(),
+                                bare.temperatureMax(),
+                                bare.sunlight(),
+                                bare.dayLength(),
+                                bare.radiation(),
+                                true,
+                                List.of(new Body(MOON, new Vec(10_000, 0, 0), 64)))),
+                List.of());
+        places("reload");
+        floater.world = "multiversaltale_open_space";
+        floater.position = new Vec(9_940, 0, 0);
+        ana.head = new Spot(floater.world, 9_940, 0, 0);
+        tick.take(floater, 1 / 30.0);
+
+        for (int i = 0; i < 90; i++) {
+            tick.take(floater, 1 / 30.0);
+        }
+
+        assertThat(ana.head).isEqualTo(new Spot("multiversaltale_moon", 0, 100, 0));
     }
 
     @Test

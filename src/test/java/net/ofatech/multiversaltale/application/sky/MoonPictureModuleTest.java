@@ -135,6 +135,37 @@ class MoonPictureModuleTest {
     }
 
     @Test
+    void afterAFailureTheSkyRulesAreTheFiveDayMonthOfHytale() {
+        settings.moreEclipses = true;
+        start();
+        assertThat(SkySettings.rules(settings).orElseThrow().month()).isEqualTo(Month.NINE);
+
+        mismatch = true;
+        turn();
+
+        assertThat(SkySettings.rules(settings).orElseThrow().month()).isEqualTo(Month.FIVE);
+    }
+
+    @Test
+    void theEclipseChoiceDecidesTheLongMonthOfOurOwnPictures() {
+        settings.ownMoonPictures = true;
+
+        assertThat(SkySettings.rules(settings).orElseThrow().month()).isEqualTo(Month.TWENTY_NINE);
+        settings.moreEclipses = true;
+        assertThat(SkySettings.rules(settings).orElseThrow().month()).isEqualTo(Month.NINE);
+    }
+
+    @Test
+    void shuttingDownGivesHytalesPicturesBackToEverybody() {
+        start();
+        turn();
+
+        module.shutdown();
+
+        assertThat(sent).containsExactly("show", "restore");
+    }
+
+    @Test
     void onePlayerWhoCannotBeSentToIsSkippedAndTheOthersGetThem() {
         PlayerId ben = new PlayerId(UUID.randomUUID());
         start();

@@ -235,6 +235,50 @@ class SkyModuleTest {
     }
 
     @Test
+    void anEclipseIsShownBeforeATornadoThatIsDueAtTheSameTime() {
+        start();
+        net.ofatech.multiversaltale.domain.model.sky.SkyModel model =
+                new net.ofatech.multiversaltale.domain.model.sky.SkyModel(
+                        new net.ofatech.multiversaltale.domain.model.sky.SkyRules(
+                                net.ofatech.multiversaltale.domain.model.sky.Month.FIVE,
+                                false,
+                                java.util.OptionalInt.empty(),
+                                net.ofatech.multiversaltale.domain.model.sky.EclipseRate.OFTEN),
+                        Optional.of(new net.ofatech.multiversaltale.domain.model.sky.EclipseLimits(
+                                1.474, 0.946, 0.428, 5.145, 0.267, 0.259)));
+        var eclipse = model.nextEclipse(net.ofatech.multiversaltale.domain.model.sky.EclipseKind.SOLAR, 0)
+                .orElseThrow();
+        SkyEvent ours = entries.events().find("multiversaltale:solar_eclipse").orElseThrow();
+        SkyEvent tornado = net.ofatech.multiversaltale.fakes.TestPlaces.all().all().stream()
+                .filter(place -> place.id().equals("test:green"))
+                .map(place -> new net.ofatech.multiversaltale.domain.model.sky.PlanetWeather(
+                                net.ofatech.multiversaltale.domain.model.sky.PlanetWeather.TORNADO,
+                                1,
+                                7 * 1440,
+                                1,
+                                Optional.empty())
+                        .event(place)
+                        .orElseThrow())
+                .findFirst()
+                .orElseThrow();
+        SkyEvent tornadoHere = new SkyEvent(
+                "test:tornado",
+                tornado.name(),
+                SkyMoment.ANY_TIME,
+                1,
+                Set.of(SkyEvent.MAIN_WORLD),
+                7 * 1440,
+                Optional.of("Tornado_Weather"),
+                tornado.rank(),
+                true);
+        var agenda = new net.ofatech.multiversaltale.domain.model.sky.SkyAgenda(model, List.of(tornadoHere, ours), 7);
+
+        assertThat(agenda.running(SkyEvent.MAIN_WORLD, eclipse.middle()))
+                .extracting(found -> found.event().id())
+                .containsExactly("multiversaltale:solar_eclipse", "test:tornado");
+    }
+
+    @Test
     void anAdminCanSwitchOffEveryEventAndEverySetAndNoneOfOursComesBack() {
         start();
         files.events = entries.events().all().stream()

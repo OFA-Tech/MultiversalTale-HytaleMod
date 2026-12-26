@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Rescued;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -49,6 +50,7 @@ import org.junit.jupiter.api.Test;
 
 class RescueModuleTest {
 
+    private final FakePlaceSettings settings = new FakePlaceSettings();
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final List<Consumer<LivingBody>> turns = new ArrayList<>();
     private final Someone ana = new Someone(0);
@@ -95,7 +97,7 @@ class RescueModuleTest {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
                 if (capability == PlaceSettings.class) {
-                    return Optional.of(capability.cast(new FakePlaceSettings()));
+                    return Optional.of(capability.cast(settings));
                 }
                 return capability == CallDisplay.class ? Optional.of(capability.cast(silent())) : Optional.empty();
             }
@@ -147,6 +149,34 @@ class RescueModuleTest {
         ticks(1);
         assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.TOO_FAR);
         assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.TOO_FAR);
+    }
+
+    @Test
+    void aPassedOutPlayerIsPulledWithoutHavingCalled() {
+        ben.body.suit = Optional.of(Suit.basic(0));
+        settings.speed(Danger.PRESSURE, 1);
+        for (int i = 0; i < 12; i++) {
+            second();
+        }
+        assertThat(dangers.passedOut(ben.id())).isTrue();
+        assertThat(calls.calling(ben.id())).isFalse();
+
+        assertThat(rescue.pull(ana.id(), ben.id())).isEqualTo(Answer.PULLING);
+    }
+
+    @Test
+    void airGivenIsOnlyWhatTheOtherSuitCanHold() {
+        Suit big = Suit.basic(600);
+        ana.body.suit = Optional.of(big);
+        ben.body.suit = Optional.of(new Suit(big.covers(), 100, 150, true));
+        second();
+
+        assertThat(rescue.shareAir(ana.id(), ben.id())).isEqualTo(Answer.SHARED);
+        second();
+        second();
+
+        assertThat(ben.gas()).isEqualTo(150);
+        assertThat(ana.gas()).isEqualTo(550);
     }
 
     @Test
@@ -442,7 +472,7 @@ class RescueModuleTest {
                 "none",
                 "sky",
                 unknown,
-                unknown,
+                new Fact.Known<>(0.0, "", Optional.empty()),
                 new Fact.Unknown<>(""),
                 unknown,
                 unknown,

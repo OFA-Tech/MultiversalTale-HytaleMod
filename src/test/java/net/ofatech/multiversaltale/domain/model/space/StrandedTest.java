@@ -37,6 +37,16 @@ class StrandedTest {
     }
 
     @Test
+    void aSuitWithoutThrustersIsHelplessEvenWithAllItsGas() {
+        Suit noThrusters = new Suit(FULL.covers(), Suit.BASIC_GAS, Suit.BASIC_GAS, false);
+
+        assertThat(Stranded.helpless(true, false, false, noThrusters, List.of()))
+                .isTrue();
+        assertThat(Stranded.helpless(true, false, false, noThrusters, List.of(YES)))
+                .isFalse();
+    }
+
+    @Test
     void aModThatFailsCountsAsNoAnswer() {
         assertThat(Stranded.helpless(true, false, false, EMPTY, List.of(FAILS))).isTrue();
         assertThat(Stranded.helpless(true, false, false, EMPTY, List.of(FAILS, YES)))

@@ -174,6 +174,30 @@ class SkyReviewTest {
     }
 
     @Test
+    void theNextEclipseFollowsAChangeOfTheEclipseChoiceAtOnce() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:sun", "sun", SkyMoment.SOLAR_ECLIPSE)
+                                .weather(A)
+                                .places(SkyEvent.MAIN_WORLD)
+                                .build());
+        at(2.5);
+        var usual = runner.next(MAIN, "test:sun").orElseThrow();
+
+        settings.moreEclipses = true;
+        at(2.51);
+        var more = runner.next(MAIN, "test:sun").orElseThrow();
+
+        settings.moreEclipses = false;
+        at(2.52);
+
+        assertThat(more).isNotEqualTo(usual);
+        assertThat(runner.next(MAIN, "test:sun")).contains(usual);
+    }
+
+    @Test
     void anEventStartedByHandFollowsAChangeOfItsWeather() {
         Subscription first = night("test:a", A);
         at(2.5);
@@ -273,6 +297,34 @@ class SkyReviewTest {
         at(start + 0.97);
 
         assertThat(soon()).contains("soon test:a");
+    }
+
+    @Test
+    void withTheServerSwitchOffNoOrdinaryNoticeComes() {
+        night("test:a", A);
+        settings.skyNotices = false;
+        at(2.7);
+        at(2.77);
+        at(2.78);
+
+        assertThat(soon()).isEmpty();
+    }
+
+    @Test
+    void anEventThatAsksForNoWarningGetsNone() {
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:quiet", "quiet", SkyMoment.NIGHT)
+                                .weather(A)
+                                .warn(false)
+                                .build());
+        at(2.7);
+        at(2.77);
+        at(2.78);
+
+        assertThat(soon()).isEmpty();
     }
 
     @Test

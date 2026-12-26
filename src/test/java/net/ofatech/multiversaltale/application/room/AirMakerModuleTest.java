@@ -90,7 +90,7 @@ class AirMakerModuleTest {
 
             @Override
             public void save(String world, Cell machine, SavedRoom room) {
-                assertThat(world).isEqualTo(MOON);
+                assertThat(world).isIn(MOON, TestPlaces.GREEN);
                 saved.put(machine, room);
             }
 
@@ -151,6 +151,24 @@ class AirMakerModuleTest {
         assertThat(open.state()).isEqualTo("The air gets out. Follow the marks to the hole.");
         assertThat(open.hasWay()).isTrue();
         assertThat(open.size()).isEmpty();
+    }
+
+    @Test
+    void aRoomOfLandThatIsNotLoadedAndAPlaceWithGoodAirHaveTheirOwnTexts() {
+        full();
+        rooms.playerAt(owner, new Spot(MOON, 10.5, 100.5, 10.5));
+        rules.unload(MOON, MACHINE);
+        seconds(2);
+        String away = open(owner).view().state();
+
+        rules.placed(TestPlaces.GREEN, MACHINE, Optional.of(owner), false);
+        rules.tick(TestPlaces.GREEN, land);
+        String good = rules.open(owner, TestPlaces.GREEN, MACHINE).view().state();
+
+        assertThat(away).isEqualTo(language.get("multiversaltale.room.state.not_loaded"));
+        assertThat(good).isEqualTo(language.get("multiversaltale.room.state.not_needed"));
+        assertThat(away).isNotEqualTo(good).doesNotStartWith("multiversaltale.");
+        assertThat(good).doesNotStartWith("multiversaltale.");
     }
 
     @Test

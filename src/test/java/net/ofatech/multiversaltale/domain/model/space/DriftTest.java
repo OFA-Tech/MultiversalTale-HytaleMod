@@ -25,6 +25,19 @@ class DriftTest {
     }
 
     @Test
+    void pushingFromRestStopsAtTwentyAndNoFurther() {
+        Drift drift = STILL;
+        for (int push = 0; push < 39; push++) {
+            drift = drift.pushed(new Vec(1, 0, 0));
+        }
+        assertThat(drift.speed().length()).isCloseTo(19.5, within(1e-9));
+
+        drift = drift.pushed(new Vec(1, 0, 0)).pushed(new Vec(1, 0, 0)).pushed(new Vec(1, 0, 0));
+
+        assertThat(drift.speed().length()).isCloseTo(20, within(1e-9));
+    }
+
+    @Test
     void aPushNeverTakesAwaySpeedGainedElsewhere() {
         Drift thrown = new Drift(Vec.ZERO, new Vec(40, 0, 0));
 

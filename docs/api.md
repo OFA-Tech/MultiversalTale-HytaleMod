@@ -7,8 +7,17 @@ API survives Hytale updates.
 
 | Type | Purpose |
 |---|---|
-| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()`, `launchBases()` |
+| `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()`, `launchBases()`, `ghosts()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
+| `PlacesApi` | `register(modId, priority, sheet)` brings a place; `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read them; `travel`, `goBack` and `reload` act ([Places](#places)) |
+| `DangersApi` | `register(modId, priority, danger)` brings a danger of your mod ([Dangers](#dangers)) |
+| `WorldsApi` | `at(world)` tells what a world is like, `bodies()` lists the sky bodies, `dangers(player)` says what threatens a player now ([Worlds](#worlds)) |
+| `ZonesApi` | `register(modId, priority, zone)` brings a zone; `problems()` lists the ones refused ([Zones](#zones)) |
+| `SuitsApi` | `register(modId, priority, suit)` brings a suit kind ([Suits](#suits)) |
+| `SpaceApi` | for players out in space: `state`, `call`, `returnHome`, `giveUp`, `shareAir`, `pull`, `push` ([Space](#space)) |
+| `StationsApi` | `list()`, `at(spot)` and `of(player)` read space stations; `linkChoices`, `previewLink` and `follow` link one to a body ([Stations](#stations)) |
+| `LaunchBasesApi` | `list()` the launch bases; `place(actor)` and `remove(actor, confirmed)` |
+| `GhostsApi` | `isGhost(player)` and `revive(player)` ([Ghosts](#ghosts)) |
 | `RoomsApi` | `at(spot)`: what the rooms say about a spot; `switchMachine(player, machine, on)`: switch an Air Maker with that player's rights |
 | `SkyApi` | `addEvent(modId, priority, event)` and `addSeasons(modId, priority, set)`: bring your own sky events and seasons ([Sky events of your mod](#sky-events-of-your-mod)). `forecast(world, days)` lists what is due. Make events with `SkyEvent.builder(id, name, when)`; `minutes` is at most 10080. Admins can change or switch off what you bring. A change somebody makes in ControlCore's clash panel shows within 10 seconds. `now`, `next`, `moon`, `nextPhase`, `start`, `stop` and `season` answer; `SeasonChanged` is published when a world gets another season. `start` and `stop` need `ofatech.multiversaltale.sky.run` and are written into ControlCore's History |
 

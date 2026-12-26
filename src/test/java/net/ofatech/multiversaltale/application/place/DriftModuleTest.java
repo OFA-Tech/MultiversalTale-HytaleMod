@@ -21,11 +21,13 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOpener;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -276,14 +278,20 @@ class DriftModuleTest {
 
     /** Starts the module as the server does, so that it hears who leaves. */
     private DomainEventBus started(DriftModule drift) {
+        return started(drift, null);
+    }
+
+    private DomainEventBus started(DriftModule drift, PlaceSettings settings) {
         DomainEventBus events = new DomainEventBus(new RecordingLog());
-        Capabilities none = new Capabilities() {
+        Capabilities offered = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
-                return Optional.empty();
+                return capability == PlaceSettings.class
+                        ? Optional.ofNullable(settings).map(capability::cast)
+                        : Optional.empty();
             }
         };
-        drift.start(new ModuleContext(none, null, events, null, new RecordingLog()));
+        drift.start(new ModuleContext(offered, null, events, null, new RecordingLog()));
         return events;
     }
 
@@ -600,6 +608,42 @@ class DriftModuleTest {
         body.movedTo = null;
         ticks(600);
         assertThat(body.position.x()).isGreaterThan(16.2);
+        assertThat(body.movedTo).isNull();
+    }
+
+    /** On a foothold, then floating and 15.5 blocks off it, as the server runs the module. */
+    private void driftingNearTheEdgeOfTheFoothold() {
+        body.canFloat = false;
+        body.standing = true;
+        ticks(1);
+        body.canFloat = true;
+        body.standing = false;
+        body.ownSpeed = new Vec(3, 0, 0);
+        body.position = new Vec(15.5, 0, 0);
+        ticks(1);
+    }
+
+    @Test
+    void theSafeReturnSettingReachesTheModuleThroughStartAndIsReadEveryTick() {
+        FakePlaceSettings settings = new FakePlaceSettings();
+        started(module, settings);
+        driftingNearTheEdgeOfTheFoothold();
+        settings.safeReturn = true;
+
+        body.position = new Vec(16.2, 0, 0);
+        ticks(1);
+
+        assertThat(body.position).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void theSafeReturnStaysOffThroughStartUntilTheAdminSwitchesItOn() {
+        started(module, new FakePlaceSettings());
+        driftingNearTheEdgeOfTheFoothold();
+
+        body.position = new Vec(16.2, 0, 0);
+        ticks(1);
+
         assertThat(body.movedTo).isNull();
     }
 

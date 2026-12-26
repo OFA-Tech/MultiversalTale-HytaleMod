@@ -110,6 +110,15 @@ class StationRuntimeTest {
     }
 
     @Test
+    void whoHasNoStationIsToldWhatOneCostsInTheCommand() {
+        PlayerId ana = start();
+
+        String text = station(ana, "");
+
+        assertThat(text).isEqualTo("multiversaltale.station.none multiversaltale.station.cost");
+    }
+
+    @Test
     void theCommandInvitesRemovesHandsOverAndLetsAMemberLeave() {
         PlayerId ana = start();
         PlayerId bo = platform.players.join("Bo").id();

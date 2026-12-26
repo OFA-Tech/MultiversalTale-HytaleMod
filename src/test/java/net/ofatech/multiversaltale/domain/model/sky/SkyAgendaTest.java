@@ -265,6 +265,26 @@ class SkyAgendaTest {
         assertThat(weatherAt(other, firstLunar(false))).isEqualTo("Void");
     }
 
+    @Test
+    void theMoonSeesTheEarthCoverTheSunWithItsOwnWeatherAndItIsDarkerOnlyWhenTotal() {
+        SkyEvent moon = event("test:moon_eclipse", SkyMoment.LUNAR_ECLIPSE)
+                .weather("MT_Moon_Eclipse")
+                .places("multiversaltale:moon")
+                .build();
+
+        assertThat(moonWeatherAt(moon, firstLunar(true))).isEqualTo("MT_Moon_Eclipse");
+        assertThat(moonWeatherAt(moon, firstLunar(false))).isEqualTo("MT_Moon_Eclipse_Partial");
+    }
+
+    private static String moonWeatherAt(SkyEvent event, Eclipse eclipse) {
+        return new SkyAgenda(REAL_MODEL, List.of(event), 7)
+                .running("multiversaltale:moon", eclipse.middle())
+                .get(0)
+                .event()
+                .weather()
+                .orElseThrow();
+    }
+
     private static Eclipse firstLunar(boolean total) {
         return LongStream.range(0, 2000)
                 .mapToObj(meeting -> REAL_MODEL.eclipse(EclipseKind.LUNAR, meeting))

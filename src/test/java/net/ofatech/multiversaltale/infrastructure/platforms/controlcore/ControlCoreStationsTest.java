@@ -26,6 +26,7 @@ class ControlCoreStationsTest {
             new Station("one", 0, "Home", ana, Set.of(ben.id()), Station.State.OPEN, "claim", "multiversaltale:moon");
     private final List<String> done = new ArrayList<>();
     private boolean manages = true;
+    private String cost = "price";
     private final CompletableFuture<String> slow = new CompletableFuture<>();
 
     private final HubPage page = ControlCoreStations.page(new StationMenu() {
@@ -56,7 +57,7 @@ class ControlCoreStationsTest {
 
         @Override
         public String price(PlayerId viewer) {
-            return "price";
+            return cost;
         }
 
         @Override
@@ -175,6 +176,17 @@ class ControlCoreStationsTest {
         slow.complete("cold");
         press("refollow", null);
         assertThat(done).containsExactly("follow multiversaltale:mars");
+    }
+
+    @Test
+    void thePageShowsWhatABuildCostsThisPlayer() {
+        cost = "A station costs 40 iron bars and 7 copper bars.";
+
+        assertThat(page.content().apply(new net.ofatech.controlcore.domain.model.PlayerId(ana.value())))
+                .filteredOn(element -> element.id().equals("price"))
+                .singleElement()
+                .asString()
+                .contains("A station costs 40 iron bars and 7 copper bars.");
     }
 
     @Test

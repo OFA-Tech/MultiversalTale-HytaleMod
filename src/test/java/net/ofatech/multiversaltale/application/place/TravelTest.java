@@ -89,6 +89,7 @@ class TravelTest {
     private int openings;
     private boolean allowed = true;
     private boolean fighting;
+    private boolean movesOtherwise;
     private Floating.Turn tick;
     private Travel travel;
     private SpaceAreas areas;
@@ -247,6 +248,9 @@ class TravelTest {
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
         offered.put(Claims.class, (Claims) (who, spot) -> true);
         offered.put(Combat.class, (Combat) who -> fighting);
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.OtherMovement.class,
+                (net.ofatech.multiversaltale.domain.ports.game.OtherMovement) who -> movesOtherwise);
         offered.put(BlockRefusals.class, (BlockRefusals) rule -> {
             blocks = rule;
             return () -> blocks = null;
@@ -948,6 +952,19 @@ class TravelTest {
 
         assertThat(teleport("test_space", "test_space")).isFalse();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void whoCanMoveByAnotherModIsNotStrandedSoTheirTeleportRequestIsNotRefusedForIt() {
+        movesOtherwise = true;
+        go("test:space");
+        nextMinute();
+        tick.take(new FakeFloatingBody(player), 1 / 30.0);
+        for (int i = 0; i < 12; i++) {
+            second();
+        }
+
+        assertThat(teleport("test_space", "test_space")).isTrue();
     }
 
     @Test

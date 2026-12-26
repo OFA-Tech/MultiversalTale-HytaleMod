@@ -11,6 +11,8 @@ import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseKind;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
@@ -212,6 +214,41 @@ class SkyPanelTest {
 
         settings.realism = Realism.REAL;
         assertThat(line("Eclipses: ")).isEqualTo("Eclipses: about as often as in reality (month of 29.53 days).");
+    }
+
+    @Test
+    void theLongestWaitLinesCarryTheNumberOfTheYearTheAdminChose() {
+        java.util.Set<String> solar = new java.util.HashSet<>();
+        for (int year : new int[] {0, 8, 40, 364}) {
+            settings.yearDays = year;
+            SkyModel model = new SkyModel(SkySettings.rules(settings).orElseThrow(), limits());
+
+            assertThat(waitOf("solar")).isEqualTo(waitLine("solar", model.longestWait(EclipseKind.SOLAR)));
+            assertThat(waitOf("lunar")).isEqualTo(waitLine("lunar", model.longestWait(EclipseKind.LUNAR)));
+            solar.add(waitOf("solar"));
+        }
+
+        assertThat(solar).hasSizeGreaterThan(1);
+    }
+
+    private String waitOf(String kind) {
+        return panel.part(admin).lines().stream()
+                .filter(l -> l.startsWith("Longest wait for a " + kind) || l.startsWith("No two " + kind))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static String waitLine(String kind, java.util.OptionalDouble days) {
+        return days.isEmpty()
+                ? "No two " + kind + " eclipses in 400 years."
+                : "Longest wait for a " + kind + " eclipse, in days: " + (long) Math.ceil(days.getAsDouble());
+    }
+
+    private Optional<EclipseLimits> limits() {
+        return places.body("multiversaltale:sun")
+                .flatMap(sun -> places.body(SkyEvent.MAIN_WORLD)
+                        .flatMap(earth -> places.body("multiversaltale:moon")
+                                .flatMap(moon -> EclipseLimits.of(sun, earth, moon))));
     }
 
     @Test

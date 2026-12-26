@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.GiveUpModule.Answer;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -20,6 +21,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
+import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -28,6 +30,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
+import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.Test;
 class GiveUpModuleTest {
 
     private final FakeClock clock = new FakeClock();
+    private final FakePlaceSettings settings = new FakePlaceSettings();
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody body = new FakeBody(new Spot("test_space", 0, 0, 0));
     private final FakeFloatingBody floater = new FakeFloatingBody(body.player());
@@ -65,6 +69,7 @@ class GiveUpModuleTest {
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
         giveUp = new GiveUpModule(turns::add, drifting, dangers, clock, events);
         Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(PlaceSettings.class, settings);
         offered.put(Combat.class, (Combat) player -> fighting);
         offered.put(OtherMovement.class, (OtherMovement) player -> movesOtherwise);
         Capabilities capabilities = new Capabilities() {
@@ -148,6 +153,18 @@ class GiveUpModuleTest {
 
         movesOtherwise = false;
         seconds(10);
+        assertThat(giveUp.stranded(body.player())).isTrue();
+    }
+
+    @Test
+    void aPassedOutPlayerIsStrandedWhateverGasAndThrustersTheirSuitHas() {
+        body.suit = Optional.of(new Suit(Map.of(), 600, 600, true));
+        seconds(22);
+        assertThat(giveUp.stranded(body.player())).isFalse();
+
+        settings.speed(Danger.PRESSURE, 1);
+        seconds(22);
+
         assertThat(giveUp.stranded(body.player())).isTrue();
     }
 

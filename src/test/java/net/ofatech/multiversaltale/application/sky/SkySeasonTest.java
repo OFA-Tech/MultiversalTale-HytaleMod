@@ -267,6 +267,15 @@ class SkySeasonTest {
     }
 
     @Test
+    void otherModsAskTheSeasonThroughTheApiAndGetTheOneThatRuns() {
+        at(2.5);
+        SkyService api = new SkyService(entries, runner);
+
+        assertThat(api.season(MAIN)).contains(new SeasonNow("multiversaltale:four_seasons", season("summer", 1), 1, 1));
+        assertThat(api.season("some_other_world")).isEmpty();
+    }
+
+    @Test
     void aTiltedPlaceOfOursHasNoSeasonsWithoutASet() throws java.io.IOException {
         tiltTheMoon("");
 

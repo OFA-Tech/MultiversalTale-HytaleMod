@@ -25,6 +25,12 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int yearDays;
     public boolean moreEclipses;
     public boolean ownMoonPictures;
+    public boolean safeReturn;
+
+    @Override
+    public boolean safeReturn() {
+        return safeReturn;
+    }
 
     @Override
     public boolean ownMoonPictures() {

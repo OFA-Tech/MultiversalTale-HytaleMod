@@ -99,6 +99,9 @@ Numbers for the Sun, the Earth and the Moon: NASA, the fact sheets for the [Sun]
 the [Earth](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) and the [Moon](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) (NSSDCA).
 Numbers for open space: NASA, the Moon Fact Sheet, [Spacesuit Basics](https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/)
 and the [ebullism review of 2023](https://www.nasa.gov/wp-content/uploads/2026/08/ebullism-cliff-2023.pdf).
+The other bodies' numbers, orbits and moons come from NASA's [Solar System Dynamics](https://ssd.jpl.nasa.gov/)
+at JPL (ssd.jpl.nasa.gov, ssd-api.jpl.nasa.gov), the NSSDCA fact sheets and the pages of
+[NASA Science](https://science.nasa.gov/) (science.nasa.gov); each sheet names its pages.
 The radiation on Mars was measured by Don Hassler of Southwest Research Institute and co-authors.
 NASA does not endorse this mod.
 
