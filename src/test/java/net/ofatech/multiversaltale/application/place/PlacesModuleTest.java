@@ -998,6 +998,18 @@ class PlacesModuleTest {
     }
 
     @Test
+    void onlyTheOneTheRuleLetsCanHitAcrossLayers() {
+        veilLetting(Channel.HITTING, Crossing.IN);
+        String anas = ana.head.world();
+        String friends = friend.head.world();
+
+        boolean anaHits = views.sight.perceives(Channel.HITTING, player, anas, friend.player(), friends);
+        boolean friendHits = views.sight.perceives(Channel.HITTING, friend.player(), friends, player, anas);
+
+        assertThat(List.of(anaHits, friendHits)).containsExactly(false, true);
+    }
+
+    @Test
     void whoLeavesIsSeenAgainAtOnce() {
         apart();
         views.updated.clear();

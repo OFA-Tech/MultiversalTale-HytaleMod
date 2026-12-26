@@ -4,12 +4,18 @@ import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentRegistryProxy;
 import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.component.SystemGroup;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.event.EventPriority;
 import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.registry.Registration;
+import com.hypixel.hytale.server.core.entity.knockback.KnockbackComponent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageEventSystem;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter;
 import com.hypixel.hytale.server.core.modules.serverplayerlist.ServerPlayerListModule;
 import com.hypixel.hytale.server.core.modules.voice.VoiceModule;
@@ -55,6 +61,7 @@ public final class HytaleRealmViews implements RealmViews {
             ComponentRegistryProxy<EntityStore> registry, EventRegistry events, HytaleOpenSpaceMarkers map) {
         this.map = map;
         registry.registerSystem(new Apart());
+        registry.registerSystem(new Hitting());
         events.registerGlobal(
                 PlayerDisconnectEvent.class,
                 (PlayerDisconnectEvent event) ->
@@ -171,6 +178,49 @@ public final class HytaleRealmViews implements RealmViews {
             }
             String here = commands.getExternalData().getWorld().getName();
             return !sight.sees(PlayerId.of(viewer.getUuid()), here, PlayerId.of(other.getUuid()), here);
+        }
+    }
+
+    /** A player's hit on a player of another layer does nothing: no damage and no knockback. */
+    private final class Hitting extends DamageEventSystem {
+
+        @Override
+        public SystemGroup<EntityStore> getGroup() {
+            return DamageModule.get().getFilterDamageGroup();
+        }
+
+        @Nonnull
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void handle(
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands,
+                @Nonnull Damage damage) {
+            // A projectile's source is an entity source too, naming who shot it.
+            if (!(damage.getSource() instanceof Damage.EntitySource source)
+                    || !source.getRef().isValid()) {
+                return;
+            }
+            PlayerRef attacker = store.getComponent(source.getRef(), PlayerRef.getComponentType());
+            PlayerRef target = chunk.getComponent(index, PlayerRef.getComponentType());
+            if (attacker == null
+                    || target == null
+                    || sight.perceives(
+                            Realm.Channel.HITTING,
+                            PlayerId.of(attacker.getUuid()),
+                            world(attacker.getWorldUuid()),
+                            PlayerId.of(target.getUuid()),
+                            world(target.getWorldUuid()))) {
+                return;
+            }
+            damage.setCancelled(true);
+            commands.tryRemoveComponent(chunk.getReferenceTo(index), KnockbackComponent.getComponentType());
         }
     }
 }
