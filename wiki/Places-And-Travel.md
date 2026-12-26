@@ -24,9 +24,10 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 
 ## Open space
 
-The sun stands still overhead: there is no day or night. Open space lies around the Moon, about 27 km to a block, and up
-is toward the Sun. The Places page there shows distances from where you are, without day or night. With ControlCore
-0.28.0 its commands cannot change the time there.
+The time stands at noon: there is no day or night. Sunlight follows where you are: 1,361 W/m² as far from the Sun as
+the Earth is, more nearer, less farther out. Your shade is a wall or a planet between you and the Sun's true direction,
+which is level with you, while the sky's sun is drawn overhead. The Places page there shows distances from where you are,
+without day or night. With ControlCore 0.28.0 its commands cannot change the time there.
 
 ## Facts only
 

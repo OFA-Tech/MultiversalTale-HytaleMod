@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -17,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
@@ -130,6 +132,98 @@ public final class SpaceAreas {
         OpenSpace.Spot beside = now.arrivalFrom(body);
         return layout.block(beside.area(), beside.local())
                 .map(block -> new Step(spot(block), 0, false, Step.Kind.MOVE));
+    }
+
+    /** The station whose deck a spot is on. */
+    private volatile Function<Spot, Optional<Station>> stations = feet -> Optional.empty();
+
+    void stationsAt(Function<Spot, Optional<Station>> decks) {
+        stations = decks;
+    }
+
+    /**
+     * What the Sun does at a block of open space.
+     *
+     * @param sunlight W/m2
+     * @param toSun in the blocks' directions
+     * @param shaded whether the body of the area is in the way
+     */
+    record Light(double sunlight, Vec toSun, boolean shaded) {}
+
+    Optional<Light> light(Spot head) {
+        return where(head).map(where -> {
+            Vec sun = where.frame().local(Vec.ZERO);
+            Vec toSun = new Vec(
+                    sun.x() - where.local().x(), 0, sun.z() - where.local().z());
+            boolean shaded = where.ball() > 0
+                    && toSun.length() > 0
+                    && new Body(where.body(), Vec.ZERO, where.ball())
+                            .shades(where.local(), toSun.times(1 / toSun.length()));
+            return new Light(
+                    space.sunlight(where.logical()),
+                    toSun.length() > 0 ? toSun.times(1 / toSun.length()) : toSun,
+                    shaded);
+        });
+    }
+
+    /**
+     * The real place a block of open space stands for.
+     *
+     * @param body the body it is by; empty out in deep space
+     * @param km from the Sun
+     */
+    record Real(String body, Vec km) {}
+
+    Optional<Real> real(Spot feet) {
+        return where(feet)
+                .flatMap(where ->
+                        space.km(where.area(), where.logical(), where.day()).map(km -> new Real(where.body(), km)));
+    }
+
+    /**
+     * @param area the area the logical spot is measured in
+     * @param ball radius of a body in the middle of these blocks, or 0
+     */
+    private record Where(
+            String area, String body, double ball, OpenSpace.Frame frame, Vec local, Vec logical, double day) {}
+
+    private Optional<Where> where(Spot feet) {
+        OpenSpace now = space;
+        if (now == null
+                || places.in(feet.world())
+                        .filter(found -> found.id().equals(Stations.OPEN_SPACE))
+                        .isEmpty()) {
+            return Optional.empty();
+        }
+        // With the sky left to Hytale nobody knows where the areas are to each other.
+        Optional<LocalDateTime> time = turning ? clocks.mainTime() : Optional.empty();
+        Optional<SpaceLayout.Local> local =
+                layout.local(new SpaceLayout.Block(feet.world(), new Vec(feet.x(), feet.y(), feet.z())));
+        if (time.isEmpty() || local.isEmpty()) {
+            return Optional.empty();
+        }
+        double day = SkyModel.days(time.get());
+        String area = local.get().area();
+        Vec at = local.get().at();
+        if (area.equals(OpenSpace.STATIONS)) {
+            return stations.apply(feet).flatMap(station -> beside(now, station, at, day));
+        }
+        OpenSpace.Frame frame = now.frame(area, day);
+        double ball = area.equals(OpenSpace.DEEP) ? 0 : now.radius(area);
+        return Optional.of(new Where(area, area, ball, frame, at, frame.logical(at), day));
+    }
+
+    /** A station's deck is where the station is: beside its body, or where it stays. */
+    private static Optional<Where> beside(OpenSpace now, Station station, Vec local, double day) {
+        String link = station.link();
+        Optional<Vec> logical = station.still()
+                .or(() -> now.at(link, day)
+                        .map(middle -> middle.plus(new Vec(now.radius(link) + OpenSpace.STATION, 0, 0))));
+        return logical.map(spot -> {
+            String body = station.still().isPresent() ? OpenSpace.DEEP : link;
+            // Blocks do not turn here, and the deck is its own middle.
+            return new Where(OpenSpace.DEEP, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day);
+        });
     }
 
     Optional<OpenSpace> space() {

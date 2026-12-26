@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -88,6 +89,58 @@ public final class OpenSpace {
     /** The same space with no area wider than the layout has room for. */
     public OpenSpace within(ToDoubleFunction<String> room) {
         return new OpenSpace(orbits, radiiKm, worlds, positions, room);
+    }
+
+    /** W/m2 of sunlight at a logical spot, by the real distance from the Sun it stands for. */
+    public double sunlight(Vec logical) {
+        double au = au(Math.max(1, Math.hypot(logical.x(), logical.z())));
+        return 1361 / (au * au);
+    }
+
+    private static double au(double blocks) {
+        return Math.pow(blocks / 75_000, 1 / 0.55);
+    }
+
+    /**
+     * The real place a logical spot of an area stands for, in km from the Sun. Around a moon the blocks are as long as
+     * on the moon; around a planet its surface and its moons are where they really are, and between them it is even.
+     */
+    public Optional<Vec> km(String area, Vec logical, double day) {
+        if (area.equals(DEEP)) {
+            double blocks = Math.hypot(logical.x(), logical.z());
+            return Optional.of(blocks < 1 ? logical : logical.times(au(blocks) * AU_KM / blocks));
+        }
+        Vec offset = logical.minus(at(area, day).orElseThrow());
+        double blocks = offset.length();
+        return positions.of(area, day).map(real -> {
+            if (blocks < 1) {
+                return real;
+            }
+            double km = along(area, blocks);
+            return real.plus(offset.times(km / blocks));
+        });
+    }
+
+    private double along(String planet, double blocks) {
+        TreeMap<Double, Double> known = new TreeMap<>(Map.of(0.0, 0.0));
+        Double radiusKm = radiiKm.get(planet);
+        if (radiusKm != null) {
+            known.put(radius(planet), radiusKm);
+        }
+        for (String moon : moons(planet)) {
+            known.put(ring(moon), ((Fact.Known<Double>) orbits.get(moon).distance()).value());
+        }
+        if (known.size() == 1) {
+            // Nothing says how long a block is here; the Moon's.
+            known.put(64.0, 1_737.4);
+        }
+        double low = known.floorKey(blocks);
+        Double high = known.higherKey(blocks);
+        if (high == null) {
+            high = known.lastKey();
+            low = known.lowerKey(high);
+        }
+        return known.get(low) + (blocks - low) * (known.get(high) - known.get(low)) / (high - low);
     }
 
     /** Where a body is; empty when the sheets do not say enough. */

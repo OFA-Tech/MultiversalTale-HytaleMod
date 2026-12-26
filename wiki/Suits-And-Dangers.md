@@ -23,8 +23,8 @@ a star. What counts is how strong its light is where you are:
 | From 18,000 W/m² | Full heat | Neither |
 
 When a star's heat starts to harm you, you look on fire. The fire is only a look: the heat does the harm. An admin can
-change the three borders in the open space sheet (`starlight`). Today the Sun gives 1,361 W/m² everywhere in open space,
-so you only meet the heat near a star an admin or another mod made brighter.
+change the three borders in the open space sheet (`starlight`). In open space the light grows toward the Sun:
+heat starts at about Mercury's distance.
 
 ## The Basic Space Suit
 

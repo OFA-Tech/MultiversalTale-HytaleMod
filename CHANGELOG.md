@@ -44,7 +44,7 @@
   and a month of 29 days (9 with "More eclipses") on Balanced. Not seen in game yet.
 - Danger meters and drift speed are kept over a server restart. Not seen in game yet.
 - In open space the Moon pulls a drifting player, and the suit says when it is in the way back. Travel there arrives 10 radii from the Moon. Drifting into the Moon takes you there; a Moon you may not land on, or that cannot open, lets you pass through. Not seen in game yet.
-- Open space has no day or night: the sun stands still overhead. The Places page there shows how far a body is from where you are, and no day or night. With ControlCore 0.28.0 the time there cannot be changed by its commands. Not seen in game yet.
+- Open space has no day or night: the time stands at noon. Sunlight, cold and heat there follow how far from the Sun you are, and shade is what stands between you and the Sun's direction, though the sky's sun is drawn overhead. The Places page there shows how far a body is from where you are, and no day or night. With ControlCore 0.28.0 the time there cannot be changed by its commands. Not seen in game yet.
 - `players.json` and `ore.json` carry a version number. A file from a newer version is left untouched.
 - Other mods are told when a player enters or leaves a place (`PlaceEntered`, `PlaceLeft`).
 - After a death in a place without air, respawn takes you back to where you left from. Not seen in game yet.

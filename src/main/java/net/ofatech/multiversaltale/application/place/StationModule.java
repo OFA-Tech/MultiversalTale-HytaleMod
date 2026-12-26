@@ -106,6 +106,7 @@ public final class StationModule implements FeatureModule, StationMenu {
                 messenger.send(player, translations.text(player, "multiversaltale.space.notmoved"));
             }
         });
+        areas.stationsAt(stations::at);
         areas.bar(feet -> hits.closedAt(feet).flatMap(hits::covering).flatMap(hit -> areas.outTo(hit.body())));
         EdgeThings edge = new EdgeThings(areas, hits::closedFor);
         looseThings.everyTick(world -> {

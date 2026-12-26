@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
@@ -26,11 +28,28 @@ public final class PlaceExposure {
         this.air = air;
     }
 
+    /** What the Sun does at a spot of open space, when its position says. */
+    private volatile Function<Spot, Optional<SpaceAreas.Light>> lights = head -> Optional.empty();
+
+    void use(Function<Spot, Optional<SpaceAreas.Light>> byPosition) {
+        lights = byPosition;
+    }
+
     public Exposure of(LivingBody body) {
         Spot head = body.head();
         Surroundings here = air.around(body.player(), head);
         return places.in(head.world())
-                .map(place -> of(place, here.pressure(), here.air(), inSun(place, head, body)))
+                .map(place -> {
+                    Optional<SpaceAreas.Light> light = place.floating() ? lights.apply(head) : Optional.empty();
+                    return light.map(found -> of(
+                                    place,
+                                    here.pressure(),
+                                    here.air(),
+                                    new Fact.Known<>(found.sunlight(), "", Optional.empty(), true),
+                                    !found.shaded() && !body.blockTowards(found.toSun())))
+                            .orElseGet(() ->
+                                    of(place, here.pressure(), here.air(), place.sunlight(), inSun(place, head, body)));
+                })
                 .orElse(NONE);
     }
 
@@ -45,20 +64,14 @@ public final class PlaceExposure {
     }
 
     private static Exposure of(PlaceSheet place, boolean inSun) {
-        return of(place, place.pressure(), Air.of(place.pressure(), place.air()), inSun);
+        return of(place, place.pressure(), Air.of(place.pressure(), place.air()), place.sunlight(), inSun);
     }
 
-    private static Exposure of(PlaceSheet place, Fact<Double> pressure, Air air, boolean inSun) {
+    private static Exposure of(PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun) {
         Exposure found = Exposure.of(
-                pressure,
-                air,
-                place.temperatureMin(),
-                place.temperatureMax(),
-                place.sunlight(),
-                place.radiation(),
-                inSun);
+                pressure, air, place.temperatureMin(), place.temperatureMax(), sunlight, place.radiation(), inSun);
         // A room in open space has its pressure back, and keeps the rules of rooms.
-        return place.floating() && Exposure.noPressure(pressure) && place.sunlight() instanceof Fact.Known<Double> light
+        return place.floating() && Exposure.noPressure(pressure) && sunlight instanceof Fact.Known<Double> light
                 ? found.lit(place.starlight(), light.value(), inSun)
                 : found;
     }

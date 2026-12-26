@@ -36,7 +36,6 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
-import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
@@ -107,6 +106,7 @@ public final class PlacesModule implements FeatureModule {
     private final PlacesDisplay display;
     private final Zones zones;
     private final WorldClocks clocks;
+    private final SpaceAreas areas;
 
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private final Map<PlayerId, Question> asked = new ConcurrentHashMap<>();
@@ -140,7 +140,9 @@ public final class PlacesModule implements FeatureModule {
             Clock clock,
             PlacesDisplay display,
             Zones zones,
-            WorldClocks clocks) {
+            WorldClocks clocks,
+            SpaceAreas areas) {
+        this.areas = areas;
         this.places = places;
         this.worlds = worlds;
         this.exposure = exposure;
@@ -189,6 +191,7 @@ public final class PlacesModule implements FeatureModule {
 
     @Override
     public void start(ModuleContext context) {
+        exposure.use(areas::light);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
     }
@@ -582,11 +585,9 @@ public final class PlacesModule implements FeatureModule {
         Optional<Spot> feet = movers.feet(player);
         Optional<PlaceSheet> at = feet.flatMap(spot -> places.in(spot.world()));
         boolean inSpace = at.filter(PlaceSheet::floating).isPresent();
-        // Open space lies around the first body drawn in it, and a block there is as long as on that body.
-        Optional<Body> anchor = at.filter(PlaceSheet::floating)
-                .flatMap(space -> space.bodies().stream().findFirst());
+        Optional<SpaceAreas.Real> real = inSpace ? feet.flatMap(areas::real) : Optional.empty();
         String here = inSpace
-                ? anchor.map(Body::place).orElse("")
+                ? real.map(SpaceAreas.Real::body).orElse("")
                 : at.map(PlaceSheet::id).orElse(Positions.EARTH);
         // Open space stands nowhere of its own.
         boolean stands = places.bodies().stream().anyMatch(body -> body.id().equals(id))
@@ -597,21 +598,7 @@ public final class PlacesModule implements FeatureModule {
         Map<String, Orbit> orbits = orbits();
         Positions positions = new Positions(new SkyModel(sky.get(), Optional.empty()), orbits);
         double day = SkyModel.days(time.get());
-        Optional<Vec> from = positions.of(here, day);
-        if (inSpace) {
-            Spot spot = feet.orElseThrow();
-            Optional<Double> radius = places.bodies().stream()
-                    .filter(body -> body.id().equals(here))
-                    .findFirst()
-                    .flatMap(body -> body.radius() instanceof Fact.Known<Double> km
-                            ? Optional.of(km.value())
-                            : Optional.empty());
-            from = from.flatMap(middle -> radius.map(km -> Positions.beside(
-                    middle,
-                    new Vec(spot.x(), spot.y(), spot.z())
-                            .minus(anchor.orElseThrow().position()),
-                    km / anchor.orElseThrow().radius())));
-        }
+        Optional<Vec> from = inSpace ? real.map(SpaceAreas.Real::km) : positions.of(here, day);
         Optional<Vec> to = positions.of(id, day);
         if (from.isEmpty() || to.isEmpty()) {
             return Stream.of(text(player, "places.now_unknown"));

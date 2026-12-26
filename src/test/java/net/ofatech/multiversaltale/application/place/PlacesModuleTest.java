@@ -2,6 +2,8 @@ package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,6 +22,7 @@ import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.application.sky.SkyPanel;
 import net.ofatech.multiversaltale.application.sky.SkyRunner;
+import net.ofatech.multiversaltale.application.sky.SkySettings;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -27,7 +30,6 @@ import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
-import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -35,7 +37,6 @@ import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
-import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
@@ -70,8 +71,11 @@ import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
+import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -102,6 +106,12 @@ class PlacesModuleTest {
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private final FakeWorldClocks skyClocks = new FakeWorldClocks();
+    private SpaceAreas areas;
+    private PlaceExposure exposure;
+
+    @TempDir
+    Path folder;
+
     private SkyRunner skyRunner;
     private SkyEntries skies;
     private ModuleContext context;
@@ -412,48 +422,46 @@ class PlacesModuleTest {
         assertThat(lines("test:lost")).containsExactly("Now: unknown");
     }
 
-    /** In open space the player's own blocks count, 100 km each here, and up is toward the Sun. */
+    /** In open space the block says where the player really is: by the Moon, about 27 km a block. */
     @Test
-    void inOpenSpaceTheDistancesFollowThePlayerAndSayNothingOfDayOrNight() {
+    void inOpenSpaceTheDistancesFollowThePlayerAndSayNothingOfDayOrNight() throws Exception {
         sky();
-        PlaceSheet m = moon();
-        PlaceSheet space = new PlaceSheet(
-                "test:space",
-                m.name(),
-                m.terrain(),
-                m.weather(),
-                m.gravity(),
-                m.pressure(),
-                m.air(),
-                m.temperatureMin(),
-                m.temperatureMax(),
-                m.dayLength(),
-                m.sunlight(),
-                m.radiation(),
-                true,
-                List.of(new Body("multiversaltale:moon", Vec.ZERO, 64)));
-        List<SkyBody> bodies = catalog.sky().stream()
-                .map(body -> body.id().equals("multiversaltale:moon")
-                        ? new SkyBody(
-                                body.id(),
-                                body.name(),
-                                new Fact.Known<>(6400.0, "", Optional.empty(), true),
-                                body.axisTilt(),
-                                body.orbit(),
-                                body.seasons())
-                        : body)
-                .toList();
-        catalog = new PlaceCatalog(List.of(space), bodies, List.of());
+        catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new net.ofatech.multiversaltale.fakes.RecordingLog())
+                .load();
         page().act("reload");
+        areas.build(SkySettings.rules(settings));
+        String space = catalog.places().stream()
+                .filter(found -> found.id().equals("multiversaltale:open_space"))
+                .findFirst()
+                .orElseThrow()
+                .worldName();
 
-        ana.head = new Spot(space.worldName(), 0, 640, 0);
-        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 64000 km from here");
-        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 320400 km from here");
-        assertThat(lines("multiversaltale:sun")).containsExactly("Now: 1 AU from here");
+        ana.head = new Spot(space, 640, 0, 0);
 
-        ana.head = new Spot(space.worldName(), 640, 0, 0);
-        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 64000 km from here");
-        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 389691.37 km from here");
+        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 17376.8 km from here");
+        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 401776.8 km from here");
+    }
+
+    /** The sheet's Moon would shade a spot under it from a sun overhead; the Sun in the sky model is level. */
+    @Test
+    void theDangersInOpenSpaceTakeTheSunFromThePosition() throws Exception {
+        sky();
+        Files.writeString(
+                folder.resolve("open_space.json"), "{\"starlight\": {\"cold\": 100, \"heat\": 500, \"full\": 1000}}");
+        catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new net.ofatech.multiversaltale.fakes.RecordingLog())
+                .load();
+        page().act("reload");
+        areas.build(SkySettings.rules(settings));
+        String space = catalog.places().stream()
+                .filter(found -> found.id().equals("multiversaltale:open_space"))
+                .findFirst()
+                .orElseThrow()
+                .worldName();
+        net.ofatech.multiversaltale.fakes.FakeBody body =
+                new net.ofatech.multiversaltale.fakes.FakeBody(new Spot(space, 0, -200, 0));
+        body.inSun = true;
+
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isEqualTo(1);
     }
 
     @Test
@@ -497,7 +505,7 @@ class PlacesModuleTest {
                 return catalog;
             }
         });
-        PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
+        exposure = new PlaceExposure(places, SettledAir.of(places));
         DangerModule dangers = new DangerModule(
                 exposure,
                 turns::add,
@@ -531,9 +539,14 @@ class PlacesModuleTest {
         ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> false);
         PlaceWorlds worlds = new PlaceWorlds(places, place -> opening, log, clock);
         Hands hands = new Hands();
+        areas = new SpaceAreas(
+                places,
+                new NoMovers(),
+                new OneWorldLayouts(folder, new net.ofatech.multiversaltale.fakes.RecordingLog()),
+                skyClocks);
         Travel travel = new Travel(
                 places,
-                new SpaceAreas(places, new NoMovers(), null, null),
+                areas,
                 worlds,
                 returnPoints,
                 givingUp,
@@ -587,7 +600,8 @@ class PlacesModuleTest {
                 clock,
                 (who, screen) -> opened.add(screen),
                 zones,
-                skyClocks);
+                skyClocks,
+                areas);
         command = new PlacesCommand(module);
         spaceCommand = new SpaceCommand(
                 givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);

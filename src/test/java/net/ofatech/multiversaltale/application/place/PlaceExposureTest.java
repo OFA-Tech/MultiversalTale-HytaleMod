@@ -53,6 +53,20 @@ class PlaceExposureTest {
     }
 
     @Test
+    void inOpenSpaceTheLightAtTheSpotDecidesNotTheSheets() {
+        body.inSun = true;
+        exposure.use(head -> Optional.of(new SpaceAreas.Light(12_000, new Vec(1, 0, 0), false)));
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isGreaterThan(0);
+        assertThat(exposure.of(body).strength(Danger.COLD)).isZero();
+
+        exposure.use(head -> Optional.of(new SpaceAreas.Light(12_000, new Vec(1, 0, 0), true)));
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isZero();
+
+        exposure.use(head -> Optional.of(new SpaceAreas.Light(1_361, new Vec(1, 0, 0), false)));
+        assertThat(exposure.of(body).strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @Test
     void otherWorldsHaveNoDanger() {
         body.head = new Spot("default", 0, 0, 0);
 

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -20,6 +21,8 @@ import net.ofatech.multiversaltale.domain.model.sky.Month;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
+import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -191,6 +194,104 @@ class SpaceAreasTest {
 
         assertThat(step.stand()).isTrue();
         assertThat(step.to().x()).isCloseTo(640, within(1.0));
+    }
+
+    @Test
+    void sunlightIsThatOfTheRealDistanceTheBlocksStandFor() throws Exception {
+        areas();
+
+        assertThat(space.sunlight(new Vec(75_000, 0, 0))).isCloseTo(1361, within(0.01));
+        assertThat(space.sunlight(new Vec(0, 0, -44_600))).isCloseTo(9_000, within(20.0));
+        assertThat(space.sunlight(Vec.ZERO)).isFinite();
+    }
+
+    @Test
+    void aBlockByAPlanetStandsForItsRealPlace() throws Exception {
+        areas();
+        String earth = "multiversaltale:earth";
+        Vec middle = space.at(earth, 0).orElseThrow();
+        Vec real = space.km(earth, middle, 0).orElseThrow();
+        double surface = space.radius(earth);
+        double moon =
+                space.at("multiversaltale:moon", 0).orElseThrow().minus(middle).length();
+
+        assertThat(kmOut(earth, surface)).isCloseTo(6_371, within(30.0));
+        assertThat(kmOut(earth, moon)).isCloseTo(384_400, within(1.0));
+        double before = 0;
+        for (int blocks = 50; blocks < 7_000; blocks += 50) {
+            assertThat(kmOut(earth, blocks)).isGreaterThan(before);
+            before = kmOut(earth, blocks);
+        }
+        Vec byMoon = space.at("multiversaltale:moon", 0).orElseThrow().plus(new Vec(0, 0, 64));
+        assertThat(space.km("multiversaltale:moon", byMoon, 0)
+                        .orElseThrow()
+                        .minus(space.km("multiversaltale:moon", byMoon.plus(new Vec(0, 0, -64)), 0)
+                                .orElseThrow())
+                        .length())
+                .isCloseTo(1_737, within(2.0));
+        assertThat(space.km(OpenSpace.DEEP, new Vec(75_000, 0, 0), 0)
+                        .orElseThrow()
+                        .x())
+                .isCloseTo(149_597_870.7, within(1.0));
+        assertThat(real).isNotNull();
+    }
+
+    private double kmOut(String planet, double blocks) {
+        Vec middle = space.at(planet, 0).orElseThrow();
+        return space.km(planet, middle.plus(new Vec(0, 0, blocks)), 0)
+                .orElseThrow()
+                .minus(space.km(planet, middle, 0).orElseThrow())
+                .length();
+    }
+
+    @Test
+    void theBodyOfAnAreaShadesTheSideAwayFromTheSun() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        SpaceAreas.Light middle = areas.light(new Spot(openSpace, 0, 0, 0)).orElseThrow();
+        Vec sun = middle.toSun();
+
+        SpaceAreas.Light behind = areas.light(new Spot(openSpace, -200 * sun.x(), 0, -200 * sun.z()))
+                .orElseThrow();
+        SpaceAreas.Light before = areas.light(new Spot(openSpace, 200 * sun.x(), 0, 200 * sun.z()))
+                .orElseThrow();
+
+        assertThat(sun.length()).isCloseTo(1, within(1e-9));
+        assertThat(behind.shaded()).isTrue();
+        assertThat(before.shaded()).isFalse();
+        assertThat(before.sunlight()).isBetween(900.0, 1_900.0);
+    }
+
+    @Test
+    void aStationsDeckHasTheSunOfWhereTheStationIs() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+        assertThat(areas.light(deck)).isEmpty();
+
+        areas.stationsAt(feet -> Optional.of(station("multiversaltale:mercury", Optional.empty())));
+        assertThat(areas.light(deck).orElseThrow().sunlight()).isGreaterThan(5_000);
+        assertThat(areas.real(deck).orElseThrow().body()).isEqualTo("multiversaltale:mercury");
+
+        areas.stationsAt(feet -> Optional.of(station("", Optional.of(new Vec(0, 0, 150_000)))));
+        SpaceAreas.Light still = areas.light(deck).orElseThrow();
+        assertThat(still.sunlight()).isCloseTo(1361 / Math.pow(2, 2 / 0.55), within(0.1));
+        assertThat(still.toSun().z()).isCloseTo(-1, within(1e-9));
+        assertThat(still.shaded()).isFalse();
+        assertThat(areas.real(deck).orElseThrow().body()).isEqualTo(OpenSpace.DEEP);
+    }
+
+    private static Station station(String link, Optional<Vec> still) {
+        return new Station(
+                "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still);
+    }
+
+    @Test
+    void thereIsNoLightByPositionWhileTheSkyIsHytales() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.empty());
+
+        assertThat(areas.light(new Spot(openSpace, 0, 0, 0))).isEmpty();
     }
 
     private SpaceAreas areas() throws Exception {
