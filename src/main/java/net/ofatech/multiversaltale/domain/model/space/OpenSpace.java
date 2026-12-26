@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
@@ -59,6 +60,19 @@ public final class OpenSpace {
 
     private static double blocksFrom(String around, double km) {
         return around.equals(Positions.SUN) ? 75_000 * Math.pow(km / AU_KM, 0.55) : 4_800 * Math.sqrt(km / 384_400);
+    }
+
+    /**
+     * What can hit a station: everything for one that stays still, and only the moons of the body it is linked to for
+     * one that goes with a body. That a linked one is safe from the rest is a rule; far out, their paths do cross it.
+     */
+    public List<String> canHit(Optional<String> link) {
+        return Stream.concat(Stream.of(Positions.SUN), orbits.keySet().stream())
+                .filter(body -> link.isEmpty()
+                        || !body.equals(Positions.SUN)
+                                && orbits.get(body).around().equals(link.get()))
+                .sorted()
+                .toList();
     }
 
     /** In blocks. */

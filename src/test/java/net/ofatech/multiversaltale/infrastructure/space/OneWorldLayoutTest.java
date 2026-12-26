@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
@@ -230,6 +231,61 @@ class OneWorldLayoutTest {
             assertThat(space.areaOf(io.plus(new Vec(300, 0, 0)), day, OpenSpace.DEEP))
                     .isEqualTo("multiversaltale:io");
         }
+    }
+
+    @Test
+    void aStillStationIsHitWhenABodyComesAndFreeWhenItHasGone() throws Exception {
+        OpenSpace space = shipped();
+        // Venus has no moon that could get there first.
+        String venus = "multiversaltale:venus";
+        Vec station = space.at(venus, 5).orElseThrow();
+        double second = 1.0 / 2_880;
+
+        Hits.Hit hit = Hits.next(space, space.canHit(Optional.empty()), day -> station, 0, 30, 10 * second)
+                .orElseThrow();
+
+        double reach = space.radius(venus) + OpenSpace.STATION;
+        assertThat(hit.body()).isEqualTo(venus);
+        assertThat(hit.from()).isLessThan(5);
+        assertThat(hit.to()).isGreaterThan(5);
+        for (double day : new double[] {hit.from(), hit.to() - 10 * second}) {
+            assertThat(space.at(venus, day).orElseThrow().minus(station).length())
+                    .isLessThan(reach);
+        }
+        for (double day : new double[] {hit.from() - 10 * second, hit.to()}) {
+            assertThat(space.at(venus, day).orElseThrow().minus(station).length())
+                    .isGreaterThanOrEqualTo(reach);
+        }
+        // Asked in the middle of it, it has already begun.
+        assertThat(Hits.next(space, space.canHit(Optional.empty()), day -> station, 5, 30, 10 * second)
+                        .orElseThrow()
+                        .from())
+                .isEqualTo(5);
+        assertThat(Hits.next(
+                        space, space.canHit(Optional.empty()), day -> station, 0, hit.from() - second, 10 * second))
+                .isEmpty();
+    }
+
+    @Test
+    void aStationThatGoesWithABodyIsHitOnlyByThatBodysMoons() throws Exception {
+        OpenSpace space = shipped();
+        String moon = "multiversaltale:moon";
+        String mars = "multiversaltale:mars";
+
+        assertThat(space.canHit(Optional.of(moon))).isEmpty();
+        assertThat(space.canHit(Optional.of(mars))).containsExactly("multiversaltale:deimos", "multiversaltale:phobos");
+        assertThat(space.canHit(Optional.empty())).contains("multiversaltale:sun", moon, mars);
+        // A station on Phobos's ring is met by it.
+        Vec ring =
+                space.frame(mars, 0).local(space.at("multiversaltale:phobos", 0).orElseThrow());
+        assertThat(Hits.next(
+                        space,
+                        space.canHit(Optional.of(mars)),
+                        day -> space.frame(mars, day).logical(ring),
+                        0,
+                        1,
+                        10.0 / 2_880))
+                .isPresent();
     }
 
     @Test
