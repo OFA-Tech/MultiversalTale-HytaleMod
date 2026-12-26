@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.domain.model.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.HashMap;
@@ -124,7 +125,9 @@ class PositionsTest {
         // Orbits in a circle end too.
         orbits.put("a:one", orbit("a:two", 1, 1));
         orbits.put("a:two", orbit("a:one", 1, 1));
-        assertThat(positions(OptionalInt.empty()).of("a:one", 5)).isEmpty();
+        assertThatCode(() -> assertThat(positions(OptionalInt.empty()).of("a:one", 5))
+                        .isEmpty())
+                .doesNotThrowAnyException();
     }
 
     @Test
