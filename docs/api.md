@@ -533,6 +533,35 @@ realm is also reported and ignored: the realm is a Places page entry, not a body
 orbiting place a `realm` is ignored in full; on an orbitless place the override may add `realm`, or use `"realm": null`
 to remove an original own-land realm marker.
 
+## Realm portals and leave blocks
+
+A content pack may put our `MT_EnterRealm {"Realm": id}` interaction on its own block or item to enter an own-land realm,
+and `MT_LeaveRealm` on its own block or item to leave it and go home exactly as `/realm leave` does. The interactions
+run on the world's thread and never block it; no block of our own ships.
+
+The sheet must say `"realm": { "portal": true }`. `MT_EnterRealm` is refused, with one clear message per use at most,
+when the realm is unknown, not own land, or its sheet has no `portal: true`. When allowed it replaces the
+`ofatech.multiversaltale.travel` permission and does not require `playersMayEnter`; the pack's portal is its own way in.
+All other rules of the existing own-land entry apply: ghost, watcher, travel cooldown and combat refusals, the danger
+"ask first" question, `RealmEntering`/`PlaceEntering` cancellation, and the return-point rules. Using it while already
+in that realm, or while a trip is pending, moves nothing and sends no new message. A portal for a hidden layer is
+refused.
+
+In another player's claim both interactions are refused, and `MT_LeaveRealm` does nothing for 5 seconds after arriving;
+`/realm leave` always works.
+
+`MT_LeaveRealm` works without any permission: from own land it starts the trip home by the same code path as
+`/realm leave`; outside any realm it says so briefly.
+
+```json
+{
+  "id": "mymod:hell",
+  "name": "server.places.hell.name",
+  "world": { "terrain": "Hell", "weather": "Hell_Sky" },
+  "realm": { "playersMayEnter": false, "portal": true }
+}
+```
+
 ## Space
 
 `space()` is for players out in space: `state` gives what their `/space` page shows, and `call`, `returnHome`, `giveUp`,

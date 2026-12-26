@@ -725,8 +725,14 @@ class PlaceFilesTest {
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
-            value = {"{}|false", "{\"playersMayEnter\": false}|false", "{\"playersMayEnter\": true}|true"})
-    void ownLandKeepsItsWorldAndPlaceRules(String rules, boolean playersMayEnter) {
+            value = {
+                "{}|false|false",
+                "{\"playersMayEnter\": false}|false|false",
+                "{\"playersMayEnter\": true}|true|false",
+                "{\"portal\": true}|false|true",
+                "{\"playersMayEnter\": true, \"portal\": true}|true|true"
+            })
+    void ownLandKeepsItsWorldAndPlaceRules(String rules, boolean playersMayEnter, boolean portal) {
         PlaceCatalog loaded = load(ownLand(ROCK, rules));
 
         assertThat(loaded.problems()).isEmpty();
@@ -738,6 +744,7 @@ class PlaceFilesTest {
         assertThat(facts(place))
                 .containsExactlyElementsOf(facts(only(load(ROCK))).toList());
         assertThat(place.realmPlayersMayEnter()).contains(playersMayEnter);
+        assertThat(place.realmPortal()).contains(portal);
     }
 
     @ParameterizedTest
@@ -755,7 +762,7 @@ class PlaceFilesTest {
                 "{\"useBlocks\": false}|realm.useBlocks is only for layers",
                 "{\"stayOnDeath\": false}|realm.stayOnDeath is only for layers",
                 "{\"watchers\": []}|realm.watchers is only for layers",
-                "{\"portal\": true}|realm.portal is not a known field",
+                "{\"portal\": \"true\"}|realm.portal must be true or false",
                 "{\"death\": {}}|realm.death is not a known field"
             })
     void ownLandRefusesInvalidRealmFields(String rules, String reason) {

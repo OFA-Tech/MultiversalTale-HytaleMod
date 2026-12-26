@@ -754,7 +754,7 @@ public final class Travel implements FeatureModule {
         return Optional.ofNullable(refused(player, Why.ASKED));
     }
 
-    private boolean tooSoon(PlayerId player) {
+    boolean tooSoon(PlayerId player) {
         Instant arrival = arrivals.get(player);
         return arrival != null && clock.now().isBefore(arrival.plus(PAUSE));
     }

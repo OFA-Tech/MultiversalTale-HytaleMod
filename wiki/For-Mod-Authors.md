@@ -45,3 +45,12 @@ MultiversalTaleApi.find().ifPresent(api -> api.events().subscribe(PlayerJoined.c
 - Answer fast. A slow or failing service is left alone for a while or switched off.
 
 `launchBases()` lists, places and removes launch bases, with the same checks as the command.
+
+## Your own blocks and items
+
+A content pack can put our `MT_EnterRealm {"Realm": id}` interaction on its own block or item to enter an own-land realm,
+and `MT_LeaveRealm` on its own block or item to leave it and go home exactly as `/realm leave` does.
+
+The realm's sheet must say `"realm": { "portal": true }`. The portal replaces the travel permission and does not require
+`playersMayEnter`. Unknown realms, realms without their own land, and sheets without `portal: true` are refused with a
+message. The full rules are in [docs/api.md](../docs/api.md) under Realm portals and leave blocks.

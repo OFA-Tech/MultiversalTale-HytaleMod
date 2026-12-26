@@ -155,6 +155,21 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH19 | **2 players.** Let your friend trust you, then die on their claim with ghosts on | The normal death screen, no ghost |
 | GH20 | **2 players.** Float stranded, then type `/spawn` and `/msg`; then `/space`, `/space call` and `/space giveup` | The first two are refused with the stranded reason, the `/space` ones work. Once rescued, `/spawn` works again |
 
+### Realm portals
+
+Where and who: a content pack that places one of our portal blocks or items; the pack's sheet.
+
+The Hytale side cannot be tested here: moving a player through Hytale needs the running game, which this checkout does not start. What the code does is covered by tests:
+
+- `MT_EnterRealm {"Realm": id}` on a pack's block or item enters an own-land realm whose sheet says `realm.portal: true`. It refuses, with one message per use at most, when the realm is unknown, not own land, or its sheet has no `portal: true`. Used while already in that realm or while a trip is pending it moves nothing and says nothing new.
+- `MT_LeaveRealm` on a pack's block or item leaves by exactly the same code path as `/realm leave`: from own land it takes the player home (the saved return point), and outside any realm it says so briefly. It needs no permission.
+- A portal block inside another player's ControlCore claim follows that claim's rules: ControlCore's claim guard stops block changes, not a block's use, so our interaction checks the claim itself before letting the player through.
+
+| # | Do | Expected |
+|---|---|---|
+| RP1 | Read `docs/api.md` Realms and try `MT_EnterRealm` / `MT_LeaveRealm` from a test pack | Entering works only for an own-land realm with `portal: true`; leaving goes home by the same path as `/realm leave` |
+
+
 ### The places' worlds
 
 Where and who: open space and the Moon; `ofatech.multiversaltale.travel`, and access to the server's files.

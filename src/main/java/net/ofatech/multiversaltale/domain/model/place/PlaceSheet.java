@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
  * @param extras fields of the sheet that we do not know, as JSON text
  * @param realmPlayersMayEnter the entry rule of a realm with its own land; empty for other places
  * @param realmParent the Places page parent of a realm with its own land, if declared
+ * @param realmPortal whether a pack's portal may enter this own-land realm; empty for other places
  */
 public record PlaceSheet(
         String id,
@@ -46,7 +47,8 @@ public record PlaceSheet(
         List<PlanetWeather> planetWeather,
         Starlight starlight,
         Optional<Boolean> realmPlayersMayEnter,
-        Optional<String> realmParent) {
+        Optional<String> realmParent,
+        Optional<Boolean> realmPortal) {
 
     /** The terrain of a place with no ground. */
     public static final String NO_TERRAIN = "none";
@@ -89,6 +91,7 @@ public record PlaceSheet(
                 airDensity,
                 planetWeather,
                 starlight,
+                Optional.empty(),
                 Optional.empty(),
                 Optional.empty());
     }

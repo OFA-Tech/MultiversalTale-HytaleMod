@@ -12,6 +12,10 @@
   by `/realm enter`, the Places page or `realms().enter`; `/places go` keeps ordinary travel permissions. Leave
   through `/realm leave`, the page, or by respawning after death. Trips between realms keep the first return point.
   These realms cannot be watched and stay out of sky and station links. Not seen in game.
+- A content pack's own block or item can use our `MT_EnterRealm {"Realm": id}` interaction to enter an own-land realm
+  whose sheet says `realm.portal: true`, and `MT_LeaveRealm` to leave it and go home exactly as `/realm leave` does.
+  The portal replaces the travel permission and does not require `playersMayEnter`. Unknown realms, realms without their
+  own land, and sheets without `portal: true` are refused with a message. Not seen in game.
 - Ghosts and stranded players can no longer use another player's claim through trust, type commands, use ControlCore's
   warps, spawn or teleport requests, or send private messages. A ghost keeps `/ghost` and a stranded player keeps
   `/space`. Admins are not stopped, except on claims while admin mode is off. A ghost no longer starts on a claim that

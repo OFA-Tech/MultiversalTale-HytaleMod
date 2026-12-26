@@ -519,3 +519,7 @@ realm.unwatched = You are not watching any more.
 realm.not_watching = You are watching no realm.
 realm.button.watch = Watch realm
 realm.button.unwatch = Stop watching
+portal.unknown = There is no such realm.
+portal.not_own_land = That realm has no land of its own.
+portal.no_portal = That realm has no portal.
+portal.claimed = You may not use that portal: the land is claimed.

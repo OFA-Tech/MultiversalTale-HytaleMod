@@ -70,6 +70,7 @@ import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
+import net.ofatech.multiversaltale.fakes.FakeRealmPortals;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
@@ -122,6 +123,8 @@ class PlacesModuleTest {
             new net.ofatech.multiversaltale.fakes.FakeRealmViews();
     private java.util.function.Supplier<RealmModule> layers;
     private FakeScheduler fakeScheduler;
+    private final FakeRealmPortals portals = new FakeRealmPortals();
+    private boolean mayUseHere = true;
     private PlaceExposure exposure;
 
     @TempDir
@@ -648,7 +651,8 @@ class PlacesModuleTest {
                 events,
                 events::publish,
                 scheduler,
-                views);
+                views,
+                portals);
         realms = layers.get();
         realmCommand = new RealmCommand(realms, hands);
         spaceCommand = new SpaceCommand(
@@ -656,6 +660,9 @@ class PlacesModuleTest {
 
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
+        offered.put(
+                net.ofatech.multiversaltale.domain.ports.game.Claims.class,
+                (net.ofatech.multiversaltale.domain.ports.game.Claims) (who, spot) -> mayUseHere);
         offered.put(
                 net.ofatech.multiversaltale.domain.ports.place.SkyTables.class,
                 new net.ofatech.multiversaltale.fakes.FakeSkyTables());
@@ -675,10 +682,13 @@ class PlacesModuleTest {
             @Override
             public void calledForYou(PlayerId caller) {}
         });
+        // As in the runtime: what the platforms offer is there at start, not at setup.
+        boolean[] starting = {false};
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
-                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+                return Optional.ofNullable(starting[0] ? offered.get(capability) : null)
+                        .map(capability::cast);
             }
         };
         context = new ModuleContext(capabilities, null, events, scheduler, log);
@@ -696,7 +706,9 @@ class PlacesModuleTest {
         });
         List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module, realms)
                 .forEach(each -> {
+                    starting[0] = false;
                     each.setup(context);
+                    starting[0] = true;
                     each.start(context);
                 });
         seconds(1);
@@ -1573,6 +1585,182 @@ class PlacesModuleTest {
         assertThat(button(screen, "realm:leave").enabled()).isTrue();
         screen.act("realm:leave");
         assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aPortalRefusesAnUnknownRealm() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        assertThat(module.enterRealmPortal(player, "mymod:nope", Optional.empty()))
+                .isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.unknown"));
+    }
+
+    @Test
+    void aPortalRefusesAnEmptyId() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        assertThat(module.enterRealmPortal(player, "", Optional.empty())).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+    }
+
+    @Test
+    void aPortalRefusesAHiddenLayer() {
+        veil(false, false);
+        assertThat(module.enterRealmPortal(player, VEIL, Optional.empty())).isCompletedWithValue(TripEnd.UNKNOWN_PLACE);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.unknown"));
+    }
+
+    @Test
+    void aPortalRefusesAnOrdinaryPlace() {
+        catalog = new PlaceCatalog(List.of(moon(), space()), List.of());
+        page().act("reload");
+        assertThat(module.enterRealmPortal(player, SPACE, Optional.empty())).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.not_own_land"));
+    }
+
+    @Test
+    void aPortalRefusesWhenTheSheetHasNoPortal() {
+        landWithRealm("{\"playersMayEnter\": true}");
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.no_portal"));
+    }
+
+    @Test
+    void aPortalRefusesWhenPortalIsFalse() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": false}");
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.no_portal"));
+    }
+
+    @Test
+    void aPortalLetsAnOwnLandRealmThroughWithoutPermission() {
+        rights.remove(TRAVEL);
+        landWithRealm("{\"playersMayEnter\": false, \"portal\": true}");
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.ARRIVED);
+        fakeScheduler.runAll();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void aPortalAsksAboutDangersFirstAndMovesOnTheSecondUse() {
+        rights.remove(TRAVEL);
+        landWithRealm("{\"playersMayEnter\": false, \"portal\": true}");
+        settings.speed(Danger.PRESSURE, 1);
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.ASKED);
+        assertThat(ana.head.world()).isEqualTo("default");
+        assertThat(messenger.textsTo(player))
+                .anyMatch(text -> text.contains("no pressure") && text.contains("step away and come back"));
+        // Step away and wait: the block question is answered, so the block takes the player.
+        clock.now = clock.now.plusSeconds(2);
+        ana.head = new Spot("default", 10, 64, 2);
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.ARRIVED);
+        fakeScheduler.runAll();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void aPortalRefusedInAnotherPlayersClaim() {
+        rights.remove(TRAVEL);
+        landWithRealm("{\"playersMayEnter\": false, \"portal\": true}");
+        mayUseHere = false;
+        ana.head = new Spot("default", 0, 64, 0);
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.of(ana.head)))
+                .isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(ana.head.world()).isEqualTo("default");
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.claimed"));
+    }
+
+    @Test
+    void aPortalAllowedInUnclaimedLand() {
+        rights.remove(TRAVEL);
+        landWithRealm("{\"playersMayEnter\": false, \"portal\": true}");
+        mayUseHere = true;
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.ARRIVED);
+        fakeScheduler.runAll();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void aPortalTellsTheSameRefusalOnlyOnce() {
+        landWithRealm("{\"playersMayEnter\": true}");
+        module.enterRealmPortal(player, "test:land", Optional.empty());
+        module.enterRealmPortal(player, "test:land", Optional.empty());
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.portal.no_portal"));
+    }
+
+    @Test
+    void aLeaveBlockOutsideARegionSaysSo() {
+        assertThat(module.leaveRealmBlock(player, Optional.empty())).isCompletedWithValue(TripEnd.LEFT);
+        assertThat(messenger.textsTo(player)).containsExactly(ENGLISH.get("multiversaltale.realm.none"));
+    }
+
+    @Test
+    void aLeaveBlockRefusedInAnotherPlayersClaim() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        ana.head = new Spot("test_land", 0, 100, 0);
+        mayUseHere = false;
+        assertThat(module.leaveRealmBlock(player, Optional.of(ana.head))).isCompletedWithValue(TripEnd.NOT_ALLOWED);
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(messenger.textsTo(player)).contains(ENGLISH.get("multiversaltale.portal.claimed"));
+    }
+
+    @Test
+    void realmLeaveCommandStillWorksInsideAClaim() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        ana.head = new Spot("test_land", 0, 100, 0);
+        mayUseHere = false;
+        realm("leave");
+        fakeScheduler.runAll();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aLeaveBlockTakesThePlayerHomeByTheSamePathAsRealmLeave() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        ana.head = new Spot("test_land", 0, 100, 0);
+        assertThat(module.leaveRealmBlock(player, Optional.empty())).isCompletedWithValue(TripEnd.ARRIVED);
+        fakeScheduler.runAll();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aPlayerArrivingByPortalIsNotBouncedStraightBack() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        assertThat(module.enterRealmPortal(player, "test:land", Optional.empty()))
+                .isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        // The arrival pause (5 s) refuses an immediate second trip instead of bouncing the player.
+        assertThat(module.enterRealmPortal(player, "test:land2", Optional.empty()))
+                .isCompletedWithValue(TripEnd.TOO_SOON);
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void aLeaveBlockBesideTheArrivalDoesNotSendThePlayerStraightBack() {
+        landWithRealm("{\"playersMayEnter\": true, \"portal\": true}");
+        module.enterRealmPortal(player, "test:land", Optional.empty()).join();
+
+        assertThat(module.leaveRealmBlock(player, Optional.empty())).isCompletedWithValue(TripEnd.TOO_SOON);
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    private void landWithRealm(String realm) {
+        catalog = new PlaceFiles(
+                        Map.of("land.json", """
+                                        {"id":"test:land","name":"land","realm":%s,
+                                         "world":{"terrain":"Land","weather":"Land_Sky"},
+                                         "pressure":{"value":0,"unit":"Pa","rule":"a game rule"}}
+                                        """.formatted(realm), "land2.json", """
+                                        {"id":"test:land2","name":"land2","realm":{"playersMayEnter": true, "portal": true},
+                                         "world":{"terrain":"Land","weather":"Land_Sky"},
+                                         "pressure":{"value":0,"unit":"Pa","rule":"a game rule"}}
+                                        """), folder, new RecordingLog())
+                .load();
+        page().act("reload");
     }
 
     @Test

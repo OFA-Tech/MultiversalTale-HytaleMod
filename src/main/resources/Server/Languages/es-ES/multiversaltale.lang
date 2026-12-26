@@ -519,3 +519,7 @@ realm.unwatched = Ya no estás observando.
 realm.not_watching = No estás observando ningún reino.
 realm.button.watch = Observar el reino
 realm.button.unwatch = Dejar de observar
+portal.unknown = Ese reino no existe.
+portal.not_own_land = Ese reino no tiene tierra propia.
+portal.no_portal = Ese reino no tiene portal.
+portal.claimed = No puedes usar ese portal: la tierra está reclamada.

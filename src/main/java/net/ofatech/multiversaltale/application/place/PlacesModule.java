@@ -19,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -53,6 +54,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.DangerRatings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
@@ -120,6 +122,9 @@ public final class PlacesModule implements FeatureModule {
     private volatile PlaceSettings settings;
     private volatile DangerRatings ratings = (player, danger) -> Rating.NORMAL;
     private volatile Optional<RadiationPace> pace = Optional.empty();
+    /** Claims of other players' land; null while no claim provider (such as ControlCore) is bound. */
+    private volatile Claims claims;
+
     private Subscription leaving = () -> {};
     private Subscription booted = () -> {};
 
@@ -198,6 +203,7 @@ public final class PlacesModule implements FeatureModule {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
         pace = context.capabilities().find(RadiationPace.class);
+        claims = context.capabilities().find(Claims.class).orElse(null);
     }
 
     @Override
@@ -271,23 +277,29 @@ public final class PlacesModule implements FeatureModule {
 
     /** The one way to a place, for the page, the command and other mods, so that none skips the question. */
     private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place, boolean fromBlock) {
-        return trip(player, place, fromBlock, false);
+        return trip(player, place, fromBlock, false, current -> travel.mayTravel(player, current.id()));
     }
 
     private CompletableFuture<TripEnd> trip(PlayerId player, PlaceSheet place, boolean fromBlock, boolean realm) {
+        if (realm) {
+            return trip(player, place, fromBlock, true, current -> realms.mayEnter(player, current));
+        }
+        return trip(player, place, fromBlock, false, current -> travel.mayTravel(player, current.id()));
+    }
+
+    private CompletableFuture<TripEnd> trip(
+            PlayerId player, PlaceSheet place, boolean fromBlock, boolean realm, Predicate<PlaceSheet> allowed) {
         boolean stays = movers.feet(player)
                 .filter(feet -> !feet.world().equals(place.worldName()))
                 .isEmpty();
         if (!stays
-                && (realm ? realms.mayEnter(player, place) : travel.mayTravel(player, place.id()))
+                && allowed.test(place)
                 && !travel.isTravelling(player)
                 && !dangers(player, place, false).isEmpty()
                 && !answered(player, place, fromBlock)) {
             return CompletableFuture.completedFuture(TripEnd.ASKED);
         }
-        return realm
-                ? travel.goToRealm(player, place.id(), current -> realms.mayEnter(player, current))
-                : travel.go(player, place.id());
+        return realm ? travel.goToRealm(player, place.id(), allowed) : travel.go(player, place.id());
     }
 
     String enterOwnLand(PlayerId player, PlaceSheet place) {
@@ -324,6 +336,40 @@ public final class PlacesModule implements FeatureModule {
         return reported(player, places.get(id), travel.goToRealm(player, id, place -> true));
     }
 
+    /** A pack's portal block or item used {@code MT_EnterRealm {"Realm": id}}. The sheet must say {@code portal: true}. */
+    CompletableFuture<TripEnd> enterRealmPortal(PlayerId player, String id, Optional<Spot> block) {
+        Optional<PlaceSheet> place = places.get(id);
+        if (place.isEmpty()) {
+            tellOnce(player, text(player, "portal.unknown"));
+            return CompletableFuture.completedFuture(TripEnd.UNKNOWN_PLACE);
+        }
+        PlaceSheet sheet = place.get();
+        if (sheet.realmPlayersMayEnter().isEmpty()) {
+            tellOnce(player, text(player, "portal.not_own_land"));
+            return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
+        }
+        if (sheet.realmPortal().orElse(false) == false) {
+            tellOnce(player, text(player, "portal.no_portal"));
+            return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
+        }
+        Optional<Spot> spot = spotOf(player, block);
+        if (claims != null && spot.isPresent() && !claims.mayUse(player, spot.get())) {
+            tellOnce(player, text(player, "portal.claimed"));
+            return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
+        }
+        if (realms.isWatching(player)) {
+            tellOnce(player, realms.said(player, "watching"));
+            return CompletableFuture.completedFuture(TripEnd.WATCHING);
+        }
+        Optional<TripEnd> refused = travel.ownLandEntryRefusal(player);
+        if (refused.isPresent()) {
+            tellOnce(player, text(player, key(refused.get())));
+            return CompletableFuture.completedFuture(refused.get());
+        }
+        Predicate<PlaceSheet> allowed = current -> current.realmPortal().orElse(false);
+        return reported(player, Optional.of(sheet), trip(player, sheet, true, true, allowed));
+    }
+
     CompletableFuture<TripEnd> leaveOwnLand(PlayerId player) {
         return travel.leaveRealm(player);
     }
@@ -338,6 +384,42 @@ public final class PlacesModule implements FeatureModule {
                 leaveOwnLand(player),
                 later,
                 end -> end == TripEnd.ARRIVED ? realms.said(player, "back") : text(player, key(end)));
+    }
+
+    /** A pack's leave block: goes home the same way {@code /realm leave} does. */
+    CompletableFuture<TripEnd> leaveRealmBlock(PlayerId player, Optional<Spot> block) {
+        Optional<Spot> spot = spotOf(player, block);
+        if (claims != null && spot.isPresent() && !claims.mayUse(player, spot.get())) {
+            tellOnce(player, text(player, "portal.claimed"));
+            return CompletableFuture.completedFuture(TripEnd.NOT_ALLOWED);
+        }
+        if (realms.layerOf(player).isPresent()) {
+            realms.leaveLayer(player);
+            tellOnce(player, text(player, "realm.back"));
+            return CompletableFuture.completedFuture(TripEnd.ARRIVED);
+        }
+        if (!realms.onOwnLand(player)) {
+            tellOnce(player, text(player, "realm.none"));
+            return CompletableFuture.completedFuture(TripEnd.LEFT);
+        }
+        // A leave block beside the arrival spot must not send the player straight back; /realm leave has no pause.
+        if (travel.tooSoon(player)) {
+            return CompletableFuture.completedFuture(TripEnd.TOO_SOON);
+        }
+        tellOnce(player, text(player, "travel.waiting"));
+        return leaveOwnLand(player).thenApply(end -> {
+            if (end == TripEnd.ARRIVED) {
+                messenger.send(player, text(player, "realm.back"));
+            } else {
+                tellOnce(player, words(player, Optional.empty(), key(end), end));
+            }
+            return end;
+        });
+    }
+
+    /** The block the interaction was used on, falling back to where the player stands. */
+    private Optional<Spot> spotOf(PlayerId player, Optional<Spot> block) {
+        return block.isPresent() ? block : movers.feet(player);
     }
 
     /** A player adrift reached the body of this place. */

@@ -321,9 +321,22 @@ final class PlaceSheetReader {
         if (coldest instanceof Fact.Known<Double> min && hottest instanceof Fact.Known<Double> max) {
             check(min.value() <= max.value(), "temperatureMin is above temperatureMax");
         }
-        Optional<Boolean> realmEntry = sheet.has("realm") && flag(sheet, "place", "place", true)
-                ? Optional.of(ownLandEntry())
-                : Optional.empty();
+        Optional<Boolean> realmEntry = Optional.empty();
+        Optional<Boolean> realmPortal = Optional.empty();
+        if (sheet.has("realm") && flag(sheet, "place", "place", true)) {
+            JsonObject rules = object(sheet.get("realm"), "realm");
+            for (String field : rules.keySet()) {
+                boolean layerOnly = NOT_SEPARATED.contains(field)
+                        || Set.of("useBlocks", "stayOnDeath", "watchers").contains(field);
+                for (Realm.Channel channel : Realm.Channel.values()) {
+                    layerOnly |= channel.field().equals(field);
+                }
+                check(!layerOnly, "realm." + field + " is only for layers");
+            }
+            onlyKeys(rules, Set.of("playersMayEnter", "portal"), "realm.");
+            realmEntry = Optional.of(flag(rules, "playersMayEnter", "realm.playersMayEnter", false));
+            realmPortal = Optional.of(flag(rules, "portal", "realm.portal", false));
+        }
         return new PlaceSheet(
                 id,
                 text(sheet, "name", "name"),
@@ -344,21 +357,8 @@ final class PlaceSheetReader {
                 planetWeather(),
                 starlight(),
                 realmEntry,
-                realmEntry.isPresent() && sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty());
-    }
-
-    private boolean ownLandEntry() {
-        JsonObject rules = object(sheet.get("realm"), "realm");
-        for (String field : rules.keySet()) {
-            boolean layerOnly = NOT_SEPARATED.contains(field)
-                    || Set.of("useBlocks", "stayOnDeath", "watchers").contains(field);
-            for (Realm.Channel channel : Realm.Channel.values()) {
-                layerOnly |= channel.field().equals(field);
-            }
-            check(!layerOnly, "realm." + field + " is only for layers");
-        }
-        onlyKeys(rules, Set.of("playersMayEnter"), "realm.");
-        return flag(rules, "playersMayEnter", "realm.playersMayEnter", false);
+                realmEntry.isPresent() && sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
+                realmPortal);
     }
 
     private Starlight starlight() {

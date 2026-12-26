@@ -27,6 +27,7 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.RealmPortals;
 import net.ofatech.multiversaltale.domain.ports.game.RealmViews;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
@@ -53,6 +54,7 @@ public final class RealmModule implements FeatureModule {
     private final EventPublisher events;
     private final Scheduler scheduler;
     private final RealmViews views;
+    private final RealmPortals portals;
 
     /** The realm's id, or empty text. */
     private final Kept<String> kept = new Kept<>(
@@ -89,7 +91,8 @@ public final class RealmModule implements FeatureModule {
             EventAsker entering,
             EventPublisher events,
             Scheduler scheduler,
-            RealmViews views) {
+            RealmViews views,
+            RealmPortals portals) {
         this.places = places;
         this.page = page;
         this.bodies = bodies;
@@ -102,11 +105,14 @@ public final class RealmModule implements FeatureModule {
         this.events = events;
         this.scheduler = scheduler;
         this.views = views;
+        this.portals = portals;
     }
 
     @Override
     public void setup(ModuleContext context) {
         page.realms(this);
+        portals.onEnterRealm((player, id, spot) -> page.enterRealmPortal(player, id, spot));
+        portals.onLeaveRealm((player, spot) -> page.leaveRealmBlock(player, spot));
         bodies.everySecond(this::turn);
         bodies.onRevived(this::revived);
         goneOffline = context.events().subscribe(PlayerLeft.class, event -> {
@@ -353,7 +359,7 @@ public final class RealmModule implements FeatureModule {
         }
     }
 
-    private synchronized boolean leaveLayer(PlayerId player) {
+    synchronized boolean leaveLayer(PlayerId player) {
         String was = kept.get(player);
         if (was.isEmpty()) {
             return false;
