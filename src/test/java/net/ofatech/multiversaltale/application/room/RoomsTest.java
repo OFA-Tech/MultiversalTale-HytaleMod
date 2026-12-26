@@ -1085,20 +1085,38 @@ class RoomsTest {
     }
 
     @Test
-    void aRoomThatKeepsChangingWithSomeoneInItDoesNotStarveAnother() {
-        slow();
-        Cell busy = big(0);
-        Cell quiet = big(1);
-        rooms.load(MOON, busy, SavedRoom.NEW, false);
-        rooms.load(MOON, quiet, SavedRoom.NEW, false);
-        seconds(30);
-        rooms.playerAt(PLAYER, new Spot(MOON, busy.x() + 0.5, busy.y() + 0.5, busy.z() + 0.5));
-        blocks.set(quiet.next(Side.values()[0]), BlockShape.FULL);
-        int before = rooms.status(MOON, quiet).orElseThrow().size();
+    void theTimeLimitIsForAllRoomsTogether() {
+        blocks.whenRead = () -> clock.now = clock.now.plusNanos(1_000);
+        for (int room = 0; room < 20; room++) {
+            Cell from = new Cell(200 + room * 8, 100, 200);
+            blocks.room(from, new Cell(from.x() + 2, 102, 202));
+            rooms.load(MOON, new Cell(from.x() + 1, 100, 201), SavedRoom.NEW, false);
+        }
 
-        for (int tick = 0; tick < 40 * 30; tick++) {
-            if (tick % 30 == 0) {
-                blocks.set(busy.next(Side.values()[0]), tick % 60 == 0 ? BlockShape.FULL : BlockShape.EMPTY);
+        // 500 reads fit in the time, and one more look of at most 64 positions can start just before its end.
+        assertThat(mostReadInATick(100)).isLessThanOrEqualTo(500 + 64 * 7 + 1);
+    }
+
+    @Test
+    void roomsThatKeepChangingWithSomeoneInThemDoNotStarveAnother() {
+        slow();
+        Cell quiet = big(2);
+        for (int room = 0; room < 3; room++) {
+            rooms.load(MOON, big(room), SavedRoom.NEW, false);
+        }
+        seconds(30);
+        for (int room = 0; room < 2; room++) {
+            Spot head = new Spot(MOON, big(room).x() + 0.5, 100.5, big(room).z() + 0.5);
+            rooms.playerAt(PlayerId.of(new UUID(1, room)), head);
+        }
+        int before = rooms.status(MOON, quiet).orElseThrow().size();
+        blocks.set(quiet.next(Side.values()[0]), BlockShape.FULL);
+
+        for (int tick = 0; tick < 40 * 20; tick++) {
+            if (tick % 20 == 0) {
+                for (int room = 0; room < 2; room++) {
+                    blocks.set(big(room).next(Side.values()[0]), tick % 40 == 0 ? BlockShape.FULL : BlockShape.EMPTY);
+                }
             }
             tick();
         }
