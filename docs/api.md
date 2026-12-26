@@ -58,7 +58,8 @@ ids you have seen, from `places().list()`.
 ## Ghosts
 
 `ghosts().isGhost(player)`, from any thread. A ghost is out of play: our travel, calls, give up, suits and teleport
-requests already leave it alone. Ask before your own commands and powers act for a player.
+requests already leave it alone. Ask before your own commands and powers act for a player. From ControlCore 0.29.0
+our builds also hold ghosts, and stranded players, with its `PlayerActsApi`, so a mod that asks it needs no extra check for what that API covers.
 
 `ghosts().revive(player)`, from any thread, brings a ghost back to life with Hytale's own respawn, as `/ghost return`
 does, and `GhostLeft` follows once. It answers `REVIVED`, `NOT_A_GHOST` or `NOT_ONLINE` (nothing
