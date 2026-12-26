@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.DoublePredicate;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -23,10 +24,12 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
@@ -58,6 +61,7 @@ class StationsTest {
     private boolean opens = true;
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private Stations stations;
+    private SpaceAreas areas;
 
     @BeforeEach
     void start() {
@@ -69,6 +73,7 @@ class StationsTest {
                         : CompletableFuture.failedFuture(new IllegalStateException("no")),
                 new RecordingLog(),
                 new FakeClock());
+        areas = new SpaceAreas(places, movers(), (world, space) -> grid, null);
         stations = new Stations(
                 store,
                 claims,
@@ -79,7 +84,7 @@ class StationsTest {
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
                 new RecordingLog(),
                 events,
-                new SpaceAreas(places, movers(), null, null));
+                areas);
         stations.use(player -> fighting, settings);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -98,6 +103,46 @@ class StationsTest {
                 return Optional.ofNullable(feet);
             }
         };
+    }
+
+    /** Blocks of the grid that are some body's, or past its end. */
+    private DoublePredicate taken = x -> false;
+
+    private final SpaceLayout grid = new SpaceLayout() {
+        @Override
+        public Optional<Block> block(String area, Vec local) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Local> local(Block block) {
+            return Optional.empty();
+        }
+
+        @Override
+        public double room(String area) {
+            return 0;
+        }
+
+        @Override
+        public boolean free(double x, double z, double radius) {
+            return !taken.test(x);
+        }
+    };
+
+    @Test
+    void aSpotInABodysAreaIsSkippedAndAFullGridRefuses() {
+        areas.build(Optional.empty());
+        taken = x -> x == StationGrid.x(0);
+        assertThat(made().spot()).isEqualTo(1);
+
+        taken = x -> true;
+        PlayerId late = PlayerId.of(UUID.randomUUID());
+        wallet.iron.put(late, 40);
+        wallet.copper.put(late, 20);
+        assertThat(create(late, "Late").error().code()).isEqualTo("Station.NoRoom");
+        assertThat(wallet.iron.get(late)).isEqualTo(40);
+        assertThat(stations.all()).hasSize(1);
     }
 
     @Test

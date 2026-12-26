@@ -418,6 +418,7 @@ station.limit = You or they have as many stations as can be had
 station.several = You own several. Use the Space stations page.
 station.notallowed = You may not do that
 station.notmember = Invite them first
+station.noroom = There is no room left in open space for another station
 station.notsaved = The station could not be saved
 station.notyours = That station is not yours
 station.price = You do not carry the price

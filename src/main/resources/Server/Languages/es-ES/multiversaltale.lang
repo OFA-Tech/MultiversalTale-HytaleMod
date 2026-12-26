@@ -418,6 +418,7 @@ station.limit = Tú o esa persona ya tenéis el máximo de estaciones
 station.several = Tienes varias. Usa la página Estaciones espaciales.
 station.notallowed = No puedes hacer eso
 station.notmember = Invítale antes
+station.noroom = No queda sitio en el espacio abierto para otra estación
 station.notsaved = No se pudo guardar la estación
 station.notyours = Esa estación no es tuya
 station.price = No llevas el precio

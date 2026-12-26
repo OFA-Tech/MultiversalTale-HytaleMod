@@ -253,6 +253,13 @@ public final class Stations {
     private CompletableFuture<Result<Station>> build(
             PlayerId player, String name, String link, String world, int iron, int copper) {
         OptionalInt spot = store.takeSpot();
+        // shortcut: saves once per spot passed over, a few hundred at Saturn; take them in one go if that is felt.
+        while (spot.isPresent() && spot.getAsInt() < StationGrid.END && !areas.stationFits(spot.getAsInt())) {
+            spot = store.takeSpot();
+        }
+        if (spot.isPresent() && !areas.stationFits(spot.getAsInt())) {
+            return done(no("NoRoom", "There is no room for another station"));
+        }
         Station unfinished = spot.isEmpty()
                 ? null
                 : new Station(

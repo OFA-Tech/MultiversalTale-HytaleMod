@@ -992,6 +992,11 @@ class TravelTest {
     private static SpaceLayout layout(String world) {
         return new SpaceLayout() {
             @Override
+            public boolean free(double x, double z, double radius) {
+                return true;
+            }
+
+            @Override
             public Optional<Block> block(String area, Vec local) {
                 return Optional.of(new Block(world, local.plus(new Vec(area.length(), 0, 0))));
             }

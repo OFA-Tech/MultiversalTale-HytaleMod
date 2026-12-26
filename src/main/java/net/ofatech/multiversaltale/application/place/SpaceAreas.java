@@ -22,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
@@ -62,6 +63,11 @@ public final class SpaceAreas {
             layout = layouts.lay(open.worldName(), all);
             space = all.within(layout::room);
         });
+    }
+
+    boolean stationFits(int spot) {
+        SpaceLayout now = layout;
+        return now == null || now.free(StationGrid.x(spot), StationGrid.z(spot), OpenSpace.STATION);
     }
 
     /**

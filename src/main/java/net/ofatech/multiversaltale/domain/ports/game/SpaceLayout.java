@@ -18,6 +18,9 @@ public interface SpaceLayout {
     /** How wide, as a radius, an area can ever be; 0 when it has no place at all. */
     double room(String area);
 
+    /** Whether a circle of the station grid stays clear of every area and within the grid's end. */
+    boolean free(double x, double z, double radius);
+
     record Block(String world, Vec at) {}
 
     record Local(String area, Vec at) {}

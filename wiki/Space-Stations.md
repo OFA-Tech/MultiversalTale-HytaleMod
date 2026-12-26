@@ -7,6 +7,7 @@ A station is a small platform of your own in open space. Not tested in game yet.
 - Travel needs the right to travel to open space, both for the owner and for members.
 - The land around it is claimed for the members. ControlCore's **Trusted players per claim** setting also covers this claim, and a station needs up to 9 (the owner and 8 members). If it is set too low, building, inviting or handing over is refused and nothing is changed or taken. If removing a member, leaving, renaming or closing cannot reach the claim, the change still counts, you are told that the land has not followed yet, and it is tried again every 30 seconds.
 - **Travel there** brings you to your station from elsewhere. If you are already in open space, fly there.
+- Stations are never placed inside a planet's or moon's surroundings. There is room for thousands; when it runs out, buying one is refused and nothing is taken.
 - Rooms with air have weight. Outside them you float.
 - Closing a station deletes nothing and keeps its land protected. Nothing is paid back.
 

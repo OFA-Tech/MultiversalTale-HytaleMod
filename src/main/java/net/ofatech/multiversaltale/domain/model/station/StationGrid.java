@@ -6,6 +6,9 @@ public final class StationGrid {
     private static final int FIRST_X = 1024;
     private static final int APART = 256;
 
+    /** No spot from this one on lies within 30,000 blocks. */
+    public static final int END = 120 * 120;
+
     private StationGrid() {}
 
     public static int x(int spot) {

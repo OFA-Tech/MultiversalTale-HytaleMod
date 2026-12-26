@@ -91,7 +91,7 @@ public final class OneWorldLayout implements SpaceLayout {
         return own == null ? 0 : own.room();
     }
 
-    /** Whether a circle on the grid stays clear of every body area and within the grid's end. */
+    @Override
     public boolean free(double x, double z, double radius) {
         return x + radius <= GRID_END
                 && z + radius <= GRID_END
