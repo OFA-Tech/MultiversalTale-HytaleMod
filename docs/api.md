@@ -99,7 +99,7 @@ sheets. `SkyBody.luminosity()` gives the field. Without it on the Sun's sheet, t
 (g/mol), `albedo` (Bond albedo, 0 to 1) and `emissivity` (above 0, to 1), each a `Fact`. A sheet gives them under the
 same names, with the unit `ratio` for the last two; all may be left out. `SkyBody.escapeSpeed()` gives the speed in m/s
 to leave from the surface, worked out by ScienceCore from mass and radius. Where no source we may use gives a value,
-our sheets leave it out: no shipped body has an emissivity, and the moons have no albedo.
+our sheets leave it out: no shipped body has an emissivity, and of the moons only ours has an albedo.
 
 A sheet may name what it is in: `"in": "<id>"` (a galaxy for a star system, a planet for a pocket dimension), to any
 depth. A group that only holds others is a sheet with `id`, `name`, `"place": false`, `in` if it is in something, and
