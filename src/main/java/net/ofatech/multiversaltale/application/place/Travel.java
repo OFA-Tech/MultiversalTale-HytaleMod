@@ -173,9 +173,7 @@ public final class Travel implements FeatureModule {
         context.capabilities().find(Combat.class).ifPresent(found -> combat = found);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(PlayerKeep.class).ifPresent(airless::store);
-        context.capabilities()
-                .find(TeleportRequests.class)
-                .ifPresent(found -> teleports = found.guard(this::mayTeleport));
+        context.capabilities().find(TeleportRequests.class).ifPresent(found -> teleports = found.guard(teleportRule()));
     }
 
     @Override
@@ -281,6 +279,39 @@ public final class Travel implements FeatureModule {
                 && mayTravel(player, place.get().id())
                 && !isTravelling(player)
                 && !givingUp.stranded(player);
+    }
+
+    private TeleportRequests.Rule teleportRule() {
+        return new TeleportRequests.Rule() {
+            @Override
+            public boolean mayTravel(PlayerId traveller, String fromWorld, String toWorld) {
+                return mayTeleport(traveller, fromWorld, toWorld);
+            }
+
+            @Override
+            public Optional<String> reasonFor(PlayerId traveller, String fromWorld) {
+                return teleportRefusal(traveller, fromWorld)
+                        .map(why -> translations.text(traveller, "multiversaltale.travel." + why));
+            }
+        };
+    }
+
+    /** What about the traveller or where they stand refuses; empty when it is about where they would go. */
+    private Optional<String> teleportRefusal(PlayerId player, String from) {
+        if (ghosts.isGhost(player)) {
+            return Optional.of("ghost");
+        }
+        Optional<PlaceSheet> place = places.in(from);
+        if (!points.atPlace(from) || place.isEmpty()) {
+            return Optional.empty();
+        }
+        if (givingUp.stranded(player)) {
+            return Optional.of("stranded");
+        }
+        if (isTravelling(player)) {
+            return Optional.of("already_travelling");
+        }
+        return mayTravel(player, place.get().id()) ? Optional.empty() : Optional.of("not_allowed");
     }
 
     static String permissionFor(String placeId) {

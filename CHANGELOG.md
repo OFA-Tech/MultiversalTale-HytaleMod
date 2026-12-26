@@ -7,6 +7,7 @@
 - Lightning, meteors and another mod's strikes that were already marked no longer come once nobody is within 96 blocks of the spot.
 - One unreadable entry in `players.json` no longer empties everybody's: only that entry or value is skipped, the file as it was is kept as `players.json.skipped`, and the log says how much was skipped.
 - A body or star from another mod that is too wide for its room in open space gets no area (before, a traveller could arrive inside it); the log says so.
+- Needs ControlCore 0.29.0 or newer. A refused teleport request now tells the traveller why: you are a ghost, stranded, already travelling, or not allowed in the place you are in.
 - If ControlCore will not trust a station's member in its claim (its `claim-trusted` setting is too low), the log now says which station.
 - A new station is only built where nothing is: something there, even one block or water, is left alone and the next spot tried (5 at most, then you are told and pay nothing). Undoing a failed purchase takes only the floor it placed. After a crash the log says where a half-made floor was left. Not seen in game yet.
 - The radiation of a place now counts for ScienceCore's dose, halved by each full block above you (up to 4), and no

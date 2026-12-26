@@ -869,6 +869,7 @@ Hytale 0.8.3.
 |---|---|---|
 | T12 | **2 players.** On the Moon with two players, take one's travel permission away and let them accept a ControlCore teleport request there; then give it back. Repeat between the ordinary worlds without the permission | Refused, then works. In the ordinary world it always works |
 | T13 | **2 players.** Stranded in open space, ask a friend there for a teleport to them | Refused |
+| T14 | **2 players.** As T12 and T13, and also as a ghost: accept a teleport request where it is refused, once with each player accepting | The refused traveller reads why, in their own language; the other player reads only that they cannot teleport there. Nobody's name or place is in the reason |
 
 ### Rooms that hold air
 

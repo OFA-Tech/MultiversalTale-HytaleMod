@@ -451,10 +451,24 @@ class TravelTest {
 
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.GHOST);
         assertThat(teleports.mayTravel(player, HOME.world(), HOME.world())).isFalse();
+        assertThat(teleports.reasonFor(player, HOME.world())).contains("multiversaltale.travel.ghost");
         assertThat(ana.head).isEqualTo(HOME);
 
         ghosts.comeBack(player);
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void aRefusedTeleportSaysWhatIsWrongWithTheTravellerAndNothingAboutWhereTheyWouldGo() {
+        assertThat(teleports.reasonFor(player, "test_moon")).isEmpty();
+
+        allowed = false;
+
+        assertThat(teleports.mayTravel(player, "test_moon", "test_moon")).isFalse();
+        assertThat(teleports.reasonFor(player, "test_moon")).contains("multiversaltale.travel.not_allowed");
+        // Refused only because of the other side: nothing to say.
+        assertThat(teleports.mayTravel(player, HOME.world(), "test_moon")).isFalse();
+        assertThat(teleports.reasonFor(player, HOME.world())).isEmpty();
     }
 
     @Test
