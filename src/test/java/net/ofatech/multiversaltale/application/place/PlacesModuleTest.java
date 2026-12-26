@@ -54,6 +54,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Groups;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
+import net.ofatech.multiversaltale.domain.ports.game.RadiationPace;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
@@ -615,6 +616,9 @@ class PlacesModuleTest {
         offered.put(ReturnStore.class, new Store());
         offered.put(Combat.class, (Combat) who -> fighting);
         offered.put(Groups.class, (Groups) who -> group);
+        if (radiationPace != null) {
+            offered.put(RadiationPace.class, radiationPace);
+        }
         offered.put(CallDisplay.class, new CallDisplay() {
             @Override
             public void received(PlayerId to, EmergencyCall call) {
@@ -1095,6 +1099,25 @@ class PlacesModuleTest {
 
         settings.realism = Realism.OFF;
         assertThat(details(page()).facts()).doesNotContain("Higher jumps, normal falling");
+    }
+
+    private RadiationPace radiationPace;
+
+    @Test
+    void radiationShowsTheGameRateOfTodayBesideTheRealOneAndNoneWhereUnknown() {
+        double[] pace = {10};
+        radiationPace = rate -> rate * pace[0];
+        catalog = new PlaceCatalog(List.of(moon(nasa(0.67)), space()), List.of());
+        start();
+
+        assertThat(details(page()).facts())
+                .contains("Radiation: 0.67 mSv/day (nssdc.gsfc.nasa.gov), 6.7 mSv per hour played in game");
+        pace[0] = 20;
+        PlacesScreen page = page();
+        assertThat(details(page).facts())
+                .contains("Radiation: 0.67 mSv/day (nssdc.gsfc.nasa.gov), 13.4 mSv per hour played in game");
+        page.act("choose:" + SPACE);
+        assertThat(details(page).facts()).contains("Radiation: unknown");
     }
 
     @Test
@@ -1704,6 +1727,10 @@ class PlacesModuleTest {
     }
 
     private static PlaceSheet moon() {
+        return moon(new Fact.Unknown<>("no source"));
+    }
+
+    private static PlaceSheet moon(Fact<Double> radiation) {
         return new PlaceSheet(
                 MOON,
                 "multiversaltale.places.moon.name",
@@ -1716,7 +1743,7 @@ class PlacesModuleTest {
                 nasa(390),
                 nasa(1361),
                 nasa(29.53),
-                new Fact.Unknown<>("no source"),
+                radiation,
                 false,
                 List.of());
     }

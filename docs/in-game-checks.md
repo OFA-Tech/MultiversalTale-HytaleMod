@@ -468,6 +468,7 @@ Radiation, on Mars, with ScienceCore 0.2.0 and `/science radiation` or its scree
 | D19 | Wear the Basic Space Suit in the open | ScienceCore counts what the suit stops |
 | D20 | Fill our meter in another mod's radiation zone, then clear the dose with ScienceCore's admin command | Our meter and warning empty within a second |
 | D21 | A race immune to radiation, with a HelixCore without the ScienceCore link, then with it | Takes the dose without the link, none with it |
+| D22 | Read Mars on the Places page, change ScienceCore's pace, open it again | Real rate unchanged, game rate follows the pace. The Moon says unknown |
 
 Guesses behind Pressure, cold, heat and radiation:
 

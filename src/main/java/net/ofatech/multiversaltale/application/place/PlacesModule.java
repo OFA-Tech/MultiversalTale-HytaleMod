@@ -59,6 +59,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesScreen;
+import net.ofatech.multiversaltale.domain.ports.game.RadiationPace;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
@@ -117,6 +118,7 @@ public final class PlacesModule implements FeatureModule {
 
     private volatile PlaceSettings settings;
     private volatile DangerRatings ratings = (player, danger) -> Rating.NORMAL;
+    private volatile Optional<RadiationPace> pace = Optional.empty();
     private Subscription leaving = () -> {};
     private Subscription booted = () -> {};
 
@@ -194,6 +196,7 @@ public final class PlacesModule implements FeatureModule {
         exposure.use(areas::light);
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
+        pace = context.capabilities().find(RadiationPace.class);
     }
 
     @Override
@@ -495,7 +498,7 @@ public final class PlacesModule implements FeatureModule {
                         "day",
                         place.dayLength(),
                         value -> text(player, "places.days").replace("{n}", number(value))),
-                fact(player, "radiation", place.radiation(), value -> number(value) + " mSv/day"));
+                radiation(player, place.radiation()));
         String dangers = dangers(player, place, true, true);
         PlaceSettings now = settings;
         if (now != null && place.dayLength() instanceof Fact.Known<Double>) {
@@ -687,6 +690,17 @@ public final class PlacesModule implements FeatureModule {
         double minutes = mainDays * clocks.mainDaySeconds() / 60;
         String time = minutes < 120 ? Math.round(minutes) + " min" : Math.round(minutes / 60) + " h";
         return List.of(text(player, "places.long_day").replace("{time}", time));
+    }
+
+    /** The real rate, and beside it what it does to the dose bar at today's pace. */
+    private String radiation(PlayerId player, Fact<Double> rate) {
+        String real = fact(player, "radiation", rate, value -> number(value) + " mSv/day");
+        Optional<RadiationPace> now = pace;
+        return rate instanceof Fact.Known<Double> known && now.isPresent()
+                ? real + ", "
+                        + text(player, "places.radiation.game")
+                                .replace("{n}", number(now.get().barRate(known.value())))
+                : real;
     }
 
     private <T> String fact(PlayerId player, String name, Fact<T> fact, Function<T, String> words) {

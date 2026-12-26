@@ -181,6 +181,7 @@ places.fact.sunlight = Sunlight
 places.fact.day = Day
 places.fact.radiation = Radiation
 places.days = {n} Earth days
+places.radiation.game = {n} mSv per hour played in game
 places.facts_only = Only facts: nobody can go there.
 places.unknown = unknown
 places.now = Now: {distance} from here

@@ -181,6 +181,7 @@ places.fact.sunlight = Luz solar
 places.fact.day = Día
 places.fact.radiation = Radiación
 places.days = {n} días terrestres
+places.radiation.game = {n} mSv por hora jugada en el juego
 places.facts_only = Solo datos: nadie puede ir allí.
 places.unknown = desconocido
 places.now = Ahora: a {distance} de aquí

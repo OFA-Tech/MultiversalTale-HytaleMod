@@ -10,6 +10,7 @@ import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.game.RadiationOffers;
+import net.ofatech.multiversaltale.domain.ports.game.RadiationPace;
 import net.ofatech.sciencecore.api.PlaceRadiation;
 import net.ofatech.sciencecore.api.RadiationSuit;
 import net.ofatech.sciencecore.api.ScienceCoreApi;
@@ -19,6 +20,10 @@ import net.ofatech.sciencecore.domain.event.RadiationCleared;
 final class ControlCoreScienceCore {
 
     private ControlCoreScienceCore() {}
+
+    static RadiationPace pace() {
+        return rate -> ScienceCoreApi.get().radiation().barRate(rate);
+    }
 
     static RadiationOffers connect() {
         return offers(
