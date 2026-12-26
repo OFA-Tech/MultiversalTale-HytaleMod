@@ -28,7 +28,7 @@ class RoomServiceTest {
     @Test
     void answersAboutSpotsAndSwitchesWithTheRightsOfThePlayer() {
         FakeClock clock = new FakeClock();
-        Rooms rooms = new Rooms(TestPlaces.all(), clock);
+        Rooms rooms = new Rooms(TestPlaces.all(), clock, Runnable::run);
         AirMakers makers = new AirMakers(
                 rooms,
                 (who, node) -> false,

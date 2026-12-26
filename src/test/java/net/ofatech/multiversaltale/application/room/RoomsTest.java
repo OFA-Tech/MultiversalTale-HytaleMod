@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
@@ -20,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomState;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.room.Side;
 import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
@@ -48,8 +53,9 @@ class RoomsTest {
     private final FakeBlocks blocks = new FakeBlocks();
     private final RecordingLog log = new RecordingLog();
     private final List<RoomChange> changes = new ArrayList<>();
-    private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
+    private final Rooms rooms = new Rooms(TestPlaces.all(), clock, Runnable::run);
     private final Others others = new Others();
+    private final Set<Integer> built = new HashSet<>();
 
     @BeforeEach
     void start() {
@@ -1059,5 +1065,180 @@ class RoomsTest {
     private void tick() {
         clock.now = clock.now.plusMillis(50);
         rooms.tick(MOON, blocks);
+    }
+
+    @Test
+    void aSlowTickStopsTheSearchAfterHalfAMillisecondButStillDoesSome() {
+        slow();
+        for (int room = 0; room < 3; room++) {
+            rooms.load(MOON, big(room), SavedRoom.NEW, false);
+        }
+
+        int most = mostReadInATick(300);
+
+        // 64 positions are looked at between two looks at the time, each reading at most its own shape and six around,
+        // and the start reads the machine once.
+        assertThat(most).isBetween(64, 64 * 7 + 1);
+        for (int room = 0; room < 3; room++) {
+            assertThat(rooms.status(MOON, big(room)).orElseThrow().state()).isEqualTo(RoomState.FULL);
+        }
+    }
+
+    @Test
+    void aRoomThatKeepsChangingWithSomeoneInItDoesNotStarveAnother() {
+        slow();
+        Cell busy = big(0);
+        Cell quiet = big(1);
+        rooms.load(MOON, busy, SavedRoom.NEW, false);
+        rooms.load(MOON, quiet, SavedRoom.NEW, false);
+        seconds(30);
+        rooms.playerAt(PLAYER, new Spot(MOON, busy.x() + 0.5, busy.y() + 0.5, busy.z() + 0.5));
+        blocks.set(quiet.next(Side.values()[0]), BlockShape.FULL);
+        int before = rooms.status(MOON, quiet).orElseThrow().size();
+
+        for (int tick = 0; tick < 40 * 30; tick++) {
+            if (tick % 30 == 0) {
+                blocks.set(busy.next(Side.values()[0]), tick % 60 == 0 ? BlockShape.FULL : BlockShape.EMPTY);
+            }
+            tick();
+        }
+
+        assertThat(rooms.status(MOON, quiet).orElseThrow().size()).isEqualTo(before - 1);
+    }
+
+    @Test
+    void theRoomIsSortedAsideAndUsedOnALaterTick() {
+        List<Runnable> aside = new ArrayList<>();
+        Rooms later = later(aside);
+        later.load(MOON, MACHINE, SavedRoom.NEW, false);
+
+        later.tick(MOON, blocks);
+        later.tick(MOON, blocks);
+        assertThat(aside).hasSize(1);
+        assertThat(later.status(MOON, MACHINE).orElseThrow().state()).isEqualTo(RoomState.SEARCHING);
+
+        aside.removeFirst().run();
+        later.tick(MOON, blocks);
+        assertThat(later.status(MOON, MACHINE).orElseThrow().state()).isEqualTo(RoomState.FILLING);
+    }
+
+    @Test
+    void aRoomThatChangedWhileItWasSortedIsSearchedAgain() {
+        List<Runnable> aside = new ArrayList<>();
+        Rooms later = later(aside);
+        later.load(MOON, MACHINE, SavedRoom.NEW, false);
+        later.tick(MOON, blocks);
+
+        blocks.set(HOLE, BlockShape.EMPTY);
+        aside.removeFirst().run();
+        later.tick(MOON, blocks);
+        assertThat(later.status(MOON, MACHINE).orElseThrow().state()).isEqualTo(RoomState.SEARCHING);
+
+        clock.now = clock.now.plusSeconds(2);
+        later.tick(MOON, blocks);
+        assertThat(later.status(MOON, MACHINE).orElseThrow().state()).isEqualTo(RoomState.OPEN);
+    }
+
+    @Test
+    void aMachineThatGoesAwayWhileItsRoomIsSortedGetsNoRoom() {
+        List<Consumer<Rooms>> ends = List.of(
+                gone -> gone.broken(MOON, MACHINE),
+                gone -> gone.unload(MOON, MACHINE),
+                gone -> gone.closed(MOON),
+                gone -> gone.switchTo(MOON, MACHINE, false),
+                Rooms::stop);
+        for (Consumer<Rooms> end : ends) {
+            List<Runnable> aside = new ArrayList<>();
+            Rooms later = later(aside);
+            later.load(MOON, MACHINE, SavedRoom.NEW, false);
+            later.tick(MOON, blocks);
+
+            end.accept(later);
+            aside.removeFirst().run();
+            later.tick(MOON, blocks);
+            clock.now = clock.now.plusSeconds(20);
+            later.tick(MOON, blocks);
+
+            assertThat(later.around(INSIDE)).isEqualTo(RoomAir.NONE);
+        }
+    }
+
+    /** Slow ticks and late sorting change when a room is found, never which. */
+    @Test
+    void slowTicksAndLateSortingFindTheSameRoomsAirAndLeaks() {
+        for (int seed = 0; seed < 20; seed++) {
+            assertThat(found(seed, true)).as("seed %d", seed).isEqualTo(found(seed, false));
+        }
+    }
+
+    private List<Object> found(int seed, boolean slow) {
+        Random random = new Random(seed);
+        FakeBlocks world = new FakeBlocks();
+        FakeClock time = new FakeClock();
+        List<Runnable> aside = new ArrayList<>();
+        Rooms found = new Rooms(TestPlaces.all(), time, slow ? aside::add : Runnable::run);
+        found.start(new FakePlaceSettings(), log);
+        world.room(new Cell(0, 100, 0), new Cell(9, 107, 9));
+        for (int block = 0; block < 150; block++) {
+            Cell cell = new Cell(random.nextInt(10), 100 + random.nextInt(8), random.nextInt(10));
+            world.set(cell, random.nextBoolean() ? BlockShape.FULL : DOOR);
+        }
+        if (slow) {
+            world.whenRead = () -> time.now = time.now.plusNanos(10_000);
+        }
+        Cell machine = new Cell(4, 100, 4);
+        found.load(MOON, machine, SavedRoom.NEW, false);
+        List<Object> result = new ArrayList<>();
+        for (int round = 0; round < 2; round++) {
+            for (int tick = 0; tick < 900; tick++) {
+                time.now = time.now.plusMillis(33);
+                found.tick(MOON, world);
+                aside.forEach(Runnable::run);
+                aside.clear();
+            }
+            RoomStatus status = found.status(MOON, machine).orElseThrow();
+            result.add(List.of(status.state(), status.size(), status.way(), status.toSky()));
+            for (int x = 0; x < 10; x++) {
+                for (int y = 100; y < 108; y++) {
+                    for (int z = 0; z < 10; z++) {
+                        result.add(found.around(new Spot(MOON, x + 0.3, y + 0.5, z + 0.5)));
+                    }
+                }
+            }
+            world.set(new Cell(-1, 100 + random.nextInt(8), random.nextInt(10)), BlockShape.EMPTY);
+            world.set(new Cell(0, 100, 4), BlockShape.EMPTY);
+        }
+        return result;
+    }
+
+    private Rooms later(List<Runnable> aside) {
+        Rooms later = new Rooms(TestPlaces.all(), clock, aside::add);
+        later.start(settings, log);
+        return later;
+    }
+
+    /** Every block read takes 10 microseconds, so half a millisecond is 50 of them. */
+    private void slow() {
+        blocks.whenRead = () -> clock.now = clock.now.plusNanos(10_000);
+    }
+
+    /** A machine in the middle of its own room of 1000 blocks. */
+    private Cell big(int room) {
+        Cell from = new Cell(100 + room * 20, 100, 100);
+        Cell machine = new Cell(from.x() + 5, 100, 105);
+        if (built.add(room)) {
+            blocks.room(from, new Cell(from.x() + 9, 109, 109));
+        }
+        return machine;
+    }
+
+    private int mostReadInATick(int ticks) {
+        int most = 0;
+        for (int tick = 0; tick < ticks; tick++) {
+            int before = blocks.shapesRead;
+            tick();
+            most = Math.max(most, blocks.shapesRead - before);
+        }
+        return most;
     }
 }

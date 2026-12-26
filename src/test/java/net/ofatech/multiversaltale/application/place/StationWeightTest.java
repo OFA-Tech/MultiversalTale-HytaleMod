@@ -49,7 +49,7 @@ class StationWeightTest {
                 true,
                 List.of());
         Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space), List.of()));
-        Rooms rooms = new Rooms(places, clock);
+        Rooms rooms = new Rooms(places, clock, Runnable::run);
         rooms.start(new FakePlaceSettings(), new RecordingLog());
         FakeBlocks blocks = new FakeBlocks();
         blocks.room(new Cell(9, 99, 9), new Cell(11, 101, 11));

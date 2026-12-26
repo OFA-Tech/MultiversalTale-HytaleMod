@@ -27,6 +27,7 @@ final class Machine {
     private static final Duration LEAKING = Duration.ofSeconds(10);
     private static final Duration SWITCHED_OFF = Duration.ofMinutes(5);
     private static final Duration DOUBT = Duration.ofSeconds(30);
+    private static final Duration LONGEST_WAIT = Duration.ofSeconds(10);
     private static final Duration BETWEEN_CHECKS = Duration.ofSeconds(1);
     private static final Duration BETWEEN_SEARCHES = Duration.ofSeconds(1);
     private static final Duration BETWEEN_SEARCHES_WITHOUT_A_ROOM = Duration.ofSeconds(5);
@@ -234,8 +235,16 @@ final class Machine {
         return queuedSince;
     }
 
-    /** Lower goes first. */
-    int priority(Stream<Cell> heads) {
+    /** Its search was for nothing, so it waits its turn again. */
+    void again(Instant now) {
+        queuedSince = now;
+    }
+
+    /** Lower goes first. One that waited too long goes before all, so busy rooms cannot hold it off for ever. */
+    int priority(Stream<Cell> heads, Instant now) {
+        if (now.isAfter(queuedSince.plus(LONGEST_WAIT))) {
+            return -1;
+        }
         if (leakEnds != null) {
             return 0;
         }
@@ -252,11 +261,12 @@ final class Machine {
         return new AirSearch(blocks, cell, searchedWith.size(), searchedWith.reach());
     }
 
-    void found(AirSearch search, Instant now) {
+    /** @param sorted the room of a search that ended closed, otherwise null */
+    void found(AirSearch search, Room sorted, Instant now) {
         last = search;
         AirSearch.End end = search.end().orElseThrow();
         if (end == AirSearch.End.CLOSED) {
-            room = search.room().orElseThrow();
+            room = sorted;
             leakEnds = null;
             deciding = false;
             if (!air && fullAt == null) {

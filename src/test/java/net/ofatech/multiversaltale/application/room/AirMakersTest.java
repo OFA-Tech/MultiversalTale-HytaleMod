@@ -37,7 +37,7 @@ class AirMakersTest {
     private final FakePlayerData data = new FakePlayerData();
     private final RecordingLog log = new RecordingLog();
     private final Set<PlayerId> admins = new HashSet<>(Set.of(ADMIN));
-    private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
+    private final Rooms rooms = new Rooms(TestPlaces.all(), clock, Runnable::run);
     private final FakeWorldIds worlds = new FakeWorldIds();
     private final Set<String> ownWorlds = new HashSet<>();
     private AirMakers makers = makers();

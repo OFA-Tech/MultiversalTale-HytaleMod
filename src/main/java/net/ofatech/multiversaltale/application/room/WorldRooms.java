@@ -1,11 +1,14 @@
 package net.ofatech.multiversaltale.application.room;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
@@ -16,11 +19,22 @@ import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomStatus;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
+import net.ofatech.multiversaltale.domain.ports.system.Workers;
 
 /** The machines of one world, which share one search at a time. */
 final class WorldRooms {
 
     private final String world;
+
+    /** A tick's search stops after this long, on top of the block limit. */
+    private static final Duration BUDGET = Duration.ofNanos(500_000);
+
+    /** Blocks between two looks at the time, and the least a tick searches however slow the server is. */
+    private static final int SLICE = 64;
+
+    private final Clock clock;
+    private final Workers workers;
 
     /** A broken machine stays here until its last air is gone, even when a new one stands in its place. */
     private final List<Machine> machines = new ArrayList<>();
@@ -29,11 +43,19 @@ final class WorldRooms {
     private Machine searching;
     private AirSearch search;
 
+    /** The closed search's room being made aside, or null while the search still runs. */
+    private FutureTask<Room> sorting;
+
+    /** Whether something had already changed when the sorting began, so a later look cannot tell what changed since. */
+    private boolean changedBefore;
+
     /** What {@link AirBlocks#rules} answered when the search started. */
     private int rules;
 
-    WorldRooms(String world) {
+    WorldRooms(String world, Clock clock, Workers workers) {
         this.world = world;
+        this.clock = clock;
+        this.workers = workers;
     }
 
     synchronized void load(Cell cell, SavedRoom saved, boolean runByMod, Instant now) {
@@ -149,12 +171,23 @@ final class WorldRooms {
     }
 
     private void search(Machine.Limits limits, int most, Collection<Cell> heads, Instant now) {
+        Instant started = clock.now();
         int left = most;
-        while (left > 0) {
+        while (true) {
+            if (sorting != null && blocks.rules() == rules) {
+                if (!sorting.isDone()) {
+                    return;
+                }
+                use(now);
+            }
+            if (left <= 0
+                    || left < most && Duration.between(started, clock.now()).compareTo(BUDGET) >= 0) {
+                return;
+            }
             if (searching == null) {
                 Optional<Machine> next = machines.stream()
                         .filter(machine -> machine.due(now))
-                        .min(Comparator.comparingInt((Machine machine) -> machine.priority(heads.stream()))
+                        .min(Comparator.comparingInt((Machine machine) -> machine.priority(heads.stream(), now))
                                 .thenComparing(Machine::queuedSince));
                 if (next.isEmpty()) {
                     return;
@@ -164,26 +197,43 @@ final class WorldRooms {
             } else if (blocks.rules() != rules) {
                 start(limits, now);
             }
-            left -= search.run(left);
+            left -= search.run(Math.min(left, SLICE));
             // What was read may be wrong, and a wrong end could cost a room its air.
-            if (rules == AirBlocks.NOT_ASKED
-                    || blocks.rules() != rules
-                    || search.end().isEmpty()) {
+            if (rules == AirBlocks.NOT_ASKED || blocks.rules() != rules) {
                 return;
             }
-            searching.found(search, now);
-            stopSearch();
+            Optional<AirSearch.End> end = search.end();
+            if (end.equals(Optional.of(AirSearch.End.CLOSED))) {
+                changedBefore = search.changed();
+                sorting = new FutureTask<>(search.sorting());
+                workers.aside(sorting);
+            } else if (end.isPresent()) {
+                searching.found(search, null, now);
+                stopSearch();
+            }
         }
+    }
+
+    /** Takes the sorted room, unless the room changed while it was sorted. */
+    private void use(Instant now) {
+        if (sorting.state() != Future.State.SUCCESS || !changedBefore && search.changed()) {
+            searching.again(now);
+        } else {
+            searching.found(search, sorting.resultNow(), now);
+        }
+        stopSearch();
     }
 
     private void start(Machine.Limits limits, Instant now) {
         rules = blocks.rules();
         search = searching.search(blocks, limits, now);
+        sorting = null;
     }
 
     private void stopSearch() {
         searching = null;
         search = null;
+        sorting = null;
     }
 
     private Optional<Machine> find(Cell cell) {

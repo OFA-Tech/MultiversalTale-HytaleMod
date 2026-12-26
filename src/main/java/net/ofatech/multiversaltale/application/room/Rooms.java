@@ -21,12 +21,14 @@ import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.domain.ports.system.Workers;
 
 /** All rooms that hold air. Questions about a spot are looked up and never start a search. */
 public final class Rooms {
 
     private final Places places;
     private final Clock clock;
+    private final Workers workers;
     private final Map<String, WorldRooms> worlds = new ConcurrentHashMap<>();
     private final Map<PlayerId, Spot> players = new ConcurrentHashMap<>();
     private final List<Consumer<RoomChange>> listeners = new CopyOnWriteArrayList<>();
@@ -34,9 +36,10 @@ public final class Rooms {
     private volatile Log log;
     private volatile AirServices others;
 
-    public Rooms(Places places, Clock clock) {
+    public Rooms(Places places, Clock clock, Workers workers) {
         this.places = places;
         this.clock = clock;
+        this.workers = workers;
     }
 
     /** Nothing is searched before this. */
@@ -60,7 +63,8 @@ public final class Rooms {
 
     /** @param runByMod whether another mod says if it runs and how much it can fill */
     public void load(String world, Cell machine, SavedRoom saved, boolean runByMod) {
-        worlds.computeIfAbsent(world, WorldRooms::new).load(machine, saved, runByMod, clock.now());
+        worlds.computeIfAbsent(world, name -> new WorldRooms(name, clock, workers))
+                .load(machine, saved, runByMod, clock.now());
     }
 
     /** Who says whether the machines of other mods run. Until then they do not. */

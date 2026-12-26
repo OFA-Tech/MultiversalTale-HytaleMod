@@ -70,7 +70,7 @@ class AddonDangerTest {
                     places,
                     new PlaceAir(
                             places,
-                            new Rooms(places, new FakeClock()),
+                            new Rooms(places, new FakeClock(), Runnable::run),
                             new Arrivals(new FakeClock(), java.time.Duration.ZERO))),
             everySecond -> turn = everySecond,
             registry,

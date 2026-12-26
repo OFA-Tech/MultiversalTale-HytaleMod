@@ -47,6 +47,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.domain.ports.system.Workers;
 
 /** In-memory host used instead of Hytale in tests. */
 public final class FakePlatform implements Platform {
@@ -149,6 +150,7 @@ public final class FakePlatform implements Platform {
     public void bind(PortBinder binder) {
         binder.bind(Log.class, log);
         binder.bind(Clock.class, clock);
+        binder.bind(Workers.class, Runnable::run);
         binder.bind(Players.class, players);
         binder.bind(Messenger.class, messenger);
         binder.bind(Translations.class, (player, key) -> key);

@@ -59,7 +59,7 @@ class AirMakerModuleTest {
     private final FakeClock clock = new FakeClock();
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeBlocks land = new FakeBlocks();
-    private final Rooms rooms = new Rooms(TestPlaces.all(), clock);
+    private final Rooms rooms = new Rooms(TestPlaces.all(), clock, Runnable::run);
     private final Set<PlayerId> admins = new HashSet<>();
     private final FakeBody body = new FakeBody(new Spot(MOON, 10.5, 100.5, 10.5));
     private final PlayerId owner = body.player();

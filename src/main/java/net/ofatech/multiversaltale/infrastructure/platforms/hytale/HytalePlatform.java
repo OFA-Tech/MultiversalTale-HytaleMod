@@ -45,6 +45,7 @@ import net.ofatech.multiversaltale.domain.ports.platform.Platform;
 import net.ofatech.multiversaltale.domain.ports.platform.PortBinder;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.multiversaltale.domain.ports.system.Workers;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonOreBudget;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonPlayerDataStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
@@ -79,6 +80,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleS
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleStationDeck;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldClocks;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldOpener;
+import net.ofatech.multiversaltale.infrastructure.system.OwnThreadWorkers;
 import net.ofatech.multiversaltale.infrastructure.system.SystemClock;
 
 /** Translates the Hytale server API into our ports. Built from the plugin instance. */
@@ -101,6 +103,7 @@ public final class HytalePlatform implements Platform {
         HytalePlayers players = new HytalePlayers();
         binder.bind(Log.class, log);
         binder.bind(Clock.class, new SystemClock());
+        binder.bind(Workers.class, new OwnThreadWorkers());
         binder.bind(Players.class, players);
         binder.bind(Messenger.class, new HytaleMessenger());
         binder.bind(Translations.class, new HytaleTranslations());

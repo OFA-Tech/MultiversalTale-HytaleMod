@@ -11,6 +11,6 @@ final class SettledAir {
 
     static PlaceAir of(Places places) {
         FakeClock clock = new FakeClock();
-        return new PlaceAir(places, new Rooms(places, clock), new Arrivals(clock, Duration.ZERO));
+        return new PlaceAir(places, new Rooms(places, clock, Runnable::run), new Arrivals(clock, Duration.ZERO));
     }
 }

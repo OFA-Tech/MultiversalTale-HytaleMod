@@ -21,6 +21,7 @@ import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.fakes.TestPlaces;
+import net.ofatech.multiversaltale.infrastructure.system.OwnThreadWorkers;
 
 /**
  * What a world's rooms cost per tick. Not a test: run {@code gradlew measureRooms -Pstrict}. Blocks are worked out in
@@ -30,11 +31,13 @@ public final class RoomCostMeasurement {
 
     private static final Duration TICK = Duration.ofNanos(33_333_333);
     private static final int TICKS_PER_SECOND = 30;
+    private static long tickStarted = System.nanoTime();
 
     public static void main(String[] args) {
-        for (int warmUp = 0; warmUp < 3; warmUp++) {
+        for (int warmUp = 0; warmUp < 10; warmUp++) {
             measure(10, 16, false, false);
             measure(10, 16, true, false);
+            measure(2, 32, warmUp % 2 == 0, false);
         }
         sorting(16 * 16 * 16);
         sorting(32 * 32 * 32);
@@ -67,14 +70,16 @@ public final class RoomCostMeasurement {
         FakeClock clock = new FakeClock();
         FakePlaceSettings settings = new FakePlaceSettings();
         settings.roomSize = side * side * side;
-        Rooms rooms = new Rooms(TestPlaces.all(), clock);
+        Rooms rooms = new Rooms(
+                TestPlaces.all(), () -> clock.now.plusNanos(System.nanoTime() - tickStarted), new OwnThreadWorkers());
         rooms.start(settings, new RecordingLog());
         for (int room = 0; room < count; room++) {
             rooms.load(TestPlaces.MOON, blocks.machine(room), SavedRoom.NEW, false);
             rooms.playerAt(PlayerId.of(new UUID(0, room)), blocks.inside(room));
         }
         // Long enough for every search, the last room's included.
-        int searching = count * (side * side * side / settings.roomSpeed() + 2) + 2 * TICKS_PER_SECOND;
+        // A search stops early on a slow tick, so this is several times what the block limit alone needs.
+        int searching = 8 * count * (side * side * side / settings.roomSpeed() + 2) + 2 * TICKS_PER_SECOND;
 
         report(count, side, partial, "first search", run(rooms, clock, blocks, searching), print);
         full(rooms, count, blocks);
@@ -101,6 +106,7 @@ public final class RoomCostMeasurement {
             clock.now = clock.now.plus(TICK);
             long collected = collections();
             long before = System.nanoTime();
+            tickStarted = before;
             rooms.tick(TestPlaces.MOON, blocks);
             nanos[tick] = System.nanoTime() - before;
             nanos[ticks + tick] = collections() == collected ? nanos[tick] : 0;

@@ -6,6 +6,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
@@ -47,7 +48,10 @@ public final class AirSearch {
     private int visited;
 
     private End end;
-    private Room room;
+
+    /** The positions of a closed room, in the order found. Nothing changes it any more. */
+    private int[] closed;
+
     private List<Cell> way = List.of();
 
     public AirSearch(AirBlocks blocks, Cell machine, int limit, int reach) {
@@ -71,7 +75,7 @@ public final class AirSearch {
             done++;
         }
         if (end == null && visited == size) {
-            room = new Room(machine, Arrays.copyOf(found, size));
+            closed = Arrays.copyOf(found, size);
             end(End.CLOSED);
         }
         return done;
@@ -82,9 +86,20 @@ public final class AirSearch {
         return Optional.ofNullable(end);
     }
 
-    /** Only there when the search ended closed. */
+    /** Only there when the search ended closed. Sorts, which takes long for a large room. */
     public Optional<Room> room() {
-        return Optional.ofNullable(room);
+        return Optional.ofNullable(closed).map(entries -> new Room(machine, entries));
+    }
+
+    /**
+     * Makes {@link #room} on whichever thread runs it, for a search that ended closed, and hands the positions over, so
+     * that the search no longer holds them.
+     */
+    Callable<Room> sorting() {
+        Cell from = machine;
+        int[] entries = closed;
+        closed = null;
+        return () -> new Room(from, entries);
     }
 
     /** The shortest way from the machine to where the search gave up. Empty when it ended closed. */

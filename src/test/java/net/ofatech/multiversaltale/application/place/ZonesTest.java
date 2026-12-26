@@ -695,7 +695,9 @@ class ZonesTest {
                 new FakeSkyWorlds());
         places.reload();
         module = new DangerModule(
-                new PlaceExposure(places, new PlaceAir(places, new Rooms(places, clock), new Arrivals(clock, settle))),
+                new PlaceExposure(
+                        places,
+                        new PlaceAir(places, new Rooms(places, clock, Runnable::run), new Arrivals(clock, settle))),
                 everySecond -> turn = everySecond,
                 registry,
                 zones,

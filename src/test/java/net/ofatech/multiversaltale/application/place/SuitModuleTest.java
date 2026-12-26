@@ -71,7 +71,7 @@ class SuitModuleTest {
     void start() {
         Places places = Places.withoutOwners(() ->
                 new PlaceCatalog(List.of(space(), sheet("test:moon", false, List.of())), List.of()));
-        rooms = new Rooms(places, clock);
+        rooms = new Rooms(places, clock, Runnable::run);
         rooms.start(settings, new RecordingLog());
         PlaceAir air = new PlaceAir(places, rooms, new Arrivals(clock, java.time.Duration.ZERO));
         PlaceExposure exposure = new PlaceExposure(places, air);

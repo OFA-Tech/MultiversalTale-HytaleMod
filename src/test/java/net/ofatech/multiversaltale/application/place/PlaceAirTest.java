@@ -54,7 +54,7 @@ class PlaceAirTest {
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final OneBlockRoom blocks = new OneBlockRoom();
     private final Places places = TestPlaces.all();
-    private final Rooms rooms = new Rooms(places, clock);
+    private final Rooms rooms = new Rooms(places, clock, Runnable::run);
     private final Arrivals arrivals = new Arrivals(clock);
     private final PlaceAir air = new PlaceAir(places, rooms, arrivals);
     private final PlaceExposure exposure = new PlaceExposure(places, air);
