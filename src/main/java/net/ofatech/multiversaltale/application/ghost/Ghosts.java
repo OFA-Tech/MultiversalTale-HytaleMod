@@ -59,11 +59,11 @@ public final class Ghosts {
     }
 
     /** The game has the player in ghost mode now. */
-    public void became(Death death) {
+    public synchronized void became(Death death) {
         put(death.player(), new State(death.at(), death.at(), 0));
     }
 
-    public void turn(Ghost ghost) {
+    public synchronized void turn(Ghost ghost) {
         PlayerId player = ghost.player();
         State state = state(player).orElse(null);
         if (state == null) {
@@ -88,14 +88,15 @@ public final class Ghosts {
         put(player, new State(state.died(), good, seconds));
     }
 
-    /** The ghost ended some other way, or is being ended. */
-    public void end(PlayerId player) {
+    /** The ghost ended some other way, or is being ended. True only for the one call that ended it. */
+    public synchronized boolean end(PlayerId player) {
         boolean was = isGhost(player);
         states.put(player, Optional.empty());
         keep.write(player, KEY, Map.of());
         if (was) {
             left.accept(player);
         }
+        return was;
     }
 
     public boolean isGhost(PlayerId player) {

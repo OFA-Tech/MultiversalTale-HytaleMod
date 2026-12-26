@@ -2,7 +2,9 @@ package net.ofatech.multiversaltale.application.ghost;
 
 import com.google.auto.service.AutoService;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.api.GhostsApi.Revived;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.GhostEntering;
@@ -70,12 +72,23 @@ public final class GhostModule implements FeatureModule {
 
     /** Ends the player's ghost at their own wish. False if they are none. */
     public boolean comeBack(PlayerId player) {
-        if (!isGhost(player)) {
+        if (ghosts == null || !ghosts.end(player)) {
             return false;
         }
-        ghosts.end(player);
         bodies.revive(player);
         return true;
+    }
+
+    CompletableFuture<Revived> revive(PlayerId player) {
+        if (!bodies.online(player)) {
+            return CompletableFuture.completedFuture(Revived.NOT_ONLINE);
+        }
+        if (ghosts == null || !ghosts.end(player)) {
+            return CompletableFuture.completedFuture(Revived.NOT_A_GHOST);
+        }
+        // False also when the ghost's own turn got there first; only a player who left was not respawned.
+        return bodies.revive(player)
+                .thenApply(done -> done || bodies.online(player) ? Revived.REVIVED : Revived.NOT_ONLINE);
     }
 
     @Override

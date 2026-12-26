@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
@@ -99,6 +100,20 @@ class StationsTest {
         assertThat(deck.placed).isEmpty();
         assertThat(wallet.iron).containsEntry(ana, 40);
         assertThat(wallet.copper).containsEntry(ana, 20);
+    }
+
+    private static GhostsApi ghost(boolean is) {
+        return new GhostsApi() {
+            @Override
+            public boolean isGhost(PlayerId player) {
+                return is;
+            }
+
+            @Override
+            public CompletableFuture<Revived> revive(PlayerId player) {
+                return CompletableFuture.completedFuture(Revived.NOT_A_GHOST);
+            }
+        };
     }
 
     @Test
@@ -213,7 +228,7 @@ class StationsTest {
                 null,
                 (player, key) -> Lang.read("en-US").get(key),
                 null,
-                player -> false);
+                ghost(false));
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
     }
@@ -223,7 +238,7 @@ class StationsTest {
         made();
         Station before = store.all().getFirst();
         StationModule module = new StationModule(
-                stations, null, null, null, null, null, null, (player, key) -> key, null, player -> true);
+                stations, null, null, null, null, null, null, (player, key) -> key, null, ghost(true));
 
         String no = "multiversaltale.station.ghost";
         assertThat(module.create(ana, "Second")).isCompletedWithValue(no);

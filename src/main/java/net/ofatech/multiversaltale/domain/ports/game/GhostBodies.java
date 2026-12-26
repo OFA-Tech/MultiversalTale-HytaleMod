@@ -25,6 +25,9 @@ public interface GhostBodies {
     /** Ends this player's ghost through Hytale's own respawn; false if they are none. From any thread. */
     CompletableFuture<Boolean> revive(PlayerId player);
 
+    /** Can be asked from any thread. */
+    boolean online(PlayerId player);
+
     /** Takes every online ghost out of the mode without a respawn; they are put back at their next join. */
     void release();
 

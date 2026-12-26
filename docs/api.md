@@ -51,6 +51,10 @@ ids you have seen, from `places().list()`.
 `ghosts().isGhost(player)`, from any thread. A ghost is out of play: our travel, calls, give up, suits and teleport
 requests already leave it alone. Ask before your own commands and powers act for a player.
 
+`ghosts().revive(player)`, from any thread, brings a ghost back to life with Hytale's own respawn, as `/ghost return`
+does, and `GhostLeft` follows once. It answers `REVIVED`, `NOT_A_GHOST` or `NOT_ONLINE` (nothing changed). **Your mod
+decides who may:** no right is asked.
+
 ## Worlds
 
 The main world has no place sheet of its own, so `worlds().at(world)` answers for it with Hytale's own rules, marked

@@ -3,21 +3,32 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import net.ofatech.multiversaltale.api.GhostsApi;
+import net.ofatech.multiversaltale.api.GhostsApi.Revived;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
 import net.ofatech.multiversaltale.application.ghost.GhostCommand;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
+import net.ofatech.multiversaltale.application.ghost.GhostsApiService;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
+import net.ofatech.multiversaltale.domain.event.GhostLeft;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
@@ -81,6 +92,8 @@ class TravelTest {
     private Predicate<GhostBodies.Death> dies;
     private Consumer<GhostBodies.Ghost> ghostTurn;
     private Consumer<PlayerId> lost = who -> {};
+    private final AtomicInteger respawns = new AtomicInteger();
+    private volatile boolean online = true;
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
 
@@ -151,7 +164,13 @@ class TravelTest {
 
                     @Override
                     public CompletableFuture<Boolean> revive(PlayerId who) {
+                        respawns.incrementAndGet();
                         return CompletableFuture.completedFuture(true);
+                    }
+
+                    @Override
+                    public boolean online(PlayerId who) {
+                        return online;
                     }
 
                     @Override
@@ -299,6 +318,64 @@ class TravelTest {
         assertThat(menu.comeBack(player)).isEqualTo("multiversaltale.ghost.back");
         assertThat(ghosts.isGhost(player)).isFalse();
         assertThat(menu.comeBack(player)).isEqualTo("multiversaltale.ghost.none");
+    }
+
+    @Test
+    void anotherModBringsAGhostBackAndHearsWhatHappened() {
+        settings.ghosts = true;
+        List<GhostLeft> told = new ArrayList<>();
+        events.subscribe(GhostLeft.class, told::add);
+        GhostsApi api = new GhostsApiService(ghosts);
+
+        assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_A_GHOST);
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        online = false;
+        assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_ONLINE);
+        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(told).isEmpty();
+        online = true;
+        assertThat(api.revive(player).join()).isEqualTo(Revived.REVIVED);
+        assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_A_GHOST);
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(respawns).hasValue(1);
+        assertThat(told).containsExactly(new GhostLeft(player));
+    }
+
+    @Test
+    void twoWaysBackAtTheSameMomentRespawnOnce() throws Exception {
+        settings.ghosts = true;
+        List<GhostLeft> told = Collections.synchronizedList(new ArrayList<>());
+        events.subscribe(GhostLeft.class, told::add);
+        GhostsApi api = new GhostsApiService(ghosts);
+        Runnable revive = () -> api.revive(player).join();
+        Runnable command = () -> ghosts.comeBack(player);
+        ExecutorService two = Executors.newFixedThreadPool(2);
+        try {
+            for (Runnable other : List.of(revive, command)) {
+                for (int round = 0; round < 500; round++) {
+                    respawns.set(0);
+                    told.clear();
+                    assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null)))
+                            .isTrue();
+                    CyclicBarrier together = new CyclicBarrier(2);
+                    List<Future<?>> both = new ArrayList<>();
+                    for (Runnable way : List.of(revive, other)) {
+                        both.add(two.submit(() -> {
+                            together.await(10, TimeUnit.SECONDS);
+                            way.run();
+                            return null;
+                        }));
+                    }
+                    for (Future<?> each : both) {
+                        each.get(10, TimeUnit.SECONDS);
+                    }
+                    assertThat(respawns).hasValue(1);
+                    assertThat(told).hasSize(1);
+                }
+            }
+        } finally {
+            two.shutdownNow();
+        }
     }
 
     @Test

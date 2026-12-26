@@ -183,6 +183,11 @@ public final class FakePlatform implements Platform {
             }
 
             @Override
+            public boolean online(PlayerId player) {
+                return false;
+            }
+
+            @Override
             public void release() {}
         });
         binder.bind(CallMarkers.class, calls -> {});

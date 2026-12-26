@@ -146,6 +146,13 @@ public final class HytaleGhosts implements GhostBodies {
     }
 
     @Override
+    public boolean online(PlayerId id) {
+        PlayerRef player = Universe.get().getPlayer(id.value());
+        Ref<EntityStore> ref = player == null ? null : player.getReference();
+        return ref != null && ref.isValid();
+    }
+
+    @Override
     public void release() {
         Set.copyOf(ghosts).forEach(uuid -> {
             PlayerRef player = Universe.get().getPlayer(uuid);

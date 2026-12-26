@@ -101,6 +101,42 @@ class GhostsTest {
     }
 
     @Test
+    void aGhostEndedFromAnotherThreadDuringItsTurnStaysEnded() throws Exception {
+        Thread[] other = {null};
+        boolean[] end = {false};
+        Ghosts[] one = {null};
+        one[0] = new Ghosts(
+                () -> rules,
+                (who, spot) -> {
+                    // Asked in the middle of a turn: somebody else ends the ghost right now.
+                    if (end[0]) {
+                        end[0] = false;
+                        other[0] = new Thread(() -> one[0].end(player));
+                        other[0].start();
+                        try {
+                            other[0].join(200);
+                        } catch (InterruptedException e) {
+                            throw new AssertionError(e);
+                        }
+                    }
+                    return true;
+                },
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false);
+        one[0].became(new Death(player, DIED, false, null));
+
+        end[0] = true;
+        one[0].turn(new Body(player));
+        other[0].join(10_000);
+
+        assertThat(one[0].isGhost(player)).isFalse();
+        assertThat(keep.kept).isEmpty();
+        assertThat(left).containsExactly(player);
+    }
+
+    @Test
     void nobodyIsAGhostWhileTheSwitchIsOff() {
         rules = new Ghosts.Rules(false, 32, 10);
         assertThat(die()).isFalse();
