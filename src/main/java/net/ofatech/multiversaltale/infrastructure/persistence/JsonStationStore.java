@@ -162,20 +162,29 @@ public final class JsonStationStore implements StationStore {
 
     @Override
     public synchronized OptionalInt takeSpot(IntPredicate fits) {
-        int spot = nextSpot;
-        while (spot < StationGrid.END && !fits.test(spot)) {
-            spot++;
-        }
-        if (spot >= StationGrid.END) {
+        int before = nextSpot;
+        int spot = skipSpot(fits);
+        if (spot == FULL) {
             return OptionalInt.of(FULL);
         }
-        int before = nextSpot;
-        nextSpot = spot + 1;
         if (write()) {
             return OptionalInt.of(spot);
         }
         nextSpot = before;
         return OptionalInt.empty();
+    }
+
+    @Override
+    public synchronized int skipSpot(IntPredicate fits) {
+        int spot = nextSpot;
+        while (spot < StationGrid.END && !fits.test(spot)) {
+            spot++;
+        }
+        if (spot >= StationGrid.END) {
+            return FULL;
+        }
+        nextSpot = spot + 1;
+        return spot;
     }
 
     @Override

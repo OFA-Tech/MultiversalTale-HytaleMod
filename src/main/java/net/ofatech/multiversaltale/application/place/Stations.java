@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
@@ -39,6 +40,9 @@ public final class Stations {
 
     static final String OPEN_SPACE = "multiversaltale:open_space";
     static final String ADMIN = "ofatech.multiversaltale.admin";
+
+    /** How many spots with something on them one purchase passes by. */
+    private static final int TRIES = 5;
 
     /** The height of every deck. */
     private static final int DECK_Y = 120;
@@ -245,14 +249,16 @@ public final class Stations {
                 .thenCompose(carried -> carried
                         ? worlds.open(place)
                                 .thenCompose(ready -> ready
-                                        ? build(player, name, link, place.worldName(), iron, copper)
+                                        ? build(player, name, link, place.worldName(), iron, copper, 1)
                                         : done(no("Unavailable", "Open space cannot open")))
                         : done(no("Price", "You do not carry the price")));
     }
 
     private CompletableFuture<Result<Station>> build(
-            PlayerId player, String name, String link, String world, int iron, int copper) {
-        OptionalInt spot = store.takeSpot(areas::stationFits);
+            PlayerId player, String name, String link, String world, int iron, int copper, int attempt) {
+        // The first spot is saved as taken at once; the ones after it go with the station's own record.
+        OptionalInt spot =
+                attempt == 1 ? store.takeSpot(areas::stationFits) : OptionalInt.of(store.skipSpot(areas::stationFits));
         if (spot.isPresent() && spot.getAsInt() == StationStore.FULL) {
             return done(no("NoRoom", "There is no room for another station"));
         }
@@ -288,24 +294,32 @@ public final class Stations {
         Station claimed = made.claimed(claim.get());
         Station open = claimed.withState(Station.State.OPEN);
         if (!store.save(claimed)) {
-            return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
+            return undo(claimed, middle, false, no("NotSaved", "The station could not be saved"));
         }
+        AtomicBoolean placed = new AtomicBoolean();
         return deck.place(middle)
-                .thenCompose(placed -> {
-                    if (!placed) {
-                        return undo(claimed, middle, no("Failed", "The deck could not be placed"));
+                .thenCompose(outcome -> {
+                    if (outcome == StationDeck.Outcome.TAKEN) {
+                        if (!drop(claimed) || attempt == TRIES) {
+                            return done(no("NoClearSpot", "Something is built where the station would go"));
+                        }
+                        return build(player, name, link, world, iron, copper, attempt + 1);
                     }
+                    if (outcome != StationDeck.Outcome.PLACED) {
+                        return undo(claimed, middle, false, no("Failed", "The deck could not be placed"));
+                    }
+                    placed.set(true);
                     if (!claims.keep(open)) {
-                        return undo(claimed, middle, claimRefused());
+                        return undo(claimed, middle, true, claimRefused());
                     }
                     return purse.take(player, iron, copper).thenCompose(paid -> {
                         if (!paid) {
-                            return undo(claimed, middle, no("Price", "You do not carry the price"));
+                            return undo(claimed, middle, true, no("Price", "You do not carry the price"));
                         }
                         if (!store.save(open)) {
                             log.warn("Player " + player.value() + " paid for station " + open.id()
                                     + ", which could not be saved as finished; give the price back by hand");
-                            return undo(claimed, middle, no("NotSaved", "The station could not be saved"));
+                            return undo(claimed, middle, true, no("NotSaved", "The station could not be saved"));
                         }
                         events.announce(new StationCreated(open.id(), player));
                         return done(Result.success(open));
@@ -313,13 +327,13 @@ public final class Stations {
                 })
                 .exceptionallyCompose(error -> {
                     log.error("A station could not be made", error);
-                    return undo(claimed, middle, no("Failed", "The station could not be made"));
+                    return undo(claimed, middle, placed.get(), no("Failed", "The station could not be made"));
                 });
     }
 
-    private CompletableFuture<Result<Station>> undo(Station station, Spot middle, Result<Station> why) {
-        return deck.remove(middle)
-                .exceptionally(error -> {
+    private CompletableFuture<Result<Station>> undo(Station station, Spot middle, boolean placed, Result<Station> why) {
+        CompletableFuture<Void> cleared = placed ? deck.remove(middle) : CompletableFuture.completedFuture(null);
+        return cleared.exceptionally(error -> {
                     log.error("The deck of an unfinished station stays at " + middle, error);
                     return null;
                 })
@@ -330,12 +344,12 @@ public final class Stations {
     }
 
     /** A record that cannot lose its claim stays, to be tried again at the next start. */
-    private synchronized void drop(Station station) {
+    private synchronized boolean drop(Station station) {
         if (station.claim().isEmpty() || claims.release(station.claim())) {
-            store.remove(station.id());
-        } else {
-            log.warn("The claim of the unfinished station " + station.id() + " could not be released yet");
+            return store.remove(station.id());
         }
+        log.warn("The claim of the unfinished station " + station.id() + " could not be released yet");
+        return false;
     }
 
     /** At start: removes what a crash left half made and makes every claim match its station. */
@@ -355,7 +369,10 @@ public final class Stations {
                                 .orElse(station)
                         : station;
                 log.warn("Station " + station.id() + " of player "
-                        + station.owner().value() + " was left half made and is removed; check whether they paid");
+                        + station.owner().value()
+                        + " was left half made and is removed; check whether they paid. Any of"
+                        + " its deck that was placed stays at " + (int) middle.x() + " " + (int) middle.y() + " "
+                        + (int) middle.z() + " in " + world.get());
                 drop(known);
             }
         }

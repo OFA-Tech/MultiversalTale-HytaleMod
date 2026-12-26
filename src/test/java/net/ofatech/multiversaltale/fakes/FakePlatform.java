@@ -89,8 +89,8 @@ public final class FakePlatform implements Platform {
     };
     public StationDeck stationDeck = new StationDeck() {
         @Override
-        public CompletableFuture<Boolean> place(Spot middle) {
-            return CompletableFuture.completedFuture(false);
+        public CompletableFuture<Outcome> place(Spot middle) {
+            return CompletableFuture.completedFuture(Outcome.UNKNOWN);
         }
 
         @Override
@@ -165,6 +165,11 @@ public final class FakePlatform implements Platform {
         @Override
         public List<Station> all() {
             return List.of();
+        }
+
+        @Override
+        public int skipSpot(IntPredicate fits) {
+            return FULL;
         }
 
         @Override

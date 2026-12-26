@@ -3,12 +3,14 @@ package net.ofatech.multiversaltale.application.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,6 +63,7 @@ class StationsTest {
     private boolean fighting;
     private boolean opens = true;
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
+    private final RecordingLog log = new RecordingLog();
     private Stations stations;
     private SpaceAreas areas;
 
@@ -83,7 +86,7 @@ class StationsTest {
                 places,
                 worlds,
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
-                new RecordingLog(),
+                log,
                 events,
                 areas);
         stations.use(player -> fighting, settings);
@@ -480,6 +483,56 @@ class StationsTest {
     }
 
     @Test
+    void aSpotWithSomethingOnItIsLeftAloneAndTheNextOneTaken() {
+        start();
+        deck.found.add(StationDeck.Outcome.TAKEN);
+
+        Station station = made();
+
+        assertThat(station.spot()).isEqualTo(1);
+        assertThat(store.all()).containsExactly(station);
+        assertThat(claims.made).containsOnlyKeys(station.claim());
+        assertThat(deck.removed).isEmpty();
+    }
+
+    @Test
+    void afterFiveTakenSpotsItIsRefusedAndNothingIsPaid() {
+        start();
+        deck.found.addAll(Collections.nCopies(5, StationDeck.Outcome.TAKEN));
+
+        assertThat(refusal(create(ana, "Home"))).isEqualTo("Station.NoClearSpot");
+        nothingHappened();
+        assertThat(deck.removed).isEmpty();
+    }
+
+    @Test
+    void aBuildThatWroteNoDeckEmptiesNoBlocks() {
+        start();
+        deck.places = false;
+        assertThat(refusal(create(ana, "Home"))).isEqualTo("Station.Failed");
+        deck.places = true;
+        store.savesLeft = 1;
+        assertThat(refusal(create(ana, "Home"))).isEqualTo("Station.NotSaved");
+
+        assertThat(deck.removed).isEmpty();
+    }
+
+    @Test
+    void theDeckACrashLeftStaysAndTheLogSaysWhere() {
+        start();
+        store.save(new Station("half", 3, "Home", ana, Set.of(), Station.State.MAKING, "", "multiversaltale:moon"));
+
+        stations.recover();
+
+        assertThat(deck.removed).isEmpty();
+        assertThat(store.all()).isEmpty();
+        Spot middle = Stations.middle(SPACE.worldName(), 3);
+        assertThat(log.lines)
+                .anyMatch(line -> line.contains(
+                        "stays at " + (int) middle.x() + " " + (int) middle.y() + " " + (int) middle.z()));
+    }
+
+    @Test
     void oneStationEachUntilItIsClosed() {
         Station first = made();
         wallet.iron.put(ana, 40);
@@ -618,10 +671,15 @@ class StationsTest {
 
         @Override
         public OptionalInt takeSpot(IntPredicate fits) {
+            return OptionalInt.of(skipSpot(fits));
+        }
+
+        @Override
+        public int skipSpot(IntPredicate fits) {
             while (spot < StationGrid.END && !fits.test(spot)) {
                 spot++;
             }
-            return OptionalInt.of(spot < StationGrid.END ? spot++ : FULL);
+            return spot < StationGrid.END ? spot++ : FULL;
         }
 
         @Override
@@ -691,13 +749,16 @@ class StationsTest {
         private final List<Spot> placed = new ArrayList<>();
         private final List<Spot> removed = new ArrayList<>();
         private boolean places = true;
+        /** What the next builds find, before {@code places} decides. */
+        private final List<Outcome> found = new ArrayList<>();
 
         @Override
-        public CompletableFuture<Boolean> place(Spot middle) {
-            if (places) {
+        public CompletableFuture<Outcome> place(Spot middle) {
+            Outcome outcome = !found.isEmpty() ? found.remove(0) : places ? Outcome.PLACED : Outcome.UNKNOWN;
+            if (outcome == Outcome.PLACED) {
                 placed.add(middle);
             }
-            return CompletableFuture.completedFuture(places);
+            return CompletableFuture.completedFuture(outcome);
         }
 
         @Override

@@ -25,6 +25,12 @@ public interface StationStore {
      */
     OptionalInt takeSpot(IntPredicate fits);
 
+    /**
+     * Another spot after a taken one, chosen like {@link #takeSpot} but written only by the {@link #save} that follows,
+     * so a purchase saves its spot once however many it tries. {@link #FULL} if none is left.
+     */
+    int skipSpot(IntPredicate fits);
+
     /** Adds the station or replaces the one with its id. False if it could not be saved. */
     boolean save(Station station);
 

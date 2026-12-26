@@ -217,6 +217,11 @@ class StationHitsTest {
                     }
 
                     @Override
+                    public int skipSpot(IntPredicate fits) {
+                        return FULL;
+                    }
+
+                    @Override
                     public OptionalInt takeSpot(IntPredicate fits) {
                         return OptionalInt.empty();
                     }
