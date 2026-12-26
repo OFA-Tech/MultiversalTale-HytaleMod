@@ -18,12 +18,14 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntPredicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -159,12 +161,20 @@ public final class JsonStationStore implements StationStore {
     }
 
     @Override
-    public synchronized OptionalInt takeSpot() {
-        nextSpot++;
-        if (write()) {
-            return OptionalInt.of(nextSpot - 1);
+    public synchronized OptionalInt takeSpot(IntPredicate fits) {
+        int spot = nextSpot;
+        while (spot < StationGrid.END && !fits.test(spot)) {
+            spot++;
         }
-        nextSpot--;
+        if (spot >= StationGrid.END) {
+            return OptionalInt.of(FULL);
+        }
+        int before = nextSpot;
+        nextSpot = spot + 1;
+        if (write()) {
+            return OptionalInt.of(spot);
+        }
+        nextSpot = before;
         return OptionalInt.empty();
     }
 

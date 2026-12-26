@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,7 +38,7 @@ class JsonStationStoreTest {
     @Test
     void whatIsSavedIsThereAfterARestart() {
         JsonStationStore first = store();
-        assertThat(first.takeSpot()).hasValue(0);
+        assertThat(first.takeSpot(spot -> true)).hasValue(0);
         assertThat(first.save(station("a", 0))).isTrue();
         assertThat(first.save(station("a", 0).named("Away"))).isTrue();
 
@@ -47,12 +48,45 @@ class JsonStationStoreTest {
     @Test
     void aSpotIsNeverHandedOutTwiceAlsoWhenItsStationIsGone() {
         JsonStationStore first = store();
-        first.takeSpot();
+        first.takeSpot(spot -> true);
         first.save(station("a", 0));
         assertThat(first.remove("a")).isTrue();
 
-        assertThat(store().takeSpot()).hasValue(1);
+        assertThat(store().takeSpot(spot -> true)).hasValue(1);
         assertThat(store().all()).isEmpty();
+    }
+
+    @Test
+    void severalHundredTakenSpotsArePassedOverWithOneWrite() {
+        JsonStationStore store = store();
+
+        assertThat(store.takeSpot(spot -> {
+                    assertThat(file()).doesNotExist();
+                    return spot == 400;
+                }))
+                .hasValue(400);
+        assertThat(store().takeSpot(spot -> true)).hasValue(401);
+    }
+
+    @Test
+    void aWriteThatFailsLeavesTheNextSpotAsItWas() throws IOException {
+        JsonStationStore store = store();
+        Path inTheWay = Files.createDirectory(file().resolveSibling("stations.json.tmp"));
+
+        assertThat(store.takeSpot(spot -> spot >= 300)).isEmpty();
+
+        Files.delete(inTheWay);
+        assertThat(store.takeSpot(spot -> true)).hasValue(0);
+    }
+
+    @Test
+    void aFullGridWritesNothingAndUsesUpNoSpot() {
+        JsonStationStore store = store();
+
+        assertThat(store.takeSpot(spot -> false)).hasValue(StationStore.FULL);
+
+        assertThat(file()).doesNotExist();
+        assertThat(store.takeSpot(spot -> true)).hasValue(0);
     }
 
     @Test
@@ -62,7 +96,7 @@ class JsonStationStoreTest {
         JsonStationStore store = store();
 
         assertThat(store.readable()).isFalse();
-        assertThat(store.takeSpot()).isEmpty();
+        assertThat(store.takeSpot(spot -> true)).isEmpty();
         assertThat(store.save(station("a", 0))).isFalse();
         assertThat(store.remove("a")).isFalse();
         assertThat(Files.readString(file())).isEqualTo("{ not json");
@@ -74,14 +108,14 @@ class JsonStationStoreTest {
         Files.writeString(file(), newer);
 
         assertThat(store().readable()).isFalse();
-        assertThat(store().takeSpot()).isEmpty();
+        assertThat(store().takeSpot(spot -> true)).isEmpty();
         assertThat(Files.readString(file())).isEqualTo(newer);
     }
 
     @Test
     void aStationFromBeforeTheLinkIsByTheMoon() throws IOException {
         JsonStationStore first = store();
-        first.takeSpot();
+        first.takeSpot(spot -> true);
         first.save(station("a", 0));
         String old = Files.readString(file()).replaceAll(",\\s*\"link\":\\s*\"[^\"]*\"", "");
         assertThat(old).doesNotContain("link");
@@ -93,7 +127,7 @@ class JsonStationStoreTest {
     @Test
     void oneDamagedRecordIsKeptAndTheOthersWork() throws IOException {
         JsonStationStore first = store();
-        first.takeSpot();
+        first.takeSpot(spot -> true);
         first.save(station("a", 0));
         Files.writeString(
                 file(), Files.readString(file()).replaceFirst("\"stations\":\\s*\\[", "\"stations\":[{\"id\":\"x\"},"));

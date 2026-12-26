@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.base.BasePlan;
@@ -167,7 +168,7 @@ public final class FakePlatform implements Platform {
         }
 
         @Override
-        public OptionalInt takeSpot() {
+        public OptionalInt takeSpot(IntPredicate fits) {
             return OptionalInt.empty();
         }
 

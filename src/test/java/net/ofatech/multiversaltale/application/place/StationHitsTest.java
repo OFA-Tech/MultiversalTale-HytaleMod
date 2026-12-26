@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -216,7 +217,7 @@ class StationHitsTest {
                     }
 
                     @Override
-                    public OptionalInt takeSpot() {
+                    public OptionalInt takeSpot(IntPredicate fits) {
                         return OptionalInt.empty();
                     }
 

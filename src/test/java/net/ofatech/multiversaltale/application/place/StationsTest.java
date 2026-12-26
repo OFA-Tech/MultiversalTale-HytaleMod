@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.DoublePredicate;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
@@ -616,8 +617,11 @@ class StationsTest {
         }
 
         @Override
-        public OptionalInt takeSpot() {
-            return OptionalInt.of(spot++);
+        public OptionalInt takeSpot(IntPredicate fits) {
+            while (spot < StationGrid.END && !fits.test(spot)) {
+                spot++;
+            }
+            return OptionalInt.of(spot < StationGrid.END ? spot++ : FULL);
         }
 
         @Override

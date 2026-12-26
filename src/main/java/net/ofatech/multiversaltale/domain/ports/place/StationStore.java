@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.domain.ports.place;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.IntPredicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
@@ -15,8 +16,14 @@ public interface StationStore {
 
     List<Station> all();
 
-    /** A spot nobody had before, also not a station that is gone; empty if that could not be saved. */
-    OptionalInt takeSpot();
+    /** What {@link #takeSpot} answers when no spot of the grid fits. */
+    int FULL = -1;
+
+    /**
+     * The first spot that fits among those nobody had before, also not a station that is gone, saved once. {@link #FULL}
+     * if none is left, which saves nothing; empty if it could not be saved.
+     */
+    OptionalInt takeSpot(IntPredicate fits);
 
     /** Adds the station or replaces the one with its id. False if it could not be saved. */
     boolean save(Station station);
