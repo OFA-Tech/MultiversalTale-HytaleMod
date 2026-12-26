@@ -491,6 +491,37 @@ class StationHitsTest {
         assertThat(saved.getFirst().link()).isEmpty();
     }
 
+    @Test
+    void theCommandSaysItIsWorkingAndTheAnswerComesToTheChat() throws Exception {
+        start(moonLinked());
+        List<Runnable> waiting = new ArrayList<>();
+        StationLinks links = links();
+        links.background = waiting::add;
+        StationCommand command = new StationCommand(
+                new StationModule(
+                        stations,
+                        null,
+                        null,
+                        places(),
+                        null,
+                        null,
+                        null,
+                        (player, key) -> key,
+                        turn -> {},
+                        messenger,
+                        StationsTest.ghost(false),
+                        areas,
+                        hits,
+                        links),
+                players);
+        messenger.sent.clear();
+
+        assertThat(say(command, "follow earth")).contains("follow.working");
+        assertThat(told()).isEmpty();
+        waiting.forEach(Runnable::run);
+        assertThat(told()).singleElement().asString().contains("follow.preview");
+    }
+
     private String say(StationCommand command, String line) {
         CommandContext context = new CommandContext() {
             @Override

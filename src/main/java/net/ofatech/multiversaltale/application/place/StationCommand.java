@@ -182,7 +182,7 @@ public final class StationCommand implements ModCommand {
             }
             return sure
                     ? stations.follow(player, station.id(), body.get())
-                    : stations.preview(player, station.id(), body.get()).getNow("");
+                    : stations.preview(player, station.id(), body.get()).getNow(stations.working(player));
         });
     }
 
