@@ -1,10 +1,13 @@
 package net.ofatech.multiversaltale.domain.model.space;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
@@ -12,6 +15,9 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.Positions;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 
 /**
  * The solar system at open-space scale: logical positions in blocks from the Sun, on one flat plane, and the areas
@@ -22,10 +28,18 @@ public final class OpenSpace {
     /** The area of everything that is near no body. */
     public static final String DEEP = "";
 
+    /** The blocks of the stations' grid, which are in no body's area. */
+    public static final String STATIONS = "stations";
+
+    /** Where somebody is put who cannot be where they were going or were. */
+    public static final String HOME = "multiversaltale:moon";
+
+    /** From the Moon's middle; used when the sheets no longer say where the Moon is. */
+    private static final double HOME_ARRIVAL = 640;
+
     /** How near a station is to a body when the body covers it, beyond the body's own radius. */
     public static final double STATION = 112;
 
-    private static final String MOON = "multiversaltale:moon";
     /** The edge is left this much farther out than it is entered, so nobody goes back and forth. */
     private static final double EDGE = 8;
 
@@ -56,6 +70,19 @@ public final class OpenSpace {
         this.radiiKm = radiiKm;
         this.worlds = worlds;
         this.positions = positions;
+    }
+
+    /** @param worlds bodies that have a surface to go to */
+    public static OpenSpace of(Collection<SkyBody> sky, Set<String> worlds, SkyRules rules) {
+        Map<String, Orbit> orbits = new HashMap<>();
+        Map<String, Double> radii = new HashMap<>();
+        for (SkyBody body : sky) {
+            body.orbit().ifPresent(orbit -> orbits.put(body.id(), orbit));
+            if (body.radius() instanceof Fact.Known<Double> km) {
+                radii.put(body.id(), km.value());
+            }
+        }
+        return new OpenSpace(orbits, radii, worlds, new Positions(new SkyModel(rules, Optional.empty()), orbits));
     }
 
     /** The same space with no area wider than the layout has room for. */
@@ -98,11 +125,11 @@ public final class OpenSpace {
         return km == null ? 8 : Math.max(8, 64 * Math.pow(2 * km / 3_475, 0.7));
     }
 
-    /** Every planet, and every moon with a surface; sorted by id. */
+    /** Every planet, and every moon with a surface, that the layout has room for; sorted by id. */
     public List<String> areas() {
         return orbits.keySet().stream()
                 .filter(id -> !isMoon(id) || worlds.contains(id))
-                .filter(id -> at(id, 0).isPresent())
+                .filter(id -> room.applyAsDouble(id) > 0 && at(id, 0).isPresent())
                 .sorted()
                 .toList();
     }
@@ -119,7 +146,7 @@ public final class OpenSpace {
     private double wanted(String body) {
         double own = 8 * radius(body) + 144;
         if (isMoon(body)) {
-            return body.equals(MOON) ? Math.max(900, own) : own;
+            return body.equals(HOME) ? Math.max(900, own) : own;
         }
         double reach = moons(body).stream()
                 .mapToDouble(moon -> ring(moon) + reach(moon))
@@ -140,11 +167,14 @@ public final class OpenSpace {
     }
 
     private double reach(String moon) {
-        return worlds.contains(moon) ? areaRadius(moon) : radius(moon) + STATION;
+        return worlds.contains(moon) && room.applyAsDouble(moon) > 0 ? areaRadius(moon) : radius(moon) + STATION;
     }
 
-    /** How far from the middle of its area, on the side away from the parent, somebody arrives. */
-    public double arrival(String body) {
+    /** How far from the middle of its area, on the side away from the parent, somebody arrives; empty without one. */
+    public OptionalDouble arrival(String body) {
+        if (!areas().contains(body)) {
+            return OptionalDouble.empty();
+        }
         double out = 8 * radius(body) + 128;
         // Nearest ring first, so stepping past one can only reach a later one.
         for (String moon : moons(body)) {
@@ -152,7 +182,25 @@ public final class OpenSpace {
                 out = ring(moon) + reach(moon) + 1;
             }
         }
-        return Math.min(out, areaRadius(body) - 2 * EDGE);
+        return OptionalDouble.of(Math.min(out, areaRadius(body) - 2 * EDGE));
+    }
+
+    /** Beside the body somebody comes from, or beside the Moon when that has no area. */
+    public Spot arrivalFrom(String body) {
+        String area = arrival(body).isPresent() ? body : HOME;
+        return new Spot(area, new Vec(arrival(area).orElse(HOME_ARRIVAL), 0, 0));
+    }
+
+    /**
+     * Where somebody who was saved in an area is put instead, when that area is not there any more.
+     *
+     * @param area empty when their block belongs to none
+     * @return empty when they can stay
+     */
+    public Optional<Spot> instead(Optional<String> area) {
+        boolean there = area.filter(known -> known.equals(DEEP) || known.equals(STATIONS) || areas().contains(known))
+                .isPresent();
+        return there ? Optional.empty() : Optional.of(arrivalFrom(HOME));
     }
 
     /** The area's middle and how it is turned: the parent is always toward negative x. */
@@ -184,6 +232,9 @@ public final class OpenSpace {
                         area -> spot.minus(at(area, day).orElseThrow()).length());
         return here.stream().min(first).orElse(DEEP);
     }
+
+    /** A spot of an area. */
+    public record Spot(String area, Vec local) {}
 
     /**
      * @param turn radians from the logical axes to the area's

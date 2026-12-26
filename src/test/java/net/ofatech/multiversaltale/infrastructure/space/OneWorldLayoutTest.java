@@ -74,14 +74,68 @@ class OneWorldLayoutTest {
             for (String other : areas) {
                 if (!one.equals(other)) {
                     Vec between = layout.block(one, Vec.ZERO)
+                            .orElseThrow()
                             .at()
-                            .minus(layout.block(other, Vec.ZERO).at());
+                            .minus(layout.block(other, Vec.ZERO).orElseThrow().at());
                     assertThat(between.length())
                             .as(one + " and " + other)
                             .isGreaterThan(layout.room(one) + layout.room(other));
                 }
             }
         }
+    }
+
+    /** Nobody arrives at, enters or wakes up in a body without an area. */
+    private void nobodyGoesTo(OpenSpace space, OneWorldLayout layout, Vec oldPlace) {
+        OpenSpace real = space.within(layout::room);
+
+        assertThat(layout.room(ROCK)).isZero();
+        assertThat(layout.block(ROCK, Vec.ZERO)).isEmpty();
+        assertThat(real.areas()).doesNotContain(ROCK).contains(OpenSpace.HOME);
+        assertThat(real.arrival(ROCK)).isEmpty();
+        // Arriving from it.
+        assertThat(real.arrivalFrom(ROCK).area()).isEqualTo(OpenSpace.HOME);
+        assertThat(layout.block(
+                        real.arrivalFrom(ROCK).area(), real.arrivalFrom(ROCK).local()))
+                .isPresent();
+        // Entering it: going where it is in the sky stays outside any area of its own.
+        assertThat(real.areaOf(real.at(ROCK, 0).orElseThrow(), 0, OpenSpace.DEEP))
+                .isNotEqualTo(ROCK);
+        // Logging in where it used to be.
+        Optional<SpaceLayout.Local> there = layout.local(new SpaceLayout.Block("space", oldPlace));
+        assertThat(there).isEmpty();
+        assertThat(real.instead(there.map(SpaceLayout.Local::area))).contains(real.arrivalFrom(OpenSpace.HOME));
+    }
+
+    @Test
+    void aBodyWhosePlaceCannotBeReadHasNoArea() throws Exception {
+        OpenSpace space = withRock(Map.of(), Set.of());
+        Vec place = middle(layout(space), ROCK);
+        java.nio.file.Files.writeString(folder.resolve("saved/open-space-areas.json"), "{");
+
+        nobodyGoesTo(space, layout(space), place);
+    }
+
+    @Test
+    void aBodyWhosePlaceCannotBeSavedHasNoArea() throws Exception {
+        OpenSpace space = withRock(Map.of(), Set.of());
+        Vec place = middle(layout(space), ROCK);
+        java.nio.file.Files.delete(folder.resolve("saved/open-space-areas.json"));
+        java.nio.file.Files.delete(folder.resolve("saved"));
+        java.nio.file.Files.writeString(folder.resolve("saved"), "in the way");
+
+        nobodyGoesTo(space, layout(space), place);
+    }
+
+    @Test
+    void somebodyWhoseAreaIsThereStays() throws Exception {
+        OpenSpace space = shipped();
+
+        assertThat(space.instead(Optional.of("multiversaltale:mars"))).isEmpty();
+        assertThat(space.instead(Optional.of(OpenSpace.STATIONS))).isEmpty();
+        assertThat(space.instead(Optional.of(OpenSpace.DEEP))).isEmpty();
+        assertThat(space.arrivalFrom("multiversaltale:mars").area()).isEqualTo("multiversaltale:mars");
+        assertThat(space.instead(Optional.of("test:gone"))).isPresent();
     }
 
     @Test
@@ -116,7 +170,7 @@ class OneWorldLayoutTest {
     }
 
     private static Vec middle(OneWorldLayout layout, String body) {
-        return layout.block(body, Vec.ZERO).at();
+        return layout.block(body, Vec.ZERO).orElseThrow().at();
     }
 
     @Test
@@ -134,7 +188,10 @@ class OneWorldLayoutTest {
         // Gone: its place is still its own.
         OneWorldLayout without =
                 layout(space(Map.of("test:elk", going("multiversaltale:sun", 4e8)), Set.of("test:elk")));
-        assertThat(without.local(new SpaceLayout.Block("space", place)).area()).isEqualTo(ROCK);
+        assertThat(without.local(new SpaceLayout.Block("space", place))
+                        .orElseThrow()
+                        .area())
+                .isEqualTo(ROCK);
         assertThat(middle(without, "test:elk").minus(place).length()).isGreaterThan(room + without.room("test:elk"));
         assertThat(middle(layout(withRock(Map.of(), Set.of())), ROCK)).isEqualTo(place);
 
@@ -147,7 +204,7 @@ class OneWorldLayoutTest {
         assertThat(grown.areaRadius(ROCK)).isGreaterThan(room);
         assertThat(grown.within(third::room).areaRadius(ROCK)).isEqualTo(room);
         // Even where there is hardly room, nobody arrives outside the area.
-        assertThat(grown.within(body -> 100).arrival(ROCK)).isLessThan(100);
+        assertThat(grown.within(body -> 100).arrival(ROCK).orElseThrow()).isLessThan(100);
         assertThat(log.contains("WARN Open space: the area of " + ROCK)).isTrue();
         // Shrunk again: the room, and so what each block means, stays.
         assertThat(layout(withRock(Map.of(), Set.of())).room(ROCK)).isEqualTo(room);
@@ -248,7 +305,7 @@ class OneWorldLayoutTest {
             }
             free++;
             for (String area : space.areas()) {
-                Vec middle = layout.block(area, Vec.ZERO).at();
+                Vec middle = layout.block(area, Vec.ZERO).orElseThrow().at();
                 assertThat(new Vec(x, 0, z).minus(middle).length())
                         .isGreaterThan(space.areaRadius(area) + OpenSpace.STATION);
             }
@@ -265,7 +322,7 @@ class OneWorldLayoutTest {
     void everyArrivalSpotIsInItsAreaAndClearOfEveryMoonForAWholeOrbit() throws Exception {
         OpenSpace space = shipped();
         for (String area : space.areas()) {
-            double out = space.arrival(area);
+            double out = space.arrival(area).orElseThrow();
             assertThat(out).as(area).isLessThan(space.areaRadius(area));
             assertThat(out).as(area).isGreaterThan(8 * space.radius(area));
             for (double day = 0; day < 400; day += 0.05) {
@@ -294,14 +351,14 @@ class OneWorldLayoutTest {
 
     @Test
     void arrivalStepsPastAMoonThatWouldBeThere() throws Exception {
-        double at = shipped().arrival("multiversaltale:venus");
+        double at = shipped().arrival("multiversaltale:venus").orElseThrow();
         // A moon of Venus whose ring is exactly where one would arrive.
         double km = 384_400 * Math.pow(at / 4_800, 2);
         OpenSpace space = space(
                 Map.of("test:pebble", new Orbit("multiversaltale:venus", known(km), known(3), known(0), false)),
                 Set.of("test:pebble"));
 
-        assertThat(Math.abs(space.arrival("multiversaltale:venus") - at))
+        assertThat(Math.abs(space.arrival("multiversaltale:venus").orElseThrow() - at))
                 .isGreaterThan(space.areaRadius("test:pebble"));
     }
 
@@ -338,10 +395,13 @@ class OneWorldLayoutTest {
         SpaceLayout layout = layout(space);
         double day = 17.3;
         for (String area : space.areas()) {
-            Vec logical = space.at(area, day).orElseThrow().plus(new Vec(space.arrival(area), 5, 30));
+            Vec logical = space.at(area, day)
+                    .orElseThrow()
+                    .plus(new Vec(space.arrival(area).orElseThrow(), 5, 30));
 
-            SpaceLayout.Block block = layout.block(area, space.frame(area, day).local(logical));
-            SpaceLayout.Local back = layout.local(block);
+            SpaceLayout.Block block =
+                    layout.block(area, space.frame(area, day).local(logical)).orElseThrow();
+            SpaceLayout.Local back = layout.local(block).orElseThrow();
 
             assertThat(back.area()).isEqualTo(area);
             assertThat(space.frame(back.area(), day)
@@ -350,12 +410,15 @@ class OneWorldLayoutTest {
                             .length())
                     .isCloseTo(0, within(1e-6));
         }
-        assertThat(layout.local(layout.block(OpenSpace.DEEP, new Vec(-600_000, 0, 9)))
+        assertThat(layout.local(layout.block(OpenSpace.DEEP, new Vec(-600_000, 0, 9))
+                                .orElseThrow())
+                        .orElseThrow()
                         .area())
                 .isEqualTo(OpenSpace.DEEP);
         assertThat(layout.local(new SpaceLayout.Block("space", new Vec(1_024, 0, 0)))
+                        .orElseThrow()
                         .area())
-                .isEqualTo(OneWorldLayout.STATIONS);
+                .isEqualTo(OpenSpace.STATIONS);
     }
 
     @Test

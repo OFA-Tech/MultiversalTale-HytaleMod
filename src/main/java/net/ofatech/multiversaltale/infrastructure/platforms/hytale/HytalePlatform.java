@@ -26,6 +26,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
 import net.ofatech.multiversaltale.domain.ports.game.SkyWorlds;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -80,6 +81,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleS
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleStationDeck;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldClocks;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleWorldOpener;
+import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import net.ofatech.multiversaltale.infrastructure.system.OwnThreadWorkers;
 import net.ofatech.multiversaltale.infrastructure.system.SystemClock;
 
@@ -130,6 +132,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(SpaceDisplay.class, new HytaleSpaceDisplay(log));
         binder.bind(Purse.class, new HytalePurse());
         binder.bind(StationDeck.class, new HytaleStationDeck());
+        binder.bind(SpaceLayouts.class, new OneWorldLayouts(plugin.getDataDirectory(), log));
         binder.bind(StationStore.class, new JsonStationStore(plugin.getDataDirectory(), log));
         binder.bind(Thrusters.class, new HytaleThrusters(plugin, suits));
         binder.bind(CallMarkers.class, new HytaleCallMarkers(plugin.getEventRegistry()));

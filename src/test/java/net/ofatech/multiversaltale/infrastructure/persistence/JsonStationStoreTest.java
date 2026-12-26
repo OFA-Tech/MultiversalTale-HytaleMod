@@ -30,7 +30,8 @@ class JsonStationStoreTest {
     }
 
     private Station station(String id, int spot) {
-        return new Station(id, spot, "Home", owner, Set.of(friend), Station.State.OPEN, "claim-" + id);
+        return new Station(
+                id, spot, "Home", owner, Set.of(friend), Station.State.OPEN, "claim-" + id, "multiversaltale:moon");
     }
 
     @Test
@@ -75,6 +76,18 @@ class JsonStationStoreTest {
         assertThat(store().readable()).isFalse();
         assertThat(store().takeSpot()).isEmpty();
         assertThat(Files.readString(file())).isEqualTo(newer);
+    }
+
+    @Test
+    void aStationFromBeforeTheLinkIsByTheMoon() throws IOException {
+        JsonStationStore first = store();
+        first.takeSpot();
+        first.save(station("a", 0));
+        String old = Files.readString(file()).replaceAll(",\\s*\"link\":\\s*\"[^\"]*\"", "");
+        assertThat(old).doesNotContain("link");
+        Files.writeString(file(), old);
+
+        assertThat(store().all()).containsExactly(station("a", 0));
     }
 
     @Test

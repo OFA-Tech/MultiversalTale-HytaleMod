@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.domain.ports.game;
 
+import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 
 /**
@@ -8,9 +9,11 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
  */
 public interface SpaceLayout {
 
-    Block block(String area, Vec local);
+    /** Empty when the area has no place, so there is nowhere to put anybody. */
+    Optional<Block> block(String area, Vec local);
 
-    Local local(Block block);
+    /** Empty when the block belongs to no area. */
+    Optional<Local> local(Block block);
 
     /** How wide, as a radius, an area can ever be; 0 when it has no place at all. */
     double room(String area);

@@ -19,6 +19,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
@@ -90,7 +91,9 @@ public final class JsonStationStore implements StationStore {
                 player(saved.get("owner")),
                 members,
                 Station.State.valueOf(saved.get("state").getAsString()),
-                saved.get("claim").getAsString());
+                saved.get("claim").getAsString(),
+                // Stations from before the link are all by the Moon.
+                saved.has("link") ? saved.get("link").getAsString() : OpenSpace.HOME);
     }
 
     private static PlayerId player(JsonElement id) {
@@ -172,6 +175,7 @@ public final class JsonStationStore implements StationStore {
             record.add("members", members);
             record.addProperty("state", station.state().name());
             record.addProperty("claim", station.claim());
+            record.addProperty("link", station.link());
             records.add(record);
         }
         JsonObject saved = new JsonObject();

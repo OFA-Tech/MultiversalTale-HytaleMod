@@ -70,7 +70,7 @@ class ControlCoreStationClaimsTest {
     @Test
     void theClaimFollowsItsStationAndOnlyUsingIsLeftOnceItIsClosed() {
         String id = claims.create("Home", "space", 1024, 0).orElseThrow();
-        Station station = new Station("s", 0, "Home", ana, Set.of(bo), Station.State.OPEN, id);
+        Station station = new Station("s", 0, "Home", ana, Set.of(bo), Station.State.OPEN, id, "multiversaltale:moon");
 
         assertThat(claims.keep(station)).isTrue();
         assertThat(land.get(id).trusted()).isEqualTo(Map.of(other(ana), Trust.BUILD, other(bo), Trust.BUILD));
@@ -88,7 +88,7 @@ class ControlCoreStationClaimsTest {
     @Test
     void aClaimThatIsGoneOrRefusesAChangeIsSaid() {
         String id = claims.create("Home", "space", 1024, 0).orElseThrow();
-        Station station = new Station("s", 0, "Home", ana, Set.of(), Station.State.OPEN, id);
+        Station station = new Station("s", 0, "Home", ana, Set.of(), Station.State.OPEN, id, "multiversaltale:moon");
         refuses.add("trust");
 
         assertThat(claims.keep(station)).isFalse();

@@ -29,6 +29,7 @@ import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
 import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
@@ -139,6 +140,9 @@ public final class FakePlatform implements Platform {
         }
     };
     public Movers movers = new NoMovers();
+    public SpaceLayouts spaceLayouts = (world, space) -> {
+        throw new UnsupportedOperationException("no open space in this test");
+    };
     public PlaceSource sheets = () -> new PlaceCatalog(List.of(), List.of());
 
     @Override
@@ -209,6 +213,7 @@ public final class FakePlatform implements Platform {
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
         binder.bind(Purse.class, purse);
         binder.bind(StationDeck.class, stationDeck);
+        binder.bind(SpaceLayouts.class, spaceLayouts);
         binder.bind(StationStore.class, stationStore);
         binder.bind(StationClaims.class, stationClaims);
         binder.bind(OwnWorlds.class, world -> false);

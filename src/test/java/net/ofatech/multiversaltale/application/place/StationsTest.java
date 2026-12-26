@@ -32,6 +32,7 @@ import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.Lang;
+import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,8 @@ class StationsTest {
                 worlds,
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
                 new RecordingLog(),
-                events);
+                events,
+                new SpaceAreas(places, new NoMovers(), null));
         stations.use(player -> fighting, settings);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -119,6 +121,8 @@ class StationsTest {
     @Test
     void aStationIsSavedClaimedBuiltAndPaid() {
         Station station = made();
+
+        assertThat(station.link()).isEqualTo("multiversaltale:moon");
 
         assertThat(store.all()).containsExactly(station);
         assertThat(station.state()).isEqualTo(Station.State.OPEN);
@@ -228,7 +232,8 @@ class StationsTest {
                 null,
                 (player, key) -> Lang.read("en-US").get(key),
                 null,
-                ghost(false));
+                ghost(false),
+                null);
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
     }
@@ -238,7 +243,7 @@ class StationsTest {
         made();
         Station before = store.all().getFirst();
         StationModule module = new StationModule(
-                stations, null, null, null, null, null, null, (player, key) -> key, null, ghost(true));
+                stations, null, null, null, null, null, null, (player, key) -> key, null, ghost(true), null);
 
         String no = "multiversaltale.station.ghost";
         assertThat(module.create(ana, "Second")).isCompletedWithValue(no);
@@ -451,7 +456,8 @@ class StationsTest {
     @Test
     void aStationACrashLeftHalfMadeIsRemovedWithItsClaimAndTheOthersAreClaimedRight() {
         Station good = made();
-        Station half = new Station("half", 1, "Half", bo, java.util.Set.of(), Station.State.MAKING, "");
+        Station half = new Station(
+                "half", 1, "Half", bo, java.util.Set.of(), Station.State.MAKING, "", "multiversaltale:moon");
         store.save(half);
         Spot middle = Stations.middle(SPACE.worldName(), 1);
         claims.made.put("orphan", "Half@" + middle.x());

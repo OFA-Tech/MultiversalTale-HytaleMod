@@ -21,7 +21,8 @@ class ControlCoreStationsTest {
 
     private final PlayerId ana = PlayerId.of(UUID.randomUUID());
     private final PlayerInfo ben = new PlayerInfo(PlayerId.of(UUID.randomUUID()), "Ben");
-    private final Station station = new Station("one", 0, "Home", ana, Set.of(ben.id()), Station.State.OPEN, "claim");
+    private final Station station =
+            new Station("one", 0, "Home", ana, Set.of(ben.id()), Station.State.OPEN, "claim", "multiversaltale:moon");
     private final List<String> done = new ArrayList<>();
     private boolean manages = true;
 

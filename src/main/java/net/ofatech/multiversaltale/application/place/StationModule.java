@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.room.Rooms;
+import net.ofatech.multiversaltale.application.sky.SkySettings;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -40,6 +41,7 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final Translations translations;
     private final Messenger messenger;
     private final GhostsApi ghosts;
+    private final SpaceAreas areas;
 
     private Subscription shown = () -> {};
     private Subscription booted = () -> {};
@@ -54,7 +56,8 @@ public final class StationModule implements FeatureModule, StationMenu {
             Players players,
             Translations translations,
             Messenger messenger,
-            GhostsApi ghosts) {
+            GhostsApi ghosts,
+            SpaceAreas areas) {
         this.stations = stations;
         this.travel = travel;
         this.places = places;
@@ -65,6 +68,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.translations = translations;
         this.messenger = messenger;
         this.ghosts = ghosts;
+        this.areas = areas;
     }
 
     @Override
@@ -72,7 +76,11 @@ public final class StationModule implements FeatureModule, StationMenu {
         Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
         stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));
         drifting.weightWhere(spot -> rooms.around(spot) == RoomAir.FULL);
-        booted = context.events().subscribe(ServerStarted.class, event -> stations.recover());
+        PlaceSettings chosen = context.capabilities().find(PlaceSettings.class).orElse(null);
+        booted = context.events().subscribe(ServerStarted.class, event -> {
+            stations.recover();
+            areas.build(Optional.ofNullable(chosen).flatMap(SkySettings::rules));
+        });
         context.capabilities().find(StationPage.class).ifPresent(page -> shown = page.show(this));
     }
 

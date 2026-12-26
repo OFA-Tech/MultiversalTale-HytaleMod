@@ -14,9 +14,17 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
  * @param members who else may go there and build; after closing, who may still use what is there
  * @param state being made, open or closed
  * @param claim the id of its server claim; empty while there is none
+ * @param link the body it goes with in open space
  */
 public record Station(
-        String id, int spot, String name, PlayerId owner, Set<PlayerId> members, State state, String claim) {
+        String id,
+        int spot,
+        String name,
+        PlayerId owner,
+        Set<PlayerId> members,
+        State state,
+        String claim,
+        String link) {
 
     public static final int MOST_MEMBERS = 8;
 
@@ -38,27 +46,27 @@ public record Station(
     }
 
     public Station named(String newName) {
-        return new Station(id, spot, newName, owner, members, state, claim);
+        return new Station(id, spot, newName, owner, members, state, claim, link);
     }
 
     public Station withState(State newState) {
-        return new Station(id, spot, name, owner, members, newState, claim);
+        return new Station(id, spot, name, owner, members, newState, claim, link);
     }
 
     public Station claimed(String claimId) {
-        return new Station(id, spot, name, owner, members, state, claimId);
+        return new Station(id, spot, name, owner, members, state, claimId, link);
     }
 
     public Station with(PlayerId player) {
         Set<PlayerId> more = new HashSet<>(members);
         more.add(player);
-        return new Station(id, spot, name, owner, more, state, claim);
+        return new Station(id, spot, name, owner, more, state, claim, link);
     }
 
     public Station without(PlayerId player) {
         Set<PlayerId> fewer = new HashSet<>(members);
         fewer.remove(player);
-        return new Station(id, spot, name, owner, fewer, state, claim);
+        return new Station(id, spot, name, owner, fewer, state, claim, link);
     }
 
     /** The new owner leaves the members, and the old one joins them. */
@@ -66,6 +74,6 @@ public record Station(
         Set<PlayerId> others = new HashSet<>(members);
         others.remove(newOwner);
         others.add(owner);
-        return new Station(id, spot, name, newOwner, others, state, claim);
+        return new Station(id, spot, name, newOwner, others, state, claim, link);
     }
 }

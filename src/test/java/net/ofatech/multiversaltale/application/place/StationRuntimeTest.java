@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,11 +17,17 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.NoMovers;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** The station command, travel, start and API, through the whole mod. */
 class StationRuntimeTest {
+
+    @TempDir
+    Path folder;
 
     private final FakePlatform platform = new FakePlatform();
     private final StationsTest.Store store = new StationsTest.Store();
@@ -29,10 +36,15 @@ class StationRuntimeTest {
     private final StationsTest.Wallet wallet = new StationsTest.Wallet();
     private final List<Spot> moved = new ArrayList<>();
     private ModRuntime runtime;
+    private final List<String> laidOut = new ArrayList<>();
     private Spot standing;
 
     private PlayerId start() {
         platform.stationStore = store;
+        platform.spaceLayouts = (world, space) -> {
+            laidOut.add(world);
+            return new OneWorldLayouts(folder, new RecordingLog()).lay(world, space);
+        };
         platform.stationClaims = claims;
         platform.stationDeck = deck;
         platform.purse = wallet;
@@ -168,10 +180,20 @@ class StationRuntimeTest {
     @Test
     void theServerStartingRemovesWhatACrashLeftHalfMade() {
         PlayerId ana = start();
-        store.save(new Station("half", 0, "Home", ana, java.util.Set.of(), Station.State.MAKING, ""));
+        store.save(new Station(
+                "half", 0, "Home", ana, java.util.Set.of(), Station.State.MAKING, "", "multiversaltale:moon"));
 
         platform.connectedPublisher.publish(new ServerStarted());
 
         assertThat(store.all()).isEmpty();
+    }
+
+    @Test
+    void openSpaceIsLaidOutWhenTheServerStarts() {
+        start();
+
+        platform.connectedPublisher.publish(new ServerStarted());
+
+        assertThat(laidOut).containsExactly(StationsTest.space().worldName());
     }
 }

@@ -530,5 +530,5 @@ attaches the mod jar to a GitHub Release (see "Releasing" in the README).
 
 ## Stations
 
-`stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed.
+`stations()` lists players' space stations: `list()`, `of(player)` and `at(spot)`. Only open stations are listed. `link()` is the id of the body a station goes with in open space.
 The events `StationCreated`, `StationTransferred` and `StationClosed` are told on the news thread.

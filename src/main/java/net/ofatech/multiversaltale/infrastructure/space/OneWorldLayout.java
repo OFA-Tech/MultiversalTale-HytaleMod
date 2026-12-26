@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.space;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
@@ -13,9 +14,6 @@ import net.ofatech.multiversaltale.infrastructure.persistence.JsonAreaStore;
  * in no body area and before deep space belongs to the stations' grid, which answers as deep space does not.
  */
 public final class OneWorldLayout implements SpaceLayout {
-
-    /** The blocks of the stations' grid. */
-    public static final String STATIONS = "stations";
 
     /** Past this, along x or z, the grid gives no more spots. */
     public static final double GRID_END = 30_000;
@@ -102,26 +100,32 @@ public final class OneWorldLayout implements SpaceLayout {
     }
 
     @Override
-    public Block block(String area, Vec local) {
-        Vec middle = switch (area) {
+    public Optional<Block> block(String area, Vec local) {
+        JsonAreaStore.Area own = areas.get(area);
+        Vec from = switch (area) {
             case OpenSpace.DEEP -> new Vec(DEEP_X, 0, 0);
-            case STATIONS -> Vec.ZERO;
-            default -> middle(areas.get(area));
+            case OpenSpace.STATIONS -> Vec.ZERO;
+            default -> own == null ? null : middle(own);
         };
-        return new Block(world, middle.plus(local));
+        return Optional.ofNullable(from).map(middle -> new Block(world, middle.plus(local)));
     }
 
     @Override
-    public Local local(Block block) {
+    public Optional<Local> local(Block block) {
         Vec at = block.at();
         for (Map.Entry<String, JsonAreaStore.Area> area : areas.entrySet()) {
             Vec from = at.minus(middle(area.getValue()));
             if (Math.hypot(from.x(), from.z()) <= area.getValue().room()) {
-                return new Local(area.getKey(), from);
+                return Optional.of(new Local(area.getKey(), from));
             }
         }
-        return at.x() > DEEP_FROM
-                ? new Local(OpenSpace.DEEP, at.minus(new Vec(DEEP_X, 0, 0)))
-                : new Local(STATIONS, at);
+        // Out where added bodies stand, but in none that is known: their places could not be read or saved.
+        if (at.x() <= ADDED_X + ADDED_ROOM) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                at.x() > DEEP_FROM
+                        ? new Local(OpenSpace.DEEP, at.minus(new Vec(DEEP_X, 0, 0)))
+                        : new Local(OpenSpace.STATIONS, at));
     }
 }

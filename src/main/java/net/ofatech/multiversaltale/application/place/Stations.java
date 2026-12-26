@@ -46,6 +46,7 @@ public final class Stations {
     private final Permissions permissions;
     private final Log log;
     private final EventPublisher events;
+    private final SpaceAreas areas;
     private final Set<PlayerId> making = ConcurrentHashMap.newKeySet();
     /** The stations whose claim does not match their record yet. */
     private final Set<String> behind = ConcurrentHashMap.newKeySet();
@@ -62,7 +63,8 @@ public final class Stations {
             PlaceWorlds worlds,
             Permissions permissions,
             Log log,
-            EventPublisher events) {
+            EventPublisher events,
+            SpaceAreas areas) {
         this.store = store;
         this.claims = claims;
         this.deck = deck;
@@ -72,6 +74,7 @@ public final class Stations {
         this.permissions = permissions;
         this.log = log;
         this.events = events;
+        this.areas = areas;
     }
 
     void use(Combat fights, PlaceSettings chosen) {
@@ -216,16 +219,19 @@ public final class Stations {
         int iron = iron();
         int copper = copper();
         PlaceSheet place = space.get();
+        // Read here: what follows may run away from the thread of the player's world.
+        String link = areas.linkFor(player);
         return purse.has(player, iron, copper)
                 .thenCompose(carried -> carried
                         ? worlds.open(place)
                                 .thenCompose(ready -> ready
-                                        ? build(player, name, place.worldName(), iron, copper)
+                                        ? build(player, name, link, place.worldName(), iron, copper)
                                         : done(no("Unavailable", "Open space cannot open")))
                         : done(no("Price", "You do not carry the price")));
     }
 
-    private CompletableFuture<Result<Station>> build(PlayerId player, String name, String world, int iron, int copper) {
+    private CompletableFuture<Result<Station>> build(
+            PlayerId player, String name, String link, String world, int iron, int copper) {
         OptionalInt spot = store.takeSpot();
         Station unfinished = spot.isEmpty()
                 ? null
@@ -236,7 +242,8 @@ public final class Stations {
                         player,
                         Set.of(),
                         Station.State.MAKING,
-                        "");
+                        "",
+                        link);
         if (unfinished == null || !store.save(unfinished)) {
             return done(no("NotSaved", "The station could not be saved"));
         }
