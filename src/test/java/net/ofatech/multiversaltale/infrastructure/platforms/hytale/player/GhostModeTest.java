@@ -8,9 +8,25 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class GhostModeTest {
+
+    @Test
+    void aGhostsChatReachesOnlyGhostsAndTheLivingsReachesEveryone() {
+        UUID ghost = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        UUID living = UUID.randomUUID();
+        List<UUID> all = List.of(ghost, other, living);
+
+        assertThat(HytaleGhosts.hearers(Set.of(ghost, other), ghost, all, id -> id))
+                .containsExactly(ghost, other);
+        assertThat(HytaleGhosts.hearers(Set.of(ghost, other), living, all, id -> id))
+                .containsExactlyElementsOf(all);
+    }
 
     @Test
     void theModeLeavesNothingInASavedPlayerThatHytaleWouldNotClear() throws IOException {
@@ -26,6 +42,8 @@ class GhostModeTest {
         assertThat(mode.get("Spectator").getAsBoolean()).isTrue();
         assertThat(mode.get("Invulnerable").getAsBoolean()).isTrue();
         assertThat(mode.get("Intangible").getAsBoolean()).isTrue();
+        // The living do not hear them on voice.
+        assertThat(mode.get("VoiceChannel").getAsString()).isEqualTo("Spectator");
         // First person only, as the design says.
         assertThat(mode.get("LockedCameraView").getAsString()).isEqualTo("FirstPerson");
     }

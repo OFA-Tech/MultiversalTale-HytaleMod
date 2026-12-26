@@ -105,6 +105,7 @@ class TravelTest {
     /** Set to hold the answer of other mods back until the test gives it. */
     private CompletableFuture<Optional<String>> answer;
 
+    private boolean ghostsReleased;
     private TeleportRequests.Rule teleports;
     private Predicate<PlayerId> blocks;
     private boolean guarding;
@@ -195,7 +196,9 @@ class TravelTest {
                     }
 
                     @Override
-                    public void release() {}
+                    public void release() {
+                        ghostsReleased = true;
+                    }
                 },
                 events,
                 events);
@@ -467,6 +470,8 @@ class TravelTest {
 
         ghosts.shutdown();
         assertThat(blocks).isNull();
+        // Ghosts are taken out of the mode when we stop, before the server saves them.
+        assertThat(ghostsReleased).isTrue();
     }
 
     @Test

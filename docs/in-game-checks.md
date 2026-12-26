@@ -149,6 +149,8 @@ Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
 | GH13 | With ghosts on, give up in open space | You become a ghost, as after any death |
 | GH14 | As a ghost, have an admin move you to another world; die again with **Ghosts: minutes** at 1 and wait | Both times the ghost ends with an ordinary respawn |
 | GH15 | As a ghost, use `/ghost return` and close the game in the same second; join again (try a few times) | Either an ordinary respawned player, or still a full ghost who can come back. Never alive where you died without a respawn |
+| GH16 | With ghosts on, die in a world that sets its own game mode on death, such as a hardcore one | That world's rules, as without our mod. No ghost |
+| GH17 | As a ghost, leave the server; stop it, take our mod out, start and join | You are an ordinary player and can be hurt |
 
 ### The places' worlds
 
