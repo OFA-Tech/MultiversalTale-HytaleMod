@@ -85,6 +85,11 @@ public final class DriftModule implements FeatureModule {
         /** A move did not happen. */
         void stuck(PlayerId player);
 
+        /** Our open space's planets and moons to reach here; empty where the sheet of the place says them. */
+        default Optional<List<Body>> bodies(Spot feet) {
+            return Optional.empty();
+        }
+
         /** The planets and moons to draw for somebody standing here. */
         List<OpenSpace.Seen> view(Spot feet);
     }
@@ -128,6 +133,9 @@ public final class DriftModule implements FeatureModule {
     private final Map<PlayerId, Set<String>> told = new ConcurrentHashMap<>();
 
     private static final double ARRIVAL_SECONDS = 60;
+
+    /** Blocks above the surface of a planet or moon of open space from which a player lands. */
+    private static final double LANDS_ABOVE = 16;
 
     /** How far behind a towed player follows, and how far behind the grip is lost. */
     private static final double TOW_GAP = 2;
@@ -287,10 +295,12 @@ public final class DriftModule implements FeatureModule {
         }
         // Asked once a second, as the design says.
         boolean stale = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
-        List<Pull> pulls = stale ? open.in(body.player(), feet.world()) : before.pulls();
-        List<Body> bodies = places.in(feet.world()).map(PlaceSheet::bodies).orElse(List.of());
+        Optional<List<Body>> ours = areas.bodies(feet);
+        List<Body> bodies = ours.orElseGet(() -> sheetBodies(feet.world()));
+        List<Pull> pulls = stale ? open.in(body.player(), bodies) : before.pulls();
+        double above = ours.isPresent() ? LANDS_ABOVE : 0;
         for (Body planet : bodies) {
-            meet(body.player(), planet, between(from, position, planet.position()) / planet.radius(), stale);
+            meet(body.player(), planet, between(from, position, planet.position()), above, stale);
         }
         Set<String> closed = shut.getOrDefault(body.player(), Set.of());
         pulls = pulls.stream()
@@ -404,9 +414,14 @@ public final class DriftModule implements FeatureModule {
                 && vec(a.at()).minus(vec(b.at())).length() <= reach;
     }
 
-    /** @param near the closest they were to its centre since the last tick, in its radii */
-    private void meet(PlayerId player, Body planet, double near, boolean stale) {
+    private List<Body> sheetBodies(String world) {
+        return places.in(world).map(PlaceSheet::bodies).orElse(List.of());
+    }
+
+    /** @param closest how near they were to its centre since the last tick */
+    private void meet(PlayerId player, Body planet, double closest, double above, boolean stale) {
         String id = planet.place();
+        double near = closest / planet.radius();
         if (near > Pull.REACH) {
             forget(shut, player, id);
             forget(told, player, id);
@@ -424,7 +439,7 @@ public final class DriftModule implements FeatureModule {
             return;
         }
         open.prepare(id);
-        if (near > 1) {
+        if (closest > planet.radius() + above) {
             return;
         }
         if (!open.ready(id)) {
@@ -525,7 +540,10 @@ public final class DriftModule implements FeatureModule {
                 ? Optional.empty()
                 : home(player)
                         .flatMap(home -> WayBack.inTheWay(vec(flight.at()), home, flight.pulls()))
-                        .flatMap(pull -> open.name(flight.at().world(), pull.centre()));
+                        .flatMap(pull -> open.name(
+                                areas.bodies(flight.at())
+                                        .orElseGet(() -> sheetBodies(flight.at().world())),
+                                pull.centre()));
     }
 
     /** Adds to the speed of a floating player on the next tick; nothing for anyone else. */

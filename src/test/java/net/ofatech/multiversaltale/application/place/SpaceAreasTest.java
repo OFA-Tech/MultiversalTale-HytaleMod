@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -23,6 +24,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
@@ -365,6 +367,35 @@ class SpaceAreasTest {
         areas.build(Optional.of(TURNING));
 
         assertThat(areas.view(new Spot(marsWorld, 0, 0, 0))).isEmpty();
+    }
+
+    @Test
+    void theBodyInTheMiddleOfAnAreaIsOneToLandOn() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        assertThat(areas.bodies(new Spot(openSpace, 0, 0, 0)).orElseThrow())
+                .extracting(Body::place)
+                .containsExactly("multiversaltale:moon");
+        assertThat(areas.bodies(new Spot(openSpace, -10_000 + 1_400, 0, 0)).orElseThrow())
+                .singleElement()
+                .satisfies(earth -> {
+                    assertThat(earth.place()).isEqualTo("multiversaltale:earth");
+                    assertThat(earth.position().x()).isCloseTo(-10_000, within(1e-6));
+                    assertThat(earth.radius()).isCloseTo(159, within(1.0));
+                });
+        // Nobody lands on a giant, and there is nothing out in deep space.
+        SpaceLayout.Block jupiter = new OneWorldLayouts(folder, new RecordingLog())
+                .lay(openSpace, areas.space().orElseThrow())
+                .block("multiversaltale:jupiter", Vec.ZERO)
+                .orElseThrow();
+        assertThat(areas.bodies(new Spot(
+                                openSpace, jupiter.at().x(), 0, jupiter.at().z()))
+                        .orElseThrow())
+                .isEmpty();
+        assertThat(areas.bodies(new Spot(openSpace, 680_000 + 5_000, 0, 0)).orElseThrow())
+                .isEmpty();
+        assertThat(areas.bodies(new Spot(marsWorld, 0, 0, 0))).isEmpty();
     }
 
     @Test

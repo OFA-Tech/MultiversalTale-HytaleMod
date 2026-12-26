@@ -502,6 +502,8 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. **Back** on the Places page returns you to where you left the main world |
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
 | F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
+| F35 | In open space, drift down onto the Moon from far out, then do the same at the Earth after flying to its area | The Moon takes you to its surface from about 16 blocks above the drawn size; the Earth takes you back to the spot you left the main world from |
+| F36 | Fly to Mars's area with and without the permission to travel there, then to Jupiter's | Mars pulls and lands you, or says you may not land and lets you pass. Jupiter neither pulls nor takes you in |
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 | F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night |
 | F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | ControlCore refuses and names MultiversalTale; if Hytale's own command gets through, noon is back within a minute |

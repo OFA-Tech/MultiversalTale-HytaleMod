@@ -113,7 +113,8 @@ class TravelTest {
 
     @BeforeEach
     void start() {
-        places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
+        places = Places.withoutOwners(
+                () -> new PlaceCatalog(sheets, List.of(), List.of(), Optional.of(place("test:earth", false))));
         DangerModule dangers = new DangerModule(
                 new PlaceExposure(places, SettledAir.of(places)),
                 turns::add,
@@ -657,6 +658,16 @@ class TravelTest {
 
         clock.now = clock.now.plusSeconds(5);
         assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
+    }
+
+    @Test
+    void landingOnTheEarthTakesThemBackWhereTheyLeftIt() {
+        assertThat(travel.land(player, "test:earth")).isCompletedWithValue(TripEnd.NOT_AWAY);
+        go("test:moon");
+        nextMinute();
+        allowed = false;
+
+        assertThat(travel.land(player, "test:earth")).isCompletedWithValue(TripEnd.ARRIVED);
     }
 
     @Test

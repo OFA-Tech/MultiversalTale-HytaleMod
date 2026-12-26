@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.place;
 import java.util.List;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Pull;
@@ -29,6 +30,10 @@ public final class OpenBodies {
 
     /** Whether the body of this place takes this player in. */
     Way way(PlayerId player, String placeId) {
+        // Going home needs nobody's permission.
+        if (isMain(placeId)) {
+            return Way.OPEN;
+        }
         Optional<PlaceSheet> place = places.get(placeId);
         if (place.isEmpty()) {
             return Way.UNAVAILABLE;
@@ -45,26 +50,29 @@ public final class OpenBodies {
     }
 
     boolean ready(String placeId) {
-        return places.get(placeId).filter(worlds::isOpen).isPresent();
+        return isMain(placeId) || places.get(placeId).filter(worlds::isOpen).isPresent();
     }
 
     /** The name of the place whose body is around this spot, as a translation key. */
-    Optional<String> name(String world, Vec centre) {
-        return places.in(world)
-                .flatMap(here -> here.bodies().stream()
-                        .filter(body -> body.position().equals(centre))
-                        .findFirst()
-                        .flatMap(body -> places.get(body.place()))
-                        .map(PlaceSheet::name));
+    Optional<String> name(List<Body> bodies, Vec centre) {
+        return bodies.stream()
+                .filter(body -> body.position().equals(centre))
+                .findFirst()
+                .flatMap(body -> sheet(body.place()))
+                .map(PlaceSheet::name);
     }
 
-    List<Pull> in(PlayerId player, String world) {
-        return places.in(world)
-                .map(here -> Pull.of(
-                        here.bodies(),
-                        id -> places.get(id)
-                                .filter(there -> way(player, id) == Way.OPEN)
-                                .map(PlaceSheet::gravity)))
-                .orElse(List.of());
+    List<Pull> in(PlayerId player, List<Body> bodies) {
+        return Pull.of(
+                bodies,
+                id -> sheet(id).filter(there -> way(player, id) == Way.OPEN).map(PlaceSheet::gravity));
+    }
+
+    private Optional<PlaceSheet> sheet(String id) {
+        return isMain(id) ? places.main() : places.get(id);
+    }
+
+    private boolean isMain(String id) {
+        return places.main().filter(main -> main.id().equals(id)).isPresent();
     }
 }

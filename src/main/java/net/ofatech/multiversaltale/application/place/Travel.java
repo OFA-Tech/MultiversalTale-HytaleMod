@@ -302,6 +302,14 @@ public final class Travel implements FeatureModule {
 
     /** Reaching a planet or moon while adrift. It is not a choice, so being stranded does not stop it. */
     CompletableFuture<TripEnd> land(PlayerId player, String placeId) {
+        // The main world is nobody's place: landing on it takes them back where they left it.
+        if (places.main().filter(main -> main.id().equals(placeId)).isPresent()) {
+            return begin(
+                    player,
+                    Why.LANDED,
+                    from -> points.atPlace(from.world()) ? null : TripEnd.NOT_AWAY,
+                    trip -> carry(trip, wayBack(player), false));
+        }
         return go(player, placeId, Why.LANDED);
     }
 

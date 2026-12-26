@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -132,6 +133,35 @@ public final class SpaceAreas {
         return where(feet)
                 .map(where -> space.seen(where.logical(), where.frame().turn(), where.day(), DRAWN))
                 .orElse(List.of());
+    }
+
+    /**
+     * The planets and moons to reach or be pulled by here: the one in the middle of this area, and any the sheet puts
+     * in open space that has no area of its own. Empty outside our open space.
+     */
+    Optional<List<Body>> bodies(Spot feet) {
+        OpenSpace now = space;
+        Optional<PlaceSheet> here =
+                places.in(feet.world()).filter(found -> found.id().equals(Stations.OPEN_SPACE));
+        if (now == null || here.isEmpty()) {
+            return Optional.empty();
+        }
+        List<String> areas = now.areas();
+        List<Body> bodies = here.get().bodies().stream()
+                .filter(body -> !areas.contains(body.place()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        layout.local(new SpaceLayout.Block(feet.world(), new Vec(feet.x(), feet.y(), feet.z())))
+                .map(SpaceLayout.Local::area)
+                .filter(areas::contains)
+                // Nobody lands on the Sun or a giant.
+                .filter(area -> places.get(area).isPresent() || isMain(area))
+                .ifPresent(area -> layout.block(area, Vec.ZERO)
+                        .ifPresent(middle -> bodies.add(new Body(area, middle.at(), now.radius(area)))));
+        return Optional.of(List.copyOf(bodies));
+    }
+
+    private boolean isMain(String id) {
+        return places.main().filter(main -> main.id().equals(id)).isPresent();
     }
 
     /** The move to beside a body, for somebody standing where they may not be. */

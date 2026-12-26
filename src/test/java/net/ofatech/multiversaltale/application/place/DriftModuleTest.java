@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
@@ -145,6 +146,41 @@ class DriftModuleTest {
         listen(module);
         at(9_940);
         ticks(90);
+
+        assertThat(landings).containsExactly("test:moon");
+    }
+
+    @Test
+    void inOurOpenSpaceTheyLandFromSixteenBlocksAboveTheSurface() {
+        listen(module);
+        module.crossWith(new DriftModule.Areas() {
+            @Override
+            public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void forget(PlayerId player) {}
+
+            @Override
+            public void stuck(PlayerId player) {}
+
+            @Override
+            public List<OpenSpace.Seen> view(Spot feet) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<List<Body>> bodies(Spot feet) {
+                return Optional.of(List.of(new Body("test:moon", new Vec(0, 0, 0), 64)));
+            }
+        });
+        body.position = new Vec(81, 0, 0);
+        ticks(3);
+        assertThat(landings).isEmpty();
+
+        body.position = new Vec(79, 0, 0);
+        ticks(60);
 
         assertThat(landings).containsExactly("test:moon");
     }
@@ -385,6 +421,19 @@ class DriftModuleTest {
                 new RecordingLog(),
                 new FakeClock());
         return new OpenBodies(places, worlds, (who, node) -> mayLand);
+    }
+
+    @Test
+    void theMainWorldPullsAndTakesAnybodyIn() {
+        Places withEarth = Places.withoutOwners(
+                () -> new PlaceCatalog(List.of(space()), List.of(), List.of(), Optional.of(moon())));
+        OpenBodies bodies = new OpenBodies(withEarth, null, (who, node) -> false);
+        String earth = moon().id();
+
+        assertThat(bodies.way(body.player(), earth)).isEqualTo(OpenBodies.Way.OPEN);
+        assertThat(bodies.ready(earth)).isTrue();
+        assertThat(bodies.in(body.player(), List.of(new Body(earth, Vec.ZERO, 159))))
+                .hasSize(1);
     }
 
     @Test
