@@ -497,7 +497,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
-| F11 | Arrive in open space. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
+| F11 | Travel to open space from the Moon. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
 | F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way |
 | F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. **Back** on the Places page returns you to where you left the main world |
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
@@ -511,6 +511,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F23 | Admin: set `sunlight` in the open space sheet to 18000 (a made-up hot star), restart, heat on, stand in the sun without a suit | "Direct sunlight. Find shade", then "Burns soon". When health starts to drop, you look on fire. The health drops no faster than on the Moon |
 | F24 | While on fire: step into shade. Then burn again and, in turn, die, leave the server, travel to the main world | In shade the harm stops and the fire goes within seconds, with no frost. After each of the others no fire is left |
 | F25 | Burning from Hytale's own fire or lava, arrive in open space and leave it again | Hytale's burn keeps its own time and harm; ours neither shortens nor removes it |
+| F26 | Travel to open space from the main world, from Mars and from a station trip; open the map each time | From the main world and Mars you float thousands of blocks from the Moon's spot, each in its own place, with nothing around yet; the game draws steadily that far out and you can move. A station trip arrives on the station |
 
 Guesses behind Drifting:
 
