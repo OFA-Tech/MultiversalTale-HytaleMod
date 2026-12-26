@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.application.runtime;
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.api.DangersApi;
 import net.ofatech.multiversaltale.api.GhostsApi;
+import net.ofatech.multiversaltale.api.LaunchBasesApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
 import net.ofatech.multiversaltale.api.MultiversalTaleEvents;
 import net.ofatech.multiversaltale.api.PlacesApi;
@@ -28,6 +29,7 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     private final SpaceApi space;
     private final StationsApi stations;
     private final GhostsApi ghosts;
+    private final LaunchBasesApi launchBases;
 
     public MultiversalTaleApiService(
             MultiversalTaleEvents events,
@@ -40,8 +42,10 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
             ZonesApi zones,
             SpaceApi space,
             StationsApi stations,
-            GhostsApi ghosts) {
+            GhostsApi ghosts,
+            LaunchBasesApi launchBases) {
         this.ghosts = ghosts;
+        this.launchBases = launchBases;
         this.events = events;
         this.rooms = rooms;
         this.sky = sky;
@@ -102,6 +106,11 @@ public final class MultiversalTaleApiService implements MultiversalTaleApi {
     @Override
     public StationsApi stations() {
         return stations;
+    }
+
+    @Override
+    public LaunchBasesApi launchBases() {
+        return launchBases;
     }
 
     @Override

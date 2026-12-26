@@ -52,5 +52,7 @@ public interface MultiversalTaleApi {
 
     StationsApi stations();
 
+    LaunchBasesApi launchBases();
+
     GhostsApi ghosts();
 }

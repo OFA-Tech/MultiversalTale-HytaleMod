@@ -42,3 +42,5 @@ MultiversalTaleApi.find().ifPresent(api -> api.events().subscribe(PlayerJoined.c
 
 - Your ids start with your mod's id. `multiversaltale` is ours and is refused.
 - Answer fast. A slow or failing service is left alone for a while or switched off.
+
+`launchBases()` lists, places and removes launch bases, with the same checks as the command.

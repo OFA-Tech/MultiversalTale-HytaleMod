@@ -41,6 +41,10 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/station handover <player> confirm` | Makes them the owner |
 | `/station close` | Asks before closing your station |
 | `/station close confirm` | Closes it. The blocks and the claim stay |
+| `/launchbase` | Says how to use it |
+| `/launchbase place` | Puts a launch base in front of you |
+| `/launchbase remove` | Asks before removing the base beside you |
+| `/launchbase remove confirm` | Removes it |
 | `/station follow` | Lists what your station can follow |
 | `/station follow <body>` | Says what following it brings. `none` keeps the station still |
 | `/station follow <body> confirm` | Makes your station follow it |
@@ -55,6 +59,7 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `ofatech.multiversaltale.travel.<mod>.<name>` | Travel to one place, for example `ofatech.multiversaltale.travel.multiversaltale.mars` |
 | `ofatech.multiversaltale.sky.run` | Start and stop sky events |
 | `ofatech.multiversaltale.reload` | Read the files again and see what is wrong in them |
+| `ofatech.multiversaltale.launchbase` | Place and remove launch bases |
 | `ofatech.multiversaltale.admin` | Switch and break other players' Air Makers |
 
 Nobody has these by default.

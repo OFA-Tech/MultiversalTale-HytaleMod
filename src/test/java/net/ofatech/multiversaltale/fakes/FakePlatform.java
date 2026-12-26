@@ -1,15 +1,20 @@
 package net.ofatech.multiversaltale.fakes;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.base.BasePlan;
+import net.ofatech.multiversaltale.domain.model.base.LaunchBase;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.command.CommandRegistrar;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -20,6 +25,8 @@ import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
+import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseSite;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
@@ -37,6 +44,7 @@ import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.game.Thrusters;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
+import net.ofatech.multiversaltale.domain.ports.place.LaunchBaseStore;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.SkyFiles;
@@ -87,6 +95,69 @@ public final class FakePlatform implements Platform {
         @Override
         public CompletableFuture<Void> remove(Spot middle) {
             return CompletableFuture.completedFuture(null);
+        }
+    };
+    public LaunchBaseSite launchBaseSite = new LaunchBaseSite() {
+        @Override
+        public OptionalInt heading(PlayerId player) {
+            return OptionalInt.empty();
+        }
+
+        @Override
+        public boolean mainWorld(String world) {
+            return false;
+        }
+
+        @Override
+        public CompletableFuture<Optional<Map<Cell, Block>>> read(String world, Collection<Cell> cells) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        @Override
+        public CompletableFuture<Boolean> build(String world, List<BasePlan.Part> parts, int facing) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        @Override
+        public CompletableFuture<Boolean> empty(String world, List<Cell> cells) {
+            return CompletableFuture.completedFuture(false);
+        }
+    };
+    public LaunchBaseClaims launchBaseClaims = new LaunchBaseClaims() {
+        @Override
+        public Optional<String> create(String name, String world, Collection<Cell> cells) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<String> find(String name, String world) {
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean release(String claimId) {
+            return false;
+        }
+    };
+    public LaunchBaseStore launchBaseStore = new LaunchBaseStore() {
+        @Override
+        public boolean readable() {
+            return true;
+        }
+
+        @Override
+        public List<LaunchBase> all() {
+            return List.of();
+        }
+
+        @Override
+        public boolean keep(LaunchBase base) {
+            return false;
+        }
+
+        @Override
+        public boolean forget(String id) {
+            return false;
         }
     };
     public StationStore stationStore = new StationStore() {
@@ -217,6 +288,9 @@ public final class FakePlatform implements Platform {
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
         binder.bind(Purse.class, purse);
         binder.bind(StationDeck.class, stationDeck);
+        binder.bind(LaunchBaseSite.class, launchBaseSite);
+        binder.bind(LaunchBaseClaims.class, launchBaseClaims);
+        binder.bind(LaunchBaseStore.class, launchBaseStore);
         binder.bind(SpaceLayouts.class, spaceLayouts);
         binder.bind(StationStore.class, stationStore);
         binder.bind(StationClaims.class, stationClaims);

@@ -38,6 +38,10 @@ screen. The command is in the first column for those who prefer to type.
 | `/station handover <player> confirm` | Space stations | press **Make owner** again |
 | `/station close` | Space stations | **Close station** |
 | `/station close confirm` | Space stations | press **Close station** again |
+| `/launchbase` | Places | the launch base buttons |
+| `/launchbase place` | Places | **Place a launch base** |
+| `/launchbase remove` | Places | **Remove the launch base** |
+| `/launchbase remove confirm` | Places | **Yes, remove it** |
 | `/station follow` | Space stations | pick in the **Follows** list |
 | `/station follow <body>` | Space stations | pick the body, then **Follow this** |
 | `/station follow <body> confirm` | Space stations | press **Follow this** again |

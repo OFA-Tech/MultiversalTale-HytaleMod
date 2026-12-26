@@ -204,6 +204,13 @@ public final class PlacesModule implements FeatureModule {
         settings = null;
     }
 
+    private volatile LaunchBaseModule launchBases;
+
+    /** Adds the buttons that place and remove a launch base, for those who may. */
+    void launchBases(LaunchBaseModule bases) {
+        launchBases = bases;
+    }
+
     void openPage(PlayerId player) {
         Screen screen = new Screen(player);
         open.put(player, screen);
@@ -817,6 +824,14 @@ public final class PlacesModule implements FeatureModule {
                     note = text(player, on ? "space.call.auto_on" : "space.call.auto_off");
                 }
                 case "reload" -> note = reload(player);
+                case "base:place" -> {
+                    launchBases.place(player);
+                    note = launchBases.working(player);
+                }
+                case "base:remove", "base:remove:confirm" -> {
+                    launchBases.remove(player, action.endsWith(":confirm"));
+                    note = launchBases.working(player);
+                }
                 case String stop
                 when stop.startsWith("sky:stop:") -> note = skyPanel.stop(player, stop.substring("sky:stop:".length()));
                 default -> {
@@ -1043,6 +1058,14 @@ public final class PlacesModule implements FeatureModule {
                 buttons.add(button("call:near", "places.call.near", true));
             }
             buttons.add(button("auto", calls.isAutomatic(player) ? "places.auto.on" : "places.auto.off", true));
+            LaunchBaseModule bases = launchBases;
+            if (bases != null && bases.allowed(player)) {
+                buttons.add(button("base:place", "places.base.place", true));
+                buttons.add(
+                        bases.asked(player)
+                                ? button("base:remove:confirm", "places.base.confirm", true)
+                                : button("base:remove", "places.base.remove", true));
+            }
             if (permissions.has(player, RELOAD)) {
                 buttons.add(button("reload", "places.reload", true));
             }

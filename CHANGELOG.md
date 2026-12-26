@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Admins can place a launch base, a small ready-made meeting point, in one of our places or in the main world, with `/launchbase` or the Places page, and remove it again. It only goes into empty space on even ground, its land becomes a server claim that anyone may use and only admins build on, and removing it takes only its own blocks. It has no storage. Other mods can do the same through `launchBases()`. Not seen in game yet.
 ### Changed
 - A sheet can say what it is in (`"in"`), so mods and admins can group places into galaxies, star systems or pocket dimensions on the Places page.
 - A facts page says when a day there is very long and how long it is to play, from the server's settings. Venus now has its day length.
