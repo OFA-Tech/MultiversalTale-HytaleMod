@@ -73,6 +73,29 @@ class PlaceExposureTest {
         assertThat(exposure.worst(space()).strength(Danger.HEAT)).isEqualTo(1);
     }
 
+    /** A room, or any other air, keeps its own temperature: the star's light decides in vacuum only. */
+    @Test
+    void aFloatingPlaceWithAirIsNotColdForBeingFarFromAStar() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet cabin = new PlaceSheet(
+                "test:cabin",
+                "name",
+                "none",
+                "weather",
+                unknown,
+                known(101_325),
+                new Fact.Unknown<>("?"),
+                known(293),
+                known(293),
+                known(1361),
+                unknown,
+                unknown,
+                true,
+                List.of());
+
+        assertThat(exposure.worst(cabin).strength(Danger.COLD)).isZero();
+    }
+
     private static PlaceSheet space() {
         Fact<Double> unknown = new Fact.Unknown<>("?");
         return new PlaceSheet(
