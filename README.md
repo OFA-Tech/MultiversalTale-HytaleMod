@@ -17,7 +17,7 @@ Crops under the open sky follow the seasons: faster in spring, half as fast in w
 mushrooms, cacti, lavender, sunflowers and tree sap do not.
 
 - Hytale server **0.8.3** (`>=0.8.0 <0.9.0`), Java 25
-- Needs ControlCore **0.27.0** or newer and ScienceCore **0.1.0** or newer on the server
+- Needs ControlCore **0.27.0** or newer and ScienceCore **0.2.0** or newer on the server
 
 With `multiversaltale:weather-breaks-blocks` on (off by default), meteors leave small craters with a little ore; claims
 are respected.
@@ -38,7 +38,7 @@ A strike without its mark does not happen: if the mark's particle is missing, th
 ```
 
 The build takes ControlCore and ScienceCore from sibling checkouts at `../ControlCore-HytaleMod` (tag `v0.27.0` or later)
-and `../ScienceCore-HytaleMod` (tag `v0.1.0` or later). ScienceCore has no release yet.
+and `../ScienceCore-HytaleMod` (tag `v0.2.0` or later). ScienceCore has no release yet.
 
 The first `runServer` asks you to sign in to Hytale (device code in the console) to download the server
 assets. To use the assets of your installed game instead, pass
@@ -80,8 +80,8 @@ that replaces how worlds are saved after the jumps were set.
 
 ## Releasing
 
-Before the first push: ControlCore 0.27.0 and ScienceCore 0.1.0 must be released. The workflows check out their tags
-`v0.27.0` and `v0.1.0`.
+Before the first push: ControlCore 0.27.0 and ScienceCore 0.2.0 must be released. The workflows check out their tags
+`v0.27.0` and `v0.2.0`.
 
 1. Set `version` in `gradle.properties` and run `./gradlew updatePluginManifest`.
 2. Add a `## X.Y.Z` section to `CHANGELOG.md`; it becomes the release notes.

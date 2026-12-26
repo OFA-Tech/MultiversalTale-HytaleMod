@@ -4,7 +4,7 @@
 
 > **In development. Not released. Not tested in game yet.** The rules are covered by unit tests, but nobody has played
 > any of it. Expect faults. Needs Hytale server **0.8.3** (any 0.8.x) and
-> [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) **0.27.0** or newer and ScienceCore **0.1.0** or newer.
+> [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) **0.27.0** or newer and ScienceCore **0.2.0** or newer.
 
 ## What is built
 
