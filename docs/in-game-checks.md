@@ -505,6 +505,7 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 |---|---|---|
 | F1 | In open space, step off a block slowly and let go of the keys. Wait 30 s | The player goes on at the same speed in a straight line: no sinking, no rising, no shaking |
 | F2 | Jump off a block | The player keeps rising at the speed they left with |
+| F2b | Set "Drifting: drag" to 50, drift and watch for 5 seconds; then set it back to 0 | The speed halves about every second, with no jerking; at 0 it is kept again |
 | F3 | Hold each movement key and jump for 3 s while floating | Nothing changes |
 | F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
 | F5 | Drift onto the top of a block | The player stands and walks as usual |

@@ -17,6 +17,7 @@ each gets its own switch there.
 | Danger: radiation, speed | `multiversaltale:radiation-danger-speed` | 1.0 | 0.1 to 10; 2 is twice as fast. Only for other mods' radiation zones; a place's dose does not change |
 | Length of days | `multiversaltale:realism` | balanced | real, balanced or off |
 | Highest jump | `multiversaltale:jump-cap` | 20 | 3 to 20 blocks; a game choice, not science |
+| Drifting: drag | `multiversaltale:drift-drag` | 0 | 0 to 50 percent of the speed lost each second; a game choice, not science |
 | Sky events | `multiversaltale:sky-events` | on | Eclipses and other events show in the sky |
 | Sky events: notice | `multiversaltale:sky-notices` | on | Players are told one game hour before |
 | Sky and season notices | `multiversaltale:my-sky-notices` | on | Each player's own switch |

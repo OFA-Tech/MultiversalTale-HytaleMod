@@ -95,6 +95,11 @@ public interface PlaceSettings {
         return false;
     }
 
+    /** Percent of a drifting player's speed lost each second; 0 keeps it, as in space. */
+    default int driftDrag() {
+        return 0;
+    }
+
     /** Whether a station closes while a body covers it. */
     default boolean stationHits() {
         return true;

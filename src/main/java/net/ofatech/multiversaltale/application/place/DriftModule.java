@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -62,6 +63,9 @@ public final class DriftModule implements FeatureModule {
     private static final double SETTLE_SECONDS = 2;
 
     private volatile BooleanSupplier safeReturn = () -> false;
+
+    /** Percent of a drifter's speed lost each second; a game choice, as space has no air to slow anyone. */
+    private volatile IntSupplier drag = () -> 0;
 
     /** Seconds since a player was put back and has not stood yet. */
     private final Map<PlayerId, Double> settling = new ConcurrentHashMap<>();
@@ -174,6 +178,10 @@ public final class DriftModule implements FeatureModule {
         this.safeReturn = on;
     }
 
+    void slowedBy(IntSupplier percent) {
+        this.drag = percent;
+    }
+
     void landWith(Landing landing) {
         this.landing = landing;
     }
@@ -187,7 +195,10 @@ public final class DriftModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(this::keepIn);
         log = context.log();
-        context.capabilities().find(PlaceSettings.class).ifPresent(found -> returnWhen(found::safeReturn));
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
+            returnWhen(found::safeReturn);
+            slowedBy(found::driftDrag);
+        });
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
             PlayerId player = event.player().id();
             // First, so that a landing that ends meanwhile sees that they are gone.
@@ -312,6 +323,10 @@ public final class DriftModule implements FeatureModule {
         Vec push = pushes.remove(body.player());
         if (push != null) {
             now = now.withSpeed(new Drift(position, now.speed()).boosted(push).speed(), position);
+        }
+        int percent = drag.getAsInt();
+        if (percent > 0) {
+            now = now.withSpeed(now.speed().times(Math.pow(1 - percent / 100.0, seconds)), position);
         }
         now = tow(body.player(), feet, now);
         flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));

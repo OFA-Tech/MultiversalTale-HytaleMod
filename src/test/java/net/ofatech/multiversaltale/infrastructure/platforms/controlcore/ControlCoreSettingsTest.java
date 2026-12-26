@@ -72,6 +72,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:radiation-danger-speed",
                         "multiversaltale:realism",
                         "multiversaltale:jump-cap",
+                        "multiversaltale:drift-drag",
                         "multiversaltale:sky-events",
                         "multiversaltale:weather-storm",
                         "multiversaltale:weather-aurora",
@@ -113,6 +114,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.survivorWait()).isEqualTo(10);
         assertThat(settings.safeReturn()).isFalse();
         assertThat(settings.jumpCap()).isEqualTo(20);
+        assertThat(settings.driftDrag()).isZero();
         assertThat(settings.stationLimit()).isEqualTo(1);
         assertThat(settings.stationIron()).isEqualTo(40);
         assertThat(settings.stationCopper()).isEqualTo(20);
@@ -157,6 +159,8 @@ class ControlCoreSettingsTest {
         stored.put("multiversaltale:jump-cap", 8);
 
         assertThat(settings.jumpCap()).isEqualTo(8);
+        stored.put("multiversaltale:drift-drag", 25);
+        assertThat(settings.driftDrag()).isEqualTo(25);
     }
 
     @Test

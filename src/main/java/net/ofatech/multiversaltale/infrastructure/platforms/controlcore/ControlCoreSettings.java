@@ -35,6 +35,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Map<String, Setting<Boolean>> events = new ConcurrentHashMap<>();
     private final Setting<String> realism;
     private final Setting<Integer> jumpCap;
+    private final Setting<Integer> driftDrag;
     private final Setting<Boolean> skyEvents;
     private final Setting<Boolean> skyNotices;
     private final Setting<Boolean> storms;
@@ -90,6 +91,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 text(
                                         "settings.jump_cap.desc",
                                         "The most blocks anyone jumps on a place with a weak pull. A game choice, not science."))
+                        .inCategory(category))
+                .value();
+        driftDrag = settings.register(SettingDefinition.server(MOD, "drift-drag", SettingType.integer(0, 50), 0)
+                        .named(text("settings.drift_drag", "Drifting: drag"))
+                        .describedAs(
+                                text(
+                                        "settings.drift_drag.desc",
+                                        "Percent of their speed a drifting player loses each second. 0 is as in space. A game choice, not science."))
                         .inCategory(category))
                 .value();
         skyEvents = settings.register(SettingDefinition.server(MOD, "sky-events", SettingType.bool(), true)
@@ -349,6 +358,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int jumpCap() {
         return jumpCap.get();
+    }
+
+    @Override
+    public int driftDrag() {
+        return driftDrag.get();
     }
 
     @Override
