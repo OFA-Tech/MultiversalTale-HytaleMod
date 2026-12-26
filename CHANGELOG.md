@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- One unreadable entry in `players.json` no longer empties everybody's: only that entry or value is skipped, the file as it was is kept as `players.json.skipped`, and the log says how much was skipped.
 - A new station is only built where nothing is: something there, even one block or water, is left alone and the next spot tried (5 at most, then you are told and pay nothing). Undoing a failed purchase takes only the floor it placed. After a crash the log says where a half-made floor was left. Not seen in game yet.
 - The radiation of a place now counts for ScienceCore's dose, halved by each full block above you (up to 4), and no
   longer fills a meter of ours. The radiation danger is on by default. A race's protection from it needs a HelixCore with

@@ -1,10 +1,8 @@
 package net.ofatech.multiversaltale.infrastructure.persistence;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.reflect.TypeToken;
-import java.lang.reflect.Type;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
@@ -19,14 +17,15 @@ import net.ofatech.multiversaltale.domain.ports.system.Log;
 public final class JsonPlayerDataStore implements PlayerData {
 
     private static final int VERSION = 1;
-    private static final Type FILE_TYPE = new TypeToken<Map<UUID, Map<String, String>>>() {}.getType();
 
     private final JsonFile file;
     private final Map<UUID, Map<String, String>> data = new ConcurrentHashMap<>();
+    private final Log log;
     private volatile boolean dirty;
 
     public JsonPlayerDataStore(Path file, Log log) {
         this.file = new JsonFile(file, log, "player data");
+        this.log = log;
         load();
     }
 
@@ -72,9 +71,16 @@ public final class JsonPlayerDataStore implements PlayerData {
                     file.leaveAlone("it was made by a newer version of the mod");
                     return;
                 }
-                Map<UUID, Map<String, String>> players =
-                        new Gson().fromJson(version == 0 ? top : top.get("players"), FILE_TYPE);
-                players.forEach((id, values) -> data.put(id, new ConcurrentHashMap<>(values)));
+                int skipped = 0;
+                int players = 0;
+                for (var entry : (version == 0 ? top : top.getAsJsonObject("players")).entrySet()) {
+                    int bad = take(entry.getKey(), entry.getValue());
+                    skipped += bad;
+                    players += bad > 0 ? 1 : 0;
+                }
+                if (skipped > 0) {
+                    keepOriginal("Skipped " + skipped + " unreadable entries or values of " + players + " players");
+                }
                 if (version == 0) {
                     file.copy(".v0");
                 }
@@ -83,6 +89,38 @@ public final class JsonPlayerDataStore implements PlayerData {
                 file.broken(e);
             }
         });
+    }
+
+    /** How many things of this player's entry cannot be read; a whole entry counts as one. */
+    private int take(String player, JsonElement saved) {
+        UUID id;
+        try {
+            id = UUID.fromString(player);
+        } catch (IllegalArgumentException e) {
+            return 1;
+        }
+        if (!saved.isJsonObject()) {
+            return 1;
+        }
+        Map<String, String> values = new ConcurrentHashMap<>();
+        int skipped = 0;
+        for (var value : saved.getAsJsonObject().entrySet()) {
+            if (value.getValue().isJsonPrimitive()) {
+                values.put(value.getKey(), value.getValue().getAsString());
+            } else {
+                skipped++;
+            }
+        }
+        data.put(id, values);
+        return skipped;
+    }
+
+    private void keepOriginal(String what) {
+        try {
+            log.warn(what + "; the file as it was is kept as " + file.keepCopy(".skipped"));
+        } catch (IOException e) {
+            file.leaveAlone(what + " and no copy of it could be made (" + e.getMessage() + ")");
+        }
     }
 
     private record Stored(int version, Map<UUID, Map<String, String>> players) {}

@@ -93,6 +93,22 @@ final class JsonFile {
         }
     }
 
+    /**
+     * The file as it is now, kept beside itself and never over an earlier copy. A file that already has its copy gets
+     * no second one.
+     */
+    Path keepCopy(String suffix) throws IOException {
+        for (int n = 1; ; n++) {
+            Path copy = file.resolveSibling(file.getFileName() + suffix + (n == 1 ? "" : "-" + n));
+            if (!Files.exists(copy)) {
+                return Files.copy(file, copy);
+            }
+            if (Files.mismatch(file, copy) < 0) {
+                return copy;
+            }
+        }
+    }
+
     void leaveAlone(String why) {
         readOnly = true;
         log.warn(file + " is left untouched and changes to " + contents + " are not saved: " + why);

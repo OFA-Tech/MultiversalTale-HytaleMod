@@ -73,7 +73,7 @@ class JsonPlayerDataStoreTest {
 
     @Test
     void validJsonOfAnotherShapeIsMovedAside() throws Exception {
-        for (String odd : new String[] {"[1]", "{\"version\": 1, \"players\": 5}", "{\"nobody\": {}}"}) {
+        for (String odd : new String[] {"[1]", "{\"version\": 1, \"players\": 5}", "{\"version\": 1}"}) {
             Path file = folder.resolve("players.json");
             Files.writeString(file, odd);
             RecordingLog log = new RecordingLog();
@@ -83,6 +83,68 @@ class JsonPlayerDataStoreTest {
             assertThat(file).doesNotExist();
             assertThat(log.contains("Could not read player data")).isTrue();
         }
+    }
+
+    @Test
+    void aBadlyShapedPlayerEntryCostsOnlyThatEntry() throws Exception {
+        Path file = folder.resolve("players.json");
+        String found = "{\"version\": 1, \"players\": {\"nobody\": {\"key\": \"x\"}, \"" + UUID.randomUUID()
+                + "\": 5, \"" + player.value() + "\": {\"key\": \"value\"}}}";
+        Files.writeString(file, found);
+        RecordingLog log = new RecordingLog();
+
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, log);
+
+        assertThat(store.get(player, "key")).contains("value");
+        assertThat(folder.resolve("players.json.skipped")).hasContent(found);
+        assertThat(log.lines).singleElement().asString().contains("WARN Skipped 2 ", " of 2 players", ".skipped");
+    }
+
+    @Test
+    void aBadValueCostsOnlyThatValue() throws Exception {
+        Path file = folder.resolve("players.json");
+        String found =
+                "{\"" + player.value() + "\": {\"a\": {}, \"b\": [1], \"c\": null, \"number\": 5, \"key\": \"value\"}}";
+        Files.writeString(file, found);
+        RecordingLog log = new RecordingLog();
+
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, log);
+
+        assertThat(store.get(player, "key")).contains("value");
+        assertThat(store.get(player, "number")).contains("5");
+        assertThat(store.get(player, "a")).isEmpty();
+        assertThat(log.lines).singleElement().asString().contains("Skipped 3 ", " of 1 players");
+    }
+
+    @Test
+    void theNextSaveKeepsWhatLoadedAndTheCopyKeepsTheOriginal() throws Exception {
+        Path file = folder.resolve("players.json");
+        String found = "{\"version\": 1, \"players\": {\"" + player.value() + "\": {\"bad\": {}, \"key\": \"value\"}}}";
+        Files.writeString(file, found);
+
+        JsonPlayerDataStore store = new JsonPlayerDataStore(file, new RecordingLog());
+        store.put(player, "new", "1");
+        store.flush();
+
+        assertThat(folder.resolve("players.json.skipped")).hasContent(found);
+        JsonPlayerDataStore again = new JsonPlayerDataStore(file, new RecordingLog());
+        assertThat(again.get(player, "key")).contains("value");
+        assertThat(again.get(player, "new")).contains("1");
+    }
+
+    @Test
+    void anEarlierCopyIsNeverWrittenOverAndTheSameFileIsCopiedOnce() throws Exception {
+        Path file = folder.resolve("players.json");
+        Files.writeString(folder.resolve("players.json.skipped"), "earlier");
+        String found = "{\"nobody\": {}}";
+        Files.writeString(file, found);
+
+        new JsonPlayerDataStore(file, new RecordingLog());
+        new JsonPlayerDataStore(file, new RecordingLog());
+
+        assertThat(folder.resolve("players.json.skipped")).hasContent("earlier");
+        assertThat(folder.resolve("players.json.skipped-2")).hasContent(found);
+        assertThat(folder.resolve("players.json.skipped-3")).doesNotExist();
     }
 
     @Test
