@@ -26,6 +26,7 @@ class ControlCoreHelixCoreTest {
     private final List<Object> offered = new ArrayList<>();
     private final List<Runnable> stops = new ArrayList<>();
     private boolean closed;
+    private boolean helixCoreIsThere;
 
     @Test
     void theLinkNeedsHelixCoreAndOnlyItsStartTouchesIt() throws InterruptedException {
@@ -112,6 +113,27 @@ class ControlCoreHelixCoreTest {
         subscription.close();
     }
 
+    /** ControlCore starts a link inside register when the mod it needs was loaded first. */
+    @Test
+    void withHelixCoreLoadedFirstTheLinkRunsAtOnceAndAgainAfterItStoppedAndCameBack() {
+        helixCoreIsThere = true;
+        var offers = ControlCoreHelixCore.offers(api(), () -> {}, name -> false, body -> true, new RecordingLog());
+        UUID wolf = UUID.randomUUID();
+        var subscription = offers.start();
+        assertThat(offered).hasSize(2);
+        assertThat(offers.answeredFor(wolf)).isTrue();
+
+        stops.forEach(Runnable::run);
+        stops.clear();
+        assertThat(offers.answeredFor(wolf)).isFalse();
+        links.getFirst().start().accept(context());
+
+        assertThat(offered).hasSize(4);
+        assertThat(offers.answeredFor(wolf)).isTrue();
+        stops.forEach(Runnable::run);
+        subscription.close();
+    }
+
     @Test
     void aCalendarThatDoesNotFitIsAskedOnceAndSaidOnce() {
         RecordingLog log = new RecordingLog();
@@ -147,6 +169,9 @@ class ControlCoreHelixCoreTest {
             @Override
             public Subscription register(Link link) {
                 links.add(link);
+                if (helixCoreIsThere) {
+                    link.start().accept(context());
+                }
                 return () -> closed = true;
             }
 

@@ -20,6 +20,7 @@ import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
 import net.ofatech.multiversaltale.domain.model.sky.Month;
@@ -633,6 +634,55 @@ class SpaceAreasTest {
         // A list of bodies in which the Sun says nothing of its strength.
         OpenSpace silent = OpenSpace.of(List.of(), Set.of(), TURNING);
         assertThat(silent.sunlight(OpenSpace.DEEP, new Vec(75_000, 0, 0), 0)).isEqualTo(1361.0);
+    }
+
+    @Test
+    void aStarAsWideAsTheSunFitsItsRoomAndTheStationBesideItBurns() throws Exception {
+        fromMods.add(star("test:star", TWIN, true));
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        OpenSpace built = areas.space().orElseThrow();
+        SpaceLayout layout = new OneWorldLayouts(folder, new RecordingLog()).lay(openSpace, built);
+
+        double ball = built.radius("test:star");
+        assertThat(ball).isBetween(4_200.0, 4_300.0);
+        // It wants 34,400 blocks; an added body has room for 8,000.
+        assertThat(built.areaRadius("test:star")).isEqualTo(8_000);
+        Vec middle = layout.block("test:star", Vec.ZERO).orElseThrow().at();
+        for (String other : built.areas()) {
+            if (!other.equals("test:star")) {
+                Vec theirs = layout.block(other, Vec.ZERO).orElseThrow().at();
+                assertThat(theirs.minus(middle).length())
+                        .as(other)
+                        .isGreaterThan(layout.room(other) + layout.room("test:star"));
+            }
+        }
+        assertThat(built.arrival("test:star").orElseThrow()).isGreaterThan(ball);
+
+        Vec station = built.stationSpot("test:star", 0).orElseThrow();
+        assertThat(station.minus(built.at("test:star", 0).orElseThrow()).length())
+                .isEqualTo(ball + OpenSpace.STATION, within(1e-6));
+        areas.stationsAt(feet -> Optional.of(station("test:star", Optional.empty())));
+        SpaceAreas.Light deck = areas.light(new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0)))
+                .orElseThrow();
+        assertThat(deck.sunlight()).isGreaterThan(1_000 * Starlight.DEFAULT.full());
+    }
+
+    @Test
+    void aStarWiderThanItsRoomGetsNoAreaSoNobodyArrivesInsideIt() throws Exception {
+        fromMods.add(star("test:giant", TWIN, true).replace("695700", "6957000"));
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        OpenSpace built = areas.space().orElseThrow();
+        RecordingLog said = new RecordingLog();
+        // The layout is given the space without rooms, as when the areas are built.
+        new OneWorldLayouts(folder, said).lay(openSpace, space);
+
+        assertThat(built.radius("test:giant")).isGreaterThan(8_000);
+        assertThat(built.areas()).doesNotContain("test:giant");
+        assertThat(built.arrival("test:giant")).isEmpty();
+        assertThat(built.linkable("test:giant")).isFalse();
+        assertThat(said.lines).anyMatch(line -> line.contains("test:giant is too wide"));
     }
 
     private SpaceAreas areas() throws Exception {

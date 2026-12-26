@@ -26,7 +26,8 @@ class ControlCoreStationClaimsTest {
 
     private final Map<String, Claim> land = new LinkedHashMap<>();
     private final List<String> refuses = new ArrayList<>();
-    private final ControlCoreStationClaims claims = new ControlCoreStationClaims(api(), new RecordingLog());
+    private final RecordingLog log = new RecordingLog();
+    private final ControlCoreStationClaims claims = new ControlCoreStationClaims(api(), log);
     private final PlayerId ana = PlayerId.of(UUID.randomUUID());
     private final PlayerId bo = PlayerId.of(UUID.randomUUID());
 
@@ -94,6 +95,36 @@ class ControlCoreStationClaimsTest {
         assertThat(claims.keep(station)).isFalse();
         land.clear();
         assertThat(claims.keep(station)).isFalse();
+    }
+
+    @Test
+    void aPlayerControlCoreWillNotTrustIsToldToTheAdminOncePerClaim() {
+        String id = claims.create("Home", "space", 1024, 0).orElseThrow();
+        Station station = new Station("s", 0, "Home", ana, Set.of(bo), Station.State.OPEN, id, "multiversaltale:moon");
+        refuses.add("trust");
+
+        claims.keep(station);
+        claims.keep(station);
+
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("Station Home: ControlCore did not trust"))
+                .hasSize(1);
+        // Once it works and fails again, it is news again.
+        refuses.clear();
+        assertThat(claims.keep(station)).isTrue();
+        refuses.add("trust");
+        claims.keep(station.withState(Station.State.CLOSED));
+        assertThat(log.lines)
+                .filteredOn(line -> line.contains("Station Home: ControlCore did not trust"))
+                .hasSize(2);
+    }
+
+    /** A claim is of whole columns: its spots have no height, so it reaches from bedrock to sky. */
+    @Test
+    void aClaimedChunkHasNoHeight() {
+        assertThat(ChunkSpot.class.getRecordComponents())
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .containsExactly("world", "x", "z");
     }
 
     @Test

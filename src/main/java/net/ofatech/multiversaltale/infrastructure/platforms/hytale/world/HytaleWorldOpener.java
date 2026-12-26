@@ -139,7 +139,7 @@ public final class HytaleWorldOpener implements WorldOpener, OwnWorlds, WorldIds
         return config;
     }
 
-    private static IWorldGenProvider generator(String terrain) {
+    static IWorldGenProvider generator(String terrain) {
         if (terrain.equals(PlaceSheet.NO_TERRAIN)) {
             return new VoidWorldGenProvider();
         }

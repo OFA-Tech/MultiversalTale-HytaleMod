@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.controlcore.api.ClaimsApi;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.domain.model.claim.ChunkSpot;
@@ -17,6 +18,7 @@ public final class ControlCoreStationClaims implements StationClaims {
 
     private final ClaimsApi claims;
     private final Log log;
+    private final Set<String> told = ConcurrentHashMap.newKeySet();
 
     public ControlCoreStationClaims(ClaimsApi claims, Log log) {
         this.claims = claims;
@@ -88,13 +90,22 @@ public final class ControlCoreStationClaims implements StationClaims {
             var other = new net.ofatech.controlcore.domain.model.PlayerId(person.value());
             wanted.add(other);
             if (claim.trusted().get(other) != trust) {
-                done &= claims.trust(claim.id(), other, trust).isSuccess();
+                var trusted = claims.trust(claim.id(), other, trust);
+                done &= trusted.isSuccess();
+                // ControlCore's claim-trusted setting counts for server claims too.
+                if (!trusted.isSuccess() && told.add(claim.id())) {
+                    log.warn("Station " + station.name() + ": ControlCore did not trust a player in its claim,"
+                            + " who cannot build there until it does: " + trusted.error());
+                }
             }
         }
         for (var other : claim.trusted().keySet()) {
             if (!wanted.contains(other)) {
                 done &= claims.untrust(claim.id(), other).isSuccess();
             }
+        }
+        if (done) {
+            told.remove(claim.id());
         }
         return done;
     }

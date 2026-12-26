@@ -150,6 +150,8 @@ tasks.test {
         }
     }
     // A test that never ends fails. Its own thread is needed to stop waiting for an endless loop.
+    // Hytale classes that log (VoidWorldGenProvider and its like) load only with its own log manager.
+    systemProperty("java.util.logging.manager", "com.hypixel.hytale.logger.backend.HytaleLogManager")
     systemProperty("junit.jupiter.execution.timeout.default", "30s")
     systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
     timeout.set(Duration.ofMinutes(5))

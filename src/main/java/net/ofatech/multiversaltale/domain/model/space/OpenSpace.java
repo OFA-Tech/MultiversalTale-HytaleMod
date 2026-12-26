@@ -290,7 +290,8 @@ public final class OpenSpace {
     public List<String> areas() {
         return orbits.keySet().stream()
                 .filter(id -> !isMoon(id) || worlds.contains(id))
-                .filter(id -> room.applyAsDouble(id) > 0 && at(id, 0).isPresent())
+                .filter(id ->
+                        room.applyAsDouble(id) > 0 && fits(id) && at(id, 0).isPresent())
                 .sorted()
                 .toList();
     }
@@ -309,6 +310,11 @@ public final class OpenSpace {
     public boolean isMoon(String body) {
         Orbit orbit = orbits.get(body);
         return orbit != null && !orbit.around().equals(Positions.SUN);
+    }
+
+    /** Whether the body's ball leaves room in its area to arrive outside it. */
+    public boolean fits(String body) {
+        return radius(body) < areaRadius(body) - 2 * EDGE;
     }
 
     public double areaRadius(String body) {

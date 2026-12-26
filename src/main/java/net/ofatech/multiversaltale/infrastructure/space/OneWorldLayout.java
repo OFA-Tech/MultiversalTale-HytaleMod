@@ -69,7 +69,10 @@ public final class OneWorldLayout implements SpaceLayout {
                 }
                 areas.put(body, area);
             }
-            if (wanted > area.room()) {
+            if (space.radius(body) >= area.room() - 16) {
+                log.warn("Open space: " + body + " is too wide for the " + Math.round(area.room())
+                        + " blocks of room it has, so it gets no area");
+            } else if (wanted > area.room()) {
                 log.warn("Open space: the area of " + body + " would be " + Math.round(wanted)
                         + " blocks in radius, but there is room for " + Math.round(area.room())
                         + ". It stays at that, so nothing built moves; farther out counts as open space");
