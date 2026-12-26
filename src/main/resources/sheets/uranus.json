@@ -5,6 +5,7 @@
   "gravity": {"value": 9.01, "unit": "m/s2", "source": "nssdc-uranus"},
   "temperatureMin": {"value": 76, "unit": "K", "source": "nssdc-uranus", "note": "at the 1 bar level; there is no surface"},
   "temperatureMax": {"value": 76, "unit": "K", "source": "nssdc-uranus", "note": "at the 1 bar level"},
+  "rotationPeriod": {"value": 0.71833, "unit": "earth days", "source": "nssdc-uranus", "note": "17.24 hours, backward"},
   "radius": {"value": 25559, "unit": "km", "source": "nssdc-uranus", "note": "equator"},
   "axisTilt": {"value": 97.77, "unit": "degrees", "source": "nssdc-uranus"},
   "orbit": {

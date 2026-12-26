@@ -76,7 +76,7 @@ def ball():
     return {"nodes": nodes, "format": "character", "lod": "off"}
 
 
-# Game days for one turn: the sheet's day length, else the orbit for a moon (it faces its planet), else one day.
+# Game days for one turn: the sheet's turn about its own axis, else its day, else a moon's orbit, else one day.
 SHEETS = pathlib.Path("src/main/resources/sheets")
 # shortcut: seconds of Hytale's default day; a server with longer days still spins at this speed.
 DAY_SECONDS, FPS = 2880, 60
@@ -85,8 +85,9 @@ DAY_SECONDS, FPS = 2880, 60
 def spin_days(name):
     sheet = SHEETS / f"{name}.json"
     facts = json.loads(sheet.read_text(encoding="utf-8")) if sheet.exists() else {}
-    if "dayLength" in facts:
-        return facts["dayLength"]["value"]
+    for field in ("rotationPeriod", "dayLength"):
+        if "value" in facts.get(field, {}):
+            return facts[field]["value"]
     orbit = facts.get("orbit", {})
     if orbit.get("around", "multiversaltale:sun") != "multiversaltale:sun":
         return orbit["period"]["value"]

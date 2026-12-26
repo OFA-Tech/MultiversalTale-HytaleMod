@@ -2,6 +2,7 @@
   "id": "multiversaltale:deimos",
   "name": "multiversaltale.places.deimos.name",
   "place": false,
+  "rotationPeriod": {"value": 1.26244, "unit": "earth days", "source": "nssdc-mars"},
   "radius": { "value": 6.3, "unit": "km", "source": "nssdc-mars", "note": "mean of the three axes, our working" },
   "axisTilt": { "unknown": "The source gives none" },
   "orbit": {

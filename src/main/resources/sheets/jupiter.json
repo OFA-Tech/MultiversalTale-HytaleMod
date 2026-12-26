@@ -5,6 +5,7 @@
   "gravity": {"value": 25.92, "unit": "m/s2", "source": "nssdc-jupiter"},
   "temperatureMin": {"value": 165, "unit": "K", "source": "nssdc-jupiter", "note": "at the 1 bar level; there is no surface"},
   "temperatureMax": {"value": 165, "unit": "K", "source": "nssdc-jupiter", "note": "at the 1 bar level"},
+  "rotationPeriod": {"value": 0.41354, "unit": "earth days", "source": "nssdc-jupiter", "note": "9.925 hours"},
   "radius": {"value": 71492, "unit": "km", "source": "nssdc-jupiter", "note": "equator"},
   "axisTilt": {"value": 3.13, "unit": "degrees", "source": "nssdc-jupiter"},
   "orbit": {

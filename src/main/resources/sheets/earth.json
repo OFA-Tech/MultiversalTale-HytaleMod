@@ -11,6 +11,7 @@
   "sunlight": { "unknown": "Hytale has no such thing" },
   "radiation": { "unknown": "Hytale has no such thing" },
   "dayLength": { "value": 1, "unit": "earth days", "rule": "The clocks of all places are measured against the main world's day" },
+  "rotationPeriod": {"value": 0.99727, "unit": "earth days", "source": "nssdc-earth", "note": "23.9345 hours"},
   "radius": { "value": 6378.1, "unit": "km", "source": "nssdc-earth", "note": "equator" },
   "axisTilt": { "value": 23.44, "unit": "degrees", "source": "nssdc-earth" },
   "orbit": {

@@ -10,7 +10,10 @@
   "sunlight": {"value": 14.82, "unit": "W/m2", "source": "nssdc-saturn", "note": "at Saturn's distance; less gets through the haze"},
   "dayLength": {"value": 15.945448, "unit": "earth days", "rule": "It always faces its planet, so we take the orbit as the day"},
   "radiation": {"unknown": "No source we may ship was found yet"},
+  "rotationPeriod": {"value": 15.945421, "unit": "earth days", "source": "nssdc-saturniansat", "note": "synchronous: once per orbit"},
   "radius": {"value": 2574.8, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:saturn", "distance": {"value": 1221900, "unit": "km", "source": "jpl-elem"}, "period": {"value": 15.945448, "unit": "earth days", "source": "jpl-elem"}, "facesParent": true},
-  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "nasa-titan": {"url": "https://science.nasa.gov/saturn/moons/titan/facts/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-saturn": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html", "checked": "2026-12-25"}}
+  "sources": {
+    "nssdc-saturniansat": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturniansatfact.html", "checked": "2026-12-26"},
+    "jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "nasa-titan": {"url": "https://science.nasa.gov/saturn/moons/titan/facts/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-saturn": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/saturnfact.html", "checked": "2026-12-25"}}
 }

@@ -7,6 +7,7 @@
   "temperatureMin": {"value": 737, "unit": "K", "source": "nssdc-venus", "note": "average; day and night hardly differ"},
   "temperatureMax": {"value": 737, "unit": "K", "source": "nssdc-venus", "note": "average"},
   "dayLength": {"value": 116.75, "unit": "earth days", "source": "nssdc-venus", "note": "noon to noon"},
+  "rotationPeriod": {"value": 243.025, "unit": "earth days", "source": "nssdc-venus", "note": "5832.6 hours, backward"},
   "radius": {"value": 6051.8, "unit": "km", "source": "nssdc-venus", "note": "equator"},
   "axisTilt": {"value": 177.36, "unit": "degrees", "source": "nssdc-venus"},
   "orbit": {

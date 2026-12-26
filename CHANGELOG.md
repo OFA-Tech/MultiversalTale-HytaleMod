@@ -8,7 +8,7 @@
 - The Places page is the star map: moons come under their planet, nearest first, and a chosen body says what it goes around and how far. A place that a fault switches off stays in the list as **Unavailable**; why is now read by admins only, also for a world that did not open.
 - Ghosts, off until an admin turns them on: whoever dies stays as a ghost near the spot, unseen and unable to act, until they use **Come back to life**, `/ghost return` or the time is up. No ghost after a kill by a player (with HelixCore, also by a player's or a group's creature, summons included) or on claimed land you may not use, and none while the claims cannot be read. Other mods' commands still work for a ghost. Other mods can bring a ghost back (`ghosts().revive`).
 - Admins can turn on a safe return: whoever drifts 16 blocks away from where they last stood in space is put back there. Off by default.
-- You see the planets and moons in open space, spinning and growing as they come near, the nearer one in front. No Sun is drawn yet. Not seen in game yet.
+- You see the planets and moons in open space, growing as they come near, each spinning at its real rate (counted on Hytale's default 48-minute day), the nearer one in front. No Sun is drawn yet. Not seen in game yet.
 - Open space is entered beside the body you come from, from the main world beside the Earth.
 - Flying out of the surroundings of a moon or planet in open space moves you to the next one at the same spot, with your
   speed. Not seen in game yet.

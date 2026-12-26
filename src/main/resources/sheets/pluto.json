@@ -6,6 +6,7 @@
   "pressure": {"value": 1.3, "unit": "Pa", "source": "nssdc-pluto", "note": "about 13 microbar"},
   "temperatureMin": {"value": 24, "unit": "K", "source": "nssdc-pluto"},
   "temperatureMax": {"value": 38, "unit": "K", "source": "nssdc-pluto"},
+  "rotationPeriod": {"value": 6.3872, "unit": "earth days", "source": "nssdc-pluto", "note": "153.2928 hours, backward"},
   "radius": {"value": 1188, "unit": "km", "source": "nssdc-pluto", "note": "equator"},
   "axisTilt": {"value": 119.51, "unit": "degrees", "source": "nssdc-pluto"},
   "orbit": {

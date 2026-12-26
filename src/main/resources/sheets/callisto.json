@@ -10,7 +10,10 @@
   "sunlight": {"value": 50.26, "unit": "W/m2", "source": "nssdc-jupiter", "note": "at Jupiter's distance"},
   "dayLength": {"value": 16.69044, "unit": "earth days", "rule": "It always faces its planet, so we take the orbit as the day"},
   "radiation": {"unknown": "No source with a measured value was found yet"},
+  "rotationPeriod": {"value": 16.689017, "unit": "earth days", "source": "nssdc-joviansat", "note": "synchronous: once per orbit"},
   "radius": {"value": 2410.3, "unit": "km", "source": "jpl-phys"},
   "orbit": {"around": "multiversaltale:jupiter", "distance": {"value": 1882700, "unit": "km", "source": "jpl-elem"}, "period": {"value": 16.69044, "unit": "earth days", "source": "jpl-elem"}, "facesParent": true},
-  "sources": {"jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
+  "sources": {
+    "nssdc-joviansat": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html", "checked": "2026-12-26"},
+    "jpl-phys": {"url": "https://ssd.jpl.nasa.gov/sats/phys_par/", "checked": "2026-12-25"}, "jpl-elem": {"url": "https://ssd.jpl.nasa.gov/sats/elem/", "checked": "2026-12-25"}, "nssdc-jupiter": {"url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "checked": "2026-12-25"}}
 }

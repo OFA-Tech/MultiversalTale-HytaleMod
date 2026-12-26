@@ -2,6 +2,7 @@
   "id": "multiversaltale:phobos",
   "name": "multiversaltale.places.phobos.name",
   "place": false,
+  "rotationPeriod": {"value": 0.31891, "unit": "earth days", "source": "nssdc-mars"},
   "radius": { "value": 11.2, "unit": "km", "source": "nssdc-mars", "note": "mean of the three axes, our working" },
   "axisTilt": { "unknown": "The source gives none" },
   "orbit": {

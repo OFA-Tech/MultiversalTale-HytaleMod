@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "duration": 172800,
+  "duration": 76724,
   "holdLastKeyframe": false,
   "nodeAnimations": {
     "1": {
@@ -17,7 +17,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -27,7 +27,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -37,7 +37,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -65,7 +65,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -75,7 +75,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -85,7 +85,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -113,7 +113,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -123,7 +123,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -133,7 +133,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -161,7 +161,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -171,7 +171,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -181,7 +181,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -209,7 +209,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -219,7 +219,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -229,7 +229,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -257,7 +257,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -267,7 +267,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -277,7 +277,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -305,7 +305,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -315,7 +315,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -325,7 +325,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -353,7 +353,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -363,7 +363,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -373,7 +373,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -401,7 +401,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -411,7 +411,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -421,7 +421,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -449,7 +449,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -459,7 +459,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -469,7 +469,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -497,7 +497,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -507,7 +507,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -517,7 +517,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -545,7 +545,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -555,7 +555,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -565,7 +565,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -593,7 +593,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -603,7 +603,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -613,7 +613,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -641,7 +641,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -651,7 +651,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -661,7 +661,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -689,7 +689,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -699,7 +699,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -709,7 +709,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -737,7 +737,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 43200,
+          "time": 19181,
           "delta": {
             "x": 0,
             "y": -0.707107,
@@ -747,7 +747,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 86400,
+          "time": 38362,
           "delta": {
             "x": 0,
             "y": -1.0,
@@ -757,7 +757,7 @@
           "interpolationType": "linear"
         },
         {
-          "time": 129600,
+          "time": 57543,
           "delta": {
             "x": 0,
             "y": -0.707107,

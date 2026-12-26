@@ -153,6 +153,7 @@ class PlaceFilesTest {
             bodies         | [ { "place": "test:moon", "position": [0, 0, "0"], "radius": 64 } ]
             bodies         | [ { "place": "test:moon", "position": [0, 0, 0], "radius": 0 } ]
             radius         | { "value": 0, "unit": "km", "source": "book" }
+            rotationPeriod | { "value": -1, "unit": "earth days", "source": "book" }
             axisTilt       | { "value": 181, "unit": "degrees", "source": "book" }
             starlight      | { "cold": 9000, "heat": 4000, "full": 18000 }
             starlight      | { "cold": 4000, "heat": 9000 }

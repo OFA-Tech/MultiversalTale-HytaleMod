@@ -34,6 +34,36 @@ class SkyModelFilesTest {
         picture("MT_Body_Other");
     }
 
+    /** Each ball turns as its sheet says the body turns about its own axis, not as long as its day. */
+    @Test
+    void everyBallSpinsOnceInTheRotationPeriodOfItsSheet() throws Exception {
+        int checked = 0;
+        for (var sheet : PlaceFiles.shipped().entrySet()) {
+            JsonObject facts = JsonParser.parseString(sheet.getValue()).getAsJsonObject();
+            String name = facts.get("id").getAsString().substring("multiversaltale:".length());
+            if (name.equals("open_space")) {
+                continue;
+            }
+            assertThat(facts.has("rotationPeriod")).as(name).isTrue();
+            double days = facts.getAsJsonObject("rotationPeriod").get("value").getAsDouble();
+            if (name.equals("sun")) {
+                continue;
+            }
+            String file = "/Common/VFX/MultiversalTale/Bodies/" + name + ".blockyanim";
+            try (var in = new InputStreamReader(getClass().getResourceAsStream(file), StandardCharsets.UTF_8)) {
+                // 2,880 seconds of Hytale's day at 60 frames a second, in whole quarter turns.
+                assertThat(JsonParser.parseReader(in)
+                                .getAsJsonObject()
+                                .get("duration")
+                                .getAsLong())
+                        .as(name)
+                        .isEqualTo(4 * Math.round(days * 2_880 * 60 / 4));
+                checked++;
+            }
+        }
+        assertThat(checked).isEqualTo(21);
+    }
+
     @org.junit.jupiter.api.io.TempDir
     java.nio.file.Path folder;
 

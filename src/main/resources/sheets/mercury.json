@@ -10,6 +10,7 @@
   "sunlight": {"value": 9082.7, "unit": "W/m2", "source": "nssdc-mercury"},
   "dayLength": {"value": 175.94, "unit": "earth days", "source": "nssdc-mercury", "note": "4222.6 hours, sunrise to sunrise"},
   "radiation": {"unknown": "No source we may ship was found yet"},
+  "rotationPeriod": {"value": 58.65, "unit": "earth days", "source": "nssdc-mercury", "note": "1407.6 hours"},
   "radius": {"value": 2440.5, "unit": "km", "source": "nssdc-mercury", "note": "equator"},
   "axisTilt": {"value": 0.034, "unit": "degrees", "source": "nssdc-mercury"},
   "orbit": {

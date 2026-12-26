@@ -5,6 +5,7 @@
   "gravity": {"value": 11.19, "unit": "m/s2", "source": "nssdc-saturn"},
   "temperatureMin": {"value": 134, "unit": "K", "source": "nssdc-saturn", "note": "at the 1 bar level; there is no surface"},
   "temperatureMax": {"value": 134, "unit": "K", "source": "nssdc-saturn", "note": "at the 1 bar level"},
+  "rotationPeriod": {"value": 0.444, "unit": "earth days", "source": "nssdc-saturn", "note": "10.656 hours"},
   "radius": {"value": 60268, "unit": "km", "source": "nssdc-saturn", "note": "equator"},
   "axisTilt": {"value": 26.73, "unit": "degrees", "source": "nssdc-saturn"},
   "orbit": {
