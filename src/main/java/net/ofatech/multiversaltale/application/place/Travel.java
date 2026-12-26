@@ -268,7 +268,7 @@ public final class Travel implements FeatureModule {
     /** Another mod moves nobody between worlds; if it did, the answer is no, since only a trip saves the way back. */
     // ControlCore itself refuses a request between worlds, so a stranded player cannot leave by one, and it takes a
     // guard that throws as a no.
-    private boolean mayTeleport(PlayerId player, String from, String to) {
+    private boolean mayTeleport(PlayerId player, PlayerId other, String from, String to) {
         if (ghosts.isGhost(player)) {
             return false;
         }

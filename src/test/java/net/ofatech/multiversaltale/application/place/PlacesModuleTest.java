@@ -668,6 +668,10 @@ class PlacesModuleTest {
         context = new ModuleContext(capabilities, null, events, scheduler, log);
         this.skies = skies;
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
+        offered.put(TeleportRequests.class, (TeleportRequests) rule -> {
+            teleports.add(rule);
+            return () -> teleports.remove(rule);
+        });
         List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module, realms)
                 .forEach(each -> {
                     each.setup(context);
@@ -680,6 +684,15 @@ class PlacesModuleTest {
     private static final Spot ON_THE_MOON = new Spot("multiversaltale_moon", 0, 64, 0);
 
     /** A layer of the Moon, with ana standing there and realms open. */
+    private final List<TeleportRequests.Rule> teleports = new java.util.ArrayList<>();
+
+    /** What ControlCore asks when a request is accepted, and again before the move. */
+    private boolean mayTeleport(FakeBody traveller, FakeBody other) {
+        return teleports.stream()
+                .allMatch(rule ->
+                        rule.mayTravel(traveller.player(), other.player(), traveller.head.world(), other.head.world()));
+    }
+
     private void veil(boolean playersMayEnter, boolean stayOnDeath) {
         catalog = new PlaceCatalog(
                 List.of(moon(), space()),
@@ -912,6 +925,42 @@ class PlacesModuleTest {
         ana.head = HOME;
 
         assertThat(reachesForABlock()).isTrue();
+    }
+
+    @Test
+    void aTeleportRequestIsRefusedBetweenLayersAsTheyStandThen() {
+        veil(true, false);
+        friend.head = ON_THE_MOON;
+        assertThat(mayTeleport(ana, friend)).isTrue();
+
+        realms.enter(player, VEIL);
+        assertThat(mayTeleport(ana, friend)).isFalse();
+        assertThat(mayTeleport(friend, ana)).isFalse();
+
+        realms.enter(friend.player(), VEIL);
+        assertThat(mayTeleport(ana, friend)).isTrue();
+
+        realm("leave");
+        assertThat(mayTeleport(ana, friend)).isFalse();
+    }
+
+    @Test
+    void theRealmOfAnotherWorldStopsNoTeleport() {
+        veil(true, false);
+        friend.head = HOME;
+        realms.enter(player, VEIL);
+        ana.head = HOME;
+
+        assertThat(mayTeleport(ana, friend)).isTrue();
+    }
+
+    @Test
+    void aStoppedModJudgesNoTeleport() {
+        veil(true, false);
+        int asked = teleports.size();
+        realms.shutdown();
+
+        assertThat(teleports).hasSize(asked - 1);
     }
 
     /** Whether ana sees the friend, then whether the friend sees ana. */

@@ -453,7 +453,8 @@ class TravelTest {
         assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
 
         assertThat(go("test:moon")).isCompletedWithValue(TripEnd.GHOST);
-        assertThat(teleports.mayTravel(player, HOME.world(), HOME.world())).isFalse();
+        assertThat(teleports.mayTravel(player, player, HOME.world(), HOME.world()))
+                .isFalse();
         assertThat(ana.head).isEqualTo(HOME);
 
         ghosts.comeBack(player);
@@ -904,7 +905,7 @@ class TravelTest {
     }
 
     private boolean teleport(String from, String to) {
-        return teleports.mayTravel(player, from, to);
+        return teleports.mayTravel(player, player, from, to);
     }
 
     @Test

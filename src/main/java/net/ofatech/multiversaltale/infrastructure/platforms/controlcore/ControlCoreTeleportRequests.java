@@ -16,7 +16,7 @@ final class ControlCoreTeleportRequests {
     static TeleportRequests over(TeleportRequestsApi api) {
         return rule -> api.guard(
                 "multiversaltale",
-                (traveller, other, from, to) ->
-                        rule.mayTravel(PlayerId.of(traveller.value()), from.world(), to.world()))::close;
+                (traveller, other, from, to) -> rule.mayTravel(
+                        PlayerId.of(traveller.value()), PlayerId.of(other.value()), from.world(), to.world()))::close;
     }
 }

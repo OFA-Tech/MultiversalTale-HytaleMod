@@ -67,6 +67,7 @@ public final class RealmModule implements FeatureModule {
     private final Set<PlayerId> told = ConcurrentHashMap.newKeySet();
 
     private Subscription goneOffline = () -> {};
+    private Subscription teleports = () -> {};
 
     public RealmModule(
             Places places,
@@ -110,6 +111,9 @@ public final class RealmModule implements FeatureModule {
     public void start(ModuleContext context) {
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
         views.separate(this::perceives);
+        context.capabilities()
+                .find(TeleportRequests.class)
+                .ifPresent(found -> teleports = found.guard(this::sameLayer));
         views.keepHandsOff(new RealmViews.Hands() {
             @Override
             public boolean barred(PlayerId player, String world) {
@@ -131,6 +135,7 @@ public final class RealmModule implements FeatureModule {
     @Override
     public void shutdown() {
         goneOffline.close();
+        teleports.close();
         kept.known().forEach(player -> kept.put(player, ""));
         kept.save();
         views.together();
@@ -149,6 +154,11 @@ public final class RealmModule implements FeatureModule {
             return true;
         }
         return Realm.reaches(channel, layer(mine.get(), actorWorld), layer(theirs.get(), targetWorld));
+    }
+
+    /** Nobody is brought from one layer into another. */
+    private boolean sameLayer(PlayerId traveller, PlayerId other, String from, String to) {
+        return layer(kept.get(traveller), from).equals(layer(kept.get(other), to));
     }
 
     private Optional<Realm> layer(String id, String world) {

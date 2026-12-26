@@ -12,6 +12,7 @@ public interface TeleportRequests {
 
     /** Asked on a world's thread or the shared timer: it must answer at once. */
     interface Rule {
-        boolean mayTravel(PlayerId traveller, String fromWorld, String toWorld);
+        /** {@code other} is the one who stands at the destination. */
+        boolean mayTravel(PlayerId traveller, PlayerId other, String fromWorld, String toWorld);
     }
 }

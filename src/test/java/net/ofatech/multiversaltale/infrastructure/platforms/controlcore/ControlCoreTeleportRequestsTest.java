@@ -27,14 +27,14 @@ class ControlCoreTeleportRequestsTest {
         PlayerId ana = PlayerId.of(java.util.UUID.randomUUID());
         PlayerId bo = PlayerId.of(java.util.UUID.randomUUID());
 
-        var subscription = ControlCoreTeleportRequests.over(api).guard((who, from, to) -> {
-            asked.add(who.value() + " " + from + " " + to);
+        var subscription = ControlCoreTeleportRequests.over(api).guard((who, other, from, to) -> {
+            asked.add(who.value() + " " + other.value() + " " + from + " " + to);
             return false;
         });
 
         boolean may = guards.getFirst().mayTravel(ana, bo, new BlockSpot("a", 0, 0, 0), new BlockSpot("b", 0, 0, 0));
         assertThat(may).isFalse();
-        assertThat(asked).containsExactly(ana.value() + " a b");
+        assertThat(asked).containsExactly(ana.value() + " " + bo.value() + " a b");
         subscription.close();
         assertThat(guards).isEmpty();
     }
