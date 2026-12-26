@@ -55,7 +55,8 @@ public final class GhostModule implements FeatureModule {
                         .<Predicate<UUID>>map(offers -> offers::answeredFor)
                         .orElse(body -> false),
                 player -> entering.cancelledNow(
-                        GhostEntering.class, () -> new GhostEntering(player), GhostEntering::cancelled));
+                        GhostEntering.class, () -> new GhostEntering(player), GhostEntering::cancelled),
+                context.log());
         bodies.onDeath(ghosts::mayBecome, ghosts::became);
         bodies.everySecond(ghosts::turn);
         bodies.atJoin(ghosts::isGhost);

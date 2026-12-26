@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Ghost;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
 class GhostsTest {
@@ -24,11 +25,29 @@ class GhostsTest {
     private final java.util.List<PlayerId> asked = new java.util.ArrayList<>();
     private final java.util.Set<UUID> creatures = new java.util.HashSet<>();
     private final List<PlayerId> left = new ArrayList<>();
-    private final Ghosts ghosts =
-            new Ghosts(() -> rules, (who, spot) -> !claimed, keep, left::add, creatures::contains, who -> {
+    private final RecordingLog log = new RecordingLog();
+    private final Ghosts ghosts = new Ghosts(
+            () -> rules,
+            (who, spot) -> !claimed,
+            keep,
+            left::add,
+            creatures::contains,
+            who -> {
                 asked.add(who);
                 return refusedByAMod;
-            });
+            },
+            log);
+
+    @Test
+    void aSaveThatThrowsAsAGhostEndsStopsNeitherTheRespawnNorTheNews() {
+        die();
+        keep.failing = true;
+
+        assertThat(ghosts.end(player)).isTrue();
+
+        assertThat(left).containsExactly(player);
+        assertThat(log.contains("cannot save")).isTrue();
+    }
 
     private static final class Body implements Ghost {
         final PlayerId player;
@@ -129,7 +148,8 @@ class GhostsTest {
                 keep,
                 left::add,
                 creatures::contains,
-                who -> false);
+                who -> false,
+                log);
         one[0].became(new Death(player, DIED, false, null));
 
         end[0] = true;
@@ -186,7 +206,8 @@ class GhostsTest {
                     waits.run();
                 },
                 creatures::contains,
-                who -> false);
+                who -> false,
+                log);
         one[0].became(new Death(player, DIED, false, null));
 
         one[0].turn(new Body(player));
@@ -305,7 +326,8 @@ class GhostsTest {
         for (int second = 0; second < 40; second++) {
             ghosts.turn(body);
         }
-        Ghosts after = new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains, who -> false);
+        Ghosts after =
+                new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains, who -> false, log);
         assertThat(after.isGhost(player)).isTrue();
         Body again = new Body(player);
         again.at = new Spot("moon", 40, 100, 0);

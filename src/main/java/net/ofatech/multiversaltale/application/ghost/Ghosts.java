@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Ghost;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
+import net.ofatech.multiversaltale.domain.ports.system.Log;
 
 /** Who is a ghost, and how far and how long. Kept over a restart. */
 public final class Ghosts {
@@ -33,6 +34,7 @@ public final class Ghosts {
     private final Consumer<PlayerId> left;
     private final Predicate<UUID> playersCreature;
     private final Predicate<PlayerId> refused;
+    private final Log log;
     private final Map<PlayerId, Optional<State>> states = new ConcurrentHashMap<>();
 
     public Ghosts(
@@ -41,7 +43,9 @@ public final class Ghosts {
             PlayerKeep keep,
             Consumer<PlayerId> left,
             Predicate<UUID> playersCreature,
-            Predicate<PlayerId> refused) {
+            Predicate<PlayerId> refused,
+            Log log) {
+        this.log = log;
         this.refused = refused;
         this.left = left;
         this.playersCreature = playersCreature;
@@ -99,7 +103,12 @@ public final class Ghosts {
         synchronized (this) {
             was = isGhost(player);
             states.put(player, Optional.empty());
-            keep.write(player, KEY, Map.of());
+            // This runs between leaving the mode and Hytale's respawn: nothing may stop that.
+            try {
+                keep.write(player, KEY, Map.of());
+            } catch (RuntimeException e) {
+                log.error("The end of a ghost could not be saved; they may be a ghost again at their next join", e);
+            }
         }
         // Outside the lock: a listener may wait for a thread that wants it.
         if (was) {
