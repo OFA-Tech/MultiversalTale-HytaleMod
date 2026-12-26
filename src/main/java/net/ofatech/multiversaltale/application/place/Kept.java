@@ -46,6 +46,11 @@ final class Kept<T> {
         return first == null ? found : first;
     }
 
+    /** Everybody whose value is in memory: those here, and no one who left. */
+    Set<PlayerId> known() {
+        return Set.copyOf(values.keySet());
+    }
+
     void put(PlayerId player, T value) {
         T before = get(player);
         values.put(player, value);

@@ -55,4 +55,6 @@ public interface MultiversalTaleApi {
     LaunchBasesApi launchBases();
 
     GhostsApi ghosts();
+
+    RealmsApi realms();
 }

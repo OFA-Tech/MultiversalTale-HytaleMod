@@ -9,10 +9,17 @@ import java.util.Optional;
  * @param name translation key
  * @param world id of the world it is a layer of
  * @param channels a channel that is left out has its {@link Crossing#NONE} default
+ * @param playersMayEnter whether a player may enter by command or the Places page; admins and mods always can
  * @param useBlocks whether someone in the realm may use, break and place the world's blocks, which are shared
  */
 public record Realm(
-        String id, String name, String world, Map<Channel, Crossing> channels, boolean useBlocks, boolean stayOnDeath) {
+        String id,
+        String name,
+        String world,
+        Map<Channel, Crossing> channels,
+        boolean playersMayEnter,
+        boolean useBlocks,
+        boolean stayOnDeath) {
 
     /** What the server can keep apart. */
     public enum Channel {

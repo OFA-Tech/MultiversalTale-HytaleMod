@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class RealmTest {
 
     private static Optional<Realm> realm(String id, Crossing crossing) {
-        return Optional.of(new Realm(id, "n", "test:rock", Map.of(Channel.CHAT, crossing), false, false));
+        return Optional.of(new Realm(id, "n", "test:rock", Map.of(Channel.CHAT, crossing), false, false, false));
     }
 
     @ParameterizedTest

@@ -174,6 +174,7 @@ final class PlaceSheetReader {
         }
         JsonObject rules = object(sheet.get("realm"), "realm");
         Set<String> known = new HashSet<>(NOT_SEPARATED);
+        known.add("playersMayEnter");
         known.add("useBlocks");
         known.add("stayOnDeath");
         Map<Realm.Channel, Realm.Crossing> channels = new EnumMap<>(Realm.Channel.class);
@@ -194,6 +195,7 @@ final class PlaceSheetReader {
                 text(sheet, "name", "name"),
                 idIn(sheet, "in", "in"),
                 channels,
+                flag(rules, "playersMayEnter", "realm.playersMayEnter", false),
                 flag(rules, "useBlocks", "realm.useBlocks", false),
                 flag(rules, "stayOnDeath", "realm.stayOnDeath", false)));
     }

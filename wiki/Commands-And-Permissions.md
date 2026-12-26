@@ -50,6 +50,9 @@ Anybody may type these. What needs a right is listed under Permissions.
 | `/station follow <body> confirm` | Makes your station follow it |
 | `/ghost` | Says how to come back to life |
 | `/ghost return` | A ghost comes back to life |
+| `/realm` | Lists the realms of this world |
+| `/realm enter <realm>` | Enters a realm; no realm can be entered yet |
+| `/realm leave` | Back to the normal world |
 
 ## Permissions
 

@@ -1090,6 +1090,15 @@ offers our service `GroupSource`, as HelixCore does.
 |---|---|---|
 | C3 | **2 players.** Pass out with a group, after having called "near" before | Only the group is called, once, and the player is told so |
 
+### Realms
+
+Where and who: the main world; a place sheet of your own with `"place": false`, `"in": "main"` and
+`"realm": { "playersMayEnter": true }`. Nobody can enter a realm in this version.
+
+| # | Do | Expect |
+|---|---|---|
+| RL1 | Start with the sheet, open the Places page, pick the realm and press **Enter realm**; then `/realm enter <its id>` | The realm is listed under its world; both say realms cannot be entered yet |
+
 ### Places and trips of other mods
 
 Where and who: main world and the mod's place; admin.
