@@ -12,5 +12,15 @@
       "Y": 1,
       "Z": 1
     }
+  },
+  "AnimationSets": {
+    "Spin": {
+      "Animations": [
+        {
+          "Animation": "VFX/MultiversalTale/Bodies/neptune.blockyanim",
+          "Looping": true
+        }
+      ]
+    }
   }
 }

@@ -14,8 +14,10 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.protocol.AnimationSlot;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
+import com.hypixel.hytale.server.core.modules.entity.component.ActiveAnimationComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.EntityScaleComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.Intangible;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
@@ -88,12 +90,13 @@ final class HytaleSky {
         var position =
                 chunk.getComponent(index, TransformComponent.getComponentType()).getPosition();
         var eyes = chunk.getComponent(index, EntityTrackerSystems.EntityViewer.getComponentType());
+        double farthest = bodies.stream()
+                .mapToDouble(body -> body.offset().length())
+                .max()
+                .orElse(0);
+        // All drawn nearer and as much smaller for somebody who does not see so far: they look and sort the same.
+        double near = eyes == null ? 1 : Math.min(1, eyes.viewRadiusBlocks / Math.max(1, farthest + 8));
         for (OpenSpace.Seen body : bodies) {
-            // Drawn nearer and as much smaller for somebody who does not see so far; it looks the same.
-            double near = eyes == null
-                    ? 1
-                    : Math.min(
-                            1, eyes.viewRadiusBlocks / Math.max(1, body.offset().length() + 8));
             Vector3d at = new Vector3d(
                     position.x() + body.offset().x() * near,
                     position.y() + body.offset().y() * near,
@@ -144,6 +147,10 @@ final class HytaleSky {
                 new TransformComponent(at, new Rotation3f(0, 0, (float) Math.toRadians(body.tilt()))));
         holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createUnitScaleModel(asset)));
         holder.addComponent(EntityScaleComponent.getComponentType(), new EntityScaleComponent(scale));
+        // The spin loops in the model; this is what starts it for whoever comes to see it.
+        ActiveAnimationComponent spin = new ActiveAnimationComponent();
+        spin.setPlayingAnimation(AnimationSlot.Status, "Spin");
+        holder.addComponent(ActiveAnimationComponent.getComponentType(), spin);
         holder.addComponent(drawn, owner);
         return commands.addEntity(holder, AddReason.SPAWN);
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -342,8 +343,48 @@ class SpaceAreasTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(earth.tilt()).isEqualTo(23.44);
-        // The farther ones are drawn at the reach and as small as they look from here.
-        assertThat(seen).allSatisfy(body -> assertThat(body.offset().length()).isLessThanOrEqualTo(150 + 1e-6));
+        // The farther ones are drawn about the reach and as small as they look from here.
+        assertThat(seen).allSatisfy(body -> assertThat(body.offset().length()).isBetween(0.0, 200.0));
+    }
+
+    @Test
+    void aMoonInFrontOfItsPlanetIsDrawnInFrontOfIt() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        // Arrival at the Moon: the Earth is straight behind it.
+        var seen = areas.view(new Spot(openSpace, 640, 0, 0));
+        OpenSpace.Seen moon = one(seen, "multiversaltale:moon");
+        OpenSpace.Seen earth = one(seen, "multiversaltale:earth");
+
+        assertThat(earth.offset().length() - earth.radius())
+                .isGreaterThanOrEqualTo(moon.offset().length() + moon.radius() - 1e-6);
+        assertThat(earth.radius() / earth.offset().length()).isCloseTo(159.0 / 5_440, within(1e-3));
+    }
+
+    @Test
+    void movingPastAMoonNeverMakesThePlanetBehindItJump() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+
+        double before = one(areas.view(new Spot(openSpace, 640, 0, 0)), "multiversaltale:earth")
+                .offset()
+                .length();
+        for (int z = 2; z <= 600; z += 2) {
+            double now = one(areas.view(new Spot(openSpace, 640, 0, z)), "multiversaltale:earth")
+                    .offset()
+                    .length();
+            assertThat(now).isCloseTo(before, within(2.0));
+            before = now;
+        }
+        assertThat(before).isCloseTo(150, within(1e-6));
+    }
+
+    private static OpenSpace.Seen one(List<OpenSpace.Seen> seen, String body) {
+        return seen.stream()
+                .filter(found -> found.body().equals(body))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test

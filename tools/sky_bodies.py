@@ -76,6 +76,38 @@ def ball():
     return {"nodes": nodes, "format": "character", "lod": "off"}
 
 
+# Game days for one turn: the sheet's day length, else the orbit for a moon (it faces its planet), else one day.
+SHEETS = pathlib.Path("src/main/resources/sheets")
+# shortcut: seconds of Hytale's default day; a server with longer days still spins at this speed.
+DAY_SECONDS, FPS = 2880, 60
+
+
+def spin_days(name):
+    sheet = SHEETS / f"{name}.json"
+    facts = json.loads(sheet.read_text(encoding="utf-8")) if sheet.exists() else {}
+    if "dayLength" in facts:
+        return facts["dayLength"]["value"]
+    orbit = facts.get("orbit", {})
+    if orbit.get("around", "multiversaltale:sun") != "multiversaltale:sun":
+        return orbit["period"]["value"]
+    return 1
+
+
+def spin(days, nodes):
+    frames = 4 * round(days * DAY_SECONDS * FPS / 4)
+    # The same way round as the orbits; a tilt over 90 degrees turns it backward by itself.
+    keys = [
+        {
+            "time": frames * i // 4,
+            "delta": {"x": 0, "y": round(-math.sin(i * math.pi / 4), 6), "z": 0, "w": round(math.cos(i * math.pi / 4), 6)},
+            "interpolationType": "linear",
+        }
+        for i in range(4)
+    ]
+    turn = {"position": [], "orientation": keys, "shapeStretch": [], "shapeVisible": [], "shapeUvOffset": []}
+    return {"formatVersion": 1, "duration": frames, "holdLastKeyframe": False, "nodeAnimations": {n: turn for n in nodes}}
+
+
 def picture(name, base, second, kind):
     rng = random.Random(name)
     image = Image.new("RGBA", (SIZE, SIZE), base + (255,))
@@ -103,6 +135,11 @@ for name, (base, second, kind) in BODIES.items():
         "Model": "VFX/MultiversalTale/Bodies/Ball.blockymodel",
         "Texture": f"VFX/MultiversalTale/Bodies/{name}.png",
         "HitBox": {"Min": {"X": -1, "Y": -1, "Z": -1}, "Max": {"X": 1, "Y": 1, "Z": 1}},
+        "AnimationSets": {
+            "Spin": {"Animations": [{"Animation": f"VFX/MultiversalTale/Bodies/{name}.blockyanim", "Looping": True}]}
+        },
     }
+    nodes = [node["name"] for node in ball()["nodes"]]
+    (MODELS / f"{name}.blockyanim").write_text(json.dumps(spin(spin_days(name), nodes), indent=2) + "\n")
     model = "Other" if name == "other" else name
     (ASSETS / f"MT_Body_{model}.json").write_text(json.dumps(asset, indent=2) + "\n")

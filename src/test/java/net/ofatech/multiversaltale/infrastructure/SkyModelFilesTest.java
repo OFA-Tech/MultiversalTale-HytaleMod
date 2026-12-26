@@ -46,6 +46,15 @@ class SkyModelFilesTest {
                 String path = "/Common/" + asset.get(key).getAsString();
                 assertThat(getClass().getResource(path)).as(path).isNotNull();
             }
+            String spin = "/Common/"
+                    + asset.getAsJsonObject("AnimationSets")
+                            .getAsJsonObject("Spin")
+                            .getAsJsonArray("Animations")
+                            .get(0)
+                            .getAsJsonObject()
+                            .get("Animation")
+                            .getAsString();
+            assertThat(getClass().getResource(spin)).as(spin).isNotNull();
         }
     }
 }

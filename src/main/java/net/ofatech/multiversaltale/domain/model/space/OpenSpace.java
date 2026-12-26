@@ -299,18 +299,69 @@ public final class OpenSpace {
      */
     public List<Seen> seen(Vec eye, double turn, double day, double reach) {
         Frame blocks = new Frame(Vec.ZERO, turn);
-        return orbits.keySet().stream()
+        List<Look> looks = orbits.keySet().stream()
                 .sorted()
-                .flatMap(body -> at(body, day).stream().flatMap(middle -> {
-                    Vec way = blocks.local(middle.minus(eye));
-                    double scale = Math.min(1, reach / way.length());
-                    double radius = Math.min(radius(body) * scale, reach);
-                    // Smaller than this is a dot that would not be sent.
-                    return radius < 0.5
-                            ? Stream.empty()
-                            : Stream.of(new Seen(body, way.times(scale), radius, tilts.getOrDefault(body, 0.0)));
-                }))
+                .flatMap(body -> at(body, day).stream()
+                        .map(middle -> new Look(body, blocks.local(middle.minus(eye)), radius(body))))
+                // Smaller than this is a dot that would not be sent.
+                .filter(look -> look.radius() * Math.min(1, reach / look.distance()) >= 0.5)
+                .sorted(Comparator.comparingDouble(Look::distance))
                 .toList();
+        List<Seen> seen = new ArrayList<>();
+        for (int i = 0; i < looks.size(); i++) {
+            Look look = looks.get(i);
+            double drawn = drawn(looks, seen, i, reach);
+            double scale = drawn / look.distance();
+            seen.add(new Seen(
+                    look.body(),
+                    look.way().times(scale),
+                    Math.min(look.radius() * scale, Math.max(reach, drawn)),
+                    tilts.getOrDefault(look.body(), 0.0)));
+        }
+        return List.copyOf(seen);
+    }
+
+    /**
+     * How far away to draw a body: where it is when within reach, else at the reach, and behind any nearer one it would
+     * swallow. Its size on screen stays the same either way.
+     */
+    private static double drawn(List<Look> looks, List<Seen> nearer, int i, double reach) {
+        Look look = looks.get(i);
+        if (look.distance() <= reach) {
+            return look.distance();
+        }
+        double drawn = reach;
+        for (int j = 0; j < i; j++) {
+            Look front = looks.get(j);
+            double both = front.halfAngle() + look.halfAngle();
+            // Eased in from half as far again as touching, so nothing snaps.
+            double weight = Math.clamp((1.5 * both - look.angleTo(front)) / (0.5 * both), 0, 1);
+            // Clear of the far side of the nearer ball.
+            double behind = nearer.get(j).offset().length() * (1 + front.share()) / (1 - look.share());
+            drawn = Math.max(drawn, reach + weight * (behind - reach));
+        }
+        return drawn;
+    }
+
+    private record Look(String body, Vec way, double radius) {
+
+        double distance() {
+            return way.length();
+        }
+
+        /** Radius over distance, held below 1 for the math. */
+        double share() {
+            return Math.min(0.9, radius / distance());
+        }
+
+        double halfAngle() {
+            return Math.asin(share());
+        }
+
+        double angleTo(Look other) {
+            double dot = way.x() * other.way.x() + way.y() * other.way.y() + way.z() * other.way.z();
+            return Math.acos(Math.clamp(dot / distance() / other.distance(), -1, 1));
+        }
     }
 
     /**
