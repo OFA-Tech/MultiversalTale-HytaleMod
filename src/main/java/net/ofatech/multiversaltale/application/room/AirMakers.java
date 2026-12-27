@@ -24,7 +24,9 @@ public final class AirMakers {
 
     static final String ADMIN = "ofatech.multiversaltale.admin";
 
-    static final int MOST_EACH = 10;
+    /** The most Air Makers one player may have. */
+    public static final int MOST_EACH = 10;
+
     private static final String PLACED = "air_makers";
 
     private static final Error TOO_MANY =

@@ -18,13 +18,16 @@ import net.ofatech.multiversaltale.domain.model.room.Side;
 import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 
 /** One machine, the last closed room it found, and the times that are running for it. */
-final class Machine {
+public final class Machine {
 
     /** How far a room may go. */
     record Limits(int size, int reach) {}
 
-    private static final Duration FILLING = Duration.ofSeconds(10);
-    private static final Duration LEAKING = Duration.ofSeconds(10);
+    /** How long filling a closed room takes. */
+    public static final Duration FILLING = Duration.ofSeconds(10);
+    /** How long the air stays after a break is found, before it is gone unless the room is closed again. */
+    public static final Duration LEAKING = Duration.ofSeconds(10);
+
     private static final Duration SWITCHED_OFF = Duration.ofMinutes(5);
     private static final Duration DOUBT = Duration.ofSeconds(30);
     private static final Duration LONGEST_WAIT = Duration.ofSeconds(10);

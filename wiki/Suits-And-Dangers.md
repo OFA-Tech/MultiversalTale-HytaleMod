@@ -2,6 +2,8 @@
 
 All dangers but radiation are off until an admin switches them on.
 
+The Guide in ControlCore's hub (Places, Dangers, Suits, Rooms) explains each danger and how to protect against it.
+
 | Danger | Id | Seconds to full | What helps |
 |---|---|---|---|
 | No pressure | `multiversaltale:pressure` | 10 | A suit with gas, or a room |

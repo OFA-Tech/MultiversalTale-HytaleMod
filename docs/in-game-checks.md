@@ -143,6 +143,17 @@ Do these first: every later row uses these screens. [screens.md](screens.md) lis
       **Reload places** and no sky **Start** button.
 - [ ] With nobody else online, **Give air**, **Pull** and **Stop pulling** each answer in words.
 
+### The Guide pages
+
+Open them from ControlCore's hub: **Ctrl + F**, then the **Guide** tab. It lists the chapters of every mod.
+
+| # | Do | Expected |
+|---|---|---|
+| GU1 | Open the Guide tab | MultiversalTale's chapters are listed: Places, Dangers, Suits, Rooms |
+| GU2 | Open each of Places, Dangers, Suits and Rooms | Each page opens, shows its title and its facts, and nothing is cut off |
+| GU3 | Repeat in Spanish and Brazilian Portuguese | Every page is in that language |
+| GU4 | With **Cold** on, stand in a cold place in a suit with no gas left | The cold meter does not rise, as the Suits page says |
+
 ### Realms: the dead
 
 Where and who: the main world, the Moon, and a test pack with an own-land sheet that says `"realm": {"death": {}}`.
