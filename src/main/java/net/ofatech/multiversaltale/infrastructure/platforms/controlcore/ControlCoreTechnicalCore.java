@@ -1,14 +1,15 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
@@ -22,15 +23,15 @@ final class ControlCoreTechnicalCore {
 
     static SunOffers connect(Places places, OwnWorlds ownWorlds) {
         // Only the lambda's body names TechnicalCore, through a class of its own.
-        Predicate<String> floatingOwned = floatingOwned(places, ownWorlds);
-        return offers(
-                ControlCoreApi.get().links(), strength -> TechnicalCoreCalls.sunStrength(strength, floatingOwned));
+        Function<String, Optional<FixedSky>> fixedSkyOf = fixedSkyOf(places, ownWorlds);
+        return offers(ControlCoreApi.get().links(), strength -> TechnicalCoreCalls.sunStrength(strength, fixedSkyOf));
     }
 
-    /** Which of our own worlds are floating: there the sun never sets. */
-    static Predicate<String> floatingOwned(Places places, OwnWorlds ownWorlds) {
+    /** Which of our own worlds have a fixed sky: day or night, set in the sheet. */
+    static Function<String, Optional<FixedSky>> fixedSkyOf(Places places, OwnWorlds ownWorlds) {
         return world -> ownWorlds.made(world)
-                && places.in(world).filter(PlaceSheet::floating).isPresent();
+                ? places.in(world).map(PlaceSheet::sky).flatMap(Function.identity())
+                : Optional.empty();
     }
 
     static GravityPower gravity(ModLookup mods) {

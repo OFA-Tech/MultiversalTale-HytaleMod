@@ -1,7 +1,9 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
-import java.util.function.Predicate;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
@@ -16,19 +18,27 @@ final class TechnicalCoreCalls {
     private TechnicalCoreCalls() {}
 
     /** @return takes the entry out again */
-    static Runnable sunStrength(ToDoubleFunction<String> strength, Predicate<String> floatingOwned) {
+    static Runnable sunStrength(ToDoubleFunction<String> strength, Function<String, Optional<FixedSky>> fixedSkyOf) {
         var entry = TechnicalCoreApi.find()
                 .orElseThrow()
                 .sunStrengths()
                 .add("multiversaltale", "multiversaltale:places", 0, () -> new SunStrength() {
                     @Override
                     public double of(String world) {
+                        Optional<FixedSky> sky = fixedSkyOf.apply(world);
+                        // Eternal night: strength 0 at any hour.
+                        if (sky.isPresent() && sky.get() == FixedSky.NIGHT) {
+                            return 0;
+                        }
                         return strength.applyAsDouble(world);
                     }
 
                     @Override
                     public boolean alwaysDay(String world) {
-                        return floatingOwned.test(world);
+                        return fixedSkyOf
+                                .apply(world)
+                                .filter(sky -> sky == FixedSky.DAY)
+                                .isPresent();
                     }
                 });
         return entry::close;

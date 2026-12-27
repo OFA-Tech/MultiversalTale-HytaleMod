@@ -23,15 +23,20 @@ import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerTime;
@@ -63,7 +68,8 @@ class ClockModuleTest {
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeScheduler scheduler = new FakeScheduler();
     private final RecordingLog log = new RecordingLog();
-    private final Set<String> ours = new HashSet<>(Set.of(MOON, MARS, FOG, CLOUD));
+    private final Set<String> ours =
+            new HashSet<>(Set.of(MOON, MARS, FOG, CLOUD, "test_ground_day", "test_ground_night"));
     private boolean moonFacesUs = true;
     private String moonAround = SkyEvent.MAIN_WORLD;
     private ClockModule module;
@@ -525,6 +531,8 @@ class ClockModuleTest {
                 List.of(
                         place("test:moon", known(29.53), false),
                         place("test:mars", known(4), false),
+                        place("test:ground_day", UNKNOWN, false, Optional.of(FixedSky.DAY)),
+                        place("test:ground_night", UNKNOWN, false, Optional.of(FixedSky.NIGHT)),
                         place("test:fog", UNKNOWN, true),
                         place("test:cloud", UNKNOWN, true),
                         place("test:other", UNKNOWN, true)),
@@ -567,6 +575,10 @@ class ClockModuleTest {
     }
 
     private PlaceSheet place(String id, Fact<Double> dayLength, boolean floatingHere) {
+        return place(id, dayLength, floatingHere, Optional.empty());
+    }
+
+    private PlaceSheet place(String id, Fact<Double> dayLength, boolean floatingHere, Optional<FixedSky> fixedSky) {
         return new PlaceSheet(
                 id,
                 "name",
@@ -581,7 +593,19 @@ class ClockModuleTest {
                 dayLength,
                 UNKNOWN,
                 floatingHere,
-                List.of());
+                List.<Body>of(),
+                Map.<String, String>of(),
+                new Fact.Unknown<>("?"),
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                fixedSky);
     }
 
     private static Fact<Double> known(double value) {
@@ -644,6 +668,172 @@ class ClockModuleTest {
         runEverySecond(body);
         assertThat(playerTime.cleared).containsExactly(who);
         assertThat(playerTime.shownWorld).doesNotContainKey(who);
+    }
+
+    @Test
+    void eternalNightFloatingPlaceShowsMidnight() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        places = Places.withoutOwners(() -> new PlaceCatalog(
+                List.of(place("test:fog", UNKNOWN, true, Optional.of(FixedSky.NIGHT))),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of()));
+        capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+        module = new ClockModule(
+                places,
+                ours::contains,
+                clocks,
+                jumps,
+                new Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        everySecond.add(turn);
+                    }
+                },
+                worlds = new PlaceWorlds(
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH),
+                playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.0);
+        assertThat(playerTime.cleared).isEmpty();
+    }
+
+    @Test
+    void eternalDayNonFloatingPlaceShowsNoon() {
+        floating = false;
+        clocks.times.put(MOON, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        places = Places.withoutOwners(() -> new PlaceCatalog(
+                List.of(place("test:moon", known(29.53), false, Optional.of(FixedSky.DAY))),
+                List.of(new SkyBody(
+                        "test:moon",
+                        "name",
+                        UNKNOWN,
+                        UNKNOWN,
+                        Optional.of(new Orbit(moonAround, UNKNOWN, UNKNOWN, UNKNOWN, moonFacesUs)),
+                        Optional.empty())),
+                List.of(),
+                Optional.empty(),
+                List.of()));
+        capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+        module = new ClockModule(
+                places,
+                ours::contains,
+                clocks,
+                jumps,
+                new Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        everySecond.add(turn);
+                    }
+                },
+                worlds = new PlaceWorlds(
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH),
+                playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(MOON, 0, 0, 0)).player(who);
+        runEverySecond(body);
+
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.5);
+        assertThat(playerTime.cleared).isEmpty();
+    }
+
+    @Test
+    void directTravelBetweenEternalDayAndNightReSends() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.times.put(CLOUD, LocalDateTime.of(2001, 3, 4, 4, 30));
+        settings.realism = Realism.OFF;
+
+        places = Places.withoutOwners(() -> new PlaceCatalog(
+                List.of(
+                        place("test:fog", UNKNOWN, true, Optional.of(FixedSky.DAY)),
+                        place("test:cloud", UNKNOWN, true, Optional.of(FixedSky.NIGHT))),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of()));
+        capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+        module = new ClockModule(
+                places,
+                ours::contains,
+                clocks,
+                jumps,
+                new Bodies() {
+                    @Override
+                    public void everySecond(Consumer<LivingBody> turn) {
+                        everySecond.add(turn);
+                    }
+                },
+                worlds = new PlaceWorlds(
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH),
+                playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.5);
+
+        body.head = new Spot(CLOUD, 0, 0, 0);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(2);
+        assertThat(playerTime.shown.get(1).dayProgress()).isEqualTo(0.0);
+        assertThat(playerTime.cleared).isEmpty();
     }
 
     @Test
@@ -742,6 +932,181 @@ class ClockModuleTest {
         FakeBody body = new FakeBody(new Spot(MOON, 0, 0, 0)).player(who);
         runEverySecond(body);
         assertThat(playerTime.shown).isEmpty();
+    }
+
+    /** Ground place with a fixed sky is not subject to the old open-space noon restart. */
+    @Test
+    void groundFixedSkyAtNoonDoesNotRestartPausedClock() {
+        clocks.times.put("test_ground_day", LocalDateTime.of(2001, 3, 4, 12, 0));
+        settings.realism = Realism.OFF;
+
+        start();
+
+        assertThat(clocks.stopped).doesNotContainKey("test_ground_day");
+        assertThat(clocks.days.get("test_ground_day")).isEqualTo(OptionalDouble.empty());
+    }
+
+    /** An admin's pause of a ground fixed-sky place stays stopped; we never touch it. */
+    @Test
+    void groundFixedSkyAdminPauseStaysStopped() {
+        clocks.times.put("test_ground_day", LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.stopped.put("test_ground_day", true);
+        settings.realism = Realism.OFF;
+
+        start();
+
+        assertThat(clocks.stopped.get("test_ground_day")).isTrue();
+        assertThat(clocks.days.get("test_ground_day")).isEqualTo(OptionalDouble.empty());
+    }
+
+    /** A ground place whose clock we stopped runs again once it gets a fixed sky. */
+    @Test
+    void groundFixedSkyPlaceWeStoppedRunsAgainAfterReload() throws Exception {
+        // A ground place orbiting the main world: when the main world's speed is 0, we stop it.
+        clocks.mainSpeed = OptionalDouble.of(0);
+        clocks.times.put("test_ground_day", LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.REAL;
+
+        PlaceCatalog[] catalog = {
+            new PlaceCatalog(
+                    List.of(
+                            place("test:moon", known(29.53), false),
+                            place("test:mars", known(4), false),
+                            place("test:ground_day", known(1.0), false),
+                            place("test:ground_night", UNKNOWN, false),
+                            place("test:fog", UNKNOWN, true),
+                            place("test:cloud", UNKNOWN, true),
+                            place("test:other", UNKNOWN, true)),
+                    List.of(
+                            new SkyBody(
+                                    "test:moon",
+                                    "name",
+                                    UNKNOWN,
+                                    UNKNOWN,
+                                    Optional.of(new Orbit(moonAround, UNKNOWN, UNKNOWN, UNKNOWN, moonFacesUs)),
+                                    Optional.empty()),
+                            new SkyBody(
+                                    "test:ground_day",
+                                    "name",
+                                    UNKNOWN,
+                                    UNKNOWN,
+                                    Optional.of(new Orbit(SkyEvent.MAIN_WORLD, UNKNOWN, UNKNOWN, UNKNOWN, true)),
+                                    Optional.empty())),
+                    List.of()),
+            null
+        };
+        Places reloadablePlaces = Places.withoutOwners(() -> catalog[0]);
+
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+
+        PlaceWorlds worlds = new PlaceWorlds(
+                reloadablePlaces, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH);
+        Bodies bodies = new Bodies() {
+            @Override
+            public void everySecond(Consumer<LivingBody> turn) {
+                everySecond.add(turn);
+            }
+        };
+        ClockModule module =
+                new ClockModule(reloadablePlaces, ours::contains, clocks, jumps, bodies, worlds, playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+
+        // We stopped it because the main world's speed is 0.
+        assertThat(clocks.stopped.get("test_ground_day")).isTrue();
+
+        // Reload: give it a fixed sky. The next turn lets it go.
+        catalog[0] = new PlaceCatalog(
+                List.of(
+                        place("test:moon", known(29.53), false),
+                        place("test:mars", known(4), false),
+                        place("test:ground_day", UNKNOWN, false, Optional.of(FixedSky.DAY)),
+                        place("test:ground_night", UNKNOWN, false),
+                        place("test:fog", UNKNOWN, true),
+                        place("test:cloud", UNKNOWN, true),
+                        place("test:other", UNKNOWN, true)),
+                List.of(new SkyBody(
+                        "test:moon",
+                        "name",
+                        UNKNOWN,
+                        UNKNOWN,
+                        Optional.of(new Orbit(moonAround, UNKNOWN, UNKNOWN, UNKNOWN, moonFacesUs)),
+                        Optional.empty())),
+                List.of());
+        reloadablePlaces.reload();
+        scheduler.runAll();
+
+        assertThat(clocks.stopped.get("test_ground_day")).isFalse();
+    }
+
+    /** A reload that swaps day for night re-sends the fixed sky to a player already there within a second. */
+    @Test
+    void reloadChangesFixedSkyReSendsWithinASecond() {
+        PlaceCatalog[] catalog = {
+            new PlaceCatalog(List.of(place("test:fog", UNKNOWN, true, Optional.of(FixedSky.DAY))), List.of())
+        };
+        Places reloadablePlaces = Places.withoutOwners(() -> catalog[0]);
+
+        FakeScheduler scheduler = new FakeScheduler();
+        RecordingLog log = new RecordingLog();
+        FakePlaceSettings settings = new FakePlaceSettings();
+        settings.realism = Realism.OFF;
+
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+
+        PlaceWorlds worlds = new PlaceWorlds(
+                reloadablePlaces, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH);
+        List<Consumer<LivingBody>> myTurns = new ArrayList<>();
+        Bodies bodies = new Bodies() {
+            @Override
+            public void everySecond(Consumer<LivingBody> turn) {
+                myTurns.add(turn);
+            }
+        };
+        ClockModule module =
+                new ClockModule(reloadablePlaces, ours::contains, clocks, jumps, bodies, worlds, playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        myTurns.forEach(turn -> turn.accept(body));
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.5);
+        playerTime.shown.clear();
+
+        // Reload swaps the same place to eternal night.
+        catalog[0] =
+                new PlaceCatalog(List.of(place("test:fog", UNKNOWN, true, Optional.of(FixedSky.NIGHT))), List.of());
+        reloadablePlaces.reload();
+
+        myTurns.forEach(turn -> turn.accept(body));
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.0);
+        assertThat(playerTime.cleared).isEmpty();
     }
 
     private final DomainEventBus bus = new DomainEventBus(log);

@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -20,6 +21,7 @@ import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
@@ -66,7 +68,9 @@ public final class ClockModule implements FeatureModule {
     private final Failures failures = new Failures();
     private final Set<String> logged = new HashSet<>();
     /** Players whose sky we are holding to a fixed instant right now, and the world they are in. */
-    private final Map<PlayerId, String> overridden = new ConcurrentHashMap<>();
+    private record FixedSkyShown(String world, double progress) {}
+
+    private final Map<PlayerId, FixedSkyShown> overridden = new ConcurrentHashMap<>();
 
     private final Set<String> stopped = new HashSet<>();
     /** The worlds whose time is ours, as told to other mods. */
@@ -120,8 +124,8 @@ public final class ClockModule implements FeatureModule {
             worlds.whenOpened(place -> {
                 if (ownWorlds.made(place.worldName())) {
                     jump(place, settings.realism(), settings.jumpCap());
-                    if (place.floating()) {
-                        clocks.time(place.worldName()).ifPresent(now -> openSpaceClock(place.worldName(), now));
+                    if (place.sky().isPresent()) {
+                        clocks.time(place.worldName()).ifPresent(now -> openSpaceClock(place.worldName(), now, place));
                     }
                 }
             });
@@ -138,7 +142,7 @@ public final class ClockModule implements FeatureModule {
         kept.values().forEach(Subscription::close);
         kept.clear();
         // Take the fixed sky back from everyone who still has it.
-        overridden.forEach((player, world) -> playerTime.clear(player));
+        overridden.forEach((player, shown) -> playerTime.clear(player));
         overridden.clear();
     }
 
@@ -164,9 +168,14 @@ public final class ClockModule implements FeatureModule {
         }
         // Before the sky: the jump does not depend on it.
         jump(place, realism, jumpCap);
-        // Open space is lit by its stars, so it has no day or night, whatever the settings say.
-        if (place.floating()) {
-            openSpaceClock(world, now.get());
+        // A fixed sky is lit by its star, so it has no day or night, whatever the settings say.
+        if (place.sky().isPresent()) {
+            if (!place.floating()) {
+                // A ground place that followed the month and whose clock we stopped runs again;
+                // an admin's pause is not ours to undo.
+                letGo(world);
+            }
+            openSpaceClock(world, now.get(), place);
             return;
         }
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
@@ -199,11 +208,12 @@ public final class ClockModule implements FeatureModule {
         }
     }
 
-    private synchronized void openSpaceClock(String world, LocalDateTime now) {
+    private synchronized void openSpaceClock(String world, LocalDateTime now, PlaceSheet place) {
         clocks.setDay(world, OptionalDouble.empty());
         release(world);
-        // An older version stopped this clock at exactly noon. Any other stopped time is an admin's.
-        if (now.toLocalTime().equals(LocalTime.NOON) && restarted.add(world)) {
+        // An older version stopped this clock at exactly noon. Any other stopped time is an admin's,
+        // and only old open-space saves count: ground places never get this restart.
+        if (place.floating() && now.toLocalTime().equals(LocalTime.NOON) && restarted.add(world)) {
             stopped.remove(world);
             clocks.setStopped(world, false);
         }
@@ -221,17 +231,20 @@ public final class ClockModule implements FeatureModule {
     }
 
     /** Once a second, on the player's world thread: hold a player in open space to the fixed noon sky,
-     *  and let it go when they leave. Sends only when the player's world changes. */
+     *  and let it go when they leave. Sends only when the player's world changes or the fixed value changes
+     *  (a reload that swaps day for night re-sends within a second). */
     private void trackSky(LivingBody body) {
         PlayerId player = body.player();
         String world = body.head().world();
-        boolean floating = ownWorlds.made(world)
-                && places.in(world).filter(PlaceSheet::floating).isPresent();
-        String before = overridden.get(player);
-        if (floating) {
-            if (!world.equals(before)) {
-                playerTime.show(player, NOON_DAY_PROGRESS);
-                overridden.put(player, world);
+        Optional<FixedSky> sky = ownWorlds.made(world)
+                ? places.in(world).map(PlaceSheet::sky).flatMap(Function.identity())
+                : Optional.empty();
+        FixedSkyShown before = overridden.get(player);
+        if (sky.isPresent()) {
+            double progress = sky.map(FixedSky::progress).orElse(NOON_DAY_PROGRESS);
+            if (before == null || !world.equals(before.world()) || progress != before.progress()) {
+                playerTime.show(player, progress);
+                overridden.put(player, new FixedSkyShown(world, progress));
             }
         } else if (before != null) {
             playerTime.clear(player);
@@ -240,7 +253,7 @@ public final class ClockModule implements FeatureModule {
     }
 
     private void clearPlayer(PlayerId player) {
-        String before = overridden.remove(player);
+        FixedSkyShown before = overridden.remove(player);
         if (before != null) {
             playerTime.clear(player);
         }

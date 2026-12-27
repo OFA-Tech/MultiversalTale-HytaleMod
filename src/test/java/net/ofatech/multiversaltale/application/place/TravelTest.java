@@ -3179,6 +3179,7 @@ class TravelTest {
                 Optional.of(death),
                 Optional.empty(),
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
     }
 

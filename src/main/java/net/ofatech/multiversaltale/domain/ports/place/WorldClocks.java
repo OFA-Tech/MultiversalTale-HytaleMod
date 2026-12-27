@@ -3,6 +3,7 @@ package net.ofatech.multiversaltale.domain.ports.place;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 
 /** The time in each world. May be used from any thread. */
@@ -28,8 +29,11 @@ public interface WorldClocks {
         if (time.isEmpty()) {
             return Optional.empty();
         }
-        if (sheet.isPresent() && sheet.get().floating()) {
-            return Optional.of(true);
+        if (sheet.isPresent()) {
+            Optional<FixedSky> sky = sheet.get().sky();
+            if (sky.isPresent()) {
+                return Optional.of(sky.get() == FixedSky.DAY);
+            }
         }
         return Optional.of(sunUp(time.get()));
     }

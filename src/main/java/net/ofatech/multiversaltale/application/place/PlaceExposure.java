@@ -8,6 +8,7 @@ import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Sun;
@@ -94,7 +95,8 @@ public final class PlaceExposure {
 
     /** The strongest each danger gets in this place, in the sun or out of it. */
     public Exposure worst(PlaceSheet place) {
-        return of(place, true, false).orWorse(of(place, false, false));
+        boolean lit = place.sky().map(sky -> sky == FixedSky.DAY).orElse(true);
+        return of(place, lit, false).orWorse(of(place, false, false));
     }
 
     private static Exposure of(PlaceSheet place, boolean inSun, boolean inWater) {
@@ -150,9 +152,15 @@ public final class PlaceExposure {
     static final Vec NOON_SUN = Sun.at(java.time.LocalDateTime.of(1, 1, 1, 12, 0));
 
     private static boolean inSun(PlaceSheet place, Spot spot, LivingBody body) {
-        // In a floating place the sun is always in a direction: day never ends there.
+        // A fixed sky decides: day is always in the sun, night never is.
         Vec head = new Vec(spot.x(), spot.y(), spot.z());
-        Vec sun = place.floating() ? NOON_SUN : body.toSun().orElse(null);
+        Vec sun;
+        Optional<FixedSky> sky = place.sky();
+        if (sky.isPresent()) {
+            sun = sky.get() == FixedSky.DAY ? NOON_SUN : null;
+        } else {
+            sun = body.toSun().orElse(null);
+        }
         return sun != null
                 && place.bodies().stream().noneMatch(planet -> planet.shades(head, sun))
                 && !body.blockTowards(sun);

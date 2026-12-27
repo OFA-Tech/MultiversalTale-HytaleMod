@@ -470,6 +470,12 @@ A `floating` place below 100 Pa is different, because there the star's light dec
 `"starlight": { "cold": 4000, "heat": 9000, "full": 18000 }` in `W/m2`, and it needs `0 < cold <= heat < full`. A sheet with
 `floating` and an unknown `sunlight` keeps the rules above. A room with pressure keeps the rules of rooms.
 
+`eternal: "day"` or `eternal: "night"` fixes the sky at noon or midnight for each player there, whatever the world clock
+shows. The clock keeps running: furnaces, crops and beds work, and the Realism day length still applies. `sunUp` answers
+from the fixed sky — day never ends for eternal day, night never ends for eternal night — and TechnicalCore's solar
+panels follow it: `alwaysDay` is true for eternal day, and panel strength is 0 at any hour for eternal night. Absent,
+the place follows the world clock as before. No shipped place uses the field. Not seen in game yet.
+
 A world stays with the mod and id it was made for, also while that mod is away. Another mod giving the same id, or
 another id with the same world name (`a_b:c` and `a:b_c`), is off and `places().problems()` says why. While no world
 exists, the higher priority wins, then the mod that comes first in the alphabet. Closing the returned handle takes the

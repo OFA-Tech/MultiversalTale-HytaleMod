@@ -30,6 +30,11 @@ the Earth is, more nearer, less farther out. Your shade is a wall or a planet be
 which is level with you, while the sky's sun is drawn overhead. The Places page there shows distances from where you are,
 without day or night. With ControlCore 0.28.0 its commands cannot change the time there.
 
+A place sheet can set `eternal: "day"` or `eternal: "night"`: the clock keeps running, but each player there sees a
+fixed sky at noon or midnight, cleared when they leave. `sunUp` answers from the fixed sky — day never ends for eternal
+day, night never ends for eternal night — and solar panels follow it (full power at any hour for eternal day, none at
+any hour for eternal night). No shipped place uses the field. Not seen in game yet.
+
 ### Your space stations
 
 The Places page lists open stations you own or are a trusted member of. Other stations are private, even when an admin

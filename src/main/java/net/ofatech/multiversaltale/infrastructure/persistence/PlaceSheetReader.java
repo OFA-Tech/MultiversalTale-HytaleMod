@@ -20,6 +20,7 @@ import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Starlight;
@@ -65,6 +66,7 @@ final class PlaceSheetReader {
             "orbit",
             "seasons",
             "sources",
+            "eternal",
             "realm");
 
     /** All that a realm, a layer of another world, may have. */
@@ -373,6 +375,15 @@ final class PlaceSheetReader {
                 realmDeathAtLeast = atLeast;
             }
         }
+        Optional<FixedSky> fixedSky = Optional.empty();
+        if (sheet.has("eternal")) {
+            String said = text(sheet, "eternal", "eternal");
+            switch (said) {
+                case "day" -> fixedSky = Optional.of(FixedSky.DAY);
+                case "night" -> fixedSky = Optional.of(FixedSky.NIGHT);
+                default -> throw new IllegalArgumentException("eternal must be day or night");
+            }
+        }
         return new PlaceSheet(
                 id,
                 text(sheet, "name", "name"),
@@ -398,7 +409,8 @@ final class PlaceSheetReader {
                 realmDeath,
                 realmDeathStanding,
                 realmDeathAtMost,
-                realmDeathAtLeast);
+                realmDeathAtLeast,
+                fixedSky);
     }
 
     private Starlight starlight() {

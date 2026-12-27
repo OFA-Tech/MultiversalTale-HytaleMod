@@ -7,16 +7,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinkContext;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.event.Subscription;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Starlight;
+import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
@@ -80,23 +84,71 @@ class ControlCoreTechnicalCoreTest {
     }
 
     @Test
-    void floatingOwnedWorldIsAlwaysDay() {
+    void fixedSkyOfWorldControlsAlwaysDay() {
         Places places = Places.withoutOwners(() ->
                 new PlaceCatalog(List.of(openSpace(), moon()), List.of(), List.of(), Optional.empty(), List.of()));
         OwnWorlds ownWorlds = world -> world.equals("test_open_space") || world.equals("test_moon");
 
-        Predicate<String> floatingOwned = ControlCoreTechnicalCore.floatingOwned(places, ownWorlds);
+        Function<String, Optional<FixedSky>> fixedSkyOf = ControlCoreTechnicalCore.fixedSkyOf(places, ownWorlds);
 
-        // Our open space: floating and ours -> always day
-        assertThat(floatingOwned.test("test_open_space")).isTrue();
-        // Our planet: not floating -> not always day
-        assertThat(floatingOwned.test("test_moon")).isFalse();
-        // Another mod's world with our name: floating but not ours -> not always day
+        // Our open space: floating without field -> eternal day
+        assertThat(fixedSkyOf.apply("test_open_space")).contains(FixedSky.DAY);
+        // Our planet: not floating, no field -> no fixed sky
+        assertThat(fixedSkyOf.apply("test_moon")).isEmpty();
+        // Another mod's world with our name: not ours -> no fixed sky
         OwnWorlds notOurs = world -> false;
-        Predicate<String> notOursAlways = ControlCoreTechnicalCore.floatingOwned(places, notOurs);
-        assertThat(notOursAlways.test("test_open_space")).isFalse();
-        // Unknown world -> not always day
-        assertThat(floatingOwned.test("test_never_seen")).isFalse();
+        Function<String, Optional<FixedSky>> notOursSky = ControlCoreTechnicalCore.fixedSkyOf(places, notOurs);
+        assertThat(notOursSky.apply("test_open_space")).isEmpty();
+        // Unknown world -> no fixed sky
+        assertThat(fixedSkyOf.apply("test_never_seen")).isEmpty();
+    }
+
+    @Test
+    void fixedSkyDayAndNightSheets() {
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(
+                List.of(
+                        placeWithSky("test:day_place", false, Optional.of(FixedSky.DAY)),
+                        placeWithSky("test:night_place", false, Optional.of(FixedSky.NIGHT))),
+                List.of(),
+                List.of(),
+                Optional.empty(),
+                List.of()));
+        OwnWorlds ownWorlds = world -> true;
+
+        Function<String, Optional<FixedSky>> fixedSkyOf = ControlCoreTechnicalCore.fixedSkyOf(places, ownWorlds);
+
+        assertThat(fixedSkyOf.apply("test_day_place")).contains(FixedSky.DAY);
+        assertThat(fixedSkyOf.apply("test_night_place")).contains(FixedSky.NIGHT);
+    }
+
+    private static PlaceSheet placeWithSky(String id, boolean floatingHere, Optional<FixedSky> fixedSky) {
+        return new PlaceSheet(
+                id,
+                "n",
+                "terrain",
+                "weather",
+                UNKNOWN,
+                UNKNOWN,
+                UNKNOWN_AIR,
+                UNKNOWN,
+                UNKNOWN,
+                UNKNOWN,
+                UNKNOWN,
+                UNKNOWN,
+                floatingHere,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                UNKNOWN,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                fixedSky);
     }
 
     private static final Fact<Double> UNKNOWN = new Fact.Unknown<>("?");

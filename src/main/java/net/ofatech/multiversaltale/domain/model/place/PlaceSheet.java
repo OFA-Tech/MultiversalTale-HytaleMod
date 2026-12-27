@@ -31,6 +31,7 @@ import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
  * @param realmDeathStanding the standing a death must have, empty when every death matches
  * @param realmDeathAtMost the standing must be this or less; empty when not limited from above
  * @param realmDeathAtLeast the standing must be this or more; empty when not limited from below
+ * @param fixedSky eternal day or night, empty when the place follows the world clock
  */
 public record PlaceSheet(
         String id,
@@ -57,7 +58,8 @@ public record PlaceSheet(
         Optional<Boolean> realmDeath,
         Optional<String> realmDeathStanding,
         Optional<Double> realmDeathAtMost,
-        Optional<Double> realmDeathAtLeast) {
+        Optional<Double> realmDeathAtLeast,
+        Optional<FixedSky> fixedSky) {
 
     /** The terrain of a place with no ground. */
     public static final String NO_TERRAIN = "none";
@@ -100,6 +102,7 @@ public record PlaceSheet(
                 airDensity,
                 planetWeather,
                 starlight,
+                Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
@@ -275,5 +278,13 @@ public record PlaceSheet(
     public String title(UnaryOperator<String> translate) {
         String title = translate.apply(name);
         return title.equals(name) ? id.substring(id.indexOf(':') + 1).replace('_', ' ') : title;
+    }
+
+    /**
+     * The fixed sky of this place, if any: the field if set, eternal day when floating without it,
+     * empty when the place follows the world clock.
+     */
+    public Optional<FixedSky> sky() {
+        return fixedSky.isPresent() ? fixedSky : floating ? Optional.of(FixedSky.DAY) : Optional.empty();
     }
 }

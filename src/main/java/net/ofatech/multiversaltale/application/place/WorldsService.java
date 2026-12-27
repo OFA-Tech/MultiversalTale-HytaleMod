@@ -12,6 +12,7 @@ import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Sun;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -94,8 +95,17 @@ public final class WorldsService implements WorldsApi {
         Optional<LocalDateTime> time = time(world);
         // An open world of this name that we did not make is somebody else's.
         Optional<PlaceSheet> sheet = places.in(world).filter(place -> time.isEmpty() || ownWorlds.made(world));
-        Optional<Vec> toSun =
-                time.map(t -> (sheet.isPresent() && sheet.get().floating()) ? PlaceExposure.NOON_SUN : Sun.at(t));
+        Optional<Vec> toSun = time.map(t -> {
+            if (sheet.isPresent()) {
+                Optional<FixedSky> sky = sheet.get().sky();
+                if (sky.isPresent()) {
+                    return sky.get() == FixedSky.DAY
+                            ? PlaceExposure.NOON_SUN
+                            : Sun.at(java.time.LocalDateTime.of(t.toLocalDate(), java.time.LocalTime.MIDNIGHT));
+                }
+            }
+            return Sun.at(t);
+        });
         boolean main = worlds.main().filter(world::equals).isPresent();
         Optional<String> place = main ? Optional.of(SkyEvent.MAIN_WORLD) : sheet.map(PlaceSheet::id);
         Optional<PlaceSheet> values = main ? places.main() : sheet;

@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
+import net.ofatech.multiversaltale.domain.model.place.FixedSky;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -314,6 +315,7 @@ class PlaceExposureTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
     }
 
@@ -362,6 +364,162 @@ class PlaceExposureTest {
 
     private static Fact<Double> known(double value) {
         return new Fact.Known<>(value, "", Optional.empty());
+    }
+
+    /** Eternal night ground place: never in the sun, even at world noon. */
+    @Test
+    void eternalNightGroundPlaceGivesNoSunHeatAtWorldNoon() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet night = new PlaceSheet(
+                "test:night",
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                known(0),
+                UNKNOWN_AIR,
+                known(293),
+                known(293),
+                known(1_361),
+                unknown,
+                unknown,
+                false,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                unknown,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(FixedSky.NIGHT));
+        Places nights = Places.withoutOwners(() -> new PlaceCatalog(List.of(night), List.of()));
+        PlaceExposure exposure = new PlaceExposure(nights, SettledAir.of(nights));
+        FakeBody body = new FakeBody(new Spot("test_night", 0, 0, 0));
+        body.inSun = true;
+        body.night = false;
+
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isZero();
+        assertThat(exposure.worst(night).strength(Danger.HEAT)).isZero();
+        // Without a fixed sky the same place would heat by day; that proves the place is found.
+        PlaceSheet noFixedSky = new PlaceSheet(
+                "test:night",
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                known(0),
+                UNKNOWN_AIR,
+                known(293),
+                known(293),
+                known(1_361),
+                unknown,
+                unknown,
+                false,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                unknown,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty());
+        Places plain = Places.withoutOwners(() -> new PlaceCatalog(List.of(noFixedSky), List.of()));
+        PlaceExposure plainExposure = new PlaceExposure(plain, SettledAir.of(plain));
+        body.night = false;
+        assertThat(plainExposure.of(body).strength(Danger.HEAT)).isPositive();
+    }
+
+    /** Eternal day ground place: always in the sun, even at world midnight. */
+    @Test
+    void eternalDayGroundPlaceGivesSunHeatAtWorldMidnight() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet day = new PlaceSheet(
+                "test:day",
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                known(0),
+                UNKNOWN_AIR,
+                known(293),
+                known(293),
+                known(1_361),
+                unknown,
+                unknown,
+                false,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                unknown,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(FixedSky.DAY));
+        Places days = Places.withoutOwners(() -> new PlaceCatalog(List.of(day), List.of()));
+        PlaceExposure exposure = new PlaceExposure(days, SettledAir.of(days));
+        FakeBody body = new FakeBody(new Spot("test_day", 0, 0, 0));
+        body.inSun = true;
+        body.night = true;
+
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isPositive();
+        assertThat(exposure.worst(day).strength(Danger.HEAT)).isPositive();
+    }
+
+    /** Eternal day without air: shade can be colder than the sun, and worst() reports the shade's cold. */
+    @Test
+    void eternalDayWithoutAirReportsShadeColdInWorst() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet day = new PlaceSheet(
+                "test:day_cold_shade",
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                known(0),
+                UNKNOWN_AIR,
+                known(100),
+                known(293),
+                known(1_361),
+                unknown,
+                unknown,
+                false,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                unknown,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(FixedSky.DAY));
+        Places days = Places.withoutOwners(() -> new PlaceCatalog(List.of(day), List.of()));
+        PlaceExposure exposure = new PlaceExposure(days, SettledAir.of(days));
+        FakeBody body = new FakeBody(new Spot("test_day_cold_shade", 0, 0, 0));
+        body.inSun = true;
+        body.night = true;
+
+        // In the sun: heat. In the shade: cold. worst() takes both.
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isPositive();
+        assertThat(exposure.worst(day).strength(Danger.COLD)).isPositive();
     }
 
     @Test
