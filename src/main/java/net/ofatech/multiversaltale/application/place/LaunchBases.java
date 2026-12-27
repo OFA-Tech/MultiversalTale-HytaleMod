@@ -45,16 +45,21 @@ public final class LaunchBases {
     }
 
     private final LaunchBaseSite site;
-    private final LaunchBaseClaims claims;
     private final LaunchBaseStore store;
     private final Around around;
     private final AtomicBoolean busy = new AtomicBoolean();
+    /** The claims that protect launch bases; null while no claim provider (such as ControlCore) is bound. */
+    private volatile LaunchBaseClaims claims;
 
-    public LaunchBases(LaunchBaseSite site, LaunchBaseClaims claims, LaunchBaseStore store, Around around) {
+    public LaunchBases(LaunchBaseSite site, LaunchBaseStore store, Around around) {
         this.site = site;
-        this.claims = claims;
         this.store = store;
         this.around = around;
+    }
+
+    /** Hands the claims over once the mod that provides them (such as ControlCore) is bound. */
+    void claims(LaunchBaseClaims claims) {
+        this.claims = claims;
     }
 
     public boolean allowed(PlayerId player) {
@@ -76,6 +81,10 @@ public final class LaunchBases {
             if (!around.place(world)) {
                 return done(End.WRONG_WORLD);
             }
+            LaunchBaseClaims now = claims;
+            if (now == null) {
+                return done(End.CLAIM);
+            }
             Cell at = new Cell((int) Math.floor(feet.x()), (int) Math.floor(feet.y()), (int) Math.floor(feet.z()));
             LaunchBase base = new LaunchBase(
                     UUID.randomUUID().toString().substring(0, 8),
@@ -88,11 +97,13 @@ public final class LaunchBases {
             List<Cell> wanted = new ArrayList<>(BasePlan.room(base));
             wanted.addAll(BasePlan.ground(base));
             return site.read(world, wanted)
-                    .thenCompose(read -> read.map(found -> place(base, found)).orElseGet(() -> done(End.FAILED)));
+                    .thenCompose(
+                            read -> read.map(found -> place(base, found, now)).orElseGet(() -> done(End.FAILED)));
         });
     }
 
-    private CompletableFuture<BaseResult> place(LaunchBase base, Map<Cell, LaunchBaseSite.Block> found) {
+    private CompletableFuture<BaseResult> place(
+            LaunchBase base, Map<Cell, LaunchBaseSite.Block> found, LaunchBaseClaims now) {
         for (Cell cell : BasePlan.room(base)) {
             String block = found.get(cell).block();
             if (!block.isEmpty()) {
@@ -108,26 +119,26 @@ public final class LaunchBases {
         if (!store.keep(base)) {
             return done(End.FAILED);
         }
-        Optional<String> claim = claims.create(base.claimName(), base.world(), BasePlan.room(base));
+        Optional<String> claim = now.create(base.claimName(), base.world(), BasePlan.room(base));
         if (claim.isEmpty()) {
             store.forget(base.id());
             return done(End.CLAIM);
         }
         LaunchBase claimed = base.with(LaunchBase.State.PLACING, claim);
         if (!store.keep(claimed)) {
-            return takeBack(claimed).thenApply(gone -> BaseResult.of(End.FAILED));
+            return takeBack(claimed, now).thenApply(gone -> BaseResult.of(End.FAILED));
         }
         // Looked at again now that only admins can build there, so nothing put there meanwhile is replaced.
         return site.read(base.world(), BasePlan.room(base))
                 .thenCompose(read -> read.isPresent()
                                 && read.get().values().stream()
-                                        .allMatch(now -> now.block().isEmpty())
+                                        .allMatch(block -> block.block().isEmpty())
                         ? site.build(base.world(), BasePlan.parts(base), base.facing())
                         : CompletableFuture.completedFuture(false))
                 .exceptionally(failed -> false)
                 .thenCompose(built -> built && store.keep(claimed.with(LaunchBase.State.STANDING, claim))
                         ? done(End.PLACED)
-                        : takeBack(claimed).thenApply(gone -> BaseResult.of(End.FAILED)));
+                        : takeBack(claimed, now).thenApply(gone -> BaseResult.of(End.FAILED)));
     }
 
     public CompletableFuture<BaseResult> remove(PlayerId admin, boolean confirmed) {
@@ -173,11 +184,15 @@ public final class LaunchBases {
                 if (!confirmed.test(base)) {
                     return done(new BaseResult(End.ASK, base.id()));
                 }
+                LaunchBaseClaims now = claims;
+                if (now == null) {
+                    return done(End.FAILED);
+                }
                 LaunchBase removing = base.with(LaunchBase.State.REMOVING, base.claim());
                 if (!store.keep(removing)) {
                     return done(End.FAILED);
                 }
-                return takeBack(removing).thenApply(gone -> BaseResult.of(gone ? End.REMOVED : End.FAILED));
+                return takeBack(removing, now).thenApply(gone -> BaseResult.of(gone ? End.REMOVED : End.FAILED));
             });
         });
     }
@@ -192,17 +207,21 @@ public final class LaunchBases {
     }
 
     private CompletableFuture<Void> cleanUp() {
+        LaunchBaseClaims now = claims;
+        if (now == null) {
+            return CompletableFuture.completedFuture(null);
+        }
         CompletableFuture<Void> all = CompletableFuture.completedFuture(null);
         for (LaunchBase base : store.all()) {
             if (base.state() != LaunchBase.State.STANDING) {
-                all = all.thenCompose(before -> takeBack(base).thenAccept(gone -> {}));
+                all = all.thenCompose(before -> takeBack(base, now).thenAccept(gone -> {}));
             }
         }
         return all;
     }
 
     /** Empties the cells that still hold our block, releases the claim and forgets the base. */
-    private CompletableFuture<Boolean> takeBack(LaunchBase base) {
+    private CompletableFuture<Boolean> takeBack(LaunchBase base, LaunchBaseClaims claims) {
         Map<Cell, String> ours = ours(base);
         List<BasePlan.Part> parts = BasePlan.parts(base);
         return site.read(base.world(), ours.keySet())

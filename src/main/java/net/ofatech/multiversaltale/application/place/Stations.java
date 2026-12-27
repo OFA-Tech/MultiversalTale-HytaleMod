@@ -48,7 +48,6 @@ public final class Stations {
     private static final int DECK_Y = 120;
 
     private final StationStore store;
-    private final StationClaims claims;
     private final StationDeck deck;
     private final Purse purse;
     private final Places places;
@@ -63,10 +62,11 @@ public final class Stations {
 
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
+    /** The claims that protect stations; null while no claim provider (such as ControlCore) is bound. */
+    private volatile StationClaims claims;
 
     public Stations(
             StationStore store,
-            StationClaims claims,
             StationDeck deck,
             Purse purse,
             Places places,
@@ -76,7 +76,6 @@ public final class Stations {
             EventPublisher events,
             SpaceAreas areas) {
         this.store = store;
-        this.claims = claims;
         this.deck = deck;
         this.purse = purse;
         this.places = places;
@@ -87,9 +86,10 @@ public final class Stations {
         this.areas = areas;
     }
 
-    void use(Combat fights, PlaceSettings chosen) {
+    void use(Combat fights, PlaceSettings chosen, StationClaims claims) {
         combat = fights;
         settings = chosen;
+        this.claims = claims;
     }
 
     /** The open stations, oldest first. */
@@ -206,15 +206,16 @@ public final class Stations {
 
     /** Tries again every claim that could not follow its station. */
     synchronized void catchUp() {
-        if (!behind.isEmpty() && claims.working()) {
-            store.all().stream()
-                    .filter(station -> behind.contains(station.id()))
-                    .forEach(this::follow);
+        StationClaims now = claims;
+        if (now == null || behind.isEmpty() || !now.working()) {
+            return;
         }
+        store.all().stream().filter(station -> behind.contains(station.id())).forEach(this::follow);
     }
 
     private boolean follow(Station station) {
-        boolean kept = claims.keep(station);
+        StationClaims now = claims;
+        boolean kept = now != null && now.keep(station);
         if (kept) {
             behind.remove(station.id());
         } else {
@@ -243,20 +244,21 @@ public final class Stations {
 
     private CompletableFuture<Result<Station>> start(PlayerId player, String name) {
         Optional<PlaceSheet> space = places.get(OPEN_SPACE);
-        PlaceSettings now = settings;
+        PlaceSettings chosen = settings;
         if (space.isEmpty()) {
             return done(no("Unavailable", "Open space is not there"));
         }
         if (!Travel.mayTravel(permissions, player, OPEN_SPACE)) {
             return done(no("NotAllowed", "You may not travel to open space"));
         }
-        if (combat.fighting(player) && (now == null || !now.travelInFights())) {
+        if (combat.fighting(player) && (chosen == null || !chosen.travelInFights())) {
             return done(no("InFight", "Not during a fight"));
         }
         if (!store.readable()) {
             return done(no("Unreadable", "The stations file cannot be read"));
         }
-        if (!claims.working()) {
+        StationClaims now = claims;
+        if (now == null || !now.working()) {
             return done(no("Claims", "Land claims are not working"));
         }
         if (!validName(name)) {
@@ -317,7 +319,9 @@ public final class Stations {
         }
         Station made = unfinished;
         Spot middle = middle(world, made.spot());
-        Optional<String> claim = claims.create(name, world, (int) middle.x(), (int) middle.z());
+        StationClaims now = claims;
+        Optional<String> claim =
+                now == null ? Optional.empty() : now.create(name, world, (int) middle.x(), (int) middle.z());
         if (claim.isEmpty()) {
             store.remove(made.id());
             return done(claimRefused());
@@ -340,7 +344,7 @@ public final class Stations {
                         return undo(claimed, middle, false, no("Failed", "The deck could not be placed"));
                     }
                     placed.set(true);
-                    if (!claims.keep(open)) {
+                    if (now == null || !now.keep(open)) {
                         return undo(claimed, middle, true, claimRefused());
                     }
                     return purse.take(player, iron, copper).thenCompose(paid -> {
@@ -376,7 +380,8 @@ public final class Stations {
 
     /** A record that cannot lose its claim stays, to be tried again at the next start. */
     private synchronized boolean drop(Station station) {
-        if (station.claim().isEmpty() || claims.release(station.claim())) {
+        StationClaims now = claims;
+        if (station.claim().isEmpty() || (now != null && now.release(station.claim()))) {
             return store.remove(station.id());
         }
         log.warn("The claim of the unfinished station " + station.id() + " could not be released yet");
@@ -385,17 +390,18 @@ public final class Stations {
 
     /** At start: removes what a crash left half made and makes every claim match its station. */
     synchronized void recover() {
-        Optional<String> world = places.get(OPEN_SPACE).map(PlaceSheet::worldName);
-        if (!claims.working()) {
+        StationClaims now = claims;
+        if (now == null || !now.working()) {
             return;
         }
+        Optional<String> world = places.get(OPEN_SPACE).map(PlaceSheet::worldName);
         for (Station station : store.all()) {
             if (station.state() != Station.State.MAKING) {
                 follow(station);
             } else if (world.isPresent()) {
                 Spot middle = middle(world.get(), station.spot());
                 Station known = station.claim().isEmpty()
-                        ? claims.find(station.name(), world.get(), (int) middle.x(), (int) middle.z())
+                        ? now.find(station.name(), world.get(), (int) middle.x(), (int) middle.z())
                                 .map(station::claimed)
                                 .orElse(station)
                         : station;
@@ -506,7 +512,8 @@ public final class Stations {
         if (actor != null && !found.get().owner().equals(actor) && !permissions.has(actor, ADMIN)) {
             return no("NotYours", "Only the owner and admins can do that");
         }
-        if (!claims.working()) {
+        StationClaims now = claims;
+        if (now == null || !now.working()) {
             return no("Claims", "Land claims are not working");
         }
         Result<Station> next = change.of(found.get());

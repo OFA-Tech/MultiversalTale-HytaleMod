@@ -80,7 +80,6 @@ class StationsTest {
         areas = new SpaceAreas(places, movers(), (world, space) -> grid, null, null);
         stations = new Stations(
                 store,
-                claims,
                 deck,
                 wallet,
                 places,
@@ -89,7 +88,7 @@ class StationsTest {
                 log,
                 events,
                 areas);
-        stations.use(player -> fighting, settings);
+        stations.use(player -> fighting, settings, claims);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
     }
@@ -1139,5 +1138,48 @@ class StationsTest {
             copper.merge(player, -copperBars, Integer::sum);
             return CompletableFuture.completedFuture(true);
         }
+    }
+
+    @Test
+    void aMakingStationWithAClaimStaysInTheStoreWithoutClaims() {
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(SPACE), List.of()));
+        PlaceWorlds worlds = new PlaceWorlds(
+                places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), new FakeClock());
+        SpaceAreas areas = new SpaceAreas(places, movers(), (world, space) -> grid, null, null);
+        StationStore store = new Store();
+        Stations stations =
+                new Stations(store, deck, wallet, places, worlds, (player, permission) -> true, log, events, areas);
+        stations.use(player -> fighting, settings, null);
+
+        Station station = new Station(
+                "half", 0, "Home", ana, java.util.Set.of(), Station.State.MAKING, "claim-id", "multiversaltale:moon");
+        store.save(station);
+        stations.recover();
+
+        assertThat(store.all()).containsExactly(station);
+    }
+
+    @Test
+    void withoutClaimsAHalfMadeStationWithNoClaimIsKeptForTheNextStart() {
+        Station station =
+                new Station("half", 0, "Home", ana, Set.of(), Station.State.MAKING, "", "multiversaltale:moon");
+        store.save(station);
+        stations.use(player -> fighting, settings, null);
+
+        stations.recover();
+
+        assertThat(store.all()).containsExactly(station);
+    }
+
+    @Test
+    void withoutClaimsNoStationIsBuiltRenamedOrPaidFor() {
+        Station made = create(ana, "Home").value();
+        int iron = wallet.iron.get(ana);
+        stations.use(player -> fighting, settings, null);
+
+        assertThat(create(bo, "Other").error().code()).endsWith("Claims");
+        assertThat(stations.rename(ana, made.id(), "New").error().code()).endsWith("Claims");
+        assertThat(store.all()).extracting(Station::name).containsExactly("Home");
+        assertThat(wallet.iron.get(ana)).isEqualTo(iron);
     }
 }

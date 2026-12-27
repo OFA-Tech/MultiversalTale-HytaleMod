@@ -2,7 +2,9 @@ package net.ofatech.multiversaltale.fakes;
 
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
+import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.domain.ports.game.MenuPage;
+import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.CapabilityBinder;
 import net.ofatech.multiversaltale.domain.ports.platform.ModPlatform;
@@ -13,6 +15,7 @@ public final class TestModPlatforms {
     public static final String WORKING = "Test:Working";
     public static final String BROKEN = "Test:Broken";
     public static final String SETTINGS = "Test:Settings";
+    public static final String CLAIMS = "Test:Claims";
 
     private TestModPlatforms() {}
 
@@ -93,6 +96,27 @@ public final class TestModPlatforms {
             menuPage = new FakeMenuPage();
             binder.provide(MenuPage.class, () -> menuPage);
             binder.provide(SkyTables.class, () -> tables = new FakeSkyTables());
+        }
+    }
+
+    /** As ControlCore does: gives the station and launch base claims, but only at start. */
+    @AutoService(ModPlatform.class)
+    public static final class Claims implements ModPlatform {
+
+        /** Set by the test before start; read when a capability is first needed. */
+        public static StationClaims stationClaims;
+
+        public static LaunchBaseClaims launchBaseClaims;
+
+        @Override
+        public String modId() {
+            return CLAIMS;
+        }
+
+        @Override
+        public void bind(CapabilityBinder binder) {
+            binder.provide(StationClaims.class, () -> stationClaims);
+            binder.provide(LaunchBaseClaims.class, () -> launchBaseClaims);
         }
     }
 

@@ -65,7 +65,7 @@ class StationWeightTest {
         DriftModule drifting =
                 new DriftModule(places, everyTick -> turn = everyTick, new OpenBodies(places, null, null), events);
         drifting.setup(null);
-        Stations stations = new Stations(null, null, null, null, places, null, null, null, events, null);
+        Stations stations = new Stations(null, null, null, places, null, null, null, events, null);
         new StationModule(
                         stations,
                         null,

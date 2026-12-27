@@ -28,6 +28,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
+import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.game.StationMenu;
 import net.ofatech.multiversaltale.domain.ports.game.StationPage;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
@@ -93,7 +94,10 @@ public final class StationModule implements FeatureModule, StationMenu {
     @Override
     public void start(ModuleContext context) {
         Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
-        stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));
+        stations.use(
+                fights,
+                context.capabilities().find(PlaceSettings.class).orElse(null),
+                context.capabilities().find(StationClaims.class).orElse(null));
         drifting.crossWith(new DriftModule.Areas() {
             @Override
             public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {

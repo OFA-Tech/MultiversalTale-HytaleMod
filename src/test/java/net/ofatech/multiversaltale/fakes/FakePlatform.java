@@ -306,11 +306,9 @@ public final class FakePlatform implements Platform {
         binder.bind(Purse.class, purse);
         binder.bind(StationDeck.class, stationDeck);
         binder.bind(LaunchBaseSite.class, launchBaseSite);
-        binder.bind(LaunchBaseClaims.class, launchBaseClaims);
         binder.bind(LaunchBaseStore.class, launchBaseStore);
         binder.bind(SpaceLayouts.class, spaceLayouts);
         binder.bind(StationStore.class, stationStore);
-        binder.bind(StationClaims.class, stationClaims);
         binder.bind(OwnWorlds.class, world -> false);
         binder.bind(WorldIds.class, new FakeWorldIds());
         binder.bind(WorldOwners.class, WorldOwners.NONE);

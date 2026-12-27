@@ -44,7 +44,6 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
 
     public LaunchBaseModule(
             LaunchBaseSite site,
-            LaunchBaseClaims claims,
             LaunchBaseStore store,
             Places places,
             PlacesModule page,
@@ -52,7 +51,7 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
             Permissions permissions,
             Translations translations,
             Messenger messenger) {
-        this.bases = new LaunchBases(site, claims, store, this);
+        this.bases = new LaunchBases(site, store, this);
         this.site = site;
         this.places = places;
         this.page = page;
@@ -66,6 +65,11 @@ public final class LaunchBaseModule implements FeatureModule, LaunchBases.Around
     public void setup(ModuleContext context) {
         page.launchBases(this);
         booted = context.events().subscribe(ServerStarted.class, event -> bases.recover());
+    }
+
+    @Override
+    public void start(ModuleContext context) {
+        context.capabilities().find(LaunchBaseClaims.class).ifPresent(bases::claims);
     }
 
     @Override

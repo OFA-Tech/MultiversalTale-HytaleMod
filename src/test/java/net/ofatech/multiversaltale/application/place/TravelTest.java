@@ -357,7 +357,6 @@ class TravelTest {
                         stationStore,
                         null,
                         null,
-                        null,
                         places,
                         worlds,
                         (who, node) -> false,

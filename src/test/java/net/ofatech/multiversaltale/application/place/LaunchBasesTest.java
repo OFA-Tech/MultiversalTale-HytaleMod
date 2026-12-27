@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.base.BasePlan;
 import net.ofatech.multiversaltale.domain.model.base.BaseResult;
@@ -24,6 +25,7 @@ import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseSite;
 import net.ofatech.multiversaltale.domain.ports.place.LaunchBaseStore;
+import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,34 @@ class LaunchBasesTest {
     private double x;
 
     private LaunchBases bases() {
-        return new LaunchBases(site, claims, store, new LaunchBases.Around() {
+        LaunchBases bases = new LaunchBases(site, store, new LaunchBases.Around() {
+            @Override
+            public boolean allowed(PlayerId player) {
+                return allowed;
+            }
+
+            @Override
+            public Optional<net.ofatech.multiversaltale.domain.model.place.Spot> feet(PlayerId player) {
+                return Optional.of(new net.ofatech.multiversaltale.domain.model.place.Spot(
+                        WORLD, FEET.x() + 0.5, FEET.y(), FEET.z() + 0.5));
+            }
+
+            @Override
+            public boolean place(String world) {
+                return placeHere;
+            }
+
+            @Override
+            public boolean needsAir(String world) {
+                return air;
+            }
+        });
+        bases.claims(claims);
+        return bases;
+    }
+
+    private LaunchBases basesWithoutClaims() {
+        return new LaunchBases(site, store, new LaunchBases.Around() {
             @Override
             public boolean allowed(PlayerId player) {
                 return allowed;
@@ -145,6 +174,48 @@ class LaunchBasesTest {
     }
 
     @Test
+    void placingWithoutClaimsIsRefusedAndLeavesNothing() {
+        LaunchBases bases = basesWithoutClaims();
+
+        assertEquals(End.CLAIM, place(bases).end());
+        assertTrue(site.blocks.isEmpty());
+        assertTrue(store.all().isEmpty());
+    }
+
+    @Test
+    void removingStandingWithoutClaimsIsRefusedAndChangesNothing() {
+        LaunchBases bases = basesWithoutClaims();
+        store.keep(standing("a", 0));
+        int blocksBefore = site.blocks.size();
+        List<LaunchBase> recordsBefore = new ArrayList<>(store.all());
+
+        assertEquals(End.FAILED, remove(bases, true).end());
+
+        assertEquals(blocksBefore, site.blocks.size());
+        assertEquals(recordsBefore, store.all());
+    }
+
+    @Test
+    void recoverWithoutClaimsLeavesHalfDoneBasesUntilClaimsArrive() {
+        LaunchBases bases = basesWithoutClaims();
+        store.keep(new LaunchBase(
+                "placing", WORLD, new Cell(0, 64, -9), 0, false, LaunchBase.State.PLACING, Optional.of("c1")));
+        store.keep(new LaunchBase(
+                "removing", WORLD, new Cell(100, 64, 0), 0, false, LaunchBase.State.REMOVING, Optional.of("c2")));
+        int blocksBefore = site.blocks.size();
+
+        bases.recover().join();
+
+        assertEquals(blocksBefore, site.blocks.size());
+        assertEquals(2, store.all().size());
+
+        bases.claims(claims);
+        bases.recover().join();
+
+        assertTrue(store.all().isEmpty());
+    }
+
+    @Test
     void aBlockPutThereWhileTheLandWasClaimedIsNotReplaced() {
         claims.meanwhile = () -> site.blocks.put(new Cell(0, 65, -9), "Wood_Planks");
 
@@ -184,7 +255,6 @@ class LaunchBasesTest {
         store.keep(standing("b", 100));
         LaunchBaseModule module = new LaunchBaseModule(
                 site,
-                claims,
                 store,
                 null,
                 null,
@@ -197,6 +267,19 @@ class LaunchBasesTest {
                 (player, node) -> true,
                 (player, key) -> key,
                 new FakeMessenger());
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(LaunchBaseClaims.class, claims);
+        module.start(new ModuleContext(
+                new Capabilities() {
+                    @Override
+                    public <T> Optional<T> find(Class<T> capability) {
+                        return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+                    }
+                },
+                null,
+                null,
+                null,
+                null));
 
         assertEquals(new BaseResult(End.ASK, "a"), module.remove(ADMIN, false).join());
         assertTrue(module.asked(ADMIN));

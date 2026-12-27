@@ -815,7 +815,6 @@ class PlacesModuleTest {
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
         stations = new Stations(
                 stationStore,
-                stationClaims,
                 null,
                 null,
                 places,
@@ -824,6 +823,7 @@ class PlacesModuleTest {
                 log,
                 events::publish,
                 areas);
+        stations.use(player -> false, null, stationClaims);
         module = new PlacesModule(
                 places,
                 worlds,

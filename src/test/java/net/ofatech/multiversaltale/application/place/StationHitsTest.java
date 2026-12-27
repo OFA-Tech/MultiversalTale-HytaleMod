@@ -284,7 +284,6 @@ class StationHitsTest {
                         return Optional.empty();
                     }
                 },
-                new StationsTest.Claims(),
                 null,
                 null,
                 places,
@@ -293,6 +292,7 @@ class StationHitsTest {
                 new RecordingLog(),
                 null,
                 areas);
+        stations.use(player -> false, null, new StationsTest.Claims());
         restart(places);
     }
 

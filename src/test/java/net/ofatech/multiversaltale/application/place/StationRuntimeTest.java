@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,6 +22,7 @@ import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.NoMovers;
@@ -53,7 +55,6 @@ class StationRuntimeTest {
             laidOut.add(world);
             return new OneWorldLayouts(folder, new RecordingLog()).lay(world, space);
         };
-        platform.stationClaims = claims;
         platform.stationDeck = deck;
         platform.purse = wallet;
         platform.sheets = () -> new PlaceCatalog(List.of(StationsTest.space()), List.of());
@@ -76,6 +77,24 @@ class StationRuntimeTest {
         };
         platform.mods.loaded.add("Test:Returns");
         platform.mods.loaded.add(TestModPlatforms.SETTINGS);
+        platform.mods.loaded.add(TestModPlatforms.CLAIMS);
+        TestModPlatforms.Claims.stationClaims = claims;
+        TestModPlatforms.Claims.launchBaseClaims = new LaunchBaseClaims() {
+            @Override
+            public Optional<String> create(String name, String world, Collection<Cell> cells) {
+                return Optional.of("claim-" + name);
+            }
+
+            @Override
+            public Optional<String> find(String name, String world) {
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean release(String claimId) {
+                return true;
+            }
+        };
         runtime = new ModRuntime(platform, StationRuntimeTest.class.getClassLoader());
         runtime.setup();
         runtime.start();
@@ -88,6 +107,8 @@ class StationRuntimeTest {
     @AfterEach
     void stop() {
         runtime.shutdown();
+        TestModPlatforms.Claims.stationClaims = null;
+        TestModPlatforms.Claims.launchBaseClaims = null;
     }
 
     private String station(PlayerId player, String action) {
