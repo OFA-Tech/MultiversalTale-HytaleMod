@@ -30,6 +30,13 @@ the Earth is, more nearer, less farther out. Your shade is a wall or a planet be
 which is level with you, while the sky's sun is drawn overhead. The Places page there shows distances from where you are,
 without day or night. With ControlCore 0.28.0 its commands cannot change the time there.
 
+### Your space stations
+
+The Places page lists open stations you own or are a trusted member of. Other stations are private, even when an admin
+opens Places. If you leave or are removed, the name is gone the next time you open the page. If you have no open
+stations to see, the heading is hidden. The names are for reference; station travel is still on the **Space stations**
+page and uses its usual permissions.
+
 ## Facts only
 
 For the Sun, the planets and the moons the page also says where each one is now, seen from where you are: how far,

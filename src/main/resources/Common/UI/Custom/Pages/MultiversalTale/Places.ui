@@ -51,6 +51,10 @@ $C.@PageOverlay {
             LayoutMode: Top;
             Anchor: (Top: 12);
           }
+
+          Group #Stations {
+            LayoutMode: Top;
+          }
         }
       }
 

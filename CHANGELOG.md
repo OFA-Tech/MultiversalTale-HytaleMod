@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Places page lists open space stations you own or are trusted on. The list is private and offers no new travel action. Not seen in game yet.
+
 - Guide pages in ControlCore's hub: Places, Dangers, Suits and Rooms. Each danger says what it does and how a suit or a room protects against it, with fill times, warning times and suit coverage taken straight from the mod's own rules. Not seen in game yet.
 
 - A claimed bed can keep you on an airless world after respawn when you land in a sealed room that still holds air.

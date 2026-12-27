@@ -438,6 +438,8 @@ the command is read (`SpecCommand`) were only checked against Hytale 0.8.3's sou
 | P12 | With a danger switched on and no suit, double-click Go | You stay, and the question stays. A click after 1 s travels |
 | P13 | While stranded, drag the slider to its end, move the mouse off the slider and let go there. Wait 6 s, then touch the slider briefly | If the game told us of the release, the slider goes back at once. If not, it goes back after 6 s with a message. The brief touch never gives up |
 | P14 | While stranded, drag the slider to its end and hold it for 10 s | After 6 s it goes back with a message, and you do not die |
+| STP1 | From the default world, open Places with no stations. With `ofatech.multiversaltale.travel`, build a station and open Places again, then close the station and reopen Places | The heading appears only while your open station is listed. The name is readable and has no travel button |
+| STP2 | With several stations, including two with the same name and a station named `<b>Órbita</b> {x}`, scroll the right side of Places; repeat in Spanish and Brazilian Portuguese | All station names can be read, the duplicate appears twice, the brackets and braces show as typed, and the heading is translated |
 
 | Guess | Check | If it is wrong |
 |---|---|---|
@@ -949,6 +951,7 @@ Where and who: main world and Moon; admin with `ofatech.multiversaltale.sky.run`
 | # | Do | What should happen |
 |---|---|---|
 | ST9 | Build a station, place a block on it, restart, **Travel there** | The station, its block and its claim are still there |
+| STP3 | Start the server with a copy of a save from before station links existed, then open Places as an owner or trusted member | The open station is listed by its saved name |
 
 ### Saved meters and drift
 
@@ -1026,6 +1029,16 @@ Guesses behind The emergency call:
 |---|---|---|
 | A marker of our own shows on the map and the compass, also in a world without ground (`HytaleCallMarkers`) | C1, C2 | Send the position again every 10 s in ControlCore's warning bar |
 | Hytale's picture for players fits the marker | C1 | Use another of its marker pictures |
+
+### Private station names in Places
+
+Where and who: default world; one station owner and a second player. The owner has `ofatech.multiversaltale.travel` to
+build the station. The second player opens Places as a normal player and, for STP5, with `ofatech.multiversaltale.admin`.
+
+| # | Do | Expected |
+|---|---|---|
+| STP4 | The second player opens Places before the owner adds them, while trusted, and again after the owner removes them | Before and after membership there is no name, count or heading. While trusted, the station appears by name, with no new travel action |
+| STP5 | Give the second player admin permission after their removal and reopen Places | The other player's station is still absent |
 
 ### Rescue
 

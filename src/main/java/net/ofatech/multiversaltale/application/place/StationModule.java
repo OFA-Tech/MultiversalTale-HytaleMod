@@ -86,6 +86,11 @@ public final class StationModule implements FeatureModule, StationMenu {
     }
 
     @Override
+    public void setup(ModuleContext context) {
+        places.stations(stations);
+    }
+
+    @Override
     public void start(ModuleContext context) {
         Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
         stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));

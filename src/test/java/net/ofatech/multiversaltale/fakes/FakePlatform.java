@@ -167,6 +167,7 @@ public final class FakePlatform implements Platform {
             return false;
         }
     };
+    public PlacesDisplay placesDisplay = (player, screen) -> {};
     public StationStore stationStore = new StationStore() {
         @Override
         public List<Station> all() {
@@ -300,7 +301,7 @@ public final class FakePlatform implements Platform {
                     @Override
                     public void restore(net.ofatech.multiversaltale.domain.model.PlayerId player) {}
                 });
-        binder.bind(PlacesDisplay.class, (player, screen) -> {});
+        binder.bind(PlacesDisplay.class, placesDisplay);
         binder.bind(net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay.class, (player, screen) -> {});
         binder.bind(Purse.class, purse);
         binder.bind(StationDeck.class, stationDeck);

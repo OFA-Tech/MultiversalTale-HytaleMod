@@ -52,6 +52,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
@@ -222,6 +223,12 @@ public final class PlacesModule implements FeatureModule {
     private volatile LaunchBaseModule launchBases;
 
     private volatile RealmModule realms;
+
+    private volatile Stations stations;
+
+    void stations(Stations module) {
+        stations = module;
+    }
 
     /** Adds the realms under their worlds, with the buttons that enter and leave them. */
     void realms(RealmModule module) {
@@ -1192,6 +1199,7 @@ public final class PlacesModule implements FeatureModule {
                             .or(() -> body.map(each -> details(player, each)))
                             .or(() -> place.map(each -> details(player, each))),
                     skyNow.lines(),
+                    stationList(),
                     Stream.of(
                                     buttons(place.map(PlaceSheet::id), here),
                                     realm.map(this::realmButtons).orElse(List.of()),
@@ -1204,6 +1212,32 @@ public final class PlacesModule implements FeatureModule {
                     survivorReturn(),
                     givingUp.stranded(player),
                     done);
+        }
+
+        private Optional<PlacesView.StationList> stationList() {
+            Stations available = stations;
+            if (available == null) {
+                return Optional.empty();
+            }
+            List<String> names = available.openFor(player).stream()
+                    .map(station -> stationName(station.name()))
+                    .toList();
+            return names.isEmpty()
+                    ? Optional.empty()
+                    : Optional.of(new PlacesView.StationList(
+                            translations.text(player, "multiversaltale.places.stations.heading"), names));
+        }
+
+        private String stationName(String saved) {
+            String name = saved.replaceAll("\\p{Cc}", " ").strip();
+            if (name.isEmpty()) {
+                return translations.text(player, "multiversaltale.places.stations.unnamed");
+            }
+            // Older or hand-edited saves may exceed the limit enforced when a player names a station.
+            int limit = Station.MAX_NAME;
+            return name.codePointCount(0, name.length()) > limit
+                    ? name.substring(0, name.offsetByCodePoints(0, limit)) + "…"
+                    : name;
         }
 
         private List<PlacesView.Row> rows(Optional<String> here, Map<String, String> off, String chosenId) {

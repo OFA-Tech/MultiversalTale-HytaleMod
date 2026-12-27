@@ -118,6 +118,15 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
             commands.append("#Sky", FILES + "PlaceFact.ui");
             commands.set("#Sky[" + i + "].Text", view.sky().get(i));
         }
+        commands.clear("#Stations");
+        view.stations().ifPresent(stations -> {
+            commands.append("#Stations", FILES + "PlaceFact.ui");
+            commands.set("#Stations[0].Text", stations.heading());
+            for (int i = 0; i < stations.names().size(); i++) {
+                commands.append("#Stations", FILES + "PlaceFact.ui");
+                commands.set("#Stations[" + (i + 1) + "].Text", stations.names().get(i));
+            }
+        });
         for (int i = 0; i < view.buttons().size(); i++) {
             PlacesView.Button button = view.buttons().get(i);
             String control = "#Buttons[" + i + "] #Do";

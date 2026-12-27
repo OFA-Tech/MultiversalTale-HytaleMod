@@ -100,6 +100,11 @@ public final class Stations {
                 .toList();
     }
 
+    /** The Places page uses ownership and membership, even for admins. */
+    List<Station> openFor(PlayerId viewer) {
+        return all().stream().filter(station -> station.has(viewer)).toList();
+    }
+
     /** The open station whose claim covers this spot. */
     public Optional<Station> at(Spot spot) {
         String world = places.get(OPEN_SPACE).map(PlaceSheet::worldName).orElse(null);

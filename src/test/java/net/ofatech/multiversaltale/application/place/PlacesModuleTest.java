@@ -16,6 +16,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
@@ -50,6 +54,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
 import net.ofatech.multiversaltale.domain.model.space.EmergencyCall;
+import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -80,12 +85,14 @@ import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonStationStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** The Places page and /places, with the real English texts. */
@@ -155,6 +162,203 @@ class PlacesModuleTest {
     private final List<String> translated = new ArrayList<>();
     private Floating.Turn tick;
     private PlacesModule module;
+    private JsonStationStore stationStore;
+    private Stations stations;
+    private final StationsTest.Claims stationClaims = new StationsTest.Claims();
+    private Map<String, String> pageLanguage = ENGLISH;
+
+    @Test
+    void thePlacesPageShowsTheOwnersStationByName() {
+        PlacesView before = page().view();
+        station(1, "Aurora Dock", player);
+
+        PlacesView after = page().view();
+        assertThat(stationNames(after)).containsExactly("Aurora Dock");
+        assertThat(after.buttons()).isEqualTo(before.buttons());
+        assertThat(after.places()).isEqualTo(before.places());
+    }
+
+    @Test
+    void thePlacesPageShowsTheTrustedMembersStation() {
+        station(1, "Shared Dock", friend.player(), player);
+
+        assertThat(stationNames(page().view())).containsExactly("Shared Dock");
+    }
+
+    @Test
+    void thePlacesPageRevealsNothingToAStranger() {
+        station(1, "Mine", player);
+        PlacesView before = page().view();
+        station(2, "Hidden Dock", friend.player());
+
+        assertThat(page().view()).isEqualTo(before);
+    }
+
+    @Test
+    void aRemovedStationMemberSeesNothingOnReopeningPlacesEvenIfTheClaimLags() {
+        Station shared = station(1, "Shared Dock", friend.player(), player);
+        PlacesScreen openPage = page();
+        assertThat(stationNames(openPage.view())).containsExactly("Shared Dock");
+        openPage.closed();
+        stationClaims.trusts = ignored -> false;
+        assertThat(stations.remove(friend.player(), shared.id(), player).isSuccess())
+                .isTrue();
+        assertThat(stations.behind(shared.id())).isTrue();
+
+        assertThat(page().view().stations()).isEmpty();
+    }
+
+    @Test
+    void closedStationsDoNotAppearOnThePlacesPage() {
+        Station dock = station(1, "Closed Dock", player);
+        assertThat(stations.close(player, dock.id()).isSuccess()).isTrue();
+        station(2, "Open Dock", player);
+
+        assertThat(stationNames(page().view())).containsExactly("Open Dock");
+    }
+
+    @Test
+    void destroyedOrUnfinishedStationsDoNotAppearOnThePlacesPage() {
+        Station lost = station(1, "Lost Dock", player);
+        assertThat(stationNames(page().view())).containsExactly("Lost Dock");
+        assertThat(stationStore.remove(lost.id())).isTrue();
+        assertThat(stationStore.save(new Station(
+                        "building", 2, "Unfinished Dock", player, Set.of(), Station.State.MAKING, "claim", MOON)))
+                .isTrue();
+
+        assertThat(page().view().stations()).isEmpty();
+    }
+
+    @Test
+    void noStationsMeansNoStationsHeadingOnThePlacesPage() {
+        assertThat(page().view().stations()).isEmpty();
+    }
+
+    @Test
+    void thePlacesPageListsManyStationsWithoutCuttingOffTheList() {
+        List<String> expected = new ArrayList<>();
+        for (int spot = 1; spot <= 100; spot++) {
+            String name = "Dock " + spot;
+            station(spot, name, player);
+            expected.add(name);
+        }
+
+        assertThat(stationNames(page().view())).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void thePlacesPageShowsOddStationNamesLiterally() {
+        station(1, "<b>Órbita</b> {x} %place", player);
+
+        assertThat(stationNames(page().view())).containsExactly("<b>Órbita</b> {x} %place");
+    }
+
+    @Test
+    void thePlacesPageShortensOverlongSavedNamesWithoutSplittingUnicode() {
+        String prefix = "a".repeat(31) + "🛰";
+        station(1, prefix + "b".repeat(2_000), player);
+
+        assertThat(stationNames(page().view())).containsExactly(prefix + "…");
+    }
+
+    @Test
+    void thePlacesPageListsTwoStationsWithTheSameName() {
+        station(1, "Twin Dock", player);
+        station(2, "Twin Dock", friend.player(), player);
+
+        assertThat(stationNames(page().view())).containsExactly("Twin Dock", "Twin Dock");
+    }
+
+    @Test
+    void theAdminPlacesPageStillOnlyShowsOwnedAndSharedStations() {
+        rights.add(Stations.ADMIN);
+        station(1, "Admin Dock", player);
+        station(2, "Shared Dock", friend.player(), player);
+        station(3, "Private Dock", friend.player());
+
+        assertThat(stationNames(page().view())).containsExactly("Admin Dock", "Shared Dock");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "en-US, Your space stations, Unnamed station",
+        "es-ES, Tus estaciones espaciales, Estación sin nombre",
+        "pt-BR, Suas estações espaciais, Estação sem nome"
+    })
+    void thePlacesPageLocalizesTheHeadingAndBlankStationNames(String locale, String heading, String unnamed) {
+        pageLanguage = Lang.read(locale);
+        station(1, "", player);
+        station(2, " \t ", player);
+
+        assertThat(page().view().stations()).contains(new PlacesView.StationList(heading, List.of(unnamed, unnamed)));
+    }
+
+    @Test
+    void thePlacesPageListsStationsFromBeforeLinksWereSaved() throws Exception {
+        Files.writeString(
+                folder.resolve("stations.json"), """
+                {"version":1,"nextSpot":2,"stations":[{
+                  "id":"old","spot":1,"name":"Old Dock","owner":"%s","members":["%s"],"state":"OPEN","claim":"old-claim"
+                }]}
+                """.formatted(friend.player().value(), player.value()));
+        start();
+
+        assertThat(stationNames(page().view())).containsExactly("Old Dock");
+    }
+
+    @Test
+    void thePlacesPageCanReadStationsOffTheWorldThread() throws Exception {
+        station(1, "Aurora Dock", player);
+        FutureTask<PlacesView> read = new FutureTask<>(() -> page().view());
+        Thread.ofPlatform().daemon().start(read);
+
+        assertThat(stationNames(read.get(5, TimeUnit.SECONDS))).containsExactly("Aurora Dock");
+    }
+
+    @Test
+    void thePlacesPageCannotReadAnInvitationWhileItIsBeingRefused() throws Exception {
+        Station dock = station(1, "Private Dock", friend.player());
+        CountDownLatch changingClaim = new CountDownLatch(1);
+        CompletableFuture<Boolean> answerClaim = new CompletableFuture<>();
+        stationClaims.trusts = changed -> {
+            if (!changed.members().contains(player)) {
+                return true;
+            }
+            changingClaim.countDown();
+            return answerClaim.join();
+        };
+        FutureTask<Boolean> invite = new FutureTask<>(
+                () -> stations.invite(friend.player(), dock.id(), player).isSuccess());
+        Thread.ofPlatform().daemon().start(invite);
+        CountDownLatch readingPage = new CountDownLatch(1);
+        FutureTask<PlacesView> read = new FutureTask<>(() -> {
+            readingPage.countDown();
+            return page().view();
+        });
+        try {
+            assertThat(changingClaim.await(5, TimeUnit.SECONDS)).isTrue();
+            Thread.ofPlatform().daemon().start(read);
+            assertThat(readingPage.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> read.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+        } finally {
+            answerClaim.complete(false);
+        }
+
+        assertThat(invite.get(5, TimeUnit.SECONDS)).isFalse();
+        assertThat(read.get(5, TimeUnit.SECONDS).stations()).isEmpty();
+    }
+
+    private Station station(int spot, String name, PlayerId owner, PlayerId... members) {
+        Station station = new Station(
+                "dock-" + spot, spot, name, owner, Set.of(members), Station.State.OPEN, "claim-" + spot, MOON);
+        assertThat(stationStore.save(station)).isTrue();
+        return station;
+    }
+
+    private static List<String> stationNames(PlacesView view) {
+        return view.stations().map(PlacesView.StationList::names).orElse(List.of());
+    }
+
     private PlacesCommand command;
 
     @Test
@@ -518,6 +722,7 @@ class PlacesModuleTest {
     @BeforeEach
     void start() {
         RecordingLog log = new RecordingLog();
+        stationStore = new JsonStationStore(folder, log);
         events = new DomainEventBus(log);
         FakeScheduler scheduler = new FakeScheduler();
         fakeScheduler = scheduler;
@@ -608,6 +813,17 @@ class PlacesModuleTest {
         this.travel = travel;
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
+        stations = new Stations(
+                stationStore,
+                stationClaims,
+                null,
+                null,
+                places,
+                worlds,
+                (who, node) -> rights.contains(node),
+                log,
+                events::publish,
+                areas);
         module = new PlacesModule(
                 places,
                 worlds,
@@ -639,7 +855,7 @@ class PlacesModuleTest {
                 (who, node) -> rights.contains(node),
                 (who, key) -> {
                     translated.add(key);
-                    return ENGLISH.getOrDefault(key, key);
+                    return pageLanguage.getOrDefault(key, key);
                 },
                 messenger,
                 clock,
@@ -647,6 +863,7 @@ class PlacesModuleTest {
                 zones,
                 skyClocks,
                 areas);
+        module.stations(stations);
         command = new PlacesCommand(module);
         layers = () -> new RealmModule(
                 places,

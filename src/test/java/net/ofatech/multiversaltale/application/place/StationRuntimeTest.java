@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.application.runtime.ModRuntime;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
+import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
@@ -178,6 +179,23 @@ class StationRuntimeTest {
         assertThat(store.all().getFirst().state()).isEqualTo(Station.State.OPEN);
         station(ana, "close confirm");
         assertThat(store.all().getFirst().state()).isEqualTo(Station.State.CLOSED);
+    }
+
+    @Test
+    void theStationsModuleAddsNamesToThePlacesCommandPage() {
+        List<PlacesView> opened = new ArrayList<>();
+        platform.placesDisplay = (player, screen) -> opened.add(screen.view());
+        PlayerId ana = start();
+        station(ana, "create Home");
+
+        var sender = platform.players.find(ana).orElseThrow();
+        assertThat(platform.commands.run("places", sender, Map.of()).isSuccess())
+                .isTrue();
+        assertThat(opened)
+                .singleElement()
+                .satisfies(view -> assertThat(view.stations())
+                        .hasValueSatisfying(
+                                stations -> assertThat(stations.names()).containsExactly("Home")));
     }
 
     @Test
