@@ -4,6 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -224,6 +225,19 @@ public final class Rooms {
     public int reachLimit() {
         PlaceSettings now = settings;
         return now == null ? 64 : Math.min(now.roomReach(), Room.MOST_REACH);
+    }
+
+    /** The distinct air cells of the known closed rooms of the stations around this spot, or empty before start and
+     * for an unknown world. Call on the thread of its world. Nothing calls it yet except tests. */
+    public OptionalInt stationAir(Spot middle) {
+        PlaceSettings now = settings;
+        if (now == null) {
+            return OptionalInt.empty();
+        }
+        return in(middle.world())
+                .map(rooms -> rooms.stationAir(
+                        (int) Math.floor(middle.x()) >> 5, (int) Math.floor(middle.z()) >> 5, needed(middle.world())))
+                .orElse(OptionalInt.empty());
     }
 
     static Cell cell(Spot spot) {

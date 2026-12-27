@@ -97,6 +97,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:station-limit",
                         "multiversaltale:station-iron",
                         "multiversaltale:station-copper",
+                        "multiversaltale:micro-planet-air",
                         "multiversaltale:ghosts",
                         "multiversaltale:realms-dead",
                         "multiversaltale:example-realm",
@@ -122,6 +123,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.stationLimit()).isEqualTo(1);
         assertThat(settings.stationIron()).isEqualTo(40);
         assertThat(settings.stationCopper()).isEqualTo(20);
+        assertThat(settings.microPlanetAir()).isEqualTo(30_000);
         assertThat(settings.ghosts()).isFalse();
         assertThat(settings.realmsDead()).isFalse();
         assertThat(settings.exampleRealm()).isFalse();
@@ -373,6 +375,7 @@ class ControlCoreSettingsTest {
         assertThat(type("room-size")).isEqualTo(SettingType.integer(64, 32_768));
         assertThat(type("year-days")).isEqualTo(SettingType.integer(0, 364));
         assertThat(type("station-limit")).isEqualTo(SettingType.integer(1, 10));
+        assertThat(type("micro-planet-air")).isEqualTo(SettingType.integer(1, 1_000_000));
     }
 
     @Test

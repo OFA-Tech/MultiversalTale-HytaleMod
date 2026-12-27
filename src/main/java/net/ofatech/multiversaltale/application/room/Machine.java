@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
@@ -319,6 +320,20 @@ public final class Machine {
         return Stream.of(Optional.ofNullable(leakEnds), Optional.ofNullable(offEnds), Optional.ofNullable(brokenEnds))
                 .flatMap(Optional::stream)
                 .min(Instant::compareTo);
+    }
+
+    /** The cells of its closed room, each once, when it holds air; empty when it gives none; absent when not known. */
+    Optional<Set<Cell>> cells() {
+        if (unloaded || (runs && air && searchedAt == null)) {
+            return Optional.empty();
+        }
+        RoomState state = state(true);
+        return switch (state) {
+            case SEARCHING, NOT_LOADED -> Optional.empty();
+            case FULL -> ends().isEmpty() && room != null ? Optional.of(room.cells()) : Optional.of(Set.of());
+            case FILLING, OPEN, TOO_BIG, LEAKING, SWITCHED_OFF -> Optional.of(Set.of());
+            case NOT_NEEDED -> Optional.of(Set.of());
+        };
     }
 
     RoomEnd ending(Instant end, Instant now) {

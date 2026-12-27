@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.domain.model.room;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The positions air reaches from one machine. Each is one number: the distance to the machine on three axes and the
@@ -49,6 +51,15 @@ public final class Room {
 
     public int size() {
         return entries.length;
+    }
+
+    /** Every block this room holds air at, each once. Two entries are the same block when {@code entry >> 8} is equal. */
+    public Set<Cell> cells() {
+        Set<Cell> found = new HashSet<>();
+        for (int entry : entries) {
+            found.add(cell(machine, entry));
+        }
+        return found;
     }
 
     public boolean has(Cell cell, int pocket) {

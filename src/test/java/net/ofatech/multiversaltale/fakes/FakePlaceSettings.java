@@ -63,6 +63,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public boolean travelInFights;
     public int stationIron = 40;
     public int stationCopper = 20;
+    public int microPlanetAir = 30_000;
     public int survivorWait = 10;
     public int roomSize = 4096;
     public int roomReach = 64;
@@ -284,5 +285,10 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public int stationCopper() {
         return stationCopper;
+    }
+
+    @Override
+    public int microPlanetAir() {
+        return microPlanetAir;
     }
 }

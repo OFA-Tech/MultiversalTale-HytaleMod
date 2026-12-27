@@ -5,12 +5,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.Room;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
@@ -197,6 +201,46 @@ final class WorldRooms {
 
     synchronized Optional<AirSearch.Geometry> closedSpace(String station, Cell cell) {
         return closed.answer(new ClosedSpaces.Seed(station, cell));
+    }
+
+    /**
+     * The distinct air cells of the known closed rooms of the machines in the 3 by 3 chunks around this station's
+     * middle, or empty when the land is not loaded, the world does not need air, or any machine there is not yet known.
+     * The station is the 3 by 3 chunks around its middle (block >> 5, difference at most 1 on x and z), the same as
+     * {@link net.ofatech.multiversaltale.domain.model.station.Stations#near}. Only machines whose own cell is inside
+     * count, and of their rooms only cells inside; all in one {@link HashSet}, so shared cells count once.
+     */
+    synchronized OptionalInt stationAir(int chunkX, int chunkZ, boolean needed) {
+        if (!needed || blocks == null) {
+            return OptionalInt.empty();
+        }
+        for (int x = chunkX - 1; x <= chunkX + 1; x++) {
+            for (int z = chunkZ - 1; z <= chunkZ + 1; z++) {
+                if (blocks.changes(new Area(x, 120 >> 5, z)) == AirBlocks.NOT_LOADED) {
+                    return OptionalInt.empty();
+                }
+            }
+        }
+        Set<Cell> cells = new HashSet<>();
+        for (Machine machine : List.copyOf(machines)) {
+            if (!inside(machine.cell, chunkX, chunkZ)) {
+                continue;
+            }
+            Optional<Set<Cell>> machineCells = machine.cells();
+            if (machineCells.isEmpty()) {
+                return OptionalInt.empty();
+            }
+            for (Cell cell : machineCells.get()) {
+                if (inside(cell, chunkX, chunkZ)) {
+                    cells.add(cell);
+                }
+            }
+        }
+        return OptionalInt.of(cells.size());
+    }
+
+    private static boolean inside(Cell cell, int chunkX, int chunkZ) {
+        return Math.abs((cell.x() >> 5) - chunkX) <= 1 && Math.abs((cell.z() >> 5) - chunkZ) <= 1;
     }
 
     private boolean withinBudget(Instant started) {

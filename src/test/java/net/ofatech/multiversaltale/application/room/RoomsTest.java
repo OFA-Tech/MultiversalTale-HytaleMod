@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.room.Area;
 import net.ofatech.multiversaltale.domain.model.room.BlockShape;
 import net.ofatech.multiversaltale.domain.model.room.Box;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
@@ -1179,6 +1180,84 @@ class RoomsTest {
         assertThat(state()).isEqualTo(RoomState.FULL);
         assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
         assertThat(blocks.shapesRead).isEqualTo(before);
+    }
+
+    @Test
+    void stationAirCountsItsOwnClosedRooms() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        assertThat(rooms.stationAir(INSIDE)).hasValue(27);
+    }
+
+    @Test
+    void sharedCellsCountOnce() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        rooms.load(MOON, SECOND, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        // Both machines report the same closed room; the shared cells count once.
+        assertThat(rooms.stationAir(INSIDE)).hasValue(27);
+    }
+
+    @Test
+    void twoStationsCountOnlyTheirOwnArea() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        rooms.load(MOON, new Cell(97, 99, 97), SavedRoom.NEW, false);
+        blocks.room(new Cell(96, 99, 96), new Cell(98, 101, 98));
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        // Station at chunk 0 counts its own maker, not the full maker 3 chunks away.
+        assertThat(rooms.stationAir(INSIDE)).hasValue(27);
+        // Station at chunk 3 counts its own maker, not the one at chunk 0.
+        assertThat(rooms.stationAir(new Spot(MOON, 97.5, 100.5, 97.5))).hasValue(27);
+    }
+
+    @Test
+    void unknownMakerGivesUnknownNotZero() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        rooms.unload(MOON, MACHINE);
+        // Still known as an unloaded maker: unknown, not 0. A tick with no player near would drop it.
+        assertThat(rooms.stationAir(INSIDE)).isEmpty();
+    }
+
+    @Test
+    void switchedOffMakerGivesNothingNotUnknown() {
+        full();
+        rooms.switchTo(MOON, MACHINE, false);
+        tick();
+        assertThat(state()).isEqualTo(RoomState.SWITCHED_OFF);
+        // A maker that holds no air gives nothing; it is not unknown.
+        assertThat(rooms.stationAir(INSIDE)).hasValue(0);
+    }
+
+    @Test
+    void oneStationChunkNotLoadedGivesUnknown() {
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(state()).isEqualTo(RoomState.FULL);
+        blocks.notLoaded.add(new Area(1, 3, 0)); // one of the 9 chunks around the station's chunk 0,0
+        assertThat(rooms.stationAir(INSIDE)).isEmpty();
+    }
+
+    @Test
+    void roomCrossingStationEdgeCountsOnlyInsideCells() {
+        Cell edgeMachine = new Cell(62, 99, 10);
+        blocks.room(new Cell(61, 99, 9), new Cell(65, 101, 11));
+        rooms.load(MOON, edgeMachine, SavedRoom.NEW, false);
+        seconds(12);
+        assertThat(rooms.status(MOON, edgeMachine).orElseThrow().state()).isEqualTo(RoomState.FULL);
+        // Station area around chunk 0 is chunks -1,0,1 (x -32..63): x 61-63 count, x 64-65 are in chunk 2, outside.
+        assertThat(rooms.stationAir(INSIDE)).hasValue(27);
+    }
+
+    @Test
+    void makerNotYetSearchedHasNoKnownCells() {
+        Machine m = new Machine(MACHINE, new SavedRoom(true, true, Optional.empty()), false, clock.now);
+        // Switched on with air known, but never searched: unknown -> no cells yet.
+        assertThat(m.cells()).isEmpty();
     }
 
     private static final class Others implements AirServices {

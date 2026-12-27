@@ -61,6 +61,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> stationLimit;
     private final Setting<Integer> stationIron;
     private final Setting<Integer> stationCopper;
+    private final Setting<Integer> microPlanetAir;
     private final Setting<Boolean> ghosts;
     private final Setting<Integer> ghostRange;
     private final Setting<Integer> ghostMinutes;
@@ -240,6 +241,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                         SettingDefinition.server(MOD, "station-copper", SettingType.integer(0, 999), 20)
                                 .named(text("settings.station_copper", "Space station: copper bars"))
                                 .describedAs(text("settings.station_copper.desc", "Copper bars a space station costs."))
+                                .inCategory(category))
+                .value();
+        microPlanetAir = settings.register(
+                        SettingDefinition.server(MOD, "micro-planet-air", SettingType.integer(1, 1_000_000), 30_000)
+                                .named(text("settings.micro_planet_air", "Space station: air for a micro-planet"))
+                                .describedAs(text(
+                                        "settings.micro_planet_air.desc",
+                                        "Blocks of air a station needs to become a micro-planet. "
+                                                + "A coming feature; nothing uses it yet."))
                                 .inCategory(category))
                 .value();
         ghosts = settings.register(SettingDefinition.server(MOD, "ghosts", SettingType.bool(), false)
@@ -626,6 +636,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int stationCopper() {
         return stationCopper.get();
+    }
+
+    @Override
+    public int microPlanetAir() {
+        return microPlanetAir.get();
     }
 
     @Override
