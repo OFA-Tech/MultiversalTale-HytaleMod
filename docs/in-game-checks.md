@@ -1188,7 +1188,7 @@ Where and who: main world; admin for the **Example realm** setting; `ofatech.mul
 | # | Do | Expected |
 |---|---|---|
 | QH1 | Turn **Example realm** on in ControlCore's Places settings, then open the Places page | Quiet Hollow is listed as a realm; with the setting off it is not listed anywhere |
-| QH2 | `/realm enter multiversaltale:quiet_hollow`, then `/realm leave` | You enter Quiet Hollow and leave brings you back to where you left the ordinary world |
+| QH2 | `/realm enter multiversaltale:quiet_hollow`, then `/realm leave` | You arrive standing on flat grass in Quiet Hollow; leaving brings you back to where you left the ordinary world |
 | QH3 | Turn **Example realm** off while standing inside Quiet Hollow | You are sent back to where you left the ordinary world |
 | QH4 | Enter Quiet Hollow, leave the server, turn **Example realm** off, restart and rejoin | You are back where you left the ordinary world; no Quiet Hollow world is made for you |
 | QH5 | With **Example realm** off, open the Places page, run `/realm`, and call the API | Quiet Hollow appears nowhere and no world is created |
