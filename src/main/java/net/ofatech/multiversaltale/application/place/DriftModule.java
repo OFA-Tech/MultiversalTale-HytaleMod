@@ -144,8 +144,9 @@ public final class DriftModule implements FeatureModule {
 
     private static final double ARRIVAL_SECONDS = 60;
 
-    /** Blocks above the surface of a planet or moon of open space from which a player lands. */
-    private static final double LANDS_ABOVE = 16;
+    /** Blocks above the surface of a planet or moon of open space from which a player lands. Shared with
+     * Travel.arrival, which keeps an arrival spot outside every body's radius plus this distance. */
+    static final double LANDS_ABOVE = 16;
 
     /** How far behind a towed player follows, and how far behind the grip is lost. */
     private static final double TOW_GAP = 2;

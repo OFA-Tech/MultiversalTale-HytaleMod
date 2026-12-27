@@ -7,6 +7,10 @@ from. It builds on [places and the Moon](2026-12-24-places-and-moon-design.md).
 Marks: **[owner]** is a rule already approved in `FRAMEWORK-PLAN.md`, not reopened here. **[call]** is a proposal that can
 be changed. **[test]** must be proven in game first. Hytale facts come from reading the 0.8.3 server source.
 
+**Note (decision 76):** open space has zero gravity — nothing pulls a drifting player. This page still describes
+planet pull in places (about lines 24, 47, 255-271, 297 and 308 of the approved text); decision 76 replaces them,
+and this page is not rewritten.
+
 ## Goal
 
 Open space is a place you can be in, not a loading screen. It is deadly, for reasons a player can see and prepare for.

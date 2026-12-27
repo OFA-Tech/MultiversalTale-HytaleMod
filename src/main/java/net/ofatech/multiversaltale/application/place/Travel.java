@@ -626,13 +626,20 @@ public final class Travel implements FeatureModule {
         carry(trip, entrance, true);
     }
 
-    /** 10 radii from the first body, on the first side that no body stands in; empty when there is none. */
-    private static Optional<Spot> arrival(PlaceSheet place) {
+    /**
+     * 10 radii from the first body, on the first side that is outside every body's radius plus landing
+     * distance; empty when there is none, including a place without bodies. Landing distance matches what
+     * DriftModule lands from, so a player who arrives is not landed at once by another body.
+     */
+    static Optional<Spot> arrival(PlaceSheet place) {
+        if (place.bodies().isEmpty()) {
+            return Optional.empty();
+        }
         Body first = place.bodies().getFirst();
         for (Vec side : ARRIVAL_SIDES) {
             Vec spot = first.position().plus(side.times(ARRIVAL_RADII * first.radius()));
             if (place.bodies().stream()
-                    .allMatch(body -> body.position().minus(spot).length() > body.radius())) {
+                    .allMatch(body -> body.position().minus(spot).length() > body.radius() + DriftModule.LANDS_ABOVE)) {
                 return Optional.of(new Spot(place.worldName(), spot.x(), spot.y(), spot.z()));
             }
         }

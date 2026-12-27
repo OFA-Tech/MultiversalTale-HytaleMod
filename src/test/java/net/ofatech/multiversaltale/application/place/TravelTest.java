@@ -2137,6 +2137,54 @@ class TravelTest {
         assertThat(ana.head).isEqualTo(new Spot("test_space", -635, 6, 7));
     }
 
+    /** Allowed: strictly outside (distance > radius + 16). Exactly at radius + 16 is rejected, matching
+     * DriftModule, which lands a player at exactly radius + LANDS_ABOVE (meet lands when not
+     * closest > radius + above). */
+    @Test
+    void aSpotAtExactlyRadiusPlusLandingDistanceIsNotAccepted() {
+        openSpaceWith(body(0, 64), body(720, 64));
+
+        assertThat(Travel.arrival(sheets.getFirst())).isEqualTo(Optional.of(new Spot("test_space", -640, 6, 7)));
+    }
+
+    @Test
+    void aSpotJustOutsideRadiusPlusLandingDistanceIsAccepted() {
+        openSpaceWith(body(0, 64), body(720.001, 64));
+
+        assertThat(Travel.arrival(sheets.getFirst())).isEqualTo(Optional.of(new Spot("test_space", 640, 6, 7)));
+    }
+
+    @Test
+    void aSpotJustInsideRadiusPlusLandingDistanceIsNotAccepted() {
+        openSpaceWith(body(0, 64), body(719.999, 64));
+
+        assertThat(Travel.arrival(sheets.getFirst())).isEqualTo(Optional.of(new Spot("test_space", -640, 6, 7)));
+    }
+
+    @Test
+    void aClearSpotFromOneBodyThatIsWithinTheOthersLandingDistanceMovesToTheNextSide() {
+        openSpaceWith(body(0, 64), body(705, 64));
+
+        assertThat(Travel.arrival(sheets.getFirst())).isEqualTo(Optional.of(new Spot("test_space", -640, 6, 7)));
+    }
+
+    @Test
+    void noClearSpotReturnsEmptyInsteadOfLoopingForever() {
+        openSpaceWith(
+                body(0, 64),
+                new Body("test:moon", new Vec(696, 6, 7), 64),
+                new Body("test:moon", new Vec(-696, 6, 7), 64),
+                new Body("test:moon", new Vec(0, 6, 700), 64),
+                new Body("test:moon", new Vec(0, 6, -700), 64));
+
+        assertThat(Travel.arrival(sheets.getFirst())).isEmpty();
+    }
+
+    @Test
+    void noBodiesReturnsEmpty() {
+        assertThat(Travel.arrival(place("test:space", true))).isEmpty();
+    }
+
     private static net.ofatech.multiversaltale.domain.model.place.Body body(double x, double radius) {
         return new net.ofatech.multiversaltale.domain.model.place.Body(
                 "test:moon", new net.ofatech.multiversaltale.domain.model.place.Vec(x, 6, 7), radius);
