@@ -5,4 +5,5 @@ multiversaltale:mars {multiversaltale:pressure=1.0, multiversaltale:air=1.0, mul
 multiversaltale:mercury {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=1.0, multiversaltale:radiation=0.0}
 multiversaltale:moon {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.992840758790893, multiversaltale:radiation=0.0}
 multiversaltale:open_space {multiversaltale:pressure=1.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
+multiversaltale:quiet_hollow {multiversaltale:pressure=0.0, multiversaltale:air=0.0, multiversaltale:cold=0.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}
 multiversaltale:titan {multiversaltale:pressure=0.0, multiversaltale:air=1.0, multiversaltale:cold=1.0, multiversaltale:heat=0.0, multiversaltale:radiation=0.0}

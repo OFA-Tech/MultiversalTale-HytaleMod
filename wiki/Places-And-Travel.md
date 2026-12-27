@@ -20,6 +20,7 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 | Mercury | 3.7 | 5e-10 | 93 | 703 | 9082.7 | 175.94 |
 | Moon | 1.62 | 3e-10 | 95 | 390 | 1361.0 | 29.53 |
 | Open Space | unknown | 0 | 116 | unknown | 1361.0 | unknown |
+| Quiet Hollow | 9.81 | 101325 | 288 | 298 | 1361 | 1 |
 | Titan | 1.35 | 162000 | 94 | 94 | 14.82 | 15.945448 |
 
 ## Open space

@@ -1,0 +1,17 @@
+{
+  "id": "multiversaltale:quiet_hollow",
+  "name": "multiversaltale.places.quiet_hollow.name",
+  "place": true,
+  "world": { "terrain": "MT_Quiet_Hollow", "weather": "MT_Quiet_Hollow_Sky" },
+  "realm": { "playersMayEnter": true },
+  "gravity": { "value": 9.81, "unit": "m/s2", "rule": "a calm pocket dimension keeps ordinary weight" },
+  "pressure": { "value": 101325, "unit": "Pa", "rule": "breathable air" },
+  "air": { "rule": "Earth's mix", "shares": { "N2": 0.78, "O2": 0.21 } },
+  "temperatureMin": { "value": 288, "unit": "K", "rule": "calm and mild" },
+  "temperatureMax": { "value": 298, "unit": "K", "rule": "calm and mild" },
+  "sunlight": { "value": 1361, "unit": "W/m2", "rule": "one steady sun" },
+  "dayLength": { "value": 1, "unit": "earth days", "rule": "one day" },
+  "rotationPeriod": { "value": 1, "unit": "earth days", "rule": "one day" },
+  "radiation": { "unknown": "no source measured it yet" },
+  "sources": {}
+}

@@ -1181,6 +1181,18 @@ Where and who: the main world; a place sheet of your own with `"place": false`, 
 | RL5 | The same two, apart, with fighting between players on: each hits the other with a weapon and with an arrow, then one leaves | Apart, no damage and no pushing; note any effect or particle that still lands. Afterwards hits count again |
 | RL10 | Stand in a realm whose sheet says `temperatureMin` or `temperatureMax` and whose air is breathable, without a suit, then put the suit on | The cold or heat meter fills as in any hot or cold place: a warning, then harm. With the suit it fills nothing |
 
+### Example realm
+
+Where and who: main world; admin for the **Example realm** setting; `ofatech.multiversaltale.travel`.
+
+| # | Do | Expected |
+|---|---|---|
+| QH1 | Turn **Example realm** on in ControlCore's Places settings, then open the Places page | Quiet Hollow is listed as a realm; with the setting off it is not listed anywhere |
+| QH2 | `/realm enter multiversaltale:quiet_hollow`, then `/realm leave` | You enter Quiet Hollow and leave brings you back to where you left the ordinary world |
+| QH3 | Turn **Example realm** off while standing inside Quiet Hollow | You are sent back to where you left the ordinary world |
+| QH4 | Enter Quiet Hollow, leave the server, turn **Example realm** off, restart and rejoin | You are back where you left the ordinary world; no Quiet Hollow world is made for you |
+| QH5 | With **Example realm** off, open the Places page, run `/realm`, and call the API | Quiet Hollow appears nowhere and no world is created |
+
 ### Places and trips of other mods
 
 Where and who: main world and the mod's place; admin.

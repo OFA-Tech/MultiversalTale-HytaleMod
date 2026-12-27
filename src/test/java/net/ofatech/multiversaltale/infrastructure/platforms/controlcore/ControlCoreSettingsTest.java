@@ -99,6 +99,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:station-copper",
                         "multiversaltale:ghosts",
                         "multiversaltale:realms-dead",
+                        "multiversaltale:example-realm",
                         "multiversaltale:ghost-range",
                         "multiversaltale:ghost-minutes",
                         "multiversaltale:room-size",
@@ -121,6 +122,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.stationCopper()).isEqualTo(20);
         assertThat(settings.ghosts()).isFalse();
         assertThat(settings.realmsDead()).isFalse();
+        assertThat(settings.exampleRealm()).isFalse();
         assertThat(settings.ghostRange()).isEqualTo(32);
         assertThat(settings.ghostMinutes()).isEqualTo(10);
         assertThat(registered)

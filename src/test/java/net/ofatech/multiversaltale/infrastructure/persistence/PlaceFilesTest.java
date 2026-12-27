@@ -1115,7 +1115,8 @@ class PlaceFilesTest {
                         "multiversaltale:europa",
                         "multiversaltale:callisto",
                         "multiversaltale:titan",
-                        "multiversaltale:open_space");
+                        "multiversaltale:open_space",
+                        "multiversaltale:quiet_hollow");
     }
 
     @Test

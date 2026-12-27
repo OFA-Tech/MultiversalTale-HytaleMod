@@ -46,6 +46,7 @@ each gets its own switch there.
 | Ghosts: distance | `multiversaltale:ghost-range` | 32 | 8 to 128 |
 | Ghosts: minutes | `multiversaltale:ghost-minutes` | 10 | 0 to 120 |
 | Realms: the dead | `multiversaltale:realms-dead` | off | A realm whose sheet takes every death means nobody who dies becomes a ghost |
+| Example realm | `multiversaltale:example-realm` | off | A calm pocket dimension players may enter with /realm enter and leave with /realm leave. Off: it does not show on the Places page or in /realm, and no world is made for it. |
 | Rooms: size | `multiversaltale:room-size` | 4096 | Blocks of air, 64 to 32768 |
 | Rooms: distance | `multiversaltale:room-reach` | 64 | Blocks from the Air Maker, 8 to 127 |
 | Rooms: search speed | `multiversaltale:room-speed` | 2000 | Blocks per world and tick, 100 to 20000 |

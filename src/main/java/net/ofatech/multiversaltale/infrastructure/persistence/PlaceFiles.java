@@ -68,7 +68,8 @@ public final class PlaceFiles implements PlaceSource {
             "mars.json",
             "phobos.json",
             "deimos.json",
-            "open_space.json");
+            "open_space.json",
+            "quiet_hollow.json");
 
     private final Map<String, String> shipped;
     private final Path folder;

@@ -65,6 +65,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> ghostRange;
     private final Setting<Integer> ghostMinutes;
     private final Setting<Boolean> realmsDead;
+    private final Setting<Boolean> exampleRealm;
     private final Setting<Integer> survivorWait;
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
@@ -254,6 +255,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                                         "settings.realms_dead.desc",
                                         "A realm whose sheet takes every death means nobody who dies becomes a ghost: "
                                                 + "after the ordinary respawn they are moved to the realm. Off: no sheet's death counts."))
+                        .inCategory(category))
+                .value();
+        exampleRealm = settings.register(SettingDefinition.server(MOD, "example-realm", SettingType.bool(), false)
+                        .named(text("settings.example_realm", "Example realm"))
+                        .describedAs(
+                                text(
+                                        "settings.example_realm.desc",
+                                        "A calm pocket dimension players may enter with /realm enter and leave with /realm leave. Off: it does not show on the Places page or in /realm, and no world is made for it."))
                         .inCategory(category))
                 .value();
         ghostRange = settings.register(SettingDefinition.server(MOD, "ghost-range", SettingType.integer(8, 128), 32)
@@ -547,6 +556,16 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean realmsDead() {
         return realmsDead.get();
+    }
+
+    @Override
+    public boolean exampleRealm() {
+        return exampleRealm.get();
+    }
+
+    @Override
+    public Subscription onExampleRealmChange(Runnable listener) {
+        return exampleRealm.onChange(change -> listener.run())::close;
     }
 
     @Override

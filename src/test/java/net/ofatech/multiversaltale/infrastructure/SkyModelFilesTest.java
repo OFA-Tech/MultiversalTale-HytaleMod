@@ -61,7 +61,7 @@ class SkyModelFilesTest {
                 checked++;
             }
         }
-        assertThat(checked).isEqualTo(21);
+        assertThat(checked).isEqualTo(22);
     }
 
     @org.junit.jupiter.api.io.TempDir

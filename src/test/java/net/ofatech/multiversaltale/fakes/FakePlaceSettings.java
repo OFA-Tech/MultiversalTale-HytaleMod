@@ -138,6 +138,26 @@ public final class FakePlaceSettings implements PlaceSettings {
         return realmsDead;
     }
 
+    public boolean exampleRealm;
+
+    @Override
+    public boolean exampleRealm() {
+        return exampleRealm;
+    }
+
+    private final List<Runnable> exampleRealmListeners = new ArrayList<>();
+
+    @Override
+    public Subscription onExampleRealmChange(Runnable listener) {
+        exampleRealmListeners.add(listener);
+        return () -> exampleRealmListeners.remove(listener);
+    }
+
+    public void exampleRealm(boolean on) {
+        exampleRealm = on;
+        exampleRealmListeners.forEach(Runnable::run);
+    }
+
     public final List<String> offeredKinds = new ArrayList<>();
 
     @Override

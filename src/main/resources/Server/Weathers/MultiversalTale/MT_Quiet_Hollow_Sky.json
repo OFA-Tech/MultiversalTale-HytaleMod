@@ -1,0 +1,61 @@
+{
+  "Stars": "Sky/Stars.png",
+  "SkyTopColors": [
+    {
+      "Hour": 0,
+      "Color": "#1a1a2eff"
+    }
+  ],
+  "SkySunsetColors": [
+    {
+      "Hour": 0,
+      "Color": "#1a1a2e00"
+    }
+  ],
+  "FogColors": [
+    {
+      "Hour": 0,
+      "Color": "#1a1a2e"
+    }
+  ],
+  "SunColors": [
+    {
+      "Hour": 0,
+      "Color": "#ffffff"
+    }
+  ],
+  "SunGlowColors": [
+    {
+      "Hour": 0,
+      "Color": "#ffffff30"
+    }
+  ],
+  "SunScales": [
+    {
+      "Hour": 0,
+      "Value": 1.0
+    }
+  ],
+  "MoonColors": [
+    {
+      "Hour": 0,
+      "Color": "#00000000"
+    }
+  ],
+  "MoonGlowColors": [
+    {
+      "Hour": 0,
+      "Color": "#00000000"
+    }
+  ],
+  "MoonScales": [
+    {
+      "Hour": 0,
+      "Value": 1.0
+    }
+  ],
+  "FogDistance": [
+    -256,
+    1024
+  ]
+}

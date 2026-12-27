@@ -60,6 +60,7 @@
   after the server starts, and listed for admins with the other place problems. Not seen in game yet.
 - For other mods: the season of a world now also tells the day of the year and the year number (`sky().season`).
 - Admins can place a launch base, a small ready-made meeting point, in one of our places or in the main world, with `/launchbase` or the Places page, and remove it again. It only goes into empty space on even ground, its land becomes a server claim that anyone may use and only admins build on, and removing it takes only its own blocks. It has no storage. Other mods can do the same through `launchBases()`. Not seen in game yet.
+- Example realm `multiversaltale:quiet_hollow`: a small, calm pocket dimension with flat ground, one sky and breathable air. Players enter and leave with `/realm enter` and `/realm leave`. Controlled by the new admin setting "Example realm" (`multiversaltale:example-realm`), off by default: with it off the realm does not appear on the Places page, in `/realm` or in the API, and no world is created. Not seen in game yet.
 ### Changed
 - A sheet can say what it is in (`"in"`), so mods and admins can group places into galaxies, star systems or pocket dimensions on the Places page.
 - A facts page says when a day there is very long and how long it is to play, from the server's settings. Venus now has its day length.

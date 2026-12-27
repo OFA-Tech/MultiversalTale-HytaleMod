@@ -1,0 +1,28 @@
+{
+  "Name": "MT_Quiet_Hollow",
+  "Terrain": {
+    "Type": "DAOTerrain",
+    "Density": {
+      "Type": "Constant",
+      "Value": 0
+    }
+  },
+  "MaterialProvider": {
+    "Type": "Solidity",
+    "Solid": {
+      "Type": "Queue",
+      "Queue": [
+        {
+          "Type": "ConstantThickness",
+          "Thickness": 3,
+          "Material": { "Type": "Constant", "Material": { "Solid": "Rock_Bedrock" } }
+        },
+        { "Type": "Constant", "Material": { "Solid": "Rock_Stone" } }
+      ]
+    },
+    "Empty": { "Type": "Constant", "Material": { "Solid": "Empty" } }
+  },
+  "Props": [],
+  "EnvironmentProvider": { "Type": "Constant", "Environment": "Env_Void" },
+  "TintProvider": { "Type": "Constant", "Color": "#6a8a6a" }
+}

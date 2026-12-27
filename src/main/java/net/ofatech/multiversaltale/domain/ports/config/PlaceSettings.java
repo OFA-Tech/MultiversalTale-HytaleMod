@@ -36,6 +36,12 @@ public interface PlaceSettings {
     /** Whether a realm whose sheet says "death": {} takes every death; off until an admin switches it on. */
     boolean realmsDead();
 
+    /** Whether the example realm {@code multiversaltale:quiet_hollow} is open to players; off by default. */
+    boolean exampleRealm();
+
+    /** Told when {@link #exampleRealm} changes; a change takes effect without a restart. */
+    Subscription onExampleRealmChange(Runnable listener);
+
     /** Blocks a ghost may go from where it died. */
     int ghostRange();
 

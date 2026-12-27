@@ -28,6 +28,10 @@ public final class Places {
 
     private volatile int reloads;
     private static final String OURS = "multiversaltale";
+    /** The example realm, open only while the admin's "Example realm" setting is on. */
+    private static final String QUIET_HOLLOW = "multiversaltale:quiet_hollow";
+
+    private volatile boolean exampleRealm = false;
 
     private final PlaceSource source;
     private final WorldOwners owners;
@@ -97,6 +101,15 @@ public final class Places {
     /** Goes up each time the sheets are read, so that what was remembered about a place can be forgotten. */
     int reloads() {
         return reloads;
+    }
+
+    /** Turns the example realm on or off; takes effect at once, without a restart. */
+    public void setExampleRealm(boolean on) {
+        exampleRealm = on;
+    }
+
+    private boolean shown(PlaceSheet place) {
+        return exampleRealm || !QUIET_HOLLOW.equals(place.id());
     }
 
     /** Reads all sheets again. Worlds that are already open keep their ground and sky. */
@@ -257,11 +270,13 @@ public final class Places {
     }
 
     public Collection<PlaceSheet> all() {
-        return byWorld.values();
+        return byWorld.values().stream().filter(this::shown).toList();
     }
 
     public Optional<PlaceSheet> get(String id) {
-        return byWorld.values().stream().filter(place -> place.id().equals(id)).findFirst();
+        return byWorld.values().stream()
+                .filter(place -> place.id().equals(id) && shown(place))
+                .findFirst();
     }
 
     /** What is true of the server's main world. It is told, and changes nothing there: it is not one of the places. */
@@ -297,9 +312,9 @@ public final class Places {
         return bodies.values();
     }
 
-    /** Empty in worlds that are not a place of ours. */
+    /** Empty in worlds that are not a place of ours, and empty for the example realm while its setting is off. */
     public Optional<PlaceSheet> in(String world) {
-        return Optional.ofNullable(byWorld.get(world));
+        return Optional.ofNullable(byWorld.get(world)).filter(this::shown);
     }
 
     /** Not a record: the same sheet added twice must be two. */

@@ -200,7 +200,12 @@ public final class PlacesModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         exposure.use(areas::light);
-        context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
+            settings = found;
+            places.setExampleRealm(found.exampleRealm());
+            // A change takes effect at once: the Places page, /realm and /places go read it through Places.
+            found.onExampleRealmChange(() -> places.setExampleRealm(found.exampleRealm()));
+        });
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
         pace = context.capabilities().find(RadiationPace.class);
         claims = context.capabilities().find(Claims.class).orElse(null);

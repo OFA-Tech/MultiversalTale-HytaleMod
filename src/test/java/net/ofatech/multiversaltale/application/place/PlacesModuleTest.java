@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -95,6 +96,8 @@ class PlacesModuleTest {
     private static final Map<String, String> ENGLISH = Lang.read("en-US");
     private static final String MOON = "multiversaltale:moon";
     private static final String SPACE = "multiversaltale:open_space";
+    private static final String QUIET_HOLLOW = "multiversaltale:quiet_hollow";
+    private static final String QUIET_HOLLOW_WORLD = "multiversaltale_quiet_hollow";
     private static final Spot HOME = new Spot("default", 1, 64, 2);
     private static final String TRAVEL = "ofatech.multiversaltale.travel";
     private static final String RELOAD = "ofatech.multiversaltale.reload";
@@ -118,6 +121,7 @@ class PlacesModuleTest {
     private final net.ofatech.multiversaltale.fakes.FakePlayerKeep keep =
             new net.ofatech.multiversaltale.fakes.FakePlayerKeep();
     private RealmModule realms;
+    private Places placeRegistry;
     private RealmCommand realmCommand;
     private final net.ofatech.multiversaltale.fakes.FakeRealmViews views =
             new net.ofatech.multiversaltale.fakes.FakeRealmViews();
@@ -529,6 +533,7 @@ class PlacesModuleTest {
                 return catalog;
             }
         });
+        placeRegistry = places;
         exposure = new PlaceExposure(places, SettledAir.of(places));
         DangerModule dangers = new DangerModule(
                 exposure,
@@ -561,7 +566,8 @@ class PlacesModuleTest {
                 openCalls -> {},
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        ReturnPoints returnPoints = new ReturnPoints(places, turns::add, world -> world.startsWith("test_land"));
+        ReturnPoints returnPoints = new ReturnPoints(
+                places, turns::add, world -> world.startsWith("test_land") || world.equals(QUIET_HOLLOW_WORLD));
         Hands hands = new Hands();
         areas = new SpaceAreas(
                 places,
@@ -1835,6 +1841,120 @@ class PlacesModuleTest {
         opening.complete(null);
         assertThat(ana.head).isEqualTo(HOME);
         assertThat(points).isEmpty();
+    }
+
+    @Test
+    void quietHollowIsOffByDefaultAndNotListedOrEnterable() {
+        withQuietHollow();
+        assertThat(placeRegistry.all().stream().map(PlaceSheet::id)).doesNotContain(QUIET_HOLLOW);
+        assertThat(placeRegistry.get(QUIET_HOLLOW)).isEmpty();
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isEmpty();
+        ana.head = HOME;
+        realm("enter " + QUIET_HOLLOW);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void anAddonCannotStealTheExampleRealmId() {
+        // ids starting with ours are refused, whoever registers them.
+        Places other = Places.withoutOwners(new PlaceSource() {
+            private final PlaceCatalog empty = new PlaceCatalog(List.of(), List.of());
+
+            @Override
+            public PlaceCatalog load() {
+                return empty;
+            }
+
+            @Override
+            public PlaceCatalog load(List<String> fromMods, Set<String> off, boolean allModsStarted) {
+                return empty;
+            }
+
+            @Override
+            public String idOf(String sheet) {
+                return com.google.gson.JsonParser.parseString(sheet)
+                        .getAsJsonObject()
+                        .get("id")
+                        .getAsString();
+            }
+        });
+        assertThatThrownBy(() -> other.register(
+                        "othermod",
+                        0,
+                        "{\"id\":\"" + QUIET_HOLLOW
+                                + "\",\"name\":\"x\",\"world\":{\"terrain\":\"t\",\"weather\":\"w\"}}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .message()
+                .contains("ours");
+    }
+
+    @Test
+    void exampleRealmTurnedOnFromTheSettingChangeNotificationCanBeEnteredAndLeft() {
+        withQuietHollow();
+        assertThat(placeRegistry.all().stream().map(PlaceSheet::id)).doesNotContain(QUIET_HOLLOW);
+        // The setting is turned on through its change notification, exactly as ControlCore delivers it.
+        settings.exampleRealm = true;
+        settings.exampleRealm(true);
+        assertThat(placeRegistry.all().stream().map(PlaceSheet::id)).contains(QUIET_HOLLOW);
+        assertThat(placeRegistry.get(QUIET_HOLLOW)).isPresent();
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isPresent();
+        realm("enter " + QUIET_HOLLOW);
+        assertThat(ana.head.world()).isEqualTo(QUIET_HOLLOW_WORLD);
+        realm("leave");
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void exampleRealmTurnedOffWhileInsideSendsThePlayerHome() {
+        withQuietHollow();
+        settings.exampleRealm = true;
+        settings.exampleRealm(true);
+        realm("enter " + QUIET_HOLLOW);
+        assertThat(ana.head.world()).isEqualTo(QUIET_HOLLOW_WORLD);
+        assertThat(points.get(player)).isEqualTo(HOME);
+        // Turn the setting off through its change listener; the removed-sheet rule sends the player home.
+        settings.exampleRealm = false;
+        settings.exampleRealm(false);
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isEmpty();
+        turns.forEach(turn -> turn.accept(ana));
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void exampleRealmTurnedOffWhileOfflineKeepsTheWayHome() {
+        withQuietHollow();
+        settings.exampleRealm = true;
+        settings.exampleRealm(true);
+        realm("enter " + QUIET_HOLLOW);
+        assertThat(ana.head.world()).isEqualTo(QUIET_HOLLOW_WORLD);
+        assertThat(points.get(player)).isEqualTo(HOME);
+        // Leave the server while inside, then turn the setting off: the realm is gone but the way home is kept.
+        events.publish(new PlayerLeft(new PlayerInfo(player, "Ana")));
+        offline = true;
+        settings.exampleRealm = false;
+        settings.exampleRealm(false);
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isEmpty();
+        assertThat(points.get(player)).isEqualTo(HOME);
+        // Back on the server, still in the realm's world.
+        offline = false;
+        turns.forEach(turn -> turn.accept(ana));
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void exampleRealmAppliesAtStartWithoutANotification() {
+        withQuietHollow();
+        settings.exampleRealm = true;
+        // Re-applying the setting at start (as ControlCore does from a saved file) lists the realm at once,
+        // without waiting for a change notification.
+        module.start(context);
+        assertThat(placeRegistry.all().stream().map(PlaceSheet::id)).contains(QUIET_HOLLOW);
+        assertThat(placeRegistry.get(QUIET_HOLLOW)).isPresent();
+    }
+
+    private void withQuietHollow() {
+        catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        page().act("reload");
     }
 
     @Test
