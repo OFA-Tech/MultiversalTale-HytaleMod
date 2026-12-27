@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Model asset keys now match Hytale's casing (MT_Body_Uranus, not MT_Body_uranus), so the server no longer warns that an asset key has an incorrect format. Not seen in game.
+
 - New admin setting "Cold water" (off by default). With "Cold" also on, a player whose feet are in water on a place whose coldest temperature is known and below 0 C gets the strongest cold. Suits and rooms protect exactly as from other cold; lava, other fluids and empty cells do nothing. Not seen in game yet.
 
 - The Places page lists open space stations you own or are trusted on. The list is private and offers no new travel action. Not seen in game yet.

@@ -7,7 +7,25 @@ final class HytaleSkyModels {
 
     private HytaleSkyModels() {}
 
+    /** Hytale's asset-key rule: uppercase the first letter and the first letter after each "_". */
+    static String toHytaleKey(String key) {
+        if (key.isEmpty()) {
+            return key;
+        }
+        char[] out = key.toCharArray();
+        boolean next = true;
+        for (int i = 0; i < out.length; i++) {
+            if (next) {
+                out[i] = Character.toUpperCase(out[i]);
+            }
+            next = out[i] == '_';
+        }
+        return new String(out);
+    }
+
     static String of(String body) {
-        return body.startsWith("multiversaltale:") ? "MT_Body_" + body.substring("multiversaltale:".length()) : OTHER;
+        String key =
+                body.startsWith("multiversaltale:") ? "MT_Body_" + body.substring("multiversaltale:".length()) : OTHER;
+        return toHytaleKey(key);
     }
 }

@@ -1,4 +1,4 @@
-package net.ofatech.multiversaltale.infrastructure;
+package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -7,20 +7,28 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import org.junit.jupiter.api.Test;
 
 class SkyModelFilesTest {
 
-    /** A body we ship without a picture of its own would look like the grey ball of another mod's body. */
+    /** A body we ship without a picture of its own would look like the grey ball of another mod's body. The code asks for
+     *  {@code MT_Body_Uranus} and a file with exactly that spelling must exist (case-sensitive compare of the real file
+     *  name, not File.exists, which is case-insensitive on Windows). */
     @Test
     void everyPlanetAndMoonOfOursHasItsModelAndPicture() throws Exception {
-        var catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new net.ofatech.multiversaltale.fakes.RecordingLog())
-                .load();
-        var places = net.ofatech.multiversaltale.application.place.Places.withoutOwners(() -> catalog);
+        var catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        var places = Places.withoutOwners(() -> catalog);
         List<String> names = places.bodies().stream()
-                .map(net.ofatech.multiversaltale.domain.model.sky.SkyBody::id)
+                .map(SkyBody::id)
                 .filter(id -> id.startsWith("multiversaltale:")
                         && !id.equals("multiversaltale:sun")
                         && !id.equals("multiversaltale:open_space"))
@@ -28,10 +36,31 @@ class SkyModelFilesTest {
                 .toList();
 
         assertThat(names).contains("earth", "moon", "pluto");
-        for (String name : names) {
-            picture("MT_Body_" + name);
+        Path models = Path.of("src/main/resources/Server/Models/MultiversalTale");
+        try (var files = Files.list(models)) {
+            Set<String> actual = files.map(p -> p.getFileName().toString()).collect(Collectors.toSet());
+            for (String name : names) {
+                String key = HytaleSkyModels.of("multiversaltale:" + name);
+                assertThat(actual).as(key).contains(key + ".json");
+                picture(key);
+            }
         }
-        picture("MT_Body_Other");
+        picture(HytaleSkyModels.OTHER);
+    }
+
+    /** Every file name under the model folder follows Hytale's rule: uppercase the first letter and the first letter
+     *  after each "_", so MT_Body_Uranus.json is fine but MT_Body_uranus.json is not. */
+    @Test
+    void everyModelFileNameFollowsHytalesRule() throws Exception {
+        Path models = Path.of("src/main/resources/Server/Models/MultiversalTale");
+        try (var files = Files.list(models)) {
+            files.forEach(p -> {
+                String file = p.getFileName().toString();
+                assertThat(file).endsWith(".json");
+                String stem = file.substring(0, file.length() - ".json".length());
+                assertThat(HytaleSkyModels.toHytaleKey(stem)).as(file).isEqualTo(stem);
+            });
+        }
     }
 
     /** Each ball turns as its sheet says the body turns about its own axis, not as long as its day. */

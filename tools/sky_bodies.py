@@ -82,6 +82,19 @@ SHEETS = pathlib.Path("src/main/resources/sheets")
 DAY_SECONDS, FPS = 2880, 60
 
 
+def hytale_key(name):
+    # Hytale's asset-key rule: uppercase the first letter and the first letter after each "_".
+    out = []
+    next_upper = True
+    for ch in name:
+        if next_upper:
+            out.append(ch.upper())
+        else:
+            out.append(ch)
+        next_upper = ch == "_"
+    return "".join(out)
+
+
 def spin_days(name):
     sheet = SHEETS / f"{name}.json"
     facts = json.loads(sheet.read_text(encoding="utf-8")) if sheet.exists() else {}
@@ -142,5 +155,5 @@ for name, (base, second, kind) in BODIES.items():
     }
     nodes = [node["name"] for node in ball()["nodes"]]
     (MODELS / f"{name}.blockyanim").write_text(json.dumps(spin(spin_days(name), nodes), indent=2) + "\n")
-    model = "Other" if name == "other" else name
+    model = hytale_key(name)
     (ASSETS / f"MT_Body_{model}.json").write_text(json.dumps(asset, indent=2) + "\n")
