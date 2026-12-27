@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import com.google.auto.service.AutoService;
 import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
+import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.application.place.TeleportRequests;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
@@ -34,6 +35,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Translations;
 import net.ofatech.multiversaltale.domain.ports.game.WrittenCalendar;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import net.ofatech.multiversaltale.domain.ports.place.DangerTables;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.PlayerKeep;
 import net.ofatech.multiversaltale.domain.ports.place.ReturnStore;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
@@ -85,7 +87,9 @@ public final class ControlCorePlatform implements ModPlatform {
         binder.provide(SuitTables.class, ControlCoreSuitTables::connect);
         binder.provide(ProgressSources.class, () -> ControlCoreProgressSources.connect(binder.service(Log.class)));
         binder.provide(HelixCoreOffers.class, () -> ControlCoreHelixCore.connect(binder.service(Log.class)));
-        binder.provide(SunOffers.class, ControlCoreTechnicalCore::connect);
+        binder.provide(
+                SunOffers.class,
+                () -> ControlCoreTechnicalCore.connect(binder.service(Places.class), binder.service(OwnWorlds.class)));
         binder.provide(GravityPower.class, () -> ControlCoreTechnicalCore.gravity(binder.service(ModLookup.class)));
         binder.provide(RadiationOffers.class, ControlCoreScienceCore::connect);
         binder.provide(RadiationPace.class, ControlCoreScienceCore::pace);

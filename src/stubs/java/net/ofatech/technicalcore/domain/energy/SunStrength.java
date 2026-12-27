@@ -4,4 +4,8 @@ package net.ofatech.technicalcore.domain.energy;
 public interface SunStrength {
 
     double of(String world);
+
+    default boolean alwaysDay(String world) {
+        return false;
+    }
 }

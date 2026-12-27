@@ -2,23 +2,35 @@ package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.controlcore.api.ControlCoreApi;
 import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.model.text.Text;
+import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.multiversaltale.domain.ports.game.SunOffers;
 import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
+import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 
 /** The link with TechnicalCore, with its own switch for admins. ControlCore starts it only while it is there. */
 final class ControlCoreTechnicalCore {
 
     private ControlCoreTechnicalCore() {}
 
-    static SunOffers connect() {
+    static SunOffers connect(Places places, OwnWorlds ownWorlds) {
         // Only the lambda's body names TechnicalCore, through a class of its own.
-        return offers(ControlCoreApi.get().links(), strength -> TechnicalCoreCalls.sunStrength(strength));
+        Predicate<String> floatingOwned = floatingOwned(places, ownWorlds);
+        return offers(
+                ControlCoreApi.get().links(), strength -> TechnicalCoreCalls.sunStrength(strength, floatingOwned));
+    }
+
+    /** Which of our own worlds are floating: there the sun never sets. */
+    static Predicate<String> floatingOwned(Places places, OwnWorlds ownWorlds) {
+        return world -> ownWorlds.made(world)
+                && places.in(world).filter(PlaceSheet::floating).isPresent();
     }
 
     static GravityPower gravity(ModLookup mods) {

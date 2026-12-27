@@ -57,7 +57,7 @@
   needed to leave it (`SkyBody.physics()` and `escapeSpeed()`), its speed on its orbit (`orbitSpeed(around)`) and
   the height of a synchronous orbit (`synchronousAltitude()`). Needs a ScienceCore that has those two formulas.
 - In open space every star now gives light and heat, each by its own strength and distance and with its own shade. Another mod makes a star by giving its sheet a `luminosity`. With only our Sun nothing changes. Planets and moons keep their own values. Not seen in game yet.
-- In open space the clock keeps running at Hytale's own day length: furnaces, crops and beds work there. Only the sky stays fixed at noon for each player in it, and leaves again on a planet or after rejoin. Until TechnicalCore has a new hook, solar panels there stop at night by the world clock. Not seen in game yet.
+- In open space the clock keeps running at Hytale's own day length: furnaces, crops and beds work there. Only the sky stays fixed at noon for each player in it, and leaves again on a planet or after rejoin. Solar panels there give power at any hour. Not seen in game yet.
 - One damaged record no longer stops the rest: in `stations.json` a player name that cannot be read is skipped (an owner's leaves their station set aside until the file is mended), with a copy of the file kept first; in `launch-bases.json` the other bases can be placed and removed again. The log names what was skipped.
 - Lightning, meteors and another mod's strikes that were already marked no longer come once nobody is within 96 blocks of the spot.
 - One unreadable entry in `players.json` no longer empties everybody's: only that entry or value is skipped, the file as it was is kept as `players.json.skipped`, and the log says how much was skipped.

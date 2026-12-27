@@ -1,9 +1,11 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
+import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
+import net.ofatech.technicalcore.domain.energy.SunStrength;
 import net.ofatech.technicalcore.domain.machine.UserType;
 import net.ofatech.technicalcore.domain.rule.BlockView;
 import net.ofatech.technicalcore.domain.rule.UserRule;
@@ -14,11 +16,21 @@ final class TechnicalCoreCalls {
     private TechnicalCoreCalls() {}
 
     /** @return takes the entry out again */
-    static Runnable sunStrength(ToDoubleFunction<String> strength) {
+    static Runnable sunStrength(ToDoubleFunction<String> strength, Predicate<String> floatingOwned) {
         var entry = TechnicalCoreApi.find()
                 .orElseThrow()
                 .sunStrengths()
-                .add("multiversaltale", "multiversaltale:places", 0, () -> strength::applyAsDouble);
+                .add("multiversaltale", "multiversaltale:places", 0, () -> new SunStrength() {
+                    @Override
+                    public double of(String world) {
+                        return strength.applyAsDouble(world);
+                    }
+
+                    @Override
+                    public boolean alwaysDay(String world) {
+                        return floatingOwned.test(world);
+                    }
+                });
         return entry::close;
     }
 
