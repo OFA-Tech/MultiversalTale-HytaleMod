@@ -146,6 +146,7 @@ public final class Travel implements FeatureModule {
 
     @Override
     public void setup(ModuleContext context) {
+        points.keepForDeathTrips(player -> ghosts.deathRealm(player).isPresent());
         movers.whenPlaced(this::instead);
         bodies.everySecond(this::turn);
         bodies.onRevived(this::revived);
@@ -265,7 +266,7 @@ public final class Travel implements FeatureModule {
         if (trip != null
                 && trip.destination != null
                 && trip.destination.realmPlayersMayEnter().isPresent()) {
-            finish(trip, TripEnd.FAILED);
+            finish(trip, trip.why == Why.DEATH ? TripEnd.LEFT : TripEnd.FAILED);
         }
     }
 
@@ -297,8 +298,30 @@ public final class Travel implements FeatureModule {
         String world = body.head().world();
         nowIn(player, places.in(world).map(PlaceSheet::id).orElse(null));
         nowInWorld(player, world);
+        if (body.inWorldDeathMode()) {
+            return;
+        }
         if (body.dead()) {
             cancelOutward(player);
+        }
+        // A matched death replaces the normal sent-home move, but keeps the way home.
+        Optional<String> dueRealm = ghosts.deathRealm(player);
+        if (dueRealm.isPresent() && !body.dead()) {
+            if (isTravelling(player) || movers.feet(player).isEmpty()) {
+                return;
+            }
+            Optional<PlaceSheet> realm = places.get(dueRealm.get())
+                    .filter(p -> p.realmPlayersMayEnter().isPresent());
+            if (realm.isPresent()) {
+                beginDeathTrip(player, realm.get(), world);
+                return;
+            }
+            // The remembered realm is gone: clear the choice and let the normal sent-home rules run.
+            keepDeathReturnPoint(player, world);
+            ghosts.clearDeathRealm(player);
+            if (returnAfterDeath(world)) {
+                returnAfterRespawn(player, true);
+            }
         }
         boolean respawned = returnDue.get(player) && returnAfterDeath(world);
         if (!respawned) {
@@ -322,6 +345,71 @@ public final class Travel implements FeatureModule {
                         messenger.send(player, translations.text(player, "multiversaltale.travel." + why));
                     }
                 });
+    }
+
+    /** A death that a sheet matched: after the ordinary respawn, move the player to the remembered realm. */
+    private void beginDeathTrip(PlayerId player, PlaceSheet realm, String respawnWorld) {
+        begin(player, Why.DEATH, from -> null, trip -> {
+                    trip.destination = realm;
+                    trip.allowed = p -> p.realmPlayersMayEnter().isPresent();
+                    if (entering.cancelledNow(
+                            RealmEntering.class,
+                            () -> new RealmEntering(player, realm.id()),
+                            RealmEntering::cancelled)) {
+                        finish(trip, TripEnd.REFUSED);
+                        return;
+                    }
+                    if (trip.isOver()) {
+                        return;
+                    }
+                    entering.ask(
+                                    PlaceEntering.class,
+                                    () -> new PlaceEntering(player, realm.id()),
+                                    PlaceEntering::cancelled)
+                            .thenAccept(refused -> answered(trip, refused))
+                            .exceptionally(error -> {
+                                log.error("A trip failed", error);
+                                finish(trip, TripEnd.FAILED);
+                                return null;
+                            });
+                })
+                .whenComplete((end, error) -> {
+                    if (end == TripEnd.LEFT || end == TripEnd.ALREADY_TRAVELLING || stopping && end == TripEnd.FAILED) {
+                        return;
+                    }
+                    if (end != TripEnd.ARRIVED) {
+                        keepDeathReturnPoint(player, respawnWorld);
+                    }
+                    if (realm.id().equals(ghosts.deathRealm(player).orElse(""))) {
+                        ghosts.clearDeathRealm(player);
+                    }
+                    if (end == TripEnd.ARRIVED) {
+                        // The realm trip replaced the sent-home move.
+                        returnAfterRespawn(player, false);
+                        messenger.send(
+                                player,
+                                translations
+                                        .text(player, "multiversaltale.travel.death_arrived")
+                                        .replace("{realm}", translations.text(player, realm.name())));
+                    } else if (withoutAir(respawnWorld)) {
+                        // Cancelled or failed and there is no air where they respawned: send home as today.
+                        returnAfterRespawn(player, true);
+                        begin(player, Why.CLOSED, from -> null, trip2 -> carry(trip2, wayBack(player), false))
+                                .thenAccept(end2 -> {
+                                    if (end2 == TripEnd.ARRIVED) {
+                                        returnAfterRespawn(player, false);
+                                        messenger.send(
+                                                player, translations.text(player, "multiversaltale.travel.respawned"));
+                                    }
+                                });
+                    }
+                });
+    }
+
+    private void keepDeathReturnPoint(PlayerId player, String respawnWorld) {
+        if (!points.atPlace(respawnWorld) && points.of(player).isPresent()) {
+            points.keep(player);
+        }
     }
 
     /** Travel to every place, or only to this one. */
@@ -606,7 +694,7 @@ public final class Travel implements FeatureModule {
         if (no == null) {
             no = refused(player, why);
         }
-        if (no == null && why != Why.CLOSED && tooSoon(player)) {
+        if (no == null && why != Why.CLOSED && why != Why.DEATH && tooSoon(player)) {
             no = TripEnd.TOO_SOON;
         }
         if (no != null) {
@@ -667,7 +755,7 @@ public final class Travel implements FeatureModule {
             if (trip.over) {
                 return CompletableFuture.completedFuture(TripEnd.LEFT);
             }
-            if (outward) {
+            if (outward && (trip.why != Why.DEATH || points.of(player).isEmpty())) {
                 Spot origin = from.orElseThrow();
                 Optional<Spot> previous =
                         trip.destination.realmPlayersMayEnter().isPresent() && !points.atPlace(origin.world())
@@ -689,7 +777,9 @@ public final class Travel implements FeatureModule {
                         player, to, () -> !trip.isOver() && noMore(trip) == null && refused(player, trip.why) == null)
                 : movers.move(player, to);
         return moving.thenApply(done -> {
-            if (outward && trip.isOver()) {
+            if (outward
+                    && trip.isOver()
+                    && (trip.why != Why.DEATH || points.of(player).isEmpty())) {
                 // Moved after we gave up on it: the point was let go, and the player needs it after all.
                 points.leave(player, from.get());
             }
@@ -734,7 +824,7 @@ public final class Travel implements FeatureModule {
     }
 
     private TripEnd refused(PlayerId player, Why why) {
-        if (why == Why.CLOSED) {
+        if (why == Why.CLOSED || why == Why.DEATH) {
             return null;
         }
         if (ghosts.isGhost(player)) {
@@ -764,6 +854,8 @@ public final class Travel implements FeatureModule {
         LANDED,
         /** Being stranded does not stop this one. */
         SURVIVED,
+        /** An involuntary trip to the realm chosen at death. */
+        DEATH,
         /** A closed place, a respawn that must return home, or an unconditional own-land exit. */
         CLOSED
     }

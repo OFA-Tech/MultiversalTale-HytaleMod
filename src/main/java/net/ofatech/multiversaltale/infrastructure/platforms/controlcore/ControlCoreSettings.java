@@ -64,6 +64,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> ghosts;
     private final Setting<Integer> ghostRange;
     private final Setting<Integer> ghostMinutes;
+    private final Setting<Boolean> realmsDead;
     private final Setting<Integer> survivorWait;
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
@@ -244,6 +245,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                         .describedAs(text(
                                 "settings.ghosts.desc",
                                 "A player who dies watches as a ghost. Other mods' commands still work for a ghost."))
+                        .inCategory(category))
+                .value();
+        realmsDead = settings.register(SettingDefinition.server(MOD, "realms-dead", SettingType.bool(), false)
+                        .named(text("settings.realms_dead", "Realms: the dead"))
+                        .describedAs(
+                                text(
+                                        "settings.realms_dead.desc",
+                                        "A realm whose sheet takes every death means nobody who dies becomes a ghost: "
+                                                + "after the ordinary respawn they are moved to the realm. Off: no sheet's death counts."))
                         .inCategory(category))
                 .value();
         ghostRange = settings.register(SettingDefinition.server(MOD, "ghost-range", SettingType.integer(8, 128), 32)
@@ -532,6 +542,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public int ghostMinutes() {
         return ghostMinutes.get();
+    }
+
+    @Override
+    public boolean realmsDead() {
+        return realmsDead.get();
     }
 
     @Override

@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -25,6 +26,9 @@ public final class Ghosts {
     private static final String KEY = "ghost";
     private static final String WORLD = "w:";
 
+    /** Kept per player: the realm a death was sent to, remembered at death and not asked again at respawn. */
+    private static final String DEATH_REALM = "mt-death-realm";
+
     /** @param good where the ghost was last allowed to be */
     private record State(Spot died, Spot good, int seconds) {}
 
@@ -34,6 +38,7 @@ public final class Ghosts {
     private final Consumer<PlayerId> left;
     private final Predicate<UUID> playersCreature;
     private final Predicate<PlayerId> refused;
+    private final Function<Death, Optional<String>> realmOfDeath;
     private final Log log;
     private final Map<PlayerId, Optional<State>> states = new ConcurrentHashMap<>();
 
@@ -44,6 +49,7 @@ public final class Ghosts {
             Consumer<PlayerId> left,
             Predicate<UUID> playersCreature,
             Predicate<PlayerId> refused,
+            Function<Death, Optional<String>> realmOfDeath,
             Log log) {
         this.log = log;
         this.refused = refused;
@@ -52,14 +58,41 @@ public final class Ghosts {
         this.rules = rules;
         this.claims = claims;
         this.keep = keep;
+        this.realmOfDeath = realmOfDeath;
     }
 
-    /** Saves nothing: the game may still refuse the mode. */
+    /**
+     * A world that handles its own death mode skips {@link #mayBecome} but still chooses a realm.
+     */
+    public void noteDeathRealm(Death death) {
+        rememberRealmIfMatch(death);
+    }
+
+    /**
+     * Remembers the realm choice first. The ghost itself is only saved once the game has accepted ghost mode.
+     */
     public boolean mayBecome(Death death) {
+        // The realm takes this death first: never a ghost.
+        if (rememberRealmIfMatch(death).isPresent()) {
+            return false;
+        }
         if (!rules.get().on() || death.byPlayer() || !claims.mayUseWithoutTrust(death.player(), death.at())) {
             return false;
         }
         return (death.creature() == null || !playersCreature.test(death.creature())) && !refused.test(death.player());
+    }
+
+    /**
+     * Chooses the realm that takes {@code death}, remembers it at death and clears it when nothing matches.
+     * Independent of ghosts: the ghost rules below only run for deaths no realm matched.
+     */
+    private Optional<String> rememberRealmIfMatch(Death death) {
+        Optional<String> realm = realmOfDeath.apply(death);
+        keep.write(
+                death.player(),
+                DEATH_REALM,
+                realm.map(id -> Map.of("r:" + id, 1.0)).orElseGet(Map::of));
+        return realm;
     }
 
     /** The game has the player in ghost mode now. */
@@ -119,6 +152,20 @@ public final class Ghosts {
 
     public boolean isGhost(PlayerId player) {
         return state(player).isPresent();
+    }
+
+    /** The realm a death was sent to, remembered at death and not asked again at respawn; empty if none. */
+    public Optional<String> deathRealm(PlayerId player) {
+        Map<String, Double> numbers = keep.read(player, DEATH_REALM);
+        return numbers.keySet().stream()
+                .filter(name -> name.startsWith("r:"))
+                .map(name -> name.substring(2))
+                .findFirst();
+    }
+
+    /** Forget the remembered death realm once the trip has been handled. */
+    public void clearDeathRealm(PlayerId player) {
+        keep.write(player, DEATH_REALM, Map.of());
     }
 
     private Optional<State> state(PlayerId player) {

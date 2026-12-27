@@ -595,7 +595,7 @@ class PlacesModuleTest {
                 log,
                 events,
                 events::publish,
-                new GhostModule(null, null, null));
+                new GhostModule(null, null, null, null));
         this.travel = travel;
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);
@@ -652,7 +652,8 @@ class PlacesModuleTest {
                 events::publish,
                 scheduler,
                 views,
-                portals);
+                portals,
+                new GhostModule(null, null, null, places));
         realms = layers.get();
         realmCommand = new RealmCommand(realms, hands);
         spaceCommand = new SpaceCommand(

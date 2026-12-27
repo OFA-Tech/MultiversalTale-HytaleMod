@@ -537,6 +537,24 @@ realm is also reported and ignored: the realm is a Places page entry, not a body
 orbiting place a `realm` is ignored in full; on an orbitless place the override may add `realm`, or use `"realm": null`
 to remove an original own-land realm marker.
 
+### Entering a realm after death
+
+On an own-land place sheet, `"realm": { "death": {} }` opts in to death travel. The server setting
+**Realms: the dead** (`multiversaltale:realms-dead`) is off by default. When enabled, any death outside a realm can
+match, regardless of the Ghosts setting, the killer, claims, `playersMayEnter`, or travel permission. Watching a
+hidden layer is still standing outside it. A death inside either kind of realm matches nothing.
+
+The highest-priority matching sheet wins, then the first ID alphabetically. The choice is saved at death.
+The player gets Hytale's death screen and ordinary respawn before travel; a match does not become a ghost.
+Worlds with their own death mode keep their rules, and travel waits for the player to return to play. A disconnect
+or server stop leaves the trip due for the next join. Cancelling `RealmEntering` or `PlaceEntering`, removing
+the destination realm, or a failed trip clears the choice. An airless respawn still sends the player home if
+the realm trip is cancelled or fails.
+
+A successful trip tells the player to use `/realm leave`. An existing return point stays; if there is none, an
+ordinary world's respawn spot becomes the return point. A player already in a place without a return point can
+leave for the main world's entrance. Hidden-layer sheets cannot set `realm.death`. Only the empty object is supported.
+
 ## Realm portals and leave blocks
 
 A content pack may put our `MT_EnterRealm {"Realm": id}` interaction on its own block or item to enter an own-land realm,

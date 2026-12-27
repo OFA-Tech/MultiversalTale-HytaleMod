@@ -303,6 +303,12 @@ public final class HytaleBodies implements Bodies {
         }
 
         @Override
+        public boolean inWorldDeathMode() {
+            String mode = store.getExternalData().getWorld().getGameModeTypeOnDeath();
+            return mode != null && mode.equals(GameModeTypes.getCurrentTypeId(chunk.getReferenceTo(index), store));
+        }
+
+        @Override
         public boolean canBeHurt() {
             return !chunk.getArchetype().contains(Invulnerable.getComponentType());
         }

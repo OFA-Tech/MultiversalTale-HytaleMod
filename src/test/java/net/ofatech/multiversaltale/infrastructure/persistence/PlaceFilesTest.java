@@ -764,7 +764,8 @@ class PlaceFilesTest {
                 "{\"stayOnDeath\": false}|realm.stayOnDeath is only for layers",
                 "{\"watchers\": []}|realm.watchers is only for layers",
                 "{\"portal\": \"true\"}|realm.portal must be true or false",
-                "{\"death\": {}}|realm.death is not a known field"
+                "{\"death\": true}|realm.death must be a { } block",
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": -50}}|realm.death.standing is not a known field"
             })
     void ownLandRefusesInvalidRealmFields(String rules, String reason) {
         PlaceCatalog loaded = load(ownLand(ROCK, rules));
@@ -774,6 +775,18 @@ class PlaceFilesTest {
         assertThat(loaded.problems())
                 .extracting(PlaceCatalog.Problem::reason)
                 .containsExactly("this place is off: " + reason);
+    }
+
+    @Test
+    void aHiddenLayerCannotTakeDeaths() {
+        PlaceCatalog loaded = load(ROCK, veil("test:rock", "{\"death\": {}}"));
+
+        assertThat(loaded.realms()).isEmpty();
+        assertThat(loaded.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .singleElement()
+                .asString()
+                .contains("realm.death is only for realms with their own land");
     }
 
     @Test

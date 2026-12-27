@@ -131,9 +131,25 @@ Do these first: every later row uses these screens. [screens.md](screens.md) lis
       **Reload places** and no sky **Start** button.
 - [ ] With nobody else online, **Give air**, **Pull** and **Stop pulling** each answer in words.
 
+### Realms: the dead
+
+Where and who: the main world, the Moon, and a test pack with an own-land sheet that says `"realm": {"death": {}}`.
+An admin changes **Realms: the dead** in the server settings; the tester needs no realm entry permission.
+Use the travel permission to reach the Moon. For RD5 also use an enterable hidden layer of the main world.
+
+| # | Do | Expected |
+|---|---|---|
+| RD1 | From a marked spot in the main world, go to the Moon and die. Respawn, then `/realm leave` | With **Realms: the dead** on, the death screen and respawn come before arrival in the realm. Leaving takes you to the marked spot, not the Moon |
+| RD2 | Quit on the death screen and rejoin. Repeat with a slow-opening realm and quit or stop the server while it opens | The saved trip can finish on the next join; leaving still takes you home |
+| RD3 | Die in the main world with **Realms: the dead** off. Turn it on and repeat with **Ghosts** off and then on | With the setting off, ordinary death or ghost rules apply. With it on, both deaths respawn and go to the realm without ghost mode |
+| RD4 | Die with a match in a world that sets its own mode on death. If the mode lets you return to play, do so | The world's own mode and death rules still apply; the realm move waits until the player is back in play |
+| RD5 | Die inside own land, inside the hidden layer, then outside that layer while watching it | An inside death never matches the death realm. The watcher matches, travels after respawn, and stops watching the old layer |
+| RD6 | **2 players.** Let the other player kill you on their claim with the setting on | You respawn and go to the realm without becoming a ghost |
+| RD7 | Remove the destination sheet, make its world fail to open, or cancel the trip from a test mod after a Moon death matched | After respawn, the player goes home using the saved return point. The broken or refused trip is not retried |
+
 ### Ghosts
 
-Where and who: a server with **Ghosts** on; a second account for GH7 and GH8.
+Where and who: a server with **Ghosts** on and **Realms: the dead** off; a second account for GH7 and GH8.
 
 | # | Do | Expected |
 |---|---|---|

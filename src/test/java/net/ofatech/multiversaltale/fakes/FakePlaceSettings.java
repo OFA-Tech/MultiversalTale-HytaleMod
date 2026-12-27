@@ -131,6 +131,13 @@ public final class FakePlaceSettings implements PlaceSettings {
         return ghostMinutes;
     }
 
+    public boolean realmsDead;
+
+    @Override
+    public boolean realmsDead() {
+        return realmsDead;
+    }
+
     public final List<String> offeredKinds = new ArrayList<>();
 
     @Override

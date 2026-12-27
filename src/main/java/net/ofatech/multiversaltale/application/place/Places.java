@@ -38,6 +38,7 @@ public final class Places {
     private volatile Map<String, String> mods = Map.of();
     private volatile Map<String, Realm> realms = Map.of();
     private volatile List<PlaceCatalog.Problem> problems = List.of();
+    private volatile Optional<PlaceSheet> deathRealm = Optional.empty();
 
     /** For where there are no saved worlds. */
     public static Places withoutOwners(PlaceSource source) {
@@ -103,6 +104,7 @@ public final class Places {
                 .add(claim));
         List<String> sheets = new ArrayList<>();
         Map<String, String> byMod = new HashMap<>();
+        Map<String, Integer> priorities = new HashMap<>();
         Set<String> off = new HashSet<>();
         Set<String> disputed = new HashSet<>();
         List<PlaceCatalog.Problem> refused = new ArrayList<>();
@@ -123,6 +125,7 @@ public final class Places {
                     claim -> {
                         sheets.add(claim.sheet);
                         byMod.put(claim.id, claim.modId);
+                        priorities.put(claim.id, claim.priority);
                     },
                     () -> disputed.add(world));
             for (Claim claim : competing) {
@@ -156,12 +159,19 @@ public final class Places {
         bodies = now.sky().stream().collect(Collectors.toUnmodifiableMap(SkyBody::id, body -> body));
         problems = now.problems();
         realms = now.realms().stream().collect(Collectors.toUnmodifiableMap(Realm::id, realm -> realm));
+        deathRealm = now.places().stream()
+                .filter(place -> place.realmPlayersMayEnter().isPresent()
+                        && place.realmDeath().orElse(false))
+                .min(Comparator.comparingInt((PlaceSheet place) -> priorities.getOrDefault(place.id(), 0))
+                        .reversed()
+                        .thenComparing(PlaceSheet::id));
         return now;
     }
 
     /** The one the world was made for; while there is no world, the highest priority and then the alphabet. */
     private static Optional<Claim> winner(List<Claim> competing, Saved saved) {
-        Comparator<Claim> order = Comparator.comparingInt((Claim claim) -> -claim.priority)
+        Comparator<Claim> order = Comparator.comparingInt((Claim claim) -> claim.priority)
+                .reversed()
                 .thenComparing(claim -> claim.modId)
                 .thenComparing(claim -> claim.id);
         Optional<Claim> owner = saved.owner()
@@ -240,6 +250,12 @@ public final class Places {
 
     public Optional<Realm> realm(String id) {
         return Optional.ofNullable(realms.get(id));
+    }
+
+    /** The own-land realm whose sheet takes every death, or empty. Higher sheet priority wins, then the id first
+     *  in the alphabet. The caller decides whether the "Realms: the dead" setting allows it. */
+    public Optional<PlaceSheet> deathRealm() {
+        return deathRealm;
     }
 
     /** The sun, planet or moon with this id. */

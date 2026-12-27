@@ -15,9 +15,16 @@ import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 
 public final class FakeBody implements LivingBody {
 
+    public boolean worldDeathMode;
+
+    @Override
+    public boolean inWorldDeathMode() {
+        return worldDeathMode;
+    }
+
     public final Map<Danger, Double> harm = new HashMap<>();
     public Set<Affliction> afflictions = Set.of();
-    public Spot head;
+    public volatile Spot head;
     /** Run once, when the head is next asked for. */
     public Runnable onHead = () -> {};
 

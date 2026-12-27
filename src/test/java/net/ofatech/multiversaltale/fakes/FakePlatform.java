@@ -254,7 +254,8 @@ public final class FakePlatform implements Platform {
         binder.bind(Thrusters.class, action -> {});
         binder.bind(GhostBodies.class, new GhostBodies() {
             @Override
-            public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered) {}
+            public void onDeath(
+                    Predicate<Death> becomesGhost, Consumer<Death> entered, Consumer<Death> noteWorldDeath) {}
 
             @Override
             public void onLost(Consumer<PlayerId> lost) {}

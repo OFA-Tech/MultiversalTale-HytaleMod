@@ -19,6 +19,10 @@
 - Own-land realms: `temperatureMin` and `temperatureMax` now burn and freeze even where the air is breathable, using the
   same cold and heat danger, suits, race protections, warnings and admin settings as everywhere else. Planets, moons, open
   space, stations and hidden layers behave exactly as today. Not seen in game.
+- New admin setting "Realms: the dead" (off by default). A realm whose sheet says `"death": {}` takes every death of a
+  player who dies outside any realm: after the ordinary death screen and respawn, the player is moved to the realm and
+  never becomes a ghost. The choice survives a disconnect or server stop, and the player's way home is kept. Worlds
+  with their own death mode keep their rules. Not seen in game.
 - Ghosts and stranded players can no longer use another player's claim through trust, type commands, use ControlCore's
   warps, spawn or teleport requests, or send private messages. A ghost keeps `/ghost` and a stranded player keeps
   `/space`. Admins are not stopped, except on claims while admin mode is off. A ghost no longer starts on a claim that

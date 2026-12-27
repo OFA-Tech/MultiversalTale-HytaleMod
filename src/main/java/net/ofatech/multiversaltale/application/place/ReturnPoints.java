@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
@@ -30,6 +31,7 @@ public final class ReturnPoints implements FeatureModule {
     private final Set<PlayerId> without = ConcurrentHashMap.newKeySet();
 
     private volatile ReturnStore store;
+    private Predicate<PlayerId> isDueToEnterRealm = player -> false;
     private Subscription goneOffline = () -> {};
 
     public ReturnPoints(Places places, Bodies bodies, OwnWorlds ownWorlds) {
@@ -56,6 +58,10 @@ public final class ReturnPoints implements FeatureModule {
     public void shutdown() {
         goneOffline.close();
         store = null;
+    }
+
+    void keepForDeathTrips(Predicate<PlayerId> due) {
+        isDueToEnterRealm = due;
     }
 
     /** Call right before a trip to a place. The trip must not start if this is false. */
@@ -115,7 +121,7 @@ public final class ReturnPoints implements FeatureModule {
         }
         if (atPlace(body.head().world())) {
             leaving.remove(player);
-        } else if (!leaving.contains(player) && without.add(player)) {
+        } else if (!leaving.contains(player) && !isDueToEnterRealm.test(player) && without.add(player)) {
             now.erase(player);
         }
     }

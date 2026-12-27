@@ -77,8 +77,8 @@ public final class HytaleGhosts implements GhostBodies {
     }
 
     @Override
-    public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered) {
-        registry.registerSystem(new Deaths(becomesGhost, entered));
+    public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered, Consumer<Death> notedRealm) {
+        registry.registerSystem(new Deaths(becomesGhost, entered, notedRealm));
         registry.registerSystem(new Hands());
         events.registerAsyncGlobal(
                 PlayerChatEvent.class,
@@ -226,9 +226,12 @@ public final class HytaleGhosts implements GhostBodies {
 
         private final Consumer<Death> entered;
 
-        Deaths(Predicate<Death> becomesGhost, Consumer<Death> entered) {
+        private final Consumer<Death> notedRealm;
+
+        Deaths(Predicate<Death> becomesGhost, Consumer<Death> entered, Consumer<Death> notedRealm) {
             this.entered = entered;
             this.becomesGhost = becomesGhost;
+            this.notedRealm = notedRealm;
         }
 
         @Override
@@ -249,10 +252,6 @@ public final class HytaleGhosts implements GhostBodies {
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
             try {
-                // A world that sets its own mode on death, such as hardcore, keeps its rules.
-                if (store.getExternalData().getWorld().getGameModeTypeOnDeath() != null) {
-                    return;
-                }
                 PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
                 Vector3d at = store.getComponent(ref, TransformComponent.getComponentType())
                         .getPosition();
@@ -268,7 +267,11 @@ public final class HytaleGhosts implements GhostBodies {
                 UUID uuid = player.getUuid();
                 Death found = new Death(
                         PlayerId.of(uuid), spot(store, at), byPlayer, creature == null ? null : creature.getUuid());
-                if (!becomesGhost.test(found)) {
+                if (!allowsGhost(
+                        found,
+                        store.getExternalData().getWorld().getGameModeTypeOnDeath() != null,
+                        becomesGhost,
+                        notedRealm)) {
                     ghosts.remove(uuid);
                     return;
                 }
@@ -296,6 +299,15 @@ public final class HytaleGhosts implements GhostBodies {
                 failures.report(log, "ghost", "A death could not be turned into a ghost", e);
             }
         }
+    }
+
+    static boolean allowsGhost(
+            Death death, boolean worldSetsMode, Predicate<Death> becomesGhost, Consumer<Death> noteRealm) {
+        if (worldSetsMode) {
+            noteRealm.accept(death);
+            return false;
+        }
+        return becomesGhost.test(death);
     }
 
     /**

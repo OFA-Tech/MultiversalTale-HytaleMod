@@ -10,8 +10,11 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 /** Hytale's spectator mode as the game gives it to us. */
 public interface GhostBodies {
 
-    /** Asked at each death the world's own rules leave to us, on the world's thread; true makes a ghost. */
-    void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered);
+    /**
+     * Handles a death on its world thread. True from {@code becomesGhost} requests ghost mode.
+     * Call {@code noteWorldDeath} instead for a world that sets its own mode on death.
+     */
+    void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered, Consumer<Death> noteWorldDeath);
 
     /** Called once a second for each ghost, on the thread of its world. */
     void everySecond(Consumer<Ghost> turn);

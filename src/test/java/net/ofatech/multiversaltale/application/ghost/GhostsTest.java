@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -38,6 +39,7 @@ class GhostsTest {
                 asked.add(who);
                 return refusedByAMod;
             },
+            death -> Optional.empty(),
             log);
 
     @Test
@@ -108,7 +110,15 @@ class GhostsTest {
                 return false;
             }
         };
-        Ghosts there = new Ghosts(() -> rules, friendsLand, keep, left::add, creatures::contains, who -> false, log);
+        Ghosts there = new Ghosts(
+                () -> rules,
+                friendsLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.empty(),
+                log);
 
         assertThat(there.mayBecome(new Death(player, DIED, false, null))).isFalse();
     }
@@ -169,6 +179,7 @@ class GhostsTest {
                 left::add,
                 creatures::contains,
                 who -> false,
+                death -> Optional.empty(),
                 log);
         one[0].became(new Death(player, DIED, false, null));
 
@@ -227,6 +238,7 @@ class GhostsTest {
                 },
                 creatures::contains,
                 who -> false,
+                death -> Optional.empty(),
                 log);
         one[0].became(new Death(player, DIED, false, null));
 
@@ -249,6 +261,120 @@ class GhostsTest {
     void whoDiesBecomesAGhost() {
         assertThat(die()).isTrue();
         assertThat(ghosts.isGhost(player)).isTrue();
+    }
+
+    @Test
+    void aDeathARealmTakesIsNeverAGhostAndTheRealmIsRemembered() {
+        Claims anyLand = (who, spot) -> true;
+        Ghosts there = new Ghosts(
+                () -> rules,
+                anyLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.of("test:land"),
+                log);
+        Death death = new Death(player, DIED, false, null);
+        assertThat(there.mayBecome(death)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        there.clearDeathRealm(player);
+        assertThat(there.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aRealmTakingEveryDeathLeavesNoGhostEvenWhileTheGhostSwitchIsOn() {
+        Ghosts there = new Ghosts(
+                () -> rules,
+                (who, spot) -> true,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.of("test:land"),
+                log);
+        Death death = new Death(player, DIED, false, null);
+        assertThat(there.mayBecome(death)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+    }
+
+    @Test
+    void aRealmTakesADespiteTheGhostSwitchBeingOff() {
+        rules = new Ghosts.Rules(false, 32, 10);
+        Claims anyLand = (who, spot) -> true;
+        Ghosts there = new Ghosts(
+                () -> rules,
+                anyLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.of("test:land"),
+                log);
+        Death death = new Death(player, DIED, false, null);
+        assertThat(there.mayBecome(death)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+    }
+
+    @Test
+    void aRealmTakesADeathKilledByAPlayer() {
+        Claims anyLand = (who, spot) -> true;
+        Ghosts there = new Ghosts(
+                () -> rules,
+                anyLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.of("test:land"),
+                log);
+        Death pvp = new Death(player, DIED, true, null);
+        assertThat(there.mayBecome(pvp)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+    }
+
+    @Test
+    void aRealmTakesADiesOnClaimedLandTheyMayNotUse() {
+        Claims claimedLand = (who, spot) -> false;
+        Ghosts there = new Ghosts(
+                () -> rules,
+                claimedLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.of("test:land"),
+                log);
+        Death death = new Death(player, DIED, false, null);
+        assertThat(there.mayBecome(death)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+    }
+
+    @Test
+    void aRealmTakesADiesRefusedByAnotherMod() {
+        refusedByAMod = true;
+        Claims anyLand = (who, spot) -> true;
+        Ghosts there = new Ghosts(
+                () -> rules,
+                anyLand,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> {
+                    asked.add(who);
+                    return refusedByAMod;
+                },
+                death -> Optional.of("test:land"),
+                log);
+        Death death = new Death(player, DIED, false, null);
+        assertThat(there.mayBecome(death)).isFalse();
+        assertThat(there.isGhost(player)).isFalse();
+        assertThat(there.deathRealm(player)).isEqualTo(Optional.of("test:land"));
     }
 
     @Test
@@ -346,8 +472,15 @@ class GhostsTest {
         for (int second = 0; second < 40; second++) {
             ghosts.turn(body);
         }
-        Ghosts after =
-                new Ghosts(() -> rules, (who, spot) -> true, keep, left::add, creatures::contains, who -> false, log);
+        Ghosts after = new Ghosts(
+                () -> rules,
+                (who, spot) -> true,
+                keep,
+                left::add,
+                creatures::contains,
+                who -> false,
+                death -> Optional.empty(),
+                log);
         assertThat(after.isGhost(player)).isTrue();
         Body again = new Body(player);
         again.at = new Spot("moon", 40, 100, 0);

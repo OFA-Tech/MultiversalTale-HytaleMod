@@ -8,12 +8,34 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.GhostBodies.Death;
 import org.junit.jupiter.api.Test;
 
 class GhostModeTest {
+
+    @Test
+    void aWorldWithItsOwnDeathModeStillNotesTheDeathWithoutAskingForGhostMode() {
+        Death death = new Death(PlayerId.of(UUID.randomUUID()), new Spot("hardcore", 1, 2, 3), false, null);
+        List<Death> noted = new ArrayList<>();
+        List<Death> asked = new ArrayList<>();
+
+        assertThat(HytaleGhosts.allowsGhost(death, true, asked::add, noted::add))
+                .isFalse();
+        assertThat(noted).containsExactly(death);
+        assertThat(asked).isEmpty();
+
+        noted.clear();
+        assertThat(HytaleGhosts.allowsGhost(death, false, asked::add, noted::add))
+                .isTrue();
+        assertThat(noted).isEmpty();
+        assertThat(asked).containsExactly(death);
+    }
 
     @Test
     void aGhostsChatReachesOnlyGhostsAndTheLivingsReachesEveryone() {

@@ -33,6 +33,9 @@ public interface PlaceSettings {
     /** Whether a death can make a ghost. */
     boolean ghosts();
 
+    /** Whether a realm whose sheet says "death": {} takes every death; off until an admin switches it on. */
+    boolean realmsDead();
+
     /** Blocks a ghost may go from where it died. */
     int ghostRange();
 

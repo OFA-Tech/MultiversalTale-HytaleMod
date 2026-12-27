@@ -224,6 +224,7 @@ class PlaceExposureTest {
                 Starlight.DEFAULT,
                 realm,
                 Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
     }
 

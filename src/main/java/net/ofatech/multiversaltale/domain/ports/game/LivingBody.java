@@ -27,6 +27,11 @@ public interface LivingBody extends SuitWearer {
 
     boolean dead();
 
+    /** The world's own death mode can clear the death component without an ordinary respawn. */
+    default boolean inWorldDeathMode() {
+        return false;
+    }
+
     /** No in Creative mode and for protected players. */
     boolean canBeHurt();
 

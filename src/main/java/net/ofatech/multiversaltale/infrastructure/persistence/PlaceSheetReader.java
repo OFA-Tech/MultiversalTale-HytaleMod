@@ -185,6 +185,8 @@ final class PlaceSheetReader {
         known.add("useBlocks");
         known.add("stayOnDeath");
         known.add("watchers");
+        // "death" is only for realms with their own land; a layer refuses it.
+        check(!rules.has("death"), "realm.death is only for realms with their own land");
         Map<Realm.Channel, Realm.Crossing> channels = new EnumMap<>(Realm.Channel.class);
         for (Realm.Channel channel : Realm.Channel.values()) {
             known.add(channel.field());
@@ -323,6 +325,7 @@ final class PlaceSheetReader {
         }
         Optional<Boolean> realmEntry = Optional.empty();
         Optional<Boolean> realmPortal = Optional.empty();
+        Optional<Boolean> realmDeath = Optional.empty();
         if (sheet.has("realm") && flag(sheet, "place", "place", true)) {
             JsonObject rules = object(sheet.get("realm"), "realm");
             for (String field : rules.keySet()) {
@@ -333,9 +336,15 @@ final class PlaceSheetReader {
                 }
                 check(!layerOnly, "realm." + field + " is only for layers");
             }
-            onlyKeys(rules, Set.of("playersMayEnter", "portal"), "realm.");
+            onlyKeys(rules, Set.of("playersMayEnter", "portal", "death"), "realm.");
             realmEntry = Optional.of(flag(rules, "playersMayEnter", "realm.playersMayEnter", false));
             realmPortal = Optional.of(flag(rules, "portal", "realm.portal", false));
+            if (rules.has("death")) {
+                JsonObject death = object(rules.get("death"), "realm.death");
+                // Step 5 takes only "death": {}; standings are step 6 and stay refused.
+                onlyKeys(death, Set.of(), "realm.death.");
+                realmDeath = Optional.of(true);
+            }
         }
         return new PlaceSheet(
                 id,
@@ -358,7 +367,8 @@ final class PlaceSheetReader {
                 starlight(),
                 realmEntry,
                 realmEntry.isPresent() && sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
-                realmPortal);
+                realmPortal,
+                realmDeath);
     }
 
     private Starlight starlight() {

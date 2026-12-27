@@ -19,8 +19,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.api.GhostsApi.Revived;
+import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
@@ -33,12 +35,14 @@ import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
+import net.ofatech.multiversaltale.domain.event.RealmEntering;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
+import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -62,7 +66,10 @@ import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakeRealmPortals;
+import net.ofatech.multiversaltale.fakes.FakeRealmViews;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,14 +96,18 @@ class TravelTest {
     private CompletableFuture<Void> opening = CompletableFuture.completedFuture(null);
     private int openings;
     private boolean allowed = true;
+    private boolean mayUseClaim = true;
     private boolean fighting;
     private boolean movesOtherwise;
     private Floating.Turn tick;
     private Travel travel;
     private SpaceAreas areas;
     private GhostModule ghosts;
+    private RealmModule realms;
+    private ModuleContext context;
     private final Map<String, Predicate<PlayerId>> acts = new HashMap<>();
     private Predicate<GhostBodies.Death> dies;
+    private Consumer<GhostBodies.Death> deathInWorldMode;
     private Consumer<GhostBodies.Ghost> ghostTurn;
     private Consumer<PlayerId> lost = who -> {};
     private final AtomicInteger respawns = new AtomicInteger();
@@ -113,12 +124,13 @@ class TravelTest {
     private boolean guarding;
     private final FakeMessenger messenger = new FakeMessenger();
     private List<PlaceSheet> sheets = List.of(place("test:moon", false), place("test:space", true));
+    private List<Realm> layers = List.of();
     private Places places;
 
     @BeforeEach
     void start() {
         places = Places.withoutOwners(
-                () -> new PlaceCatalog(sheets, List.of(), List.of(), Optional.of(place("test:earth", false))));
+                () -> new PlaceCatalog(sheets, List.of(), List.of(), Optional.of(place("test:earth", false)), layers));
         DangerModule dangers = new DangerModule(
                 new PlaceExposure(places, SettledAir.of(places)),
                 turns::add,
@@ -151,7 +163,9 @@ class TravelTest {
         ghosts = new GhostModule(
                 new GhostBodies() {
                     @Override
-                    public void onDeath(Predicate<Death> becomesGhost, Consumer<Death> entered) {
+                    public void onDeath(
+                            Predicate<Death> becomesGhost, Consumer<Death> entered, Consumer<Death> notedRealm) {
+                        deathInWorldMode = notedRealm;
                         dies = death -> {
                             boolean may = becomesGhost.test(death);
                             if (may) {
@@ -203,7 +217,8 @@ class TravelTest {
                     }
                 },
                 events,
-                events);
+                events,
+                places);
         areas = new SpaceAreas(places, hands, (world, space) -> layout(world), null, null);
         travel = new Travel(
                 places,
@@ -236,7 +251,7 @@ class TravelTest {
                     @Override
                     public <E extends DomainEvent> boolean cancelledNow(
                             Class<E> type, Supplier<E> event, Predicate<E> cancelled) {
-                        return false;
+                        return events.cancelledNow(type, event, cancelled);
                     }
 
                     @Override
@@ -251,7 +266,7 @@ class TravelTest {
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
         offered.put(net.ofatech.multiversaltale.domain.ports.place.PlayerKeep.class, keep);
-        offered.put(Claims.class, (Claims) (who, spot) -> true);
+        offered.put(Claims.class, (Claims) (who, spot) -> mayUseClaim);
         offered.put(Combat.class, (Combat) who -> fighting);
         offered.put(
                 net.ofatech.multiversaltale.domain.ports.game.OtherMovement.class,
@@ -275,11 +290,53 @@ class TravelTest {
                 return Optional.ofNullable(offered.get(capability)).map(capability::cast);
             }
         };
-        ModuleContext context = new ModuleContext(capabilities, null, events, scheduler, null);
+        context = new ModuleContext(capabilities, null, events, scheduler, null);
+        PlacesModule page = new PlacesModule(
+                places,
+                worlds,
+                null,
+                travel,
+                points,
+                givingUp,
+                null,
+                null,
+                drifting,
+                null,
+                null,
+                turns::add,
+                hands,
+                (who, node) -> allowed,
+                (who, key) -> key,
+                messenger,
+                clock,
+                null,
+                null,
+                null,
+                areas);
+        realms = new RealmModule(
+                places,
+                page,
+                turns::add,
+                hands,
+                new FakeSkyWorlds("default"),
+                (who, node) -> allowed,
+                (who, key) -> key,
+                messenger,
+                events,
+                events::publish,
+                scheduler,
+                new FakeRealmViews(),
+                new FakeRealmPortals(),
+                ghosts);
         List.of(dangers, drifting, givingUp, points, ghosts, travel).forEach(module -> {
             module.setup(context);
             module.start(context);
         });
+    }
+
+    private void wireRealms() {
+        realms.setup(context);
+        realms.start(context);
     }
 
     @Test
@@ -571,6 +628,24 @@ class TravelTest {
                 .places();
         places.reload();
         hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
+    }
+
+    private void deathRealm(java.nio.file.Path folder) {
+        var catalog = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of("land.json", """
+                                {"id":"test:land","name":"land","realm":{"death":{}},
+                                 "world":{"terrain":"Land","weather":"Land_Sky"}}
+                                """), folder, new RecordingLog())
+                .load();
+        sheets = Stream.concat(sheets.stream().filter(p -> !p.id().equals("test:land")), catalog.places().stream())
+                .toList();
+        places.reload();
+        hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
+    }
+
+    private void hiddenLayer() {
+        layers = List.of(new Realm("test:veil", "Veil", "multiversaltale:earth", Map.of(), true, false, false));
+        places.reload();
     }
 
     @Test
@@ -1268,6 +1343,552 @@ class TravelTest {
     }
 
     @Test
+    void aDeathThatARealmTakesIsNeverAGhostAndMovesThePlayerToTheRealmAfterRespawn(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+
+        ana.dead = true;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(hands.moves).isZero();
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+        ana.dead = false;
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        assertThat(messenger.textsTo(player)).contains("multiversaltale.travel.death_arrived");
+        assertThat(travel.leaveRealm(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void theWayHomeIsKeptWhileTheDeathTripStillWaits(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        second();
+        deathInWorldMode.accept(new GhostBodies.Death(player, MOON, false, null));
+        ana.head = SPAWN;
+        ana.worldDeathMode = true;
+        second();
+        second();
+
+        ana.worldDeathMode = false;
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        second();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(travel.leaveRealm(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aWorldsDeathModeIsNotAnOrdinaryRespawn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        var death = new GhostBodies.Death(player, HOME, false, null);
+        ana.dead = true;
+        deathInWorldMode.accept(death);
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+
+        // Hytale removes DeathComponent (triggering onRevived) before applying its own death mode.
+        ana.dead = false;
+        revived.accept(player);
+        ana.worldDeathMode = true;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+        assertThat(ghosts.isGhost(player)).isFalse();
+
+        ana.worldDeathMode = false;
+        second();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void withTheSettingOffNoSheetDeathCounts(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = false;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void quittingOnTheDeathScreenSavesTheTripForTheNextJoin(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // The remembered death realm is kept, so a trip happens at the next join.
+        travel.shutdown();
+        turns.clear();
+        start();
+        deathRealm(folder);
+        second();
+        waitForDeathRealmCleared();
+        waitForHeadAt(new Spot("test_land", 0, 100, 0));
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void respawnWithoutAirAndAMatchTheRealmReplacesSentHome(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        go("test:moon").join();
+        ana.dead = true;
+        GhostBodies.Death death = new GhostBodies.Death(player, MOON, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        ana.dead = false;
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aCancelledPlaceEnteringStopsTheDeathTripAndClearsTheDue(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        events.subscribe(PlaceEntering.class, event -> event.cancel("The gate is sealed"));
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        assertThat(travel.refusal(player).orElse("")).contains("The gate is sealed");
+        assertThat(travel.isTravelling(player)).isFalse();
+    }
+
+    @Test
+    void aCancelledRealmEnteringStopsDeathTravel(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        events.subscribe(RealmEntering.class, RealmEntering::cancel);
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isFalse();
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aDeathOnOwnLandMatchesNothing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        wireRealms();
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        // The player is inside the realm: deaths there match nothing, no loop.
+        assertThat(go("test:land").join()).isEqualTo(TripEnd.ARRIVED);
+        GhostBodies.Death death = new GhostBodies.Death(player, new Spot("test_land", 0, 100, 0), false, null);
+        assertThat(dies.test(death)).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aDeathInsideAHiddenLayerMatchesNothing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        wireRealms();
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        hiddenLayer();
+        assertThat(realms.enter(player, "test:veil")).isEqualTo(Entered.OK);
+
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aRealmTakesEveryDeathEvenWithGhostsOff(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = false;
+        settings.realmsDead = true;
+        allowed = false;
+        mayUseClaim = false;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, true, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aRealmWithoutDeathDoesNotMatchEvenWithTheSettingOn(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        ownLand(folder);
+
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void twoMatchingRealmsAlphabeticalWins(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        sheets = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of("land.json", """
+                                        {"id":"test:land","name":"land","realm":{"playersMayEnter":true,"death":{}},
+                                         "world":{"terrain":"Land","weather":"Land_Sky"}}
+                                        """, "abbey.json", """
+                                        {"id":"test:abbey","name":"abbey","realm":{"playersMayEnter":true,"death":{}},
+                                         "world":{"terrain":"Land","weather":"Land_Sky"}}
+                                        """), folder, new RecordingLog())
+                .load()
+                .places();
+        places.reload();
+        hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
+        hands.entrances.put("test_abbey", new Spot("test_abbey", 0, 100, 0));
+        // Both priority 0 (withoutOwners): test:abbey comes before test:land in the alphabet.
+        assertThat(places.deathRealm().map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id))
+                .isEqualTo(Optional.of("test:abbey"));
+    }
+
+    @Test
+    void twoMatchingRealmsTheHigherPriorityWins() {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        net.ofatech.multiversaltale.domain.model.place.Fact<Double> unknown =
+                new net.ofatech.multiversaltale.domain.model.place.Fact.Unknown<>("?");
+        net.ofatech.multiversaltale.domain.model.place.Starlight starlight =
+                new net.ofatech.multiversaltale.domain.model.place.Starlight(4000, 9000, 18000);
+        net.ofatech.multiversaltale.domain.model.place.PlaceSheet landA =
+                deathRealmSheet("test:landA", "A", true, unknown, starlight);
+        net.ofatech.multiversaltale.domain.model.place.PlaceSheet landB =
+                deathRealmSheet("test:landB", "B", true, unknown, starlight);
+        net.ofatech.multiversaltale.domain.ports.place.PlaceSource source =
+                new net.ofatech.multiversaltale.domain.ports.place.PlaceSource() {
+                    @Override
+                    public net.ofatech.multiversaltale.domain.model.place.PlaceCatalog load() {
+                        return new net.ofatech.multiversaltale.domain.model.place.PlaceCatalog(
+                                List.of(landA, landB), List.of(), List.of(), Optional.empty());
+                    }
+
+                    @Override
+                    public String idOf(String sheet) {
+                        return sheet.contains("landA") ? "test:landA" : "test:landB";
+                    }
+                };
+        Places priorityPlaces = Places.withoutOwners(source);
+        priorityPlaces.register("modA", Integer.MIN_VALUE, "{\"id\":\"test:landA\"}");
+        priorityPlaces.register("modB", 10, "{\"id\":\"test:landB\"}");
+        // Higher priority wins, then the id first in the alphabet.
+        assertThat(priorityPlaces.deathRealm().map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id))
+                .isEqualTo(Optional.of("test:landB"));
+        priorityPlaces.register("modC", 5, "{\"id\":\"test:landB\"}");
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(
+                        () -> assertThat(priorityPlaces.deathRealm()).contains(landB)))
+                .isNull();
+    }
+
+    @Test
+    void dyingAgainWhileWaitingKeepsTheNewDeathsChoice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        var death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        answer = new CompletableFuture<>();
+        revived.accept(player);
+        second();
+        assertThat(travel.isTravelling(player)).isTrue();
+
+        ana.dead = true;
+        assertThat(dies.test(death)).isFalse();
+        second();
+
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+        answer.complete(Optional.empty());
+        ana.dead = false;
+        revived.accept(player);
+        second();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void settingTurnedOffBetweenDeathAndRespawnTheChoiceStands(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // The admin switches the setting off before the respawn: the choice made at death stands.
+        settings.realmsDead = false;
+
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void sheetRemovedBetweenDeathAndRespawn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // The realm sheet is removed before the respawn: the choice is cleared, the player stays.
+        sheets = List.of();
+        places.reload();
+
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aMissingDeathRealmSendsAnAirlessRespawnHomeEvenOnRejoin(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        logOut();
+        close("test:land");
+        join("test_moon");
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void restartHalfwayKeepsTheDeathChoice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // Restart: a new module over the same PlayerKeep still remembers the choice.
+        answer = new CompletableFuture<>();
+        revived.accept(player);
+        second();
+        assertThat(travel.isTravelling(player)).isTrue();
+        travel.shutdown();
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+        answer.complete(Optional.empty());
+        turns.clear();
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        start();
+        second();
+        waitForDeathRealmCleared();
+        waitForHeadAt(new Spot("test_land", 0, 100, 0));
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void disconnectHalfwayKeepsTheDeathChoice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isFalse();
+        CompletableFuture<Void> firstMove = new CompletableFuture<>();
+        hands.moving = firstMove;
+        revived.accept(player);
+        second();
+        assertThat(travel.isTravelling(player)).isTrue();
+        assertThat(store.saved).containsEntry(player, HOME);
+
+        logOut();
+        assertThat(ghosts.deathRealm(player)).contains("test:land");
+        firstMove.complete(null);
+        assertThat(ana.head).isEqualTo(HOME);
+        hands.moving = CompletableFuture.completedFuture(null);
+        join("default");
+        second();
+
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void quitOnTheDeathScreenThenJoin(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // The player leaves on the death screen and joins again: the trip happens at the next join.
+        events.publish(new net.ofatech.multiversaltale.domain.event.PlayerLeft(
+                new net.ofatech.multiversaltale.domain.model.PlayerInfo(player, "Ana")));
+        second();
+        waitForDeathRealmCleared();
+        waitForHeadAt(new Spot("test_land", 0, 100, 0));
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aSecondDeathThatMatchesNothingClearsTheOldChoice(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        GhostBodies.Death first = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(first)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        // A second death that no sheet matches clears the remembered choice.
+        GhostBodies.Death secondDeath = new GhostBodies.Death(player, HOME, false, null);
+        settings.realmsDead = false;
+        assertThat(dies.test(secondDeath)).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void theWayHomeIsNotOverwrittenByADeadlyTrip(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        // Leave home for the moon first: the way home is saved (test:moon must still be a place).
+        go("test:moon").join();
+        nextMinute();
+        assertThat(store.saved).containsEntry(player, HOME);
+        // Add the death realm alongside the Moon.
+        deathRealm(folder);
+        // Die on the moon: the realm trip replaces the sent-home move, but the way home stays.
+        ana.dead = true;
+        GhostBodies.Death death = new GhostBodies.Death(player, MOON, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+        ana.dead = false;
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+        waitForHeadAt(new Spot("test_land", 0, 100, 0));
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        // /realm leave takes the player home, not back to the moon.
+        assertThat(travel.leaveRealm(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aRealmTripThatFailsKeepsTheWayHomeAndClearsTheChoice(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        hands.beforeMove = () -> assertThat(store.saved).containsEntry(player, HOME);
+        opening = CompletableFuture.failedFuture(new IllegalStateException("world could not open"));
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        revived.accept(player);
+        second();
+
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(store.saved).containsEntry(player, HOME);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void aDeathTripKeepsAnExistingPointEvenAfterRespawningInAnOrdinaryWorld(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        ana.head = SPAWN;
+        revived.accept(player);
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        second();
+
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(travel.leaveRealm(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aFailedMoveFromAnOrdinaryRespawnDoesNotEraseTheSavedReturnPoint(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        assertThat(go("test:moon").join()).isEqualTo(TripEnd.ARRIVED);
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        ana.head = SPAWN;
+        revived.accept(player);
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("could not move"));
+        second();
+        second();
+
+        assertThat(ana.head).isEqualTo(SPAWN);
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void aWatcherDies(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        wireRealms();
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        deathRealm(folder);
+        hiddenLayer();
+        assertThat(realms.watch(player, "test:veil")).isEqualTo(Entered.OK);
+        assertThat(realms.watching(player)).contains("test:veil");
+        assertThat(realms.of(player)).isEmpty();
+        // A watcher stands outside the layer, so their death matches and the involuntary trip can go ahead.
+        assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isFalse();
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        revived.accept(player);
+        second();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        assertThat(realms.watching(player)).isEmpty();
+    }
+
+    @Test
     void anotherModCanRefuseATripBeforeThePlaceIsOpened() {
         events.subscribe(PlaceEntering.class, event -> event.cancel("The gate is sealed"));
 
@@ -1403,6 +2024,24 @@ class TravelTest {
 
     private void second() {
         turns.forEach(turn -> turn.accept(ana));
+    }
+
+    /** The death trip's place question is answered on a virtual thread; wait until the remembered realm is cleared. */
+    private void waitForDeathRealmCleared() throws Exception {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline
+                && !ghosts.deathRealm(player).isEmpty()) {
+            Thread.sleep(5);
+        }
+    }
+
+    /** Wait until the player has been moved to the expected spot (the death-trip move is asynchronous). */
+    private void waitForHeadAt(Spot expected) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline && !ana.head.equals(expected)) {
+            Thread.sleep(5);
+        }
+        assertThat(ana.head).isEqualTo(expected);
     }
 
     @Test
@@ -1566,6 +2205,39 @@ class TravelTest {
                 unknown,
                 floating,
                 List.of());
+    }
+
+    private static net.ofatech.multiversaltale.domain.model.place.PlaceSheet deathRealmSheet(
+            String id,
+            String name,
+            boolean death,
+            net.ofatech.multiversaltale.domain.model.place.Fact<Double> unknown,
+            net.ofatech.multiversaltale.domain.model.place.Starlight starlight) {
+        net.ofatech.multiversaltale.domain.model.place.Fact<Map<String, Double>> airUnknown =
+                new net.ofatech.multiversaltale.domain.model.place.Fact.Unknown<>("?");
+        return new net.ofatech.multiversaltale.domain.model.place.PlaceSheet(
+                id,
+                name,
+                "none",
+                "w",
+                unknown,
+                unknown,
+                airUnknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.of(),
+                Map.of(),
+                unknown,
+                List.of(),
+                starlight,
+                Optional.of(true),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(death));
     }
 
     private final class Hands implements Movers {

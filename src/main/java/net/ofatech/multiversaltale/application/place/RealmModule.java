@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.RealmEntering;
 import net.ofatech.multiversaltale.domain.event.RealmLeft;
@@ -55,6 +56,7 @@ public final class RealmModule implements FeatureModule {
     private final Scheduler scheduler;
     private final RealmViews views;
     private final RealmPortals portals;
+    private final GhostModule ghosts;
 
     /** The realm's id, or empty text. */
     private final Kept<String> kept = new Kept<>(
@@ -92,7 +94,8 @@ public final class RealmModule implements FeatureModule {
             EventPublisher events,
             Scheduler scheduler,
             RealmViews views,
-            RealmPortals portals) {
+            RealmPortals portals,
+            GhostModule ghosts) {
         this.places = places;
         this.page = page;
         this.bodies = bodies;
@@ -106,6 +109,7 @@ public final class RealmModule implements FeatureModule {
         this.scheduler = scheduler;
         this.views = views;
         this.portals = portals;
+        this.ghosts = ghosts;
     }
 
     @Override
@@ -120,6 +124,8 @@ public final class RealmModule implements FeatureModule {
             watching.remove(event.player().id());
             kept.leave(event.player().id());
         });
+        ghosts.setInLayer(
+                death -> layer(kept.get(death.player()), death.at().world()).isPresent());
     }
 
     @Override
