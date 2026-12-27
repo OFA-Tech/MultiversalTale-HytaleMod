@@ -177,7 +177,9 @@ public final class JsonStationStore implements StationStore {
                 saved.get("claim").getAsString(),
                 // Stations from before the link are all by the Moon.
                 saved.has("link") ? saved.get("link").getAsString() : OpenSpace.HOME,
-                still(saved));
+                still(saved),
+                // Stations from before micro-planets are not one.
+                saved.has("microPlanet") && saved.get("microPlanet").getAsBoolean());
     }
 
     private static Optional<Vec> still(JsonObject saved) {
@@ -323,6 +325,7 @@ public final class JsonStationStore implements StationStore {
             record.addProperty("state", station.state().name());
             record.addProperty("claim", station.claim());
             record.addProperty("link", station.link());
+            record.addProperty("microPlanet", station.microPlanet());
             station.still().ifPresent(spot -> record.add("still", array(spot)));
             records.add(record);
         }

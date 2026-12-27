@@ -97,7 +97,8 @@ public final class StationModule implements FeatureModule, StationMenu {
         stations.use(
                 fights,
                 context.capabilities().find(PlaceSettings.class).orElse(null),
-                context.capabilities().find(StationClaims.class).orElse(null));
+                context.capabilities().find(StationClaims.class).orElse(null),
+                hits);
         drifting.crossWith(new DriftModule.Areas() {
             @Override
             public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {

@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -190,7 +191,7 @@ class StationHitsTest {
     void aStillSpotIsSavedWithItsStation() {
         JsonStationStore store = new JsonStationStore(folder, new RecordingLog());
         Station station = new Station(
-                "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(1.5, 0, -2)));
+                "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(1.5, 0, -2)), false);
         store.save(station);
         HitNotes noted = new HitNotes(new Vec(1.5, 0, -2), List.of(new Hits.Hit(EARTH, 3, 4)), EARTH);
         store.note("a", noted);
@@ -211,7 +212,7 @@ class StationHitsTest {
         build();
         double day = SkyModel.days(START) + THERE;
         Vec spot = areas.space().orElseThrow().at(EARTH, day).orElseThrow();
-        return new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(spot));
+        return new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(spot), false);
     }
 
     private void build() throws Exception {
@@ -291,7 +292,8 @@ class StationHitsTest {
                 (player, permission) -> false,
                 new RecordingLog(),
                 null,
-                areas);
+                areas,
+                new Rooms(places, new FakeClock(), Runnable::run));
         stations.use(player -> false, null, new StationsTest.Claims());
         restart(places);
     }
@@ -392,7 +394,7 @@ class StationHitsTest {
         hits.background = waiting::add;
         at(0);
         Station moved = new Station(
-                "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(9e6, 0, 9e6)));
+                "a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(new Vec(9e6, 0, 9e6)), false);
         saved.set(0, moved);
         at(0.1);
 
@@ -485,7 +487,7 @@ class StationHitsTest {
         build();
         OpenSpace space = areas.space().orElseThrow();
         Vec beside = space.stationSpot(STAR, SkyModel.days(START)).orElseThrow();
-        start(new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(beside)));
+        start(new Station("a", 0, "Home", ana(), Set.of(), Station.State.OPEN, "c", "", Optional.of(beside), false));
         assertThat(space.nearest(beside, SkyModel.days(START))).contains(STAR);
 
         assertThat(links().choices(ana, "a").value())

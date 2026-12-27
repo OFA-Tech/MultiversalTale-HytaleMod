@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
 import net.ofatech.multiversaltale.domain.event.StationTransferred;
@@ -60,10 +61,13 @@ public final class Stations {
     /** The stations whose claim does not match their record yet. */
     private final Set<String> behind = ConcurrentHashMap.newKeySet();
 
+    private final Rooms rooms;
     private volatile Combat combat = player -> false;
     private volatile PlaceSettings settings;
     /** The claims that protect stations; null while no claim provider (such as ControlCore) is bound. */
     private volatile StationClaims claims;
+    /** The hits that keep a station from changing while one is announced or running; null while not wired. */
+    private volatile StationHits hits;
 
     public Stations(
             StationStore store,
@@ -74,7 +78,8 @@ public final class Stations {
             Permissions permissions,
             Log log,
             EventPublisher events,
-            SpaceAreas areas) {
+            SpaceAreas areas,
+            Rooms rooms) {
         this.store = store;
         this.deck = deck;
         this.purse = purse;
@@ -84,12 +89,18 @@ public final class Stations {
         this.log = log;
         this.events = events;
         this.areas = areas;
+        this.rooms = rooms;
     }
 
     void use(Combat fights, PlaceSettings chosen, StationClaims claims) {
+        use(fights, chosen, claims, null);
+    }
+
+    void use(Combat fights, PlaceSettings chosen, StationClaims claims, StationHits stationHits) {
         combat = fights;
         settings = chosen;
         this.claims = claims;
+        hits = stationHits;
     }
 
     /** The open stations, oldest first. */
@@ -485,6 +496,51 @@ public final class Stations {
             events.announce(new StationClosed(id, closed.value().owner()));
         }
         return closed;
+    }
+
+    /**
+     * Makes the station a micro-planet, or returns it to an ordinary station at its current spot. Both are link
+     * changes: the same refusals apply as for a link change, in particular a hit that is announced or running. The station's name is its own name,
+     * and undoing it returns it to "none".
+     *
+     * <p>{@link Rooms#stationAir} is asked on the calling thread, so the caller must be on the thread of the
+     * station's world (open space). No page action, command or API reaches this yet; only tests call it.
+     */
+    synchronized Result<Station> make(PlayerId actor, String id) {
+        return change(actor, id, false, station -> {
+            if (station.microPlanet()) {
+                return no("Already", "It is a micro-planet already");
+            }
+            if (hits != null && hits.held(station)) {
+                return no("Locked", "Not during a hit or in the day before one");
+            }
+            String world = places.get(OPEN_SPACE).map(PlaceSheet::worldName).orElse(null);
+            if (world == null) {
+                return no("UnknownAir", "The air of that station is not known yet");
+            }
+            OptionalInt air = rooms.stationAir(middle(world, station.spot()));
+            if (air.isEmpty()) {
+                return no("UnknownAir", "The air of that station is not known yet");
+            }
+            int need = settings == null ? 30_000 : settings.microPlanetAir();
+            if (air.getAsInt() < need) {
+                return no("NotEnoughAir", "It holds " + air.getAsInt() + " blocks of air, " + need + " are needed");
+            }
+            return Result.success(station.withMicroPlanet(true));
+        });
+    }
+
+    /** Returns the station to an ordinary station at its current spot. Only tests call this yet. */
+    synchronized Result<Station> undo(PlayerId actor, String id) {
+        return change(actor, id, false, station -> {
+            if (!station.microPlanet()) {
+                return no("None", "It is not a micro-planet");
+            }
+            if (hits != null && hits.held(station)) {
+                return no("Locked", "Not during a hit or in the day before one");
+            }
+            return Result.success(station.withMicroPlanet(false));
+        });
     }
 
     private interface Change {

@@ -19,6 +19,7 @@ import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.StationClosed;
 import net.ofatech.multiversaltale.domain.event.StationCreated;
 import net.ofatech.multiversaltale.domain.event.StationTransferred;
@@ -87,7 +88,8 @@ class StationsTest {
                 (player, permission) -> permission.endsWith(".admin") ? player.equals(admin) : allowed,
                 log,
                 events,
-                areas);
+                areas,
+                new Rooms(places, new FakeClock(), Runnable::run));
         stations.use(player -> fighting, settings, claims);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -1044,7 +1046,7 @@ class StationsTest {
     static final class Claims implements StationClaims {
         private final Map<String, String> made = new HashMap<>();
         final Map<String, Station> kept = new HashMap<>();
-        private boolean working = true;
+        boolean working = true;
         private boolean refuses;
         Predicate<Station> trusts = station -> true;
 
@@ -1147,8 +1149,17 @@ class StationsTest {
                 places, sheet -> CompletableFuture.completedFuture(null), new RecordingLog(), new FakeClock());
         SpaceAreas areas = new SpaceAreas(places, movers(), (world, space) -> grid, null, null);
         StationStore store = new Store();
-        Stations stations =
-                new Stations(store, deck, wallet, places, worlds, (player, permission) -> true, log, events, areas);
+        Stations stations = new Stations(
+                store,
+                deck,
+                wallet,
+                places,
+                worlds,
+                (player, permission) -> true,
+                log,
+                events,
+                areas,
+                new Rooms(places, new FakeClock(), Runnable::run));
         stations.use(player -> fighting, settings, null);
 
         Station station = new Station(

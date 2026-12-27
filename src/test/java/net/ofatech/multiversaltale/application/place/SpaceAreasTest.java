@@ -345,7 +345,7 @@ class SpaceAreasTest {
 
     private static Station station(String link, Optional<Vec> still) {
         return new Station(
-                "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still);
+                "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still, false);
     }
 
     @Test
@@ -389,7 +389,8 @@ class SpaceAreasTest {
                 Station.State.OPEN,
                 "c",
                 "",
-                Optional.of(new Vec(500, 0, 150_000)));
+                Optional.of(new Vec(500, 0, 150_000)),
+                false);
         areas.stationsAt(feet -> Optional.of(Math.abs(feet.x() - StationGrid.x(0)) < 100 ? first : second));
         Spot viewer = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
         PlayerId mate = PlayerId.of(UUID.randomUUID());

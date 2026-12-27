@@ -18,6 +18,8 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
  * @param claim the id of its server claim; empty while there is none
  * @param link the body it goes with in open space; empty for one that stays still
  * @param still where a station that stays still is in the solar system, in blocks
+ * @param microPlanet whether the station is a micro-planet: its name stays the station's name, and undoing it
+ *                    returns it to "none" at its current spot
  */
 public record Station(
         String id,
@@ -28,7 +30,8 @@ public record Station(
         State state,
         String claim,
         String link,
-        Optional<Vec> still) {
+        Optional<Vec> still,
+        boolean microPlanet) {
 
     /** A station that goes with a body. */
     public Station(
@@ -40,7 +43,7 @@ public record Station(
             State state,
             String claim,
             String link) {
-        this(id, spot, name, owner, members, state, claim, link, Optional.empty());
+        this(id, spot, name, owner, members, state, claim, link, Optional.empty(), false);
     }
 
     public static final int MOST_MEMBERS = 8;
@@ -64,31 +67,35 @@ public record Station(
 
     /** @param where its spot when it follows nothing, else empty */
     public Station following(String body, Optional<Vec> where) {
-        return new Station(id, spot, name, owner, members, state, claim, body, where);
+        return new Station(id, spot, name, owner, members, state, claim, body, where, microPlanet);
+    }
+
+    public Station withMicroPlanet(boolean microPlanet) {
+        return new Station(id, spot, name, owner, members, state, claim, link, still, microPlanet);
     }
 
     public Station named(String newName) {
-        return new Station(id, spot, newName, owner, members, state, claim, link, still);
+        return new Station(id, spot, newName, owner, members, state, claim, link, still, microPlanet);
     }
 
     public Station withState(State newState) {
-        return new Station(id, spot, name, owner, members, newState, claim, link, still);
+        return new Station(id, spot, name, owner, members, newState, claim, link, still, microPlanet);
     }
 
     public Station claimed(String claimId) {
-        return new Station(id, spot, name, owner, members, state, claimId, link, still);
+        return new Station(id, spot, name, owner, members, state, claimId, link, still, microPlanet);
     }
 
     public Station with(PlayerId player) {
         Set<PlayerId> more = new HashSet<>(members);
         more.add(player);
-        return new Station(id, spot, name, owner, more, state, claim, link, still);
+        return new Station(id, spot, name, owner, more, state, claim, link, still, microPlanet);
     }
 
     public Station without(PlayerId player) {
         Set<PlayerId> fewer = new HashSet<>(members);
         fewer.remove(player);
-        return new Station(id, spot, name, owner, fewer, state, claim, link, still);
+        return new Station(id, spot, name, owner, fewer, state, claim, link, still, microPlanet);
     }
 
     /** The new owner leaves the members, and the old one joins them. */
@@ -96,6 +103,6 @@ public record Station(
         Set<PlayerId> others = new HashSet<>(members);
         others.remove(newOwner);
         others.add(owner);
-        return new Station(id, spot, name, newOwner, others, state, claim, link, still);
+        return new Station(id, spot, name, newOwner, others, state, claim, link, still, microPlanet);
     }
 }

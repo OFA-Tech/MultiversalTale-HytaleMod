@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.application.sky.SkyEntries;
 import net.ofatech.multiversaltale.application.sky.SkyPanel;
 import net.ofatech.multiversaltale.application.sky.SkyRunner;
@@ -822,7 +823,8 @@ class PlacesModuleTest {
                 (who, node) -> rights.contains(node),
                 log,
                 events::publish,
-                areas);
+                areas,
+                new Rooms(places, new FakeClock(), Runnable::run));
         stations.use(player -> false, null, stationClaims);
         module = new PlacesModule(
                 places,

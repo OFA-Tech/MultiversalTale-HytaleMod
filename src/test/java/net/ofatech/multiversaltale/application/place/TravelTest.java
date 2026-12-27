@@ -362,7 +362,8 @@ class TravelTest {
                         (who, node) -> false,
                         travelLog,
                         events::publish,
-                        areas));
+                        areas,
+                        rooms));
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
