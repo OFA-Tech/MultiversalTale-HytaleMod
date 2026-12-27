@@ -67,9 +67,10 @@ public final class ClockModule implements FeatureModule {
 
     private final Failures failures = new Failures();
     private final Set<String> logged = new HashSet<>();
-    /** Players whose sky we are holding to a fixed instant right now, and the world they are in. */
+
     private record FixedSkyShown(String world, double progress) {}
 
+    /** Players whose sky we are holding to a fixed instant right now, and the world they are in. */
     private final Map<PlayerId, FixedSkyShown> overridden = new ConcurrentHashMap<>();
 
     private final Set<String> stopped = new HashSet<>();
