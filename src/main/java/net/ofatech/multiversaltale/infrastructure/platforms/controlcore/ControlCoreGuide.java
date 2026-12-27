@@ -63,41 +63,44 @@ final class ControlCoreGuide {
     }
 
     private GuideChapter placesChapter() {
-        return GuideChapter.of(CHAPTER + ".places", Text.key("guide.places.title", "Places"), List.of(placesEntry()));
+        return GuideChapter.of(
+                CHAPTER + ".places", Text.key("multiversaltale.guide.places.title", "Places"), List.of(placesEntry()));
     }
 
     private GuideEntry placesEntry() {
         return GuideEntry.of(
                 CHAPTER + ".places",
-                Text.key("guide.places.title", "Places"),
+                Text.key("multiversaltale.guide.places.title", "Places"),
                 List.of(
-                        GuidePart.heading(Text.key("guide.places.title", "Places")),
+                        GuidePart.heading(Text.key("multiversaltale.guide.places.title", "Places")),
                         GuidePart.paragraph(Text.key(
-                                "guide.places.body",
+                                "multiversaltale.guide.places.body",
                                 "The Places page lists every world this mod adds, under its sun and its planet. It shows each"
                                         + " place's gravity, pressure, temperatures, sunlight and day length, its dangers, and whether you may travel"
                                         + " there.")),
                         GuidePart.fact(
-                                Text.key("guide.places.travel", "Travel"),
+                                Text.key("multiversaltale.guide.places.travel", "Travel"),
                                 Text.key(
-                                        "guide.places.travel.value",
+                                        "multiversaltale.guide.places.travel.value",
                                         "Open the Places page and press Go. An admin sets who may travel."))));
     }
 
     private GuideChapter dangersChapter() {
         return GuideChapter.of(
-                CHAPTER + ".dangers", Text.key("guide.dangers.title", "Dangers"), List.of(dangersEntry()));
+                CHAPTER + ".dangers",
+                Text.key("multiversaltale.guide.dangers.title", "Dangers"),
+                List.of(dangersEntry()));
     }
 
     private GuideEntry dangersEntry() {
         return GuideEntry.of(
                 CHAPTER + ".dangers",
-                Text.key("guide.dangers.title", "Dangers"),
+                Text.key("multiversaltale.guide.dangers.title", "Dangers"),
                 List.of(
-                        GuidePart.heading(Text.key("guide.dangers.title", "Dangers")),
+                        GuidePart.heading(Text.key("multiversaltale.guide.dangers.title", "Dangers")),
                         GuidePart.paragraph(
                                 Text.key(
-                                        "guide.dangers.body",
+                                        "multiversaltale.guide.dangers.body",
                                         "Five dangers can harm you. All but radiation are off until an admin switches them on.")),
                         dangerFact(
                                 "pressure",
@@ -113,14 +116,14 @@ final class ControlCoreGuide {
                         dangerFact(
                                 "cold",
                                 "Cold",
-                                "Fills in {seconds} s at its strongest and normal speed. Warning at {warning} s at its"
-                                        + " strongest and normal speed. A suit, or a room with air, stops it.",
+                                "At its strongest and normal speed: warning at {warning} s, full at {seconds} s. A suit, or a room with air,"
+                                        + " stops it.",
                                 Danger.COLD),
                         dangerFact(
                                 "heat",
                                 "Heat",
-                                "Fills in {seconds} s at its strongest and normal speed. Warning at {warning} s at its"
-                                        + " strongest and normal speed. A suit, or a room with air, stops it.",
+                                "At its strongest and normal speed: warning at {warning} s, full at {seconds} s. A suit, or a room with air,"
+                                        + " stops it.",
                                 Danger.HEAT),
                         dangerFact(
                                 "radiation",
@@ -131,7 +134,7 @@ final class ControlCoreGuide {
     }
 
     private GuidePart dangerFact(String key, String label, String value, Danger danger) {
-        Text text = Text.key("guide.dangers." + key + ".value", value);
+        Text text = Text.key("multiversaltale.guide.dangers." + key + ".value", value);
         if (danger != null) {
             text = text.with("seconds", String.valueOf(seconds(danger)));
         }
@@ -141,23 +144,24 @@ final class ControlCoreGuide {
         if (danger != null && value.contains("{death}")) {
             text = text.with("death", String.valueOf(deathSeconds(danger)));
         }
-        return GuidePart.fact(Text.key("guide.dangers." + key + ".label", label), text);
+        return GuidePart.fact(Text.key("multiversaltale.guide.dangers." + key + ".label", label), text);
     }
 
     private GuideChapter suitsChapter() {
-        return GuideChapter.of(CHAPTER + ".suits", Text.key("guide.suits.title", "Suits"), List.of(suitsEntry()));
+        return GuideChapter.of(
+                CHAPTER + ".suits", Text.key("multiversaltale.guide.suits.title", "Suits"), List.of(suitsEntry()));
     }
 
     private GuideEntry suitsEntry() {
         return GuideEntry.of(
                 CHAPTER + ".suits",
-                Text.key("guide.suits.title", "Suits"),
+                Text.key("multiversaltale.guide.suits.title", "Suits"),
                 List.of(
-                        GuidePart.heading(Text.key("guide.suits.title", "Suits")),
+                        GuidePart.heading(Text.key("multiversaltale.guide.suits.title", "Suits")),
                         GuidePart.paragraph(Text.key(
-                                        "guide.suits.body",
+                                        "multiversaltale.guide.suits.body",
                                         "The Basic Space Suit is made at the Workbench from {iron} iron bars, {leather} light"
-                                                + " leather and {linen} linen scraps, and also gives a Thruster Control. It holds {minutes} minutes"
+                                                + " leather and {linen} linen scraps. It also gives a Thruster Control. It holds {minutes} minutes"
                                                 + " of gas and fills up again where there is air. The screen shows gas, speed and the distance to your"
                                                 + " last foothold.")
                                 .with("iron", "10")
@@ -173,21 +177,23 @@ final class ControlCoreGuide {
 
     private GuidePart suitFact(String key, String label, String value) {
         return GuidePart.fact(
-                Text.key("guide.suits." + key + ".label", label), Text.key("guide.suits." + key + ".value", value));
+                Text.key("multiversaltale.guide.suits." + key + ".label", label),
+                Text.key("multiversaltale.guide.suits." + key + ".value", value));
     }
 
     private GuideChapter roomsChapter() {
-        return GuideChapter.of(CHAPTER + ".rooms", Text.key("guide.rooms.title", "Rooms"), List.of(roomsEntry()));
+        return GuideChapter.of(
+                CHAPTER + ".rooms", Text.key("multiversaltale.guide.rooms.title", "Rooms"), List.of(roomsEntry()));
     }
 
     private GuideEntry roomsEntry() {
         return GuideEntry.of(
                 CHAPTER + ".rooms",
-                Text.key("guide.rooms.title", "Rooms"),
+                Text.key("multiversaltale.guide.rooms.title", "Rooms"),
                 List.of(
-                        GuidePart.heading(Text.key("guide.rooms.title", "Rooms")),
+                        GuidePart.heading(Text.key("multiversaltale.guide.rooms.title", "Rooms")),
                         GuidePart.paragraph(Text.key(
-                                        "guide.rooms.body",
+                                        "multiversaltale.guide.rooms.body",
                                         "An Air Maker fills a closed room with air. Place it in a closed room and use it: after {seconds} s the"
                                                 + " room holds air. You can have {count} Air Makers.")
                                 .with("seconds", String.valueOf(Machine.FILLING.getSeconds()))
@@ -214,7 +220,7 @@ final class ControlCoreGuide {
 
     private GuidePart roomFact(String key, String label, String value, String placeholder, String number) {
         return GuidePart.fact(
-                Text.key("guide.rooms." + key + ".label", label),
-                Text.key("guide.rooms." + key + ".value", value).with(placeholder, number));
+                Text.key("multiversaltale.guide.rooms." + key + ".label", label),
+                Text.key("multiversaltale.guide.rooms." + key + ".value", value).with(placeholder, number));
     }
 }

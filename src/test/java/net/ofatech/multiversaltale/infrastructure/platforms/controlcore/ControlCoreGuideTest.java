@@ -198,34 +198,34 @@ class ControlCoreGuideTest {
         ControlCoreGuide.connect(guide, log);
         var english = Lang.read("en-US");
 
-        String pressure = shown(partText("guide.dangers.pressure.value"), english);
+        String pressure = shown(partText("multiversaltale.guide.dangers.pressure.value"), english);
         assertThat(pressure)
                 .isEqualTo("Fills in " + seconds(Danger.PRESSURE)
                         + " s at its strongest and normal speed. You pass out, then die about "
                         + deathSeconds(Danger.PRESSURE) + " s later."
                         + " A suit with gas, or a room with air, stops it.");
 
-        String cold = shown(partText("guide.dangers.cold.value"), english);
+        String cold = shown(partText("multiversaltale.guide.dangers.cold.value"), english);
         assertThat(cold)
                 .isEqualTo("At its strongest and normal speed: warning at "
                         + warningSeconds(Danger.COLD) + " s, full at "
                         + seconds(Danger.COLD) + " s."
                         + " A suit, or a room with air, stops it.");
 
-        String heat = shown(partText("guide.dangers.heat.value"), english);
+        String heat = shown(partText("multiversaltale.guide.dangers.heat.value"), english);
         assertThat(heat)
                 .isEqualTo("At its strongest and normal speed: warning at "
                         + warningSeconds(Danger.HEAT) + " s, full at "
                         + seconds(Danger.HEAT) + " s."
                         + " A suit, or a room with air, stops it.");
 
-        String fills = shown(partText("guide.rooms.fills.value"), english);
+        String fills = shown(partText("multiversaltale.guide.rooms.fills.value"), english);
         assertThat(fills).isEqualTo("Fills in " + Machine.FILLING.getSeconds() + " s for a closed room.");
 
-        String limit = shown(partText("guide.rooms.limit.value"), english);
+        String limit = shown(partText("multiversaltale.guide.rooms.limit.value"), english);
         assertThat(limit).isEqualTo("You can have " + AirMakers.MOST_EACH + " Air Makers.");
 
-        String suit = shown(partText("guide.suits.body"), english);
+        String suit = shown(partText("multiversaltale.guide.suits.body"), english);
         assertThat(suit).contains("holds " + Suit.BASIC_GAS / 60 + " minutes of gas");
     }
 
@@ -246,7 +246,8 @@ class ControlCoreGuideTest {
     void theSuitWordingMatchesWhetherTheDangerNeedsGas() {
         ControlCoreGuide.connect(guide, log);
         for (Danger danger : Danger.OURS) {
-            String valueShown = shown(partValue("guide.suits." + danger.path() + ".value"), Lang.read("en-US"));
+            String valueShown =
+                    shown(partValue("multiversaltale.guide.suits." + danger.path() + ".value"), Lang.read("en-US"));
             boolean needsGas = danger.needsGas();
             if (needsGas) {
                 assertThat(valueShown).as(danger.id()).contains("while the suit has gas");
@@ -263,7 +264,7 @@ class ControlCoreGuideTest {
                         .as(language + " " + danger.id())
                         .contains(words)));
         // Radiation's danger page says it too.
-        String radiation = shown(partValue("guide.dangers.radiation.value"), Lang.read("en-US"));
+        String radiation = shown(partValue("multiversaltale.guide.dangers.radiation.value"), Lang.read("en-US"));
         assertThat(radiation).contains("even with no gas");
     }
 
@@ -329,7 +330,7 @@ class ControlCoreGuideTest {
     void theSuitRecipeMatchesTheItemJson() throws Exception {
         ControlCoreGuide.connect(guide, log);
         var english = Lang.read("en-US");
-        String suit = shown(partText("guide.suits.body"), english);
+        String suit = shown(partText("multiversaltale.guide.suits.body"), english);
 
         JsonObject item = json("/Server/Item/Items/MultiversalTale/MT_Space_Suit.json");
         JsonArray inputs = item.getAsJsonObject("Recipe").getAsJsonArray("Input");
@@ -354,6 +355,28 @@ class ControlCoreGuideTest {
         assertThat(log.warned).anyMatch(message -> message.contains("guide.places"));
     }
 
+    /** The English in the code is what a player without the key would read, so it must be the en-US line. */
+    @Test
+    void theEnglishInTheCodeIsTheEnUsLine() {
+        ControlCoreGuide.connect(guide, log);
+        var english = Lang.read("en-US");
+        for (GuideChapter chapter : guide.registered) {
+            List<Text> texts = new ArrayList<>(List.of(chapter.title()));
+            for (GuideEntry entry : chapter.entries()) {
+                texts.add(entry.title());
+                for (GuidePart part : entry.parts()) {
+                    texts.add(part.text());
+                    texts.add(part.value());
+                }
+            }
+            texts.stream()
+                    .filter(text -> text.key().isPresent())
+                    .forEach(text -> assertThat(text.fallbackText())
+                            .as(text.key().get())
+                            .isEqualTo(text.format(english.get(text.key().get()))));
+        }
+    }
+
     private Text partText(String key) {
         for (GuideChapter chapter : guide.registered) {
             for (GuideEntry entry : chapter.entries()) {
@@ -375,7 +398,7 @@ class ControlCoreGuideTest {
         if (text.key().isEmpty()) {
             return text.fallbackText();
         }
-        String template = english.get("multiversaltale." + text.key().get());
+        String template = english.get(text.key().get());
         return template == null ? "" : text.format(template);
     }
 
@@ -405,7 +428,7 @@ class ControlCoreGuideTest {
     }
 
     private static void collectKeys(Text text, List<String> keys) {
-        text.key().ifPresent(key -> keys.add("multiversaltale." + key));
+        text.key().ifPresent(key -> keys.add(key));
     }
 
     private JsonObject json(String file) throws Exception {
