@@ -28,6 +28,9 @@ import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
  * @param realmPortal whether a pack's portal may enter this own-land realm; empty for other places
  * @param realmDeath whether this own-land realm takes the deaths of players who die outside any realm;
  *                   empty for other places; {@code death}: {@code {}} in the sheet means every death
+ * @param realmDeathStanding the standing a death must have, empty when every death matches
+ * @param realmDeathAtMost the standing must be this or less; empty when not limited from above
+ * @param realmDeathAtLeast the standing must be this or more; empty when not limited from below
  */
 public record PlaceSheet(
         String id,
@@ -51,7 +54,10 @@ public record PlaceSheet(
         Optional<Boolean> realmPlayersMayEnter,
         Optional<String> realmParent,
         Optional<Boolean> realmPortal,
-        Optional<Boolean> realmDeath) {
+        Optional<Boolean> realmDeath,
+        Optional<String> realmDeathStanding,
+        Optional<Double> realmDeathAtMost,
+        Optional<Double> realmDeathAtLeast) {
 
     /** The terrain of a place with no ground. */
     public static final String NO_TERRAIN = "none";
@@ -94,6 +100,9 @@ public record PlaceSheet(
                 airDensity,
                 planetWeather,
                 starlight,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty(),

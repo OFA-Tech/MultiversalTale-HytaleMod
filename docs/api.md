@@ -539,10 +539,14 @@ to remove an original own-land realm marker.
 
 ### Entering a realm after death
 
-On an own-land place sheet, `"realm": { "death": {} }` opts in to death travel. The server setting
-**Realms: the dead** (`multiversaltale:realms-dead`) is off by default. When enabled, any death outside a realm can
-match, regardless of the Ghosts setting, the killer, claims, `playersMayEnter`, or travel permission. Watching a
-hidden layer is still standing outside it. A death inside either kind of realm matches nothing.
+On an own-land place sheet, `"realm": { "death": {} }` opts every death in to death travel, and
+`"realm": { "death": { "standing": "mymod:karma", "atMost": -50 } }` or `"atLeast": 50` opts in only deaths whose
+standing is in range. The standing must be registered with HelixCore, and a sheet with a standing but no limit
+is refused. Without HelixCore, or with one too old for standings, a sheet with a limit matches nobody and there is
+no error. The server setting **Realms: the dead** (`multiversaltale:realms-dead`) is off by default. When enabled,
+any death outside a realm can match, regardless of the Ghosts setting, the killer, claims, `playersMayEnter`, or
+travel permission. Watching a hidden layer is still standing outside it. A death inside either kind of realm
+matches nothing.
 
 The highest-priority matching sheet wins, then the first ID alphabetically. The choice is saved at death.
 The player gets Hytale's death screen and ordinary respawn before travel; a match does not become a ghost.
@@ -553,7 +557,9 @@ the realm trip is cancelled or fails.
 
 A successful trip tells the player to use `/realm leave`. An existing return point stays; if there is none, an
 ordinary world's respawn spot becomes the return point. A player already in a place without a return point can
-leave for the main world's entrance. Hidden-layer sheets cannot set `realm.death`. Only the empty object is supported.
+leave for the main world's entrance. Hidden-layer sheets cannot set `realm.death`. `realm.death` supports `{}`
+and `{ "standing": id, "atMost": n }` or `{ "standing": id, "atLeast": n }`; atMost and atLeast are mutually
+exclusive.
 
 ## Realm portals and leave blocks
 

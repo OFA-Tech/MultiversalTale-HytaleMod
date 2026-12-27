@@ -1,6 +1,8 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,6 +17,7 @@ import net.ofatech.controlcore.domain.model.text.Text;
 import net.ofatech.multiversaltale.api.ProgressSource;
 import net.ofatech.multiversaltale.api.SeasonCalendar;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 
@@ -62,6 +65,16 @@ final class ControlCoreHelixCore {
             @Override
             public boolean answeredFor(UUID body) {
                 return running.get() && answered.test(body);
+            }
+
+            @Override
+            public Optional<Double> standing(PlayerId player, String id) {
+                return running.get() ? HelixCoreCalls.standing(player, id) : Optional.empty();
+            }
+
+            @Override
+            public Optional<Set<String>> registeredStandings() {
+                return running.get() ? HelixCoreCalls.registeredStandings() : Optional.empty();
             }
         };
     }

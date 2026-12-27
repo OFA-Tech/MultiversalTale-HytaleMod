@@ -765,7 +765,12 @@ class PlaceFilesTest {
                 "{\"watchers\": []}|realm.watchers is only for layers",
                 "{\"portal\": \"true\"}|realm.portal must be true or false",
                 "{\"death\": true}|realm.death must be a { } block",
-                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": -50}}|realm.death.standing is not a known field"
+                "{\"death\": {\"atMost\": -50}}|realm.death.atMost or realm.death.atLeast needs a standing",
+                "{\"death\": {\"standing\": \"test:karma\"}}|realm.death.standing needs atMost or atLeast",
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": -50, \"atLeast\": -40}}|realm.death.standing must have atMost or atLeast, not both",
+                "{\"death\": {\"standing\": \"\", \"atMost\": -50}}|realm.death.standing needs a text",
+                "{\"death\": {\"standing\": \"Test:Karma\", \"atMost\": -50}}|realm.death.standing must look like mod:name, in small letters",
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": \"x\"}}|realm.death.atMost needs a number"
             })
     void ownLandRefusesInvalidRealmFields(String rules, String reason) {
         PlaceCatalog loaded = load(ownLand(ROCK, rules));
@@ -775,6 +780,36 @@ class PlaceFilesTest {
         assertThat(loaded.problems())
                 .extracting(PlaceCatalog.Problem::reason)
                 .containsExactly("this place is off: " + reason);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": -50}}|-50|",
+                "{\"death\": {\"standing\": \"test:karma\", \"atLeast\": 50}}||50",
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": 0}}|0|",
+                "{\"death\": {\"standing\": \"test:karma\", \"atLeast\": 0}}||0",
+                "{\"death\": {\"standing\": \"test:karma\", \"atMost\": 1.7976931348623157E308}}|1.7976931348623157E308|",
+                "{\"death\": {\"standing\": \"test:karma\", \"atLeast\": -1.7976931348623157E308}}||-1.7976931348623157E308"
+            })
+    void ownLandAcceptsValidDeathStandings(String rules, String atMost, String atLeast) {
+        PlaceCatalog loaded = load(ownLand(ROCK, rules));
+
+        assertThat(loaded.problems()).isEmpty();
+        assertThat(loaded.places()).hasSize(1);
+        PlaceSheet place = only(loaded);
+        assertThat(place.realmDeathStanding()).contains("test:karma");
+        if (atMost == null || atMost.isBlank()) {
+            assertThat(place.realmDeathAtMost()).isEmpty();
+        } else {
+            assertThat(place.realmDeathAtMost()).contains(Double.parseDouble(atMost));
+        }
+        if (atLeast == null || atLeast.isBlank()) {
+            assertThat(place.realmDeathAtLeast()).isEmpty();
+        } else {
+            assertThat(place.realmDeathAtLeast()).contains(Double.parseDouble(atLeast));
+        }
     }
 
     @Test

@@ -518,7 +518,7 @@ public final class PlacesModule implements FeatureModule {
         List<PlaceCatalog.Problem> inZones = zones.reload();
         String done = text(player, "places.reload.done")
                 .replace("{n}", String.valueOf(now.places().size()));
-        return Stream.of(now.problems(), inSkyFiles, inZones)
+        return Stream.of(places.problems(), inSkyFiles, inZones)
                 .flatMap(List::stream)
                 .map(problem -> "\n" + problem.file() + ": " + problem.reason())
                 .collect(Collectors.joining("", done, ""));

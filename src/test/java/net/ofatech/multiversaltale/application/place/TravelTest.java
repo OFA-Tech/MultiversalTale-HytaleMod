@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +38,7 @@ import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
 import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.RealmEntering;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Body;
@@ -56,6 +59,7 @@ import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.Movers;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
@@ -74,6 +78,8 @@ import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class TravelTest {
 
@@ -122,6 +128,45 @@ class TravelTest {
     private TeleportRequests.Rule teleports;
     private Predicate<PlayerId> blocks;
     private boolean guarding;
+    /** The fake HelixCoreOffers injected into the context; always non-null so it is available when start() runs. */
+    private HelixCoreOffers helixCoreOffers = new HelixCoreOffers() {
+        @Override
+        public Subscription start() {
+            return () -> {};
+        }
+
+        @Override
+        public boolean answeredFor(UUID body) {
+            return false;
+        }
+
+        @Override
+        public Optional<Double> standing(PlayerId player, String id) {
+            standingCallCount++;
+            if (standingThrows) {
+                throw new RuntimeException("boom");
+            }
+            return Optional.ofNullable(standingValue);
+        }
+
+        @Override
+        public Optional<Set<String>> registeredStandings() {
+            return helixCoreCanAnswer ? Optional.of(registeredStandings) : Optional.empty();
+        }
+    };
+    /** The standing value the fake returns; null means empty. */
+    private Double standingValue;
+    /** Whether the fake's standing() throws. */
+    private boolean standingThrows;
+    /** How many times standing() was called. */
+    private int standingCallCount;
+    /** Whether the fake says it can answer standing queries (false simulates no HelixCore/too old). */
+    private boolean helixCoreCanAnswer;
+    /** The standings the fake says are registered; mutable for tests. */
+    private Set<String> registeredStandings = Set.of();
+    /** The atJoin callback captured from the GhostBodies fake. */
+    private Predicate<PlayerId> atJoinCallback;
+
     private final FakeMessenger messenger = new FakeMessenger();
     private List<PlaceSheet> sheets = List.of(place("test:moon", false), place("test:space", true));
     private List<Realm> layers = List.of();
@@ -187,7 +232,9 @@ class TravelTest {
                     }
 
                     @Override
-                    public void atJoin(Predicate<PlayerId> wasGhost) {}
+                    public void atJoin(Predicate<PlayerId> wasGhost) {
+                        atJoinCallback = wasGhost;
+                    }
 
                     @Override
                     public CompletableFuture<Boolean> revive(PlayerId who, Runnable out) {
@@ -284,6 +331,9 @@ class TravelTest {
             guarding = true;
             return () -> guarding = false;
         });
+        if (helixCoreOffers != null) {
+            offered.put(HelixCoreOffers.class, helixCoreOffers);
+        }
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -1575,7 +1625,9 @@ class TravelTest {
         hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
         hands.entrances.put("test_abbey", new Spot("test_abbey", 0, 100, 0));
         // Both priority 0 (withoutOwners): test:abbey comes before test:land in the alphabet.
-        assertThat(places.deathRealm().map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id))
+        assertThat(places.deathRealms().stream()
+                        .map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id)
+                        .findFirst())
                 .isEqualTo(Optional.of("test:abbey"));
     }
 
@@ -1608,11 +1660,15 @@ class TravelTest {
         priorityPlaces.register("modA", Integer.MIN_VALUE, "{\"id\":\"test:landA\"}");
         priorityPlaces.register("modB", 10, "{\"id\":\"test:landB\"}");
         // Higher priority wins, then the id first in the alphabet.
-        assertThat(priorityPlaces.deathRealm().map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id))
+        assertThat(priorityPlaces.deathRealms().stream()
+                        .map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id)
+                        .findFirst())
                 .isEqualTo(Optional.of("test:landB"));
         priorityPlaces.register("modC", 5, "{\"id\":\"test:landB\"}");
-        assertThat(org.assertj.core.api.Assertions.catchThrowable(
-                        () -> assertThat(priorityPlaces.deathRealm()).contains(landB)))
+        assertThat(org.assertj.core.api.Assertions.catchThrowable(() -> assertThat(priorityPlaces.deathRealms().stream()
+                                .map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id)
+                                .findFirst())
+                        .isEqualTo(Optional.of("test:landB"))))
                 .isNull();
     }
 
@@ -1886,6 +1942,281 @@ class TravelTest {
         assertThat(ana.head.world()).isEqualTo("test_land");
         assertThat(ghosts.deathRealm(player)).isEmpty();
         assertThat(realms.watching(player)).isEmpty();
+    }
+
+    /** Sets up a fake HelixCoreOffers that returns the given standing value. */
+    private void withHelixCore(Double standingValue, boolean standingThrows) {
+        this.standingValue = standingValue;
+        this.standingThrows = standingThrows;
+        this.standingCallCount = 0;
+        this.helixCoreCanAnswer = true;
+        this.registeredStandings = Set.of("test:karma");
+    }
+
+    /** Removes the fake HelixCore so HelixCore can't answer (simulates no HelixCore/too old). */
+    private void withoutHelixCore() {
+        this.standingValue = null;
+        this.standingThrows = false;
+        this.standingCallCount = 0;
+        this.helixCoreCanAnswer = false;
+        this.registeredStandings = Set.of();
+    }
+
+    /** Loads a death realm with the given standing limit and re-reads the places. */
+    private void deathRealmWithStanding(java.nio.file.Path folder, String standing, Double atMost, Double atLeast) {
+        String deathJson = "\"standing\":\"" + standing + "\"";
+        if (atMost != null) {
+            deathJson += ",\"atMost\":" + atMost;
+        }
+        if (atLeast != null) {
+            deathJson += ",\"atLeast\":" + atLeast;
+        }
+        String json = "{\"id\":\"test:land\",\"name\":\"land\",\"realm\":{\"death\":{" + deathJson
+                + "}},\"world\":{\"terrain\":\"Land\",\"weather\":\"Land_Sky\"}}";
+        var catalog = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of("land.json", json), folder, new RecordingLog())
+                .load();
+        sheets = Stream.concat(sheets.stream().filter(p -> !p.id().equals("test:land")), catalog.places().stream())
+                .toList();
+        places.reload();
+        hands.entrances.put("test_land", new Spot("test_land", 0, 100, 0));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "-50|-50|false",
+                "-51|-50|false",
+                "-49|-50|true",
+                "0|-50|true",
+            })
+    void standingAtMostBoundary(
+            double standing,
+            double atMost,
+            boolean expectedDies,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(standing, false);
+        deathRealmWithStanding(folder, "test:karma", atMost, null);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isEqualTo(expectedDies);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "50|50|false",
+                "49|50|true",
+                "51|50|false",
+            })
+    void standingAtLeastBoundary(
+            double standing,
+            double atLeast,
+            boolean expectedDies,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(standing, false);
+        deathRealmWithStanding(folder, "test:karma", null, atLeast);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isEqualTo(expectedDies);
+    }
+
+    @Test
+    void nanStandingGivesNoMatch(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(Double.NaN, false);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+    }
+
+    @Test
+    void noHelixCoreGivesNoMatch(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        helixCoreOffers = null;
+        start();
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+    }
+
+    @Test
+    void higherPriorityLimitThatFailsFallsThroughToDeathEmpty(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(0.0, false);
+        String jsonA =
+                "{\"id\":\"test:land_a\",\"name\":\"land_a\",\"realm\":{\"death\":{\"standing\":\"test:karma\",\"atMost\":-50}},\"world\":{\"terrain\":\"Land\",\"weather\":\"Land_Sky\"}}";
+        String jsonB =
+                "{\"id\":\"test:land_b\",\"name\":\"land_b\",\"realm\":{\"death\":{}},\"world\":{\"terrain\":\"Land\",\"weather\":\"Land_Sky\"}}";
+        var catalog = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of("land_a.json", jsonA, "land_b.json", jsonB), folder, new RecordingLog())
+                .load();
+        assertThat(catalog.problems()).isEmpty();
+        sheets = Stream.concat(sheets.stream().filter(p -> !p.id().startsWith("test:land")), catalog.places().stream())
+                .toList();
+        places.reload();
+        hands.entrances.put("test_land_a", new Spot("test_land_a", 0, 100, 0));
+        hands.entrances.put("test_land_b", new Spot("test_land_b", 0, 100, 0));
+        // Both priority 0: test:land_a sorts before test:land_b alphabetically.
+        // test:land_a has atMost -50, standing 0 doesn't match, falls through to test:land_b with death:{}.
+        assertThat(places.deathRealms().stream()
+                        .map(net.ofatech.multiversaltale.domain.model.place.PlaceSheet::id)
+                        .collect(java.util.stream.Collectors.toList()))
+                .containsExactly("test:land_a", "test:land_b");
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land_b"));
+    }
+
+    @Test
+    void standingChangeBetweenDeathAndRespawnKeepsDeathTimeRealm(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(-50.0, false);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isFalse();
+        assertThat(ghosts.deathRealm(player)).isEqualTo(Optional.of("test:land"));
+
+        // Standing changes after death, before respawn.
+        ana.dead = true;
+        second();
+        standingValue = 0.0;
+        ana.dead = false;
+        revived.accept(player);
+        second();
+        waitForDeathRealmCleared();
+
+        assertThat(ana.head).isEqualTo(new Spot("test_land", 0, 100, 0));
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void standingIsAskedAtJoin(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = true;
+        withHelixCore(-50.0, false);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        int before = standingCallCount;
+        // A join asks HelixCore once per death-standing id.
+        atJoinCallback.test(player);
+        assertThat(standingCallCount).isEqualTo(before + 1);
+    }
+
+    @Test
+    void adminSettingOffMeansNoStandingMatch(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.ghosts = true;
+        settings.realmsDead = false;
+        withHelixCore(-50.0, false);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        GhostBodies.Death death = new GhostBodies.Death(player, HOME, false, null);
+        assertThat(dies.test(death)).isTrue();
+        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+    }
+
+    @Test
+    void placesProblems_noHelixCore_noStandingProblem(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        // helixCoreOffers is null (default): HelixCore can't answer, no error, no problem.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .noneMatch(reason -> reason.startsWith("standing "));
+    }
+
+    @Test
+    void placesProblems_standingRegistered_noProblem(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        withHelixCore(-50.0, false);
+        registeredStandings = Set.of("test:karma");
+        places.setHelixCore(helixCoreOffers);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+        // Standing is registered: no problem.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .noneMatch(reason -> reason.startsWith("standing "));
+    }
+
+    @Test
+    void placesProblems_neverRegistered_listedOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        withHelixCore(-50.0, false);
+        registeredStandings = Set.of();
+        places.setHelixCore(helixCoreOffers);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+
+        // First call lists the problem.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("standing test:karma is not registered with HelixCore");
+
+        // Second call doesn't duplicate.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("standing test:karma is not registered with HelixCore");
+
+        // Reload still lists it once.
+        places.reload();
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("standing test:karma is not registered with HelixCore");
+    }
+
+    @Test
+    void placesProblems_twoRealmsNamingOneMissingStandingAreBothListed(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        withHelixCore(-50.0, false);
+        registeredStandings = Set.of();
+        places.setHelixCore(helixCoreOffers);
+        String sheet = "{\"id\":\"test:%s\",\"name\":\"%s\",\"realm\":{\"death\":{\"standing\":\"test:karma\","
+                + "\"atMost\":-50}},\"world\":{\"terrain\":\"Land\",\"weather\":\"Land_Sky\"}}";
+        var catalog = new net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles(
+                        Map.of(
+                                "land_a.json", sheet.formatted("land_a", "land_a"),
+                                "land_b.json", sheet.formatted("land_b", "land_b")),
+                        folder,
+                        new RecordingLog())
+                .load();
+        sheets = Stream.concat(sheets.stream(), catalog.places().stream()).toList();
+        places.reload();
+
+        assertThat(places.problems())
+                .filteredOn(problem -> problem.reason().startsWith("standing "))
+                .extracting(PlaceCatalog.Problem::file)
+                .containsExactly("test.land_a.json", "test.land_b.json");
+    }
+
+    @Test
+    void placesProblems_standingRegisteredLater_dropsOut(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        withHelixCore(-50.0, false);
+        registeredStandings = Set.of();
+        places.setHelixCore(helixCoreOffers);
+        deathRealmWithStanding(folder, "test:karma", -50.0, null);
+
+        // Not registered yet: problem listed.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .containsExactly("standing test:karma is not registered with HelixCore");
+
+        // Standing gets registered later (another mod registered it during startup), no reload needed.
+        registeredStandings = Set.of("test:karma");
+        // Problem drops out.
+        assertThat(places.problems())
+                .extracting(PlaceCatalog.Problem::reason)
+                .noneMatch(reason -> reason.startsWith("standing "));
     }
 
     @Test
@@ -2284,7 +2615,10 @@ class TravelTest {
                 Optional.of(true),
                 Optional.empty(),
                 Optional.empty(),
-                Optional.of(death));
+                Optional.of(death),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty());
     }
 
     private final class Hands implements Movers {

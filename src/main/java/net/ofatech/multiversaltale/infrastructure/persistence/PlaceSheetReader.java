@@ -326,6 +326,9 @@ final class PlaceSheetReader {
         Optional<Boolean> realmEntry = Optional.empty();
         Optional<Boolean> realmPortal = Optional.empty();
         Optional<Boolean> realmDeath = Optional.empty();
+        Optional<String> realmDeathStanding = Optional.empty();
+        Optional<Double> realmDeathAtMost = Optional.empty();
+        Optional<Double> realmDeathAtLeast = Optional.empty();
         if (sheet.has("realm") && flag(sheet, "place", "place", true)) {
             JsonObject rules = object(sheet.get("realm"), "realm");
             for (String field : rules.keySet()) {
@@ -341,9 +344,33 @@ final class PlaceSheetReader {
             realmPortal = Optional.of(flag(rules, "portal", "realm.portal", false));
             if (rules.has("death")) {
                 JsonObject death = object(rules.get("death"), "realm.death");
-                // Step 5 takes only "death": {}; standings are step 6 and stay refused.
-                onlyKeys(death, Set.of(), "realm.death.");
+                onlyKeys(death, Set.of("standing", "atMost", "atLeast"), "realm.death.");
+                Optional<String> standing = Optional.empty();
+                Optional<Double> atMost = Optional.empty();
+                Optional<Double> atLeast = Optional.empty();
+                if (death.has("standing")) {
+                    standing = Optional.of(idIn(death, "standing", "realm.death.standing"));
+                }
+                if (death.has("atMost")) {
+                    atMost = Optional.of(number(death.get("atMost"), "realm.death.atMost"));
+                }
+                if (death.has("atLeast")) {
+                    atLeast = Optional.of(number(death.get("atLeast"), "realm.death.atLeast"));
+                }
+                if ((atMost.isPresent() || atLeast.isPresent()) && standing.isEmpty()) {
+                    check(false, "realm.death.atMost or realm.death.atLeast needs a standing");
+                }
+                if (standing.isPresent() && atMost.isEmpty() && atLeast.isEmpty()) {
+                    check(false, "realm.death.standing needs atMost or atLeast");
+                }
+                if (atMost.isPresent() && atLeast.isPresent()) {
+                    check(false, "realm.death.standing must have atMost or atLeast, not both");
+                }
+                // "death": {} takes every death, as in step 5.
                 realmDeath = Optional.of(true);
+                realmDeathStanding = standing;
+                realmDeathAtMost = atMost;
+                realmDeathAtLeast = atLeast;
             }
         }
         return new PlaceSheet(
@@ -368,7 +395,10 @@ final class PlaceSheetReader {
                 realmEntry,
                 realmEntry.isPresent() && sheet.has("in") ? Optional.of(idIn(sheet, "in", "in")) : Optional.empty(),
                 realmPortal,
-                realmDeath);
+                realmDeath,
+                realmDeathStanding,
+                realmDeathAtMost,
+                realmDeathAtLeast);
     }
 
     private Starlight starlight() {

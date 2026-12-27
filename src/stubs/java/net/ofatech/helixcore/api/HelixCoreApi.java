@@ -15,4 +15,6 @@ public interface HelixCoreApi {
     CalendarApi calendar();
 
     IndividualsApi individuals();
+
+    StandingsApi standings();
 }

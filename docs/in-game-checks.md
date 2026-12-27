@@ -146,6 +146,13 @@ Use the travel permission to reach the Moon. For RD5 also use an enterable hidde
 | RD5 | Die inside own land, inside the hidden layer, then outside that layer while watching it | An inside death never matches the death realm. The watcher matches, travels after respawn, and stops watching the old layer |
 | RD6 | **2 players.** Let the other player kill you on their claim with the setting on | You respawn and go to the realm without becoming a ghost |
 | RD7 | Remove the destination sheet, make its world fail to open, or cancel the trip from a test mod after a Moon death matched | After respawn, the player goes home using the saved return point. The broken or refused trip is not retried |
+| RD8 | RD8 to RD14 need HelixCore and a test mod that registers `test:karma`. Test pack's own-land sheet says `"realm": { "death": { "standing": "test:karma", "atMost": -50 } }`, standing registered at -50 | The death takes the player to the realm |
+| RD9 | Same sheet, standing at -51 | The death takes the player to the realm |
+| RD10 | Same sheet, standing at -49 | No match: ordinary death or ghost rules apply |
+| RD11 | Same sheet, standing at 0 | No match: ordinary death or ghost rules apply |
+| RD12 | Sheet says `"atLeast": 50`, standing at 50 | The death takes the player to the realm |
+| RD13 | Same sheet, standing at 49 | No match: ordinary death or ghost rules apply |
+| RD14 | Sheet says `"atMost": -50` but `test:karma` is not registered with HelixCore | No match, no error; the sheet is listed once among the place problems |
 
 ### Ghosts
 

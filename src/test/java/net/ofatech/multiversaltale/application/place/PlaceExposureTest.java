@@ -225,6 +225,9 @@ class PlaceExposureTest {
                 realm,
                 Optional.empty(),
                 Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
                 Optional.empty());
     }
 

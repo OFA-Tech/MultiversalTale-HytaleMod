@@ -17,6 +17,7 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
+import net.ofatech.multiversaltale.domain.ports.game.HelixCoreOffers;
 import net.ofatech.multiversaltale.domain.ports.place.PlaceSource;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners;
 import net.ofatech.multiversaltale.domain.ports.place.WorldOwners.Owner;
@@ -38,7 +39,9 @@ public final class Places {
     private volatile Map<String, String> mods = Map.of();
     private volatile Map<String, Realm> realms = Map.of();
     private volatile List<PlaceCatalog.Problem> problems = List.of();
-    private volatile Optional<PlaceSheet> deathRealm = Optional.empty();
+    private volatile List<PlaceSheet> deathRealms = List.of();
+    /** Set once the HelixCore link is up; null when there is no HelixCore or it is too old. */
+    private volatile HelixCoreOffers helixCore;
 
     /** For where there are no saved worlds. */
     public static Places withoutOwners(PlaceSource source) {
@@ -159,12 +162,13 @@ public final class Places {
         bodies = now.sky().stream().collect(Collectors.toUnmodifiableMap(SkyBody::id, body -> body));
         problems = now.problems();
         realms = now.realms().stream().collect(Collectors.toUnmodifiableMap(Realm::id, realm -> realm));
-        deathRealm = now.places().stream()
+        deathRealms = now.places().stream()
                 .filter(place -> place.realmPlayersMayEnter().isPresent()
                         && place.realmDeath().orElse(false))
-                .min(Comparator.comparingInt((PlaceSheet place) -> priorities.getOrDefault(place.id(), 0))
+                .sorted(Comparator.comparingInt((PlaceSheet place) -> priorities.getOrDefault(place.id(), 0))
                         .reversed()
-                        .thenComparing(PlaceSheet::id));
+                        .thenComparing(PlaceSheet::id))
+                .toList();
         return now;
     }
 
@@ -227,8 +231,29 @@ public final class Places {
         owners.claim(place.worldName(), mine);
     }
 
+    /** Returns the loaded problems plus standing problems, worked out fresh each time:
+     *  for each realm in deathRealms whose standing is not in HelixCore's registered standings,
+     *  one problem with that realm's file and id. Nothing when HelixCore is null or can't answer.
+     *  The loaded problems field itself is never changed. */
     public List<PlaceCatalog.Problem> problems() {
-        return problems;
+        List<PlaceCatalog.Problem> result = new ArrayList<>(problems);
+        if (helixCore != null) {
+            Optional<Set<String>> registered = helixCore.registeredStandings();
+            if (registered.isPresent()) {
+                Set<String> registeredSet = registered.get();
+                for (PlaceSheet sheet : deathRealms) {
+                    sheet.realmDeathStanding().ifPresent(id -> {
+                        if (!registeredSet.contains(id)) {
+                            result.add(new PlaceCatalog.Problem(
+                                    sheet.id().replace(':', '.') + ".json",
+                                    "standing " + id + " is not registered with HelixCore",
+                                    Optional.of(sheet.id())));
+                        }
+                    });
+                }
+            }
+        }
+        return result;
     }
 
     public Collection<PlaceSheet> all() {
@@ -252,10 +277,15 @@ public final class Places {
         return Optional.ofNullable(realms.get(id));
     }
 
-    /** The own-land realm whose sheet takes every death, or empty. Higher sheet priority wins, then the id first
-     *  in the alphabet. The caller decides whether the "Realms: the dead" setting allows it. */
-    public Optional<PlaceSheet> deathRealm() {
-        return deathRealm;
+    /** The own-land realms whose sheets take deaths, highest priority first then the id first in the alphabet.
+     *  The caller decides whether the "Realms: the dead" setting allows it, and checks each sheet's standing limit. */
+    public List<PlaceSheet> deathRealms() {
+        return deathRealms;
+    }
+
+    /** Called by GhostModule once the HelixCore link is up, so that standing registration can be checked. */
+    public void setHelixCore(HelixCoreOffers helixCore) {
+        this.helixCore = helixCore;
     }
 
     /** The sun, planet or moon with this id. */

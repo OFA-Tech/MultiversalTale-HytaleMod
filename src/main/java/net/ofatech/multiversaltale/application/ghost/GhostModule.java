@@ -34,6 +34,7 @@ public final class GhostModule implements FeatureModule {
     private Ghosts ghosts;
     private Subscription blocks = () -> {};
     private Subscription acts = () -> {};
+    private HelixCoreOffers offers;
 
     /** Whether the death happened in an active hidden layer. */
     private volatile Predicate<Death> inLayer = death -> false;
@@ -62,6 +63,10 @@ public final class GhostModule implements FeatureModule {
         if (settings == null || keep == null || claims == null) {
             return;
         }
+        HelixCoreOffers helixCore =
+                context.capabilities().find(HelixCoreOffers.class).orElse(null);
+        this.offers = helixCore;
+        places.setHelixCore(helixCore);
         Function<Death, Optional<String>> realmOfDeath = death -> {
             if (!settings.realmsDead()) {
                 return Optional.empty();
@@ -73,24 +78,35 @@ public final class GhostModule implements FeatureModule {
                             .isPresent()) {
                 return Optional.empty();
             }
-            return places.deathRealm().map(PlaceSheet::id);
+            for (PlaceSheet sheet : places.deathRealms()) {
+                if (!matches(death.player(), sheet)) {
+                    continue;
+                }
+                return Optional.of(sheet.id());
+            }
+            return Optional.empty();
         };
         ghosts = new Ghosts(
                 () -> new Ghosts.Rules(settings.ghosts(), settings.ghostRange(), settings.ghostMinutes()),
                 claims,
                 keep,
                 player -> events.announce(new GhostLeft(player)),
-                context.capabilities()
-                        .find(HelixCoreOffers.class)
-                        .<Predicate<UUID>>map(offers -> offers::answeredFor)
-                        .orElse(body -> false),
+                helixCore == null ? (Predicate<UUID>) body -> false : helixCore::answeredFor,
                 player -> entering.cancelledNow(
                         GhostEntering.class, () -> new GhostEntering(player), GhostEntering::cancelled),
                 realmOfDeath,
                 context.log());
         bodies.onDeath(ghosts::mayBecome, ghosts::became, ghosts::noteDeathRealm);
         bodies.everySecond(ghosts::turn);
-        bodies.atJoin(ghosts::isGhost);
+        bodies.atJoin(player -> {
+            // Ask HelixCore once at join so the first load is not at death.
+            if (offers != null) {
+                for (PlaceSheet sheet : places.deathRealms()) {
+                    sheet.realmDeathStanding().ifPresent(id -> offers.standing(player, id));
+                }
+            }
+            return ghosts.isGhost(player);
+        });
         bodies.onLost(ghosts::end);
         blocks = context.capabilities()
                 .find(BlockRefusals.class)
@@ -104,6 +120,29 @@ public final class GhostModule implements FeatureModule {
 
     public boolean isGhost(PlayerId player) {
         return ghosts != null && ghosts.isGhost(player);
+    }
+
+    /** Whether this death matches a sheet: no standing means every death, otherwise the standing must be in range. */
+    private boolean matches(PlayerId player, PlaceSheet sheet) {
+        if (sheet.realmDeathStanding().isEmpty()) {
+            return true;
+        }
+        if (offers == null) {
+            return false;
+        }
+        var value = offers.standing(player, sheet.realmDeathStanding().get());
+        if (value.isEmpty()) {
+            return false;
+        }
+        double v = value.get();
+        if (!Double.isFinite(v)) {
+            return false;
+        }
+        if (sheet.realmDeathAtMost().isPresent() && v > sheet.realmDeathAtMost().get()) {
+            return false;
+        }
+        return !sheet.realmDeathAtLeast().isPresent()
+                || v >= sheet.realmDeathAtLeast().get();
     }
 
     /** The realm a death was sent to, remembered at death; empty if none. */

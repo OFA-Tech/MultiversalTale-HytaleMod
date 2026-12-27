@@ -15,6 +15,8 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class HelixCoreCallsTest {
 
@@ -32,6 +34,12 @@ class HelixCoreCallsTest {
         assertThatThrownBy(() -> resolve("CalendarApi", MAIN, STUBS))
                 .isInstanceOf(InvocationTargetException.class)
                 .hasCauseInstanceOf(LinkageError.class);
+    }
+
+    @Test
+    void aHelixCoreWithoutStandingsApiStillPassesResolve() {
+        // An older HelixCore that has no standings yet keeps the rest of the link.
+        assertThatCode(() -> resolve("StandingsApi", MAIN, STUBS)).doesNotThrowAnyException();
     }
 
     @Test
@@ -94,6 +102,60 @@ class HelixCoreCallsTest {
                         }))
                         .isFalse())
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void standingsCallThatThrowsReturnsEmpty() throws Exception {
+        URL controlCore = net.ofatech.controlcore.domain.model.PlayerId.class
+                .getProtectionDomain()
+                .getCodeSource()
+                .getLocation();
+        try (var loader = new URLClassLoader(
+                new URL[] {MAIN.toUri().toURL(), STUBS.toUri().toURL(), controlCore},
+                ClassLoader.getPlatformClassLoader())) {
+            var playerIdClass = loader.loadClass("net.ofatech.multiversaltale.domain.model.PlayerId");
+            var standingMethod = loader.loadClass(HelixCoreCallsTest.class.getPackageName() + ".HelixCoreCalls")
+                    .getDeclaredMethod("standing", playerIdClass, String.class);
+            standingMethod.setAccessible(true);
+            var registeredMethod = loader.loadClass(HelixCoreCallsTest.class.getPackageName() + ".HelixCoreCalls")
+                    .getDeclaredMethod("registeredStandings");
+            registeredMethod.setAccessible(true);
+
+            var playerId = playerIdClass.getConstructor(UUID.class).newInstance(UUID.randomUUID());
+            assertThat(standingMethod.invoke(null, playerId, "test:karma")).isEqualTo(Optional.empty());
+            assertThat(registeredMethod.invoke(null)).isEqualTo(Optional.empty());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"test:karma, Optional[-50.0]", "test:other, Optional.empty"})
+    void onlyARegisteredStandingIsRead(String registered, String expected) throws Exception {
+        URL controlCore = net.ofatech.controlcore.domain.model.PlayerId.class
+                .getProtectionDomain()
+                .getCodeSource()
+                .getLocation();
+        try (var loader = new URLClassLoader(
+                new URL[] {MAIN.toUri().toURL(), STUBS.toUri().toURL(), controlCore},
+                ClassLoader.getPlatformClassLoader())) {
+            var standing = loader.loadClass("net.ofatech.helixcore.domain.model.progress.Standing")
+                    .getConstructor(String.class)
+                    .newInstance(registered);
+            var api = loader.loadClass("net.ofatech.helixcore.api.StandingsApi");
+            Object standings = Proxy.newProxyInstance(
+                    loader,
+                    new Class<?>[] {api},
+                    (proxy, method, args) -> method.getName().equals("of") ? (Object) (-50.0) : List.of(standing));
+            var playerId = loader.loadClass("net.ofatech.multiversaltale.domain.model.PlayerId");
+            var method = loader.loadClass(HelixCoreCallsTest.class.getPackageName() + ".HelixCoreCalls")
+                    .getDeclaredMethod("standing", Supplier.class, playerId, String.class);
+            method.setAccessible(true);
+            var helix = loader.loadClass("net.ofatech.helixcore.api.HelixCoreApi");
+            Object all = Proxy.newProxyInstance(loader, new Class<?>[] {helix}, (proxy, called, args) -> standings);
+            Supplier<Object> get = () -> all;
+
+            var player = playerId.getConstructor(UUID.class).newInstance(UUID.randomUUID());
+            assertThat(method.invoke(null, get, player, "test:karma")).hasToString(expected);
+        }
     }
 
     private interface Answerers {
