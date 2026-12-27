@@ -94,6 +94,345 @@ class StationsTest {
         wallet.copper.put(ana, 20);
     }
 
+    @Test
+    void onlyTrustedMembersSwitchAndEitherLoadedGeneratorCanRun() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        Spot next = new Spot(at.world(), at.x() + 1, at.y(), at.z());
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(at, false);
+        gravity.load(next, true);
+        assertThat(gravity.switchAt(cy, at, true).error().code()).isEqualTo("Gravity.Trust");
+        assertThat(gravity.switchAt(admin, at, true).isFailure()).isTrue();
+        assertThat(gravity.status(station.id()))
+                .containsEntry(at, net.ofatech.multiversaltale.api.StationsApi.Gravity.OFF);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        stations.invite(ana, station.id(), bo);
+        assertThat(gravity.switchAt(bo, at, true).isSuccess()).isTrue();
+        assertThat(blocks.saved).containsEntry(at, true);
+        gravity.unload(next);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), at.y() - 32, at.z())))
+                .isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), at.y() + 32, at.z())))
+                .isNull();
+        assertThat(gravity.covering(new Spot(at.world(), 992, at.y(), -32))).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), 1088, at.y(), 0))).isNull();
+        assertThat(gravity.covering(new Spot(at.world(), 1024, at.y(), 64))).isNull();
+        gravity.unload(at);
+        assertThat(gravity.covering(at)).isNull();
+        gravity.load(at, blocks.saved.get(at));
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        gravity.worldClosed(at.world());
+        assertThat(gravity.covering(at)).isNull();
+    }
+
+    @Test
+    void permanentClosureAndUnloadingStopEvenAStillSwitchedOnGenerator() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(at, true);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        assertThat(stations.close(ana, station.id()).isSuccess()).isTrue();
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isNull();
+        assertThat(gravity.mayPlace(at)).isFalse();
+        assertThat(gravity.switchAt(ana, at, true).isFailure()).isTrue();
+    }
+
+    @Test
+    void powerRequiresAFullFreshIntervalAndStopsWhenDeliveryStops() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.power(true, true);
+        gravity.delivered(at, 100);
+        assertThat(gravity.covering(at)).isNull();
+        assertThat(gravity.wants(at)).isEqualTo(100);
+        gravity.delivered(at, 89);
+        assertThat(gravity.covering(at)).isNull();
+        clock.now = clock.now.plusSeconds(1);
+        gravity.wants(at);
+        gravity.delivered(at, 100);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        clock.now = clock.now.plusSeconds(1); // now = T0 + 2s, still within the 1.5s grace
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        clock.now = clock.now.plusMillis(600); // now = T0 + 2600ms, past the grace
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isNull();
+        gravity.power(true, false);
+        assertThat(gravity.wants(at)).isZero();
+        assertThat(gravity.switchAt(ana, at, true).isFailure()).isTrue();
+    }
+
+    @Test
+    void deliveriesMoreThanOneSecondApartKeepWeightThroughTheGrace() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.power(true, true);
+        gravity.wants(at); // asked = T0
+        gravity.delivered(at, 100); // until = T0 + 1500ms
+
+        clock.now = clock.now.plusMillis(500);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        gravity.wants(at);
+        clock.now = clock.now.plusMillis(600); // now = T0 + 1100ms, past a 1s interval
+        gravity.delivered(at, 100);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        clock.now = clock.now.plusMillis(1000); // now = T0 + 2100ms, the old 1s boundary
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        gravity.wants(at);
+        clock.now = clock.now.plusMillis(100); // now = T0 + 2200ms
+        gravity.delivered(at, 100);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+    }
+
+    @Test
+    void coverageFootprintIsThreeByThreeChunksWithYEdges() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(at, true);
+
+        // Y edges: deck top is 121, covered from Y=89 (included) to Y=153 (excluded)
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), 88.99, at.z())))
+                .isNull();
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), 89.0, at.z()))).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), 151.99, at.z())))
+                .isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), 152.99, at.z())))
+                .isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), at.x(), 153.0, at.z())))
+                .isNull();
+
+        // X/Z footprint: 3x3 chunks of 32 around the station's middle chunk.
+        // Station 0 is at x=1024 (chunk 32), z=0 (chunk 0), so covered x = [992, 1088), z = [-32, 64).
+        double west = 992;
+        double east = 1088;
+        double south = -32;
+        double north = 64;
+        double midX = (west + east) / 2;
+        double midZ = (south + north) / 2;
+
+        // Inside: edges and corners
+        assertThat(gravity.covering(new Spot(at.world(), west, at.y(), midZ))).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), east - 0.01, at.y(), midZ)))
+                .isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), midX, at.y(), south))).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), midX, at.y(), north - 0.01)))
+                .isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), west, at.y(), south))).isEqualTo(station.id());
+        assertThat(gravity.covering(new Spot(at.world(), east - 0.01, at.y(), north - 0.01)))
+                .isEqualTo(station.id());
+
+        // Outside
+        assertThat(gravity.covering(new Spot(at.world(), west - 0.01, at.y(), midZ)))
+                .isNull();
+        assertThat(gravity.covering(new Spot(at.world(), east, at.y(), midZ))).isNull();
+        assertThat(gravity.covering(new Spot(at.world(), midX, at.y(), south - 0.01)))
+                .isNull();
+        assertThat(gravity.covering(new Spot(at.world(), midX, at.y(), north))).isNull();
+    }
+
+    @Test
+    void placementOutsideTheVolumeIsRefused() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(at, true);
+
+        // Below the footprint
+        assertThat(gravity.mayPlace(new Spot(at.world(), at.x(), 88, at.z()))).isFalse();
+        // Above the footprint
+        assertThat(gravity.mayPlace(new Spot(at.world(), at.x(), 153, at.z()))).isFalse();
+        // Outside the X/Z footprint
+        assertThat(gravity.mayPlace(new Spot(at.world(), at.x() + 64, at.y(), at.z())))
+                .isFalse();
+        // Inside the footprint
+        assertThat(gravity.mayPlace(at)).isTrue();
+    }
+
+    @Test
+    void eachGeneratorDrawsItsOwnPower() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        Spot next = new Spot(at.world(), at.x() + 32, at.y(), at.z());
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.load(next, true);
+        gravity.power(true, true);
+
+        // Each enabled eligible generator draws its own 100 W.
+        assertThat(gravity.wants(at)).isEqualTo(100);
+        assertThat(gravity.wants(next)).isEqualTo(100);
+
+        // Powering only one generator still covers the whole station footprint.
+        gravity.delivered(at, 100);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+        assertThat(gravity.covering(next)).isEqualTo(station.id());
+
+        // Switching the first off stops its demand; the second still draws.
+        gravity.switchAt(ana, at, false);
+        assertThat(gravity.wants(at)).isZero();
+        assertThat(gravity.wants(next)).isEqualTo(100);
+    }
+
+    @Test
+    void staleDeliveryBeforeLoadOrReEnableIsIgnored() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.power(true, true);
+
+        // A delivery arrives before wants() has ever been asked: stale, ignored
+        gravity.delivered(at, 100);
+        assertThat(gravity.covering(at)).isNull();
+
+        gravity.wants(at); // asked = now
+        gravity.delivered(at, 100); // fresh, until = now + 1500ms
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        // Re-enable clears the old until: a delivery from before re-enable is stale
+        clock.now = clock.now.plusMillis(1000);
+        gravity.power(true, false);
+        gravity.power(true, true);
+        gravity.delivered(at, 100); // this was "delivered" before re-enable, but wants clears asked
+        assertThat(gravity.covering(at)).isNull();
+    }
+
+    @Test
+    void partialDeliverySwitchesOffAtOnce() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.power(true, true);
+        gravity.wants(at);
+        gravity.delivered(at, 89);
+        assertThat(gravity.covering(at)).isNull();
+        // Uneven ticks leave a fully powered generator a few joules short of its second.
+        gravity.wants(at);
+        gravity.delivered(at, 90);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+    }
+
+    @Test
+    void aSwitchedOnGeneratorWaitsForPowerWhenItLoadsAndIsForgottenWithItsWorld() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var gravity = new StationGravity(stations, null, null, null, new GravityBlocks(), new FakeClock(), null);
+        gravity.power(true, true);
+        gravity.load(at, true);
+        assertThat(gravity.covering(at)).isNull();
+        gravity.wants(at);
+        gravity.delivered(at, 100);
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        gravity.worldClosed(at.world());
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isNull();
+        assertThat(gravity.wants(at)).isZero();
+    }
+
+    @Test
+    void restartDoesNotRestorePowerFromSavedSwitch() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, null, null, null, blocks, clock, null);
+        gravity.load(at, true);
+        gravity.power(true, true);
+        gravity.wants(at);
+        gravity.delivered(at, 100);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+
+        // Simulate restart: power link comes back, but until was cleared by power()
+        clock.now = clock.now.plusMillis(2000);
+        gravity.power(true, false);
+        gravity.power(true, true);
+        gravity.wants(at); // asked = now, until = null
+        assertThat(gravity.covering(at)).isNull(); // no fresh delivery yet
+
+        gravity.delivered(at, 100);
+        gravity.tick(at.world());
+        assertThat(gravity.covering(at)).isEqualTo(station.id());
+    }
+
+    @Test
+    void nonTrustedRefusedViaAPI() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(at, true);
+
+        assertThat(gravity.switchAt(cy, at, true).error().code()).isEqualTo("Gravity.Trust");
+        assertThat(gravity.switchAt(admin, at, true).isFailure()).isTrue();
+        assertThat(gravity.switchAt(bo, at, true).isFailure()).isTrue();
+    }
+
+    @Test
+    void trustRemovedJustBeforeSwitchIsRefused() {
+        Station station = create(ana, "Gravity").value();
+        Spot at = stations.arrival(station).orElseThrow();
+        stations.invite(ana, station.id(), bo);
+        assertThat(gravityOf(at, bo, true).isSuccess()).isTrue();
+
+        stations.remove(ana, station.id(), bo);
+        assertThat(gravityOf(at, bo, true).isFailure()).isTrue();
+    }
+
+    private Result<Void> gravityOf(Spot block, PlayerId actor, boolean on) {
+        var blocks = new GravityBlocks();
+        var gravity = new StationGravity(stations, null, null, null, blocks, new FakeClock(), null);
+        gravity.load(block, true);
+        return gravity.switchAt(actor, block, on);
+    }
+
+    private static final class GravityBlocks implements net.ofatech.multiversaltale.domain.ports.game.GravityBlocks {
+        private final Map<Spot, Boolean> saved = new HashMap<>();
+
+        @Override
+        public void connect(Rules rules) {}
+
+        @Override
+        public boolean save(Spot block, boolean on) {
+            saved.put(block, on);
+            return true;
+        }
+    }
+
     private Result<Station> create(PlayerId who, String name) {
         return stations.create(who, name).join();
     }
@@ -328,7 +667,6 @@ class StationsTest {
                 null,
                 null,
                 null,
-                null,
                 (player, key) -> Lang.read("en-US").get(key),
                 turn -> {},
                 null,
@@ -346,7 +684,6 @@ class StationsTest {
         Station before = store.all().getFirst();
         StationModule module = new StationModule(
                 stations,
-                null,
                 null,
                 null,
                 null,
@@ -386,7 +723,7 @@ class StationsTest {
     void otherModsSeeOpenStationsAsAListByPlaceAndByPlayer() {
         Station station = made();
         stations.invite(ana, station.id(), bo);
-        StationService api = new StationService(stations, null);
+        StationService api = new StationService(stations, null, null);
         Station open = store.all().getFirst();
         String world = SPACE.worldName();
 

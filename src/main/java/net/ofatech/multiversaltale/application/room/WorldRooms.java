@@ -35,6 +35,7 @@ final class WorldRooms {
 
     private final Clock clock;
     private final Workers workers;
+    private final ClosedSpaces closed = new ClosedSpaces();
 
     /** A broken machine stays here until its last air is gone, even when a new one stands in its place. */
     private final List<Machine> machines = new ArrayList<>();
@@ -126,6 +127,8 @@ final class WorldRooms {
             Machine.Limits limits,
             int most,
             Collection<Cell> heads,
+            Collection<ClosedSpaces.Seed> feet,
+            Collection<ClosedSpaces.Seed> toSearch,
             Instant now,
             Consumer<Cell> notSearched) {
         this.blocks = blocks;
@@ -157,8 +160,15 @@ final class WorldRooms {
         if (searching != null && (!needed || !machines.contains(searching) || !searching.searches())) {
             stopSearch();
         }
-        if (needed) {
-            search(limits, most, heads, now);
+        Instant started = clock.now();
+        int left = needed ? search(limits, most, heads, now, started) : most;
+        closed.keep(feet, toSearch, blocks, limits);
+        while (searching == null && left > 0 && (left == most || withinBudget(started))) {
+            int visited = closed.search(blocks, limits, workers, Math.min(left, SLICE));
+            if (visited < 0) {
+                break;
+            }
+            left -= Math.max(1, visited);
         }
         for (Machine machine : machines) {
             if (!machine.broken() && !machine.unloaded()) {
@@ -170,19 +180,25 @@ final class WorldRooms {
         return changes;
     }
 
-    private void search(Machine.Limits limits, int most, Collection<Cell> heads, Instant now) {
-        Instant started = clock.now();
+    synchronized Optional<AirSearch.Geometry> closedSpace(String station, Cell cell) {
+        return closed.answer(new ClosedSpaces.Seed(station, cell));
+    }
+
+    private boolean withinBudget(Instant started) {
+        return Duration.between(started, clock.now()).compareTo(BUDGET) < 0;
+    }
+
+    private int search(Machine.Limits limits, int most, Collection<Cell> heads, Instant now, Instant started) {
         int left = most;
         while (true) {
             if (sorting != null && blocks.rules() == rules) {
                 if (!sorting.isDone()) {
-                    return;
+                    return left;
                 }
                 use(now);
             }
-            if (left <= 0
-                    || left < most && Duration.between(started, clock.now()).compareTo(BUDGET) >= 0) {
-                return;
+            if (left <= 0 || left < most && !withinBudget(started)) {
+                return left;
             }
             if (searching == null) {
                 Optional<Machine> next = machines.stream()
@@ -190,7 +206,7 @@ final class WorldRooms {
                         .min(Comparator.comparingInt((Machine machine) -> machine.priority(heads.stream(), now))
                                 .thenComparing(Machine::queuedSince));
                 if (next.isEmpty()) {
-                    return;
+                    return left;
                 }
                 searching = next.get();
                 start(limits, now);
@@ -200,7 +216,7 @@ final class WorldRooms {
             left -= search.run(Math.min(left, SLICE));
             // What was read may be wrong, and a wrong end could cost a room its air.
             if (rules == AirBlocks.NOT_ASKED || blocks.rules() != rules) {
-                return;
+                return left;
             }
             Optional<AirSearch.End> end = search.end();
             if (end.equals(Optional.of(AirSearch.End.CLOSED))) {

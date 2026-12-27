@@ -22,6 +22,13 @@ public final class HytaleModLookup implements ModLookup {
     }
 
     @Override
+    public boolean isInstalled(String modId) {
+        return isLoaded(modId)
+                || PluginManager.get().getAvailablePlugins().keySet().stream()
+                        .anyMatch(id -> id.toString().equals(modId));
+    }
+
+    @Override
     public boolean runs(Object code) {
         ClassLoader loader = code.getClass().getClassLoader();
         if (!(loader instanceof PluginClassLoader own) || own.isInServerClassPath()) {

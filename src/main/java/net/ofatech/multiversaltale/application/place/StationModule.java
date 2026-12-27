@@ -11,7 +11,6 @@ import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
-import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.application.sky.SkySettings;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
@@ -20,7 +19,6 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
-import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.LinkChoice;
 import net.ofatech.multiversaltale.domain.model.station.LinkPreview;
@@ -45,7 +43,6 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final PlacesModule places;
     private final Places sheets;
     private final DriftModule drifting;
-    private final Rooms rooms;
     private final Players players;
     private final Translations translations;
     private final LooseThings looseThings;
@@ -65,7 +62,6 @@ public final class StationModule implements FeatureModule, StationMenu {
             PlacesModule places,
             Places sheets,
             DriftModule drifting,
-            Rooms rooms,
             Players players,
             Translations translations,
             LooseThings looseThings,
@@ -79,7 +75,6 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.places = places;
         this.sheets = sheets;
         this.drifting = drifting;
-        this.rooms = rooms;
         this.players = players;
         this.translations = translations;
         this.looseThings = looseThings;
@@ -94,7 +89,6 @@ public final class StationModule implements FeatureModule, StationMenu {
     public void start(ModuleContext context) {
         Combat fights = context.capabilities().find(Combat.class).orElse(player -> false);
         stations.use(fights, context.capabilities().find(PlaceSettings.class).orElse(null));
-        drifting.weightWhere(spot -> rooms.around(spot) == RoomAir.FULL);
         drifting.crossWith(new DriftModule.Areas() {
             @Override
             public Optional<SpaceAreas.Step> step(PlayerId player, Spot feet, double seconds) {

@@ -9,15 +9,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
+import net.ofatech.multiversaltale.application.room.FakeBlocks;
 import net.ofatech.multiversaltale.application.runtime.ModRuntime;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.RoomAir;
+import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakePlatform;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.fakes.TestModPlatforms;
 import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +74,7 @@ class StationRuntimeTest {
             }
         };
         platform.mods.loaded.add("Test:Returns");
+        platform.mods.loaded.add(TestModPlatforms.SETTINGS);
         runtime = new ModRuntime(platform, StationRuntimeTest.class.getClassLoader());
         runtime.setup();
         runtime.start();
@@ -87,6 +95,69 @@ class StationRuntimeTest {
                 .value()
                 .text()
                 .orElse("");
+    }
+
+    @Test
+    void pressurizedStationStillFloatsWithoutAGenerator() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+        String world = StationsTest.space().worldName();
+        var machine = new Cell(1024, 121, 0);
+        var air = new FakeBlocks();
+        air.room(machine, new Cell(1027, 123, 3));
+        var rooms = platform.airMakers.rules;
+        rooms.load(world, machine, Optional.of(ana), SavedRoom.NEW, false);
+        for (int i = 0; i < 240; i++) {
+            platform.clock.now = platform.clock.now.plusMillis(50);
+            rooms.tick(world, air);
+        }
+        var player = new FakeFloatingBody(ana);
+        player.world = world;
+        player.position = new Vec(1025.5, 122, 1.5);
+        assertThat(MultiversalTaleApi.get().rooms().at(player.feet())).isEqualTo(RoomAir.FULL);
+        platform.floating.take(player, 0.05);
+        assertThat(player.moving).isNotNull();
+    }
+
+    @Test
+    void aPlacedGeneratorGivesWeightInADryRoomAndItsBreakLeavesStandingPlayersOnTheFloor() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+        var api = MultiversalTaleApi.get().stations();
+        String world = StationsTest.space().worldName();
+        var generator = new Spot(world, 1025, 121, 0);
+        var feet = new Spot(world, 1024.5, 121, 0.5);
+        var land = new FakeBlocks();
+        land.room(new Cell(1024, 121, 0), new Cell(1025, 122, 1));
+        var rooms = platform.airMakers.rules;
+        platform.gravity.place(generator);
+        assertThat(api.hasGeneratorWeight(feet)).isFalse();
+        assertThat(api.switchGravity(ana, generator, true).join().isSuccess()).isTrue();
+        var player = new FakeFloatingBody(ana);
+        player.world = world;
+        player.position = new Vec(feet.x(), feet.y(), feet.z());
+        platform.floating.take(player, 0.05);
+        rooms.tick(world, land);
+        assertThat(api.hasGeneratorWeight(feet)).isTrue();
+        assertThat(api.hasGeneratorWeight(new Spot(world, 1028, 121, 0))).isFalse();
+        platform.floating.take(player, 0.05);
+        assertThat(player.brakes).isEqualTo(1);
+        player.standing = true;
+        player.canFloat = false;
+        platform.gravity.rules.worldClosed(world);
+        rooms.closed(world);
+        assertThat(api.hasGeneratorWeight(feet)).isFalse();
+        platform.gravity.load(generator);
+        rooms.tick(world, land);
+        assertThat(api.hasGeneratorWeight(feet)).isTrue();
+        platform.gravity.breakBlock(generator);
+        platform.floating.take(player, 0.05);
+        assertThat(api.hasGeneratorWeight(feet)).isFalse();
+        assertThat(player.moving).isNull();
+        player.standing = false;
+        player.canFloat = true;
+        platform.floating.take(player, 0.05);
+        assertThat(player.moving).isNotNull();
     }
 
     @Test

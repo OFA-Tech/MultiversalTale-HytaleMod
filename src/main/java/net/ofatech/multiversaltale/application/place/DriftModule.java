@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -157,7 +158,7 @@ public final class DriftModule implements FeatureModule {
     private final Map<PlayerId, Arrival> arriving = new ConcurrentHashMap<>();
 
     private volatile Log log;
-    private volatile Predicate<Spot> indoors = spot -> false;
+    private volatile BiPredicate<PlayerId, Spot> weight = (player, spot) -> false;
     private final EventPublisher events;
 
     /** Speed other mods add, taken up on the next tick so that the tick does not write over it. */
@@ -174,9 +175,9 @@ public final class DriftModule implements FeatureModule {
         speeds.store(store);
     }
 
-    /** Where there is weight, so nobody floats: inside a room that holds air. */
-    void weightWhere(Predicate<Spot> indoors) {
-        this.indoors = indoors;
+    /** Where a station generator gives weight. */
+    void stationWeight(BiPredicate<PlayerId, Spot> weight) {
+        this.weight = weight;
     }
 
     void returnWhen(BooleanSupplier on) {
@@ -259,11 +260,18 @@ public final class DriftModule implements FeatureModule {
         } else if (body.standing()) {
             footholds.put(body.player(), feet);
         }
-        if (!space || !body.canFloat() || indoors.test(feet)) {
+        boolean weighted = weight.test(body.player(), feet) && space;
+        if (!weighted) {
+            body.releaseWeight();
+        }
+        if (!space || !body.canFloat() || weighted) {
             boolean flew = flights.remove(body.player()) != null;
             pushes.remove(body.player());
             towed.remove(body.player());
-            if (flew) {
+            if (flew && weighted && body.canFloat()) {
+                stopTowing(body.player());
+                body.brakeForWeight();
+            } else if (flew) {
                 body.stop();
             }
             // Not on canFloat alone: a player who just rejoined may not float yet, and keeps their speed.

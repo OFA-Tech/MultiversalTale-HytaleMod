@@ -55,8 +55,9 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule onlyOneClassNamesTechnicalCore = noClasses()
-            .that()
-            .doNotHaveSimpleName("TechnicalCoreCalls")
+            .that(DescribedPredicate.describe(
+                    "is outside TechnicalCoreCalls",
+                    type -> !type.getName().matches(".*\\.TechnicalCoreCalls(\\$.*)?")))
             .should()
             .dependOnClassesThat()
             .resideInAPackage("net.ofatech.technicalcore..");

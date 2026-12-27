@@ -1,14 +1,21 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 
+import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentRegistryProxy;
+import com.hypixel.hytale.component.ComponentType;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.component.SystemGroup;
 import com.hypixel.hytale.component.dependency.Dependency;
 import com.hypixel.hytale.component.dependency.Order;
 import com.hypixel.hytale.component.dependency.SystemDependency;
 import com.hypixel.hytale.component.dependency.SystemTypeDependency;
 import com.hypixel.hytale.component.query.Query;
+import com.hypixel.hytale.component.system.RefChangeSystem;
+import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.ChangeVelocityType;
@@ -19,8 +26,15 @@ import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
 import com.hypixel.hytale.server.core.modules.entity.EntityModule;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageEventSystem;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
+import com.hypixel.hytale.server.core.modules.entity.player.PlayerInput;
+import com.hypixel.hytale.server.core.modules.entity.player.PlayerSystems;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
 import com.hypixel.hytale.server.core.modules.splitvelocity.VelocityConfig;
@@ -28,11 +42,15 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.system.PlayerVelocityInstructionSystem;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.GravityLanding;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
@@ -56,6 +74,7 @@ public final class HytaleFloating implements Floating {
     }
 
     private final ComponentRegistryProxy<EntityStore> registry;
+    private final Map<Ref<EntityStore>, GravityLanding> landings = new ConcurrentHashMap<>();
 
     public HytaleFloating(ComponentRegistryProxy<EntityStore> registry) {
         this.registry = registry;
@@ -65,9 +84,136 @@ public final class HytaleFloating implements Floating {
     public void everyTick(Turn turn) {
         HytaleSky sky = new HytaleSky(registry);
         registry.registerSystem(new Turns(turn, sky));
+        registry.registerSystem(new FirstLanding());
+        registry.registerSystem(new Landed());
+        registry.registerSystem(new Left());
+        registry.registerSystem(new Teleported());
     }
 
-    private static final class Turns extends EntityTickingSystem<EntityStore> {
+    private final class FirstLanding extends DamageEventSystem {
+        @Override
+        public SystemGroup<EntityStore> getGroup() {
+            return DamageModule.get().getFilterDamageGroup();
+        }
+
+        @Nonnull
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void handle(
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands,
+                @Nonnull Damage damage) {
+            GravityLanding landing = landings.get(chunk.getReferenceTo(index));
+            if (landing != null
+                    && damage.getDamageCauseIndex() == DamageCause.getAssetMap().getIndex("Fall")
+                    && landing.filterFall()) {
+                damage.setCancelled(true);
+            }
+        }
+    }
+
+    /** The fall-damage system reads this same queue before player input consumes it. */
+    private final class Landed extends EntityTickingSystem<EntityStore> {
+        @Nonnull
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerInput.getComponentType();
+        }
+
+        @Nonnull
+        @Override
+        public Set<Dependency<EntityStore>> getDependencies() {
+            return Set.of(
+                    new SystemDependency<>(Order.AFTER, DamageSystems.FallDamagePlayers.class),
+                    new SystemDependency<>(Order.BEFORE, PlayerSystems.ProcessPlayerInput.class));
+        }
+
+        @Override
+        public void tick(
+                float seconds,
+                int index,
+                @Nonnull ArchetypeChunk<EntityStore> chunk,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            var ref = chunk.getReferenceTo(index);
+            if (landings.containsKey(ref)
+                    && chunk.getComponent(index, PlayerInput.getComponentType()).getMovementUpdateQueue().stream()
+                            .anyMatch(entry -> entry instanceof PlayerInput.SetMovementStates state
+                                    && state.movementStates().onGround)) {
+                landings.remove(ref);
+            }
+        }
+    }
+
+    private final class Left extends RefSystem<EntityStore> {
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void onEntityAdded(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull AddReason reason,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onEntityRemove(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull RemoveReason reason,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            landings.remove(ref);
+        }
+    }
+
+    private final class Teleported extends RefChangeSystem<EntityStore, Teleport> {
+        @Nonnull
+        @Override
+        public ComponentType<EntityStore, Teleport> componentType() {
+            return Teleport.getComponentType();
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void onComponentAdded(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull Teleport teleport,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            landings.remove(ref);
+        }
+
+        @Override
+        public void onComponentRemoved(
+                @Nonnull Ref<EntityStore> ref,
+                @Nonnull Teleport teleport,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onComponentSet(
+                @Nonnull Ref<EntityStore> ref,
+                @Nullable Teleport old,
+                @Nonnull Teleport teleport,
+                @Nonnull Store<EntityStore> store,
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            landings.remove(ref);
+        }
+    }
+
+    private final class Turns extends EntityTickingSystem<EntityStore> {
 
         /** After hits have been added, and before Hytale sends them to the player. */
         private final Set<Dependency<EntityStore>> order = Set.of(
@@ -115,7 +261,7 @@ public final class HytaleFloating implements Floating {
         }
     }
 
-    private static final class HytaleFloatingBody implements FloatingBody {
+    private final class HytaleFloatingBody implements FloatingBody {
 
         private final double seconds;
         private final int index;
@@ -252,6 +398,25 @@ public final class HytaleFloating implements Floating {
                     chunk.getReferenceTo(index),
                     Teleport.getComponentType(),
                     Teleport.createForPlayer(world, target, look).withoutVelocityReset());
+        }
+
+        @Override
+        public void brakeForWeight() {
+            landings.computeIfAbsent(chunk.getReferenceTo(index), ref -> new GravityLanding())
+                    .braked();
+            velocity.setClient(0, 0, 0);
+            stop();
+        }
+
+        @Override
+        public void releaseWeight() {
+            GravityLanding landing = landings.get(chunk.getReferenceTo(index));
+            if (landing != null) {
+                landing.released();
+                if (standing() || chunk.getArchetype().contains(DeathComponent.getComponentType())) {
+                    landings.remove(chunk.getReferenceTo(index));
+                }
+            }
         }
 
         @Override

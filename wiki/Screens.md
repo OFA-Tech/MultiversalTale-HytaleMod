@@ -57,3 +57,6 @@ screen. The command is in the first column for those who prefer to type.
 
 - **Air Maker:** use the block to see its room, its leaks and its switch.
 - **Settings:** ControlCore's panel, under **Places**. Admins only for server settings.
+
+Use a placed **Gravity Generator** to open its block page. It shows its power state and whether the room is closed.
+The station owner and trusted members can switch the block on or off here.

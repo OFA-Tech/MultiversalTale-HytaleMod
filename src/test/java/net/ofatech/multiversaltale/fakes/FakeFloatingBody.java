@@ -4,6 +4,7 @@ import java.util.List;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.space.GravityLanding;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 
@@ -17,6 +18,8 @@ public final class FakeFloatingBody implements FloatingBody {
     public boolean standing;
     public Vec moving;
     public int stops;
+    public int brakes;
+    public final GravityLanding landing = new GravityLanding();
     private final PlayerId player;
 
     public FakeFloatingBody(PlayerId player) {
@@ -48,6 +51,9 @@ public final class FakeFloatingBody implements FloatingBody {
 
     @Override
     public boolean standing() {
+        if (standing) {
+            landing.landed();
+        }
         return standing;
     }
 
@@ -85,6 +91,19 @@ public final class FakeFloatingBody implements FloatingBody {
             return;
         }
         position = new Vec(spot.x(), spot.y(), spot.z());
+    }
+
+    @Override
+    public void brakeForWeight() {
+        brakes++;
+        landing.braked();
+        ownSpeed = Vec.ZERO;
+        stop();
+    }
+
+    @Override
+    public void releaseWeight() {
+        landing.released();
     }
 
     @Override

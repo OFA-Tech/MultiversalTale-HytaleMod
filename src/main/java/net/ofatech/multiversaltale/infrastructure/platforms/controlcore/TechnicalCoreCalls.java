@@ -1,7 +1,12 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.controlcore;
 
 import java.util.function.ToDoubleFunction;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
 import net.ofatech.technicalcore.api.TechnicalCoreApi;
+import net.ofatech.technicalcore.domain.machine.UserType;
+import net.ofatech.technicalcore.domain.rule.BlockView;
+import net.ofatech.technicalcore.domain.rule.UserRule;
 
 /** The only class that names TechnicalCore, so nothing of it loads while it is not there. */
 final class TechnicalCoreCalls {
@@ -15,5 +20,36 @@ final class TechnicalCoreCalls {
                 .sunStrengths()
                 .add("multiversaltale", "multiversaltale:places", 0, () -> strength::applyAsDouble);
         return entry::close;
+    }
+
+    static Runnable gravity(GravityPower.Consumer consumer) {
+        var entry = TechnicalCoreApi.find()
+                .orElseThrow()
+                .users()
+                .add(
+                        "multiversaltale",
+                        "multiversaltale:gravity",
+                        0,
+                        () -> UserType.of("technicalcore:electricity", 100, new GravityUser(consumer)));
+        return entry::close;
+    }
+
+    private record GravityUser(GravityPower.Consumer consumer) implements UserRule {
+        @Override
+        public long wants(BlockView view) {
+            return view.at().grid().isEmpty() ? consumer.wants(spot(view)) : 0;
+        }
+
+        @Override
+        public void got(long joules, BlockView view) {
+            if (view.at().grid().isEmpty()) {
+                consumer.delivered(spot(view), joules);
+            }
+        }
+
+        private static Spot spot(BlockView view) {
+            var at = view.at();
+            return new Spot(at.world(), at.pos().x(), at.pos().y(), at.pos().z());
+        }
     }
 }

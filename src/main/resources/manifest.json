@@ -24,7 +24,8 @@
     },
     "OptionalDependencies": {
         "Hytale:VoiceModule": "*",
-        "Hytale:ServerPlayerListModule": "*"
+        "Hytale:ServerPlayerListModule": "*",
+        "OFATech:TechnicalCore": "*"
     },
     "ServerVersion": ">=0.8.0 <0.9.0",
     "Main": "net.ofatech.multiversaltale.Main",

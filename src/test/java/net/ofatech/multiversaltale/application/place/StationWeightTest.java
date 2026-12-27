@@ -27,13 +27,13 @@ import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
-/** On a station, or anywhere in space, there is weight inside a room that holds air and none outside it. */
+/** Air alone does not create station gravity. */
 class StationWeightTest {
 
     private Floating.Turn turn;
 
     @Test
-    void thereIsWeightInARoomFullOfAirAndNoneOutside() {
+    void airAloneDoesNotGiveWeight() {
         FakeClock clock = new FakeClock();
         Fact<Double> unknown = new Fact.Unknown<>("?");
         PlaceSheet space = new PlaceSheet(
@@ -72,7 +72,6 @@ class StationWeightTest {
                         null,
                         null,
                         drifting,
-                        rooms,
                         null,
                         null,
                         turn -> {},
@@ -86,7 +85,7 @@ class StationWeightTest {
 
         body.position = new Vec(10.5, 100, 10.5);
         turn.take(body, 1 / 30.0);
-        assertThat(body.moving).isNull();
+        assertThat(body.moving).isNotNull();
 
         body.position = new Vec(30.5, 100, 10.5);
         turn.take(body, 1 / 30.0);

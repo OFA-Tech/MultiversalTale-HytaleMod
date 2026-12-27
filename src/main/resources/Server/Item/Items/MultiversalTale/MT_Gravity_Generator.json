@@ -1,0 +1,78 @@
+{
+  "TranslationProperties": {
+    "Name": "multiversaltale.items.MT_Gravity_Generator.name",
+    "Description": "multiversaltale.items.MT_Gravity_Generator.description"
+  },
+  "Quality": "Uncommon",
+  "ItemLevel": 20,
+  "MaxStack": 10,
+  "Icon": "Icons/ItemsGenerated/Metal_Iron_Ornate.png",
+  "Categories": [
+    "Blocks.Metal"
+  ],
+  "PlayerAnimationsId": "Block",
+  "ItemSoundSetId": "ISS_Items_Metal",
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Cube",
+    "HitboxType": "Full",
+    "InteractionHint": "server.interactionHints.open",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "OpenCustomUI",
+            "Page": {
+              "Id": "MultiversalTale_GravityGenerator"
+            }
+          }
+        ]
+      }
+    },
+    "Textures": [
+      {
+        "All": "BlockTextures/Metal_Iron_Ornate.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Rocks"
+      }
+    },
+    "BlockParticleSetId": "Metal",
+    "BlockSoundSetId": "Metal",
+    "PhysicalMaterialId": "Metal",
+    "BlockEntity": {
+      "Components": {
+        "MultiversalTaleGravityGenerator": {},
+        "TechnicalCoreBlock": { "Kind": "User", "Type": "multiversaltale:gravity", "Inputs": 0 }
+      }
+    }
+  },
+  "Recipe": {
+    "Input": [
+      {
+        "ItemId": "Ingredient_Bar_Iron",
+        "Quantity": 12
+      },
+      {
+        "ItemId": "Ingredient_Bar_Copper",
+        "Quantity": 8
+      }
+    ],
+    "OutputQuantity": 1,
+    "BenchRequirement": [
+      {
+        "Id": "Workbench",
+        "Type": "Crafting",
+        "Categories": [
+          "Workbench_Survival"
+        ]
+      }
+    ],
+    "KnowledgeRequired": false,
+    "TimeSeconds": 3
+  }
+}
+

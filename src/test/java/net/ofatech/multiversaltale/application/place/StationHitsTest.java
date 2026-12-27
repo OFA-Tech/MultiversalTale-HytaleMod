@@ -34,6 +34,7 @@ import net.ofatech.multiversaltale.domain.model.station.StationGrid;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
+import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlayers;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
@@ -69,6 +70,32 @@ class StationHitsTest {
     private final Map<String, HitNotes> notes = new HashMap<>();
     private final RecordingLog log = new RecordingLog();
     private Stations stations;
+
+    @Test
+    void aHitSuspendsGravityAndRequiresNewPowerAfterward() throws Exception {
+        start(still());
+        at(0);
+        at(THERE - 0.6);
+        Station station = saved.getFirst();
+        Spot block = stations.arrival(station).orElseThrow();
+        var clock = new FakeClock();
+        var gravity = new StationGravity(stations, hits, null, null, null, clock, null);
+        gravity.load(block, true);
+        gravity.power(true, true);
+        assertThat(gravity.wants(block)).isEqualTo(100);
+        gravity.delivered(block, 100);
+        assertThat(gravity.covering(block)).isEqualTo(station.id());
+        at(THERE);
+        gravity.tick(block.world());
+        assertThat(gravity.covering(block)).isNull();
+        assertThat(gravity.wants(block)).isZero();
+        at(THERE + 1);
+        gravity.delivered(block, 100);
+        assertThat(gravity.covering(block)).isNull();
+        assertThat(gravity.wants(block)).isEqualTo(100);
+        gravity.delivered(block, 100);
+        assertThat(gravity.covering(block)).isEqualTo(station.id());
+    }
 
     @Test
     void aStillStationIsWarnedThenClosedThenOpenAgain() throws Exception {
@@ -548,7 +575,6 @@ class StationHitsTest {
                 places(),
                 null,
                 null,
-                null,
                 (player, key) -> key.endsWith("preview") ? key + " {body}" : key,
                 turn -> {},
                 messenger,
@@ -580,7 +606,6 @@ class StationHitsTest {
                         null,
                         null,
                         places(),
-                        null,
                         null,
                         null,
                         (player, key) -> key,

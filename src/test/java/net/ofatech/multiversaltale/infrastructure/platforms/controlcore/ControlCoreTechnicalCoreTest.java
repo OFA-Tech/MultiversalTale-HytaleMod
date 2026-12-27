@@ -9,6 +9,9 @@ import net.ofatech.controlcore.api.Link;
 import net.ofatech.controlcore.api.LinkContext;
 import net.ofatech.controlcore.api.LinksApi;
 import net.ofatech.controlcore.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.ports.game.GravityPower;
+import net.ofatech.multiversaltale.domain.ports.mods.ModLookup;
 import org.junit.jupiter.api.Test;
 
 class ControlCoreTechnicalCoreTest {
@@ -36,6 +39,36 @@ class ControlCoreTechnicalCoreTest {
         subscription.close();
 
         assertThat(calls).containsExactly("added 0.5", "removed", "closed");
+    }
+
+    @Test
+    void anInstalledButDisabledTechnicalCoreDoesNotGrantCableFreeGravity() {
+        var presence = new ModLookup() {
+            @Override
+            public boolean isLoaded(String id) {
+                return false;
+            }
+
+            @Override
+            public boolean isInstalled(String id) {
+                return id.equals("OFATech:TechnicalCore");
+            }
+        };
+        ControlCoreTechnicalCore.gravity(presence, proxy(LinksApi.class)).connect(new GravityPower.Consumer() {
+            @Override
+            public long wants(Spot block) {
+                return 0;
+            }
+
+            @Override
+            public void delivered(Spot block, long joules) {}
+
+            @Override
+            public void power(boolean installed, boolean linked) {
+                calls.add(installed + ":" + linked);
+            }
+        });
+        assertThat(calls).containsExactly("true:false");
     }
 
     private <T> T proxy(Class<T> type) {

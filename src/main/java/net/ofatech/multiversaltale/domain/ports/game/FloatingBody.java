@@ -41,4 +41,8 @@ public interface FloatingBody {
 
     /** Gives the player back to Hytale's own movement. */
     void stop();
+
+    void brakeForWeight();
+
+    void releaseWeight();
 }

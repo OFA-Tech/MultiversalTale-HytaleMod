@@ -8,10 +8,14 @@ import net.ofatech.multiversaltale.domain.ports.game.AirMakerBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.AirMakerRules;
 
 /** A game without Air Makers. */
-final class NoAirMakerBlocks implements AirMakerBlocks {
+public final class NoAirMakerBlocks implements AirMakerBlocks {
+
+    public AirMakerRules rules;
 
     @Override
-    public void connect(AirMakerRules rules) {}
+    public void connect(AirMakerRules rules) {
+        this.rules = rules;
+    }
 
     @Override
     public void save(String world, Cell machine, SavedRoom room) {}

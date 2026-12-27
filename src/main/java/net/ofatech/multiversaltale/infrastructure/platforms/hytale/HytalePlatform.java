@@ -16,6 +16,7 @@ import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.GravityBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseSite;
 import net.ofatech.multiversaltale.domain.ports.game.LooseThings;
 import net.ofatech.multiversaltale.domain.ports.game.Messenger;
@@ -85,6 +86,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.room.HytaleAirMakers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleBlockNames;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleCrops;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleGravity;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleJumps;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleLaunchBaseSite;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.world.HytaleSavedRules;
@@ -158,6 +160,7 @@ public final class HytalePlatform implements Platform {
                 RealmViews.class,
                 new HytaleRealmViews(plugin.getEntityStoreRegistry(), plugin.getEventRegistry(), spaceMarkers));
         binder.bind(AirMakerBlocks.class, new HytaleAirMakers(plugin));
+        binder.bind(GravityBlocks.class, new HytaleGravity(plugin));
         OwnerFiles owners = new OwnerFiles(
                 world -> Universe.get().validateWorldPath(world),
                 world -> Universe.get().getWorld(world) != null);

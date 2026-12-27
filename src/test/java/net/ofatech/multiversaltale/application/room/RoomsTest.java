@@ -66,6 +66,193 @@ class RoomsTest {
     }
 
     @Test
+    void aStationKeepsItsRoomWhileUnpoweredAndOccupied() {
+        boolean[] running = {true};
+        rooms.stationCoverage(spot -> running[0] ? "station" : null, spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        running[0] = false;
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        rooms.playerLeft(PLAYER);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+    }
+
+    @Test
+    void theThirtyThirdRoomEvictsTheLeastRecentlyUsedRoom() {
+        rooms.stationCoverage(spot -> "station");
+        for (int i = 0; i < 33; i++) {
+            Cell cell = new Cell(2 + 5 * (i % 6), 120, 2 + 5 * (i / 6));
+            blocks.room(cell, cell);
+        }
+        for (int i = 0; i < 33; i++) {
+            Spot foot = new Spot(MOON, 2.5 + 5 * (i % 6), 120, 2.5 + 5 * (i / 6));
+            rooms.stationFeet(PLAYER, foot);
+            rooms.tick(MOON, blocks);
+            assertThat(rooms.closedSpace(foot, "station")).contains(AirSearch.End.CLOSED);
+            if (i == 31) {
+                assertThat(rooms.closedSpace(new Spot(MOON, 2.5, 120, 2.5), "station"))
+                        .contains(AirSearch.End.CLOSED);
+            }
+        }
+        assertThat(rooms.closedSpace(new Spot(MOON, 2.5, 120, 2.5), "station")).contains(AirSearch.End.CLOSED);
+        assertThat(rooms.closedSpace(new Spot(MOON, 7.5, 120, 2.5), "station")).isEmpty();
+    }
+
+    @Test
+    void openingAnInteriorDoorKeepsWeightOnEachSide() {
+        rooms.stationCoverage(spot -> "station");
+        var left = new Spot(MOON, 20.5, 110.5, 20.5);
+        var right = new Spot(MOON, 24.5, 110.5, 20.5);
+        var other = PlayerId.of(new UUID(0, 10));
+        blocks.room(new Cell(20, 110, 20), new Cell(21, 110, 20));
+        blocks.room(new Cell(23, 110, 20), new Cell(24, 110, 20));
+        rooms.stationFeet(PLAYER, left);
+        rooms.stationFeet(other, right);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(left, "station")).contains(AirSearch.End.CLOSED);
+        assertThat(rooms.closedSpace(right, "station")).contains(AirSearch.End.CLOSED);
+        blocks.set(new Cell(22, 110, 20), DOOR_OPEN);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(left, "station")).contains(AirSearch.End.CLOSED);
+        assertThat(rooms.closedSpace(right, "station")).contains(AirSearch.End.CLOSED);
+    }
+
+    @Test
+    void dryClosedRoomIsSharedAndTheOutsideDoorInvalidatesIt() {
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        int read = blocks.shapesRead;
+        Spot across = new Spot(MOON, 9.5, 100.5, 9.5);
+        for (int i = 0; i < 30; i++) {
+            rooms.stationFeet(PlayerId.of(new UUID(1, i)), across);
+        }
+        rooms.tick(MOON, blocks);
+        assertThat(blocks.shapesRead).isEqualTo(read);
+        assertThat(rooms.closedSpace(across, "station")).contains(AirSearch.End.CLOSED);
+        var cold = new Rooms(TestPlaces.all(), clock, Runnable::run);
+        cold.start(settings, log);
+        cold.stationCoverage(spot -> "station");
+        for (int i = 0; i < 30; i++) {
+            cold.stationFeet(PlayerId.of(new UUID(1, i)), i % 2 == 0 ? across : INSIDE);
+        }
+        cold.tick(MOON, blocks);
+        assertThat(cold.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        assertThat(cold.closedSpace(across, "station")).contains(AirSearch.End.CLOSED);
+        assertThat(blocks.shapesRead - read).isEqualTo(read);
+        blocks.set(HOLE, BlockShape.EMPTY);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.OPEN);
+        blocks.set(HOLE, DOOR);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        rooms.closed(MOON);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+    }
+
+    @Test
+    void walkingThroughOneRoomStartsOneSearch() {
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+
+        // Walk through the same room: no new search, same answer kept, no extra block reads.
+        int firstReads = blocks.shapesRead;
+        rooms.stationFeet(PLAYER, new Spot(MOON, 10.5, 100.5, 10.5));
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(new Spot(MOON, 10.5, 100.5, 10.5), "station"))
+                .contains(AirSearch.End.CLOSED);
+        assertThat(blocks.shapesRead - firstReads).isZero();
+
+        rooms.stationFeet(PLAYER, new Spot(MOON, 11.5, 100.5, 11.5));
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(new Spot(MOON, 11.5, 100.5, 11.5), "station"))
+                .contains(AirSearch.End.CLOSED);
+        assertThat(blocks.shapesRead - firstReads).isZero();
+
+        // A new cell outside the kept room starts a search.
+        rooms.stationFeet(PLAYER, new Spot(MOON, 20.5, 100.5, 20.5));
+        rooms.tick(MOON, blocks);
+        assertThat(blocks.shapesRead - firstReads).isGreaterThan(0);
+    }
+
+    @Test
+    void stationCloseDropsKeptSpaces() {
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+
+        rooms.closed(MOON);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+    }
+
+    @Test
+    void worldUnloadDropsKeptSpaces() {
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+
+        rooms.playerLeft(PLAYER);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+    }
+
+    @Test
+    void airMakersGetTheWholeSliceBeforeGravity() {
+        settings.roomSpeed = 1;
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+        seconds(12);
+        assertThat(rooms.around(INSIDE)).isEqualTo(RoomAir.FULL);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+    }
+
+    @Test
+    void uncoveredEmptyAndUnloadedSpacesNeverGrantWeight() {
+        Spot deck = new Spot(MOON, 32.5, 100.5, 10.5);
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, deck);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(deck, "station")).contains(AirSearch.End.OPEN);
+        rooms.stationFeet(PLAYER, INSIDE);
+        blocks.notLoaded.add(Rooms.cell(INSIDE).area());
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(deck, "station")).isEmpty();
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+        blocks.notLoaded.clear();
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.CLOSED);
+        rooms.playerLeft(PLAYER);
+        rooms.tick(MOON, blocks);
+        assertThat(rooms.closedSpace(INSIDE, "station")).isEmpty();
+    }
+
+    @Test
+    void sizeAndReachLimitsApplyToGravity() {
+        rooms.stationCoverage(spot -> "station");
+        rooms.stationFeet(PLAYER, INSIDE);
+        blocks.room(new Cell(0, 96, 0), new Cell(16, 111, 16));
+        seconds(1);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.TOO_BIG);
+        blocks.room(new Cell(0, 96, 0), new Cell(16, 111, 16));
+        settings.roomSize = 8192;
+        settings.roomReach = 8;
+        seconds(1);
+        assertThat(rooms.closedSpace(INSIDE, "station")).contains(AirSearch.End.TOO_BIG);
+    }
+
+    @Test
     void aClosedRoomFillsInTenSeconds() {
         rooms.load(MOON, MACHINE, SavedRoom.NEW, false);
         assertThat(state()).isEqualTo(RoomState.SEARCHING);

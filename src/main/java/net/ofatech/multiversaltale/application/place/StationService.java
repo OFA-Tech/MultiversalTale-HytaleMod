@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.api.StationsApi;
@@ -19,9 +20,27 @@ public final class StationService implements StationsApi {
 
     private final StationLinks links;
 
-    public StationService(Stations stations, StationLinks links) {
+    private final StationGravity gravity;
+
+    public StationService(Stations stations, StationLinks links, StationGravity gravity) {
+        this.gravity = gravity;
         this.stations = stations;
         this.links = links;
+    }
+
+    @Override
+    public Map<Spot, Gravity> gravityGenerators(String station) {
+        return gravity.status(station);
+    }
+
+    @Override
+    public boolean hasGeneratorWeight(Spot feet) {
+        return gravity.weight(feet);
+    }
+
+    @Override
+    public CompletableFuture<Result<Void>> switchGravity(PlayerId actor, Spot block, boolean on) {
+        return gravity.request(actor, block, on);
     }
 
     @Override

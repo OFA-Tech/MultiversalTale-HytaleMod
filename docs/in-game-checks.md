@@ -801,6 +801,17 @@ Admin: turn on **Safe return instead of drifting**, on a station in Open Space.
 | SR1 | Jump off the deck and keep going | About 16 blocks out you are back on the deck, standing still, and stay there |
 | SR2 | Turn the setting off and jump again | You drift on |
 
+### Station gravity: the first landing
+
+Where and who: an open-space station, its owner, Adventure mode, fall damage on. Build a tall sealed room on the station
+with a Gravity Generator. Keep other damage sources away.
+
+| # | Do | Expected |
+|---|---|---|
+| SG1 | Build up speed inside the sealed room with the generator off, then switch it on while still moving fast. Then jump from a high ledge after the first landing | Entry brakes the drift once; the first landing does no fall damage. The later fall does ordinary damage |
+| SG2 | Repeat SG1 with a delayed client connection and visibly delayed movement updates | The first landing is protected, and the protection does not carry into the next fall |
+| SG3 | Teleport out of a protected fall, then teleport into the closed room while drifting and land. Try a later ordinary fall too | The old protection does not follow the teleport; gravity starts cleanly at the destination and protects only its own drifting handoff |
+
 ## 3. One player, with a restart
 
 ### The places' worlds

@@ -758,8 +758,8 @@ class DriftModuleTest {
     }
 
     @Test
-    void thereIsWeightInsideARoomWithAir() {
-        module.weightWhere(spot -> spot.x() < 0);
+    void thereIsWeightWhereTheStationProvidesIt() {
+        module.stationWeight((player, spot) -> spot.x() < 0);
         body.position = new Vec(-1, 0, 0);
         ticks(1);
         assertThat(module.drift(body.player())).isEmpty();
@@ -767,6 +767,46 @@ class DriftModuleTest {
         body.position = new Vec(1, 0, 0);
         ticks(1);
         assertThat(module.drift(body.player())).isPresent();
+    }
+
+    @Test
+    void stationWeightBrakesOnceAndRoomExitDoesNotRearmTheSameFall() {
+        boolean[] running = {true};
+        module.stationWeight((player, spot) -> running[0] && spot.x() < 0);
+        body.ownSpeed = new Vec(-50, -20, 0);
+        body.position = new Vec(20, 0, 0);
+        ticks(1);
+        body.position = new Vec(-2, 0, 0);
+        ticks(2);
+        assertThat(body.brakes).isEqualTo(1);
+        running[0] = false;
+        body.ownSpeed = new Vec(1, -3, 0);
+        ticks(1);
+        assertThat(body.moving).isEqualTo(new Vec(1, -3, 0));
+        running[0] = true;
+        ticks(1);
+        assertThat(body.landing.filterFall()).isFalse();
+        body.position = new Vec(2, 0, 0);
+        ticks(1);
+        body.position = new Vec(-2, 0, 0);
+        ticks(1);
+        assertThat(body.landing.filterFall()).isFalse();
+    }
+
+    @Test
+    void aFloorStillHoldsAfterTheDoorOpensUntilTheyStepOff() {
+        boolean[] closed = {true};
+        module.stationWeight((player, spot) -> closed[0]);
+        body.standing = true;
+        body.canFloat = false;
+        ticks(1);
+        closed[0] = false;
+        ticks(3);
+        assertThat(body.moving).isNull();
+        body.standing = false;
+        body.canFloat = true;
+        ticks(1);
+        assertThat(body.moving).isNotNull();
     }
 
     @Test

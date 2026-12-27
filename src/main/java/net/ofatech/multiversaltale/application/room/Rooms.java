@@ -1,16 +1,19 @@
 package net.ofatech.multiversaltale.application.room;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.Room;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
 import net.ofatech.multiversaltale.domain.model.room.RoomChange;
 import net.ofatech.multiversaltale.domain.model.room.RoomEnd;
@@ -32,6 +35,11 @@ public final class Rooms {
     private final Map<String, WorldRooms> worlds = new ConcurrentHashMap<>();
     private final Map<PlayerId, Spot> players = new ConcurrentHashMap<>();
     private final List<Consumer<RoomChange>> listeners = new CopyOnWriteArrayList<>();
+    private final Map<PlayerId, Spot> feet = new ConcurrentHashMap<>();
+
+    private record StationAreas(Function<Spot, String> coverage, Function<Spot, String> footprint) {}
+
+    private volatile StationAreas stations = new StationAreas(spot -> null, spot -> null);
     private volatile PlaceSettings settings;
     private volatile Log log;
     private volatile AirServices others;
@@ -53,6 +61,7 @@ public final class Rooms {
         others = null;
         worlds.clear();
         players.clear();
+        feet.clear();
         listeners.clear();
     }
 
@@ -101,7 +110,24 @@ public final class Rooms {
     /** Call on every tick of a world, on its thread, always with the same blocks. */
     public void tick(String world, AirBlocks blocks) {
         PlaceSettings now = settings;
-        WorldRooms rooms = worlds.get(world);
+        var occupied = new LinkedHashSet<ClosedSpaces.Seed>();
+        var toSearch = new LinkedHashSet<ClosedSpaces.Seed>();
+        StationAreas areas = stations;
+        for (Spot spot : feet.values()) {
+            if (spot.world().equals(world)) {
+                String station = areas.footprint().apply(spot);
+                if (station != null) {
+                    var seed = new ClosedSpaces.Seed(station, cell(spot));
+                    occupied.add(seed);
+                    if (station.equals(areas.coverage().apply(spot))) {
+                        toSearch.add(seed);
+                    }
+                }
+            }
+        }
+        WorldRooms rooms = occupied.isEmpty()
+                ? worlds.get(world)
+                : worlds.computeIfAbsent(world, name -> new WorldRooms(name, clock, workers));
         if (now == null || rooms == null) {
             return;
         }
@@ -119,6 +145,8 @@ public final class Rooms {
                 limits(now),
                 now.roomSpeed(),
                 heads,
+                occupied,
+                toSearch,
                 clock.now(),
                 machine -> log.warn("The room of the Air Maker at %d, %d, %d in %s held air before, but could not be"
                                 .formatted(machine.x(), machine.y(), machine.z(), world)
@@ -155,6 +183,37 @@ public final class Rooms {
 
     public void playerLeft(PlayerId player) {
         players.remove(player);
+        feet.remove(player);
+    }
+
+    public void stationCoverage(Function<Spot, String> coverage) {
+        stationCoverage(coverage, coverage);
+    }
+
+    public void stationCoverage(Function<Spot, String> coverage, Function<Spot, String> footprint) {
+        stations = new StationAreas(coverage, footprint);
+    }
+
+    public void stationFeet(PlayerId player, Spot spot) {
+        feet.put(player, spot);
+    }
+
+    public Optional<AirSearch.End> closedSpace(Spot spot, String station) {
+        return geometry(spot, station).map(AirSearch.Geometry::end);
+    }
+
+    public Optional<AirSearch.Geometry> geometry(Spot spot, String station) {
+        return in(spot.world()).flatMap(rooms -> rooms.closedSpace(station, cell(spot)));
+    }
+
+    public int sizeLimit() {
+        PlaceSettings now = settings;
+        return now == null ? 4096 : now.roomSize();
+    }
+
+    public int reachLimit() {
+        PlaceSettings now = settings;
+        return now == null ? 64 : Math.min(now.roomReach(), Room.MOST_REACH);
     }
 
     static Cell cell(Spot spot) {

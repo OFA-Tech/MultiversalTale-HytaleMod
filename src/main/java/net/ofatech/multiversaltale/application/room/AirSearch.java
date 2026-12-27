@@ -27,10 +27,13 @@ public final class AirSearch {
         NOT_LOADED
     }
 
+    public record Geometry(End end, boolean beyondReach) {}
+
     private final AirBlocks blocks;
     private final Cell machine;
     private final int limit;
     private final int reach;
+    private final boolean geometry;
 
     /** The change count of every area, from the first time something was read there. */
     private final Map<Area, Integer> seen = new HashMap<>();
@@ -48,6 +51,7 @@ public final class AirSearch {
     private int visited;
 
     private End end;
+    private boolean beyondReach;
 
     /** The positions of a closed room, in the order found. Nothing changes it any more. */
     private int[] closed;
@@ -55,6 +59,15 @@ public final class AirSearch {
     private List<Cell> way = List.of();
 
     public AirSearch(AirBlocks blocks, Cell machine, int limit, int reach) {
+        this(blocks, machine, limit, reach, false);
+    }
+
+    static AirSearch geometry(AirBlocks blocks, Cell cell, int limit, int reach) {
+        return new AirSearch(blocks, cell, limit, reach, true);
+    }
+
+    private AirSearch(AirBlocks blocks, Cell machine, int limit, int reach, boolean geometry) {
+        this.geometry = geometry;
         this.blocks = blocks;
         this.machine = machine;
         this.limit = limit;
@@ -97,6 +110,10 @@ public final class AirSearch {
      * Makes {@link #room} on whichever thread runs it, for a search that ended closed, and hands the positions over, so
      * that the search no longer holds them.
      */
+    boolean hasCells() {
+        return closed != null;
+    }
+
     Callable<Room> sorting() {
         Cell from = machine;
         int[] entries = closed;
@@ -114,15 +131,27 @@ public final class AirSearch {
         return seen.entrySet().stream().anyMatch(entry -> blocks.changes(entry.getKey()) != entry.getValue());
     }
 
+    Geometry geometryResult() {
+        return new Geometry(end, beyondReach);
+    }
+
+    Map<Area, Integer> readings() {
+        return Map.copyOf(seen);
+    }
+
     private void start() {
-        found = new int[limit];
-        from = new int[limit];
-        table = new int[Integer.highestOneBit(limit) * 4];
         if (!loaded(machine)) {
             giveUp(End.NOT_LOADED, -1, machine);
             return;
         }
         int pockets = shape(machine).pockets();
+        if (geometry && (pockets == 0 || blocks.openToSky(machine))) {
+            giveUp(End.OPEN, -1, machine);
+            return;
+        }
+        found = new int[limit];
+        from = new int[limit];
+        table = new int[Integer.highestOneBit(limit) * 4];
         for (int pocket = 0; pocket < pockets && end == null; pocket++) {
             add(machine, pocket, -1);
         }
@@ -152,6 +181,7 @@ public final class AirSearch {
 
     private void add(Cell cell, int pocket, int cameFrom) {
         if (Room.distance(machine, cell) > reach) {
+            beyondReach = true;
             giveUp(End.TOO_BIG, cameFrom, cell);
             return;
         }
@@ -160,7 +190,7 @@ public final class AirSearch {
         if (table[slot] == entry) {
             return;
         }
-        if (blocks.openToSky(cell)) {
+        if ((!geometry || cameFrom >= 0) && blocks.openToSky(cell)) {
             giveUp(End.OPEN, cameFrom, cell);
         } else if (size == limit) {
             giveUp(End.TOO_BIG, cameFrom, cell);
@@ -182,7 +212,7 @@ public final class AirSearch {
     /** A machine that fills its block would be cut off from its own room, so its block counts as free. */
     private BlockShape shape(Cell cell) {
         BlockShape shape = blocks.shape(cell);
-        return shape.pockets() == 0 && cell.equals(machine) ? BlockShape.EMPTY : shape;
+        return !geometry && shape.pockets() == 0 && cell.equals(machine) ? BlockShape.EMPTY : shape;
     }
 
     /** Land read at an earlier turn that is gone by now: reading it again would fail. */
@@ -220,6 +250,9 @@ public final class AirSearch {
 
     /** The working memory goes away with the end of the search. */
     private void end(End reason) {
+        if (geometry && (reason == End.OPEN || reason == End.TOO_BIG) && visited > 0) {
+            closed = Arrays.copyOf(found, visited);
+        }
         end = reason;
         found = null;
         from = null;

@@ -8,10 +8,22 @@ A station is a small platform of your own in open space. Not tested in game yet.
 - The land around it is claimed for the members. ControlCore's **Trusted players per claim** setting also covers this claim, and a station needs up to 9 (the owner and 8 members). If it is set too low, building, inviting or handing over is refused and nothing is changed or taken. If removing a member, leaving, renaming or closing cannot reach the claim, the change still counts, you are told that the land has not followed yet, and it is tried again every 30 seconds.
 - **Travel there** brings you to your station from elsewhere. If you are already in open space, fly there.
 - Stations are never placed inside a planet's or moon's surroundings. There is room for thousands; when it runs out, buying one is refused and nothing is taken.
-- Rooms with air have weight. Outside them you float.
+- Existing stations float until you place and switch on a Gravity Generator. Air alone gives no weight.
 - Closing a station deletes nothing and keeps its land protected. Nothing is paid back.
 
 Open the **Space stations** button on the MultiversalTale page, or use the [commands](Commands-And-Permissions).
+
+## Gravity Generator
+
+Craft one at the Workbench with 12 iron bars and 8 copper bars. Place it within the station's 3×3 chunks, between 32
+blocks below and 32 blocks above the original deck surface (Y=121, upper edge excluded). It starts off. Use its page to
+check its status; only the station owner and trusted members can switch it.
+
+A running generator gives normal weight in closed rooms within those bounds, even without air. Open decks always float.
+The room search can take a moment; it cannot grant weight in a room that is too large or has unloaded land. Opening an
+outside door removes weight once the room has been checked again. Standing players stay on the floor until they jump or
+step off. Two generators give backup. With TechnicalCore installed, each running generator needs its own 100 W and the
+**Station gravity power** link. During a crossing, generation stops until the station opens again and has power.
 
 ## What a station follows
 

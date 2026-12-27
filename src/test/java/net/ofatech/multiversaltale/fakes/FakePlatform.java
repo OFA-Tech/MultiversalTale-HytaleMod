@@ -26,6 +26,7 @@ import net.ofatech.multiversaltale.domain.ports.game.CallMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Crops;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
 import net.ofatech.multiversaltale.domain.ports.game.GhostBodies;
+import net.ofatech.multiversaltale.domain.ports.game.GravityBlocks;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseClaims;
 import net.ofatech.multiversaltale.domain.ports.game.LaunchBaseSite;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
@@ -68,6 +69,9 @@ public final class FakePlatform implements Platform {
 
     public final RecordingLog log = new RecordingLog();
     public final FakeClock clock = new FakeClock();
+    public final FakeGravityBlocks gravity = new FakeGravityBlocks();
+    public final NoAirMakerBlocks airMakers = new NoAirMakerBlocks();
+    public Floating.Turn floating;
     public final FakePlayers players = new FakePlayers();
     public final FakeMessenger messenger = new FakeMessenger();
     public final FakePlayerData playerData = new FakePlayerData();
@@ -247,8 +251,9 @@ public final class FakePlatform implements Platform {
         binder.bind(Breathing.class, breathing);
         binder.bind(Bodies.class, turns::add);
         binder.bind(Crops.class, crops);
-        binder.bind(AirMakerBlocks.class, new NoAirMakerBlocks());
-        binder.bind(Floating.class, turn -> {});
+        binder.bind(AirMakerBlocks.class, airMakers);
+        binder.bind(GravityBlocks.class, gravity);
+        binder.bind(Floating.class, turn -> floating = turn);
         binder.bind(LooseThings.class, turn -> {});
         binder.bind(Movers.class, movers);
         binder.bind(Thrusters.class, action -> {});

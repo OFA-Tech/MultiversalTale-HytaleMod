@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Station gravity: existing stations float until you place and switch on a Gravity Generator. It gives normal weight in
+  closed station rooms, even without air. Open decks still float. The generator starts off; the owner and trusted
+  members can switch it. With TechnicalCore installed it needs 100 W. Not seen in game yet.
+
 - A place's higher or lower jump is now a ControlCore movement factor on each player, so it combines with the
   admin's jump percent and other mods' factors (at most 5 times in all) and a freeze wins. It starts up to two
   seconds after arrival. Not seen in game.

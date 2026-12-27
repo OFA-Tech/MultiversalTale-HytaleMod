@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -12,6 +13,21 @@ import net.ofatech.multiversaltale.domain.result.Result;
 
 /** Players' space stations. Only open ones are listed. */
 public interface StationsApi {
+    enum Gravity {
+        OFF,
+        UNPOWERED,
+        UNAVAILABLE,
+        RUNNING
+    }
+
+    /** Loaded generators belonging to an open station, by block position. */
+    Map<Spot, Gravity> gravityGenerators(String station);
+
+    /** Whether a running generator covers a known closed room at these feet. Does not start a search. */
+    boolean hasGeneratorWeight(Spot feet);
+
+    /** Sets the loaded block as the station owner or a recorded trusted member. */
+    CompletableFuture<Result<Void>> switchGravity(PlayerId actor, Spot block, boolean on);
 
     /** The oldest first. */
     List<Station> list();
