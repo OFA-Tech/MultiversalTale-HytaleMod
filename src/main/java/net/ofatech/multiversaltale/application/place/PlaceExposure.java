@@ -10,6 +10,7 @@ import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
+import net.ofatech.multiversaltale.domain.model.place.Sun;
 import net.ofatech.multiversaltale.domain.model.place.Surroundings;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
@@ -145,12 +146,16 @@ public final class PlaceExposure {
                 || settings.speed(Danger.PRESSURE) > 0 && Exposure.noPressure(here.pressure());
     }
 
+    /** Hytale's own sun direction at noon: the sun is always in a direction in a floating place. */
+    static final Vec NOON_SUN = Sun.at(java.time.LocalDateTime.of(1, 1, 1, 12, 0));
+
     private static boolean inSun(PlaceSheet place, Spot spot, LivingBody body) {
+        // In a floating place the sun is always in a direction: day never ends there.
         Vec head = new Vec(spot.x(), spot.y(), spot.z());
-        return body.toSun()
-                .filter(sun -> place.bodies().stream().noneMatch(planet -> planet.shades(head, sun)))
-                .filter(sun -> !body.blockTowards(sun))
-                .isPresent();
+        Vec sun = place.floating() ? NOON_SUN : body.toSun().orElse(null);
+        return sun != null
+                && place.bodies().stream().noneMatch(planet -> planet.shades(head, sun))
+                && !body.blockTowards(sun);
     }
 
     /** Only read the fluid when Cold water and Cold are both on. */

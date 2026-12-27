@@ -92,9 +92,10 @@ public final class WorldsService implements WorldsApi {
 
     private WorldDetails details(String world) {
         Optional<LocalDateTime> time = time(world);
-        Optional<Vec> toSun = time.map(Sun::at);
         // An open world of this name that we did not make is somebody else's.
         Optional<PlaceSheet> sheet = places.in(world).filter(place -> time.isEmpty() || ownWorlds.made(world));
+        Optional<Vec> toSun =
+                time.map(t -> (sheet.isPresent() && sheet.get().floating()) ? PlaceExposure.NOON_SUN : Sun.at(t));
         boolean main = worlds.main().filter(world::equals).isPresent();
         Optional<String> place = main ? Optional.of(SkyEvent.MAIN_WORLD) : sheet.map(PlaceSheet::id);
         Optional<PlaceSheet> values = main ? places.main() : sheet;
@@ -113,7 +114,7 @@ public final class WorldsService implements WorldsApi {
                 world,
                 place,
                 time,
-                time.map(clocks::sunUp),
+                clocks.sunUp(time, sheet),
                 toSun,
                 circles,
                 moons,

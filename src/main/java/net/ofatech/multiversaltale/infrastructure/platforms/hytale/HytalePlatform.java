@@ -25,6 +25,7 @@ import net.ofatech.multiversaltale.domain.ports.game.OpenSpaceMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerTime;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.RealmPortals;
@@ -76,6 +77,7 @@ import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.Hytale
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleOpenSpaceMarkers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePermissions;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlacesDisplay;
+import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayerTime;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePlayers;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytalePurse;
 import net.ofatech.multiversaltale.infrastructure.platforms.hytale.player.HytaleRealmPortals;
@@ -136,6 +138,7 @@ public final class HytalePlatform implements Platform {
         binder.bind(SuitKinds.class, suits);
         HytaleBodies bodies = new HytaleBodies(plugin.getEntityStoreRegistry(), suits, log);
         binder.bind(Bodies.class, bodies);
+        binder.bind(PlayerTime.class, new HytalePlayerTime());
         binder.bind(
                 GhostBodies.class,
                 new HytaleGhosts(plugin.getEntityStoreRegistry(), plugin.getEventRegistry(), bodies, log));

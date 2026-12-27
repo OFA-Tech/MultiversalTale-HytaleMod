@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 
 class PlaceExposureTest {
 
-    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+    private final Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space(), ground()), List.of()));
     private final PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
     private final FakeBody body = new FakeBody(new Spot("test_space", 0, 0, 0));
     private static final Fact<Map<String, Double>> UNKNOWN_AIR = new Fact.Unknown<Map<String, Double>>("?");
@@ -82,24 +82,63 @@ class PlaceExposureTest {
 
     @Test
     void nightIsShade() {
-        body.inSun = true;
+        body.head = new Spot("test_ground", 0, 0, 0);
         body.night = true;
 
         assertHeated(false);
     }
 
     @Test
+    void atNightAFloatingPlaceIsStillInTheSun() {
+        body.head = new Spot("test_space", 0, 0, 0);
+        body.inSun = true;
+        body.night = true;
+
+        assertHeated(true);
+    }
+
+    @Test
+    void blockTowardsTheSunShadesAFloatingPlace() {
+        body.head = new Spot("test_space", 0, 0, 0);
+        body.inSun = true;
+        body.night = true;
+
+        // Without the wall it is heated.
+        body.wall = null;
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isGreaterThan(0);
+        // Towards the sun it is shaded.
+        body.wall = PlaceExposure.NOON_SUN;
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void aPlanetBetweenShadesAFloatingPlace() {
+        Vec centre = new Vec(500, 100, 0);
+        Vec behind = centre.minus(PlaceExposure.NOON_SUN.times(100));
+        body.inSun = true;
+        body.night = true;
+
+        // Beside the planet's shadow line: heated.
+        body.head = new Spot("test_space", behind.x() + 11, behind.y(), behind.z());
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isGreaterThan(0);
+        // Behind the planet: shaded.
+        body.head = new Spot("test_space", behind.x() + 9, behind.y(), behind.z());
+        assertThat(exposure.of(body).strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
     void aPlanetGivesShadeOnlyBehindIt() {
+        Vec centre = new Vec(500, 100, 0);
         body.inSun = true;
 
-        body.head = new Spot("test_space", 500, 0, 9);
+        // Inside the planet: shaded.
+        body.head = new Spot("test_space", centre.x(), centre.y(), centre.z());
         assertHeated(false);
-        body.head = new Spot("test_space", 500, 0, 11);
+
+        // Past the planet along the sun: heated.
+        Vec behind = centre.minus(PlaceExposure.NOON_SUN.times(100));
+        body.head = new Spot("test_space", behind.x() + 11, behind.y(), behind.z());
         assertHeated(true);
-        body.head = new Spot("test_space", 500, 200, 0);
-        assertHeated(true);
-        body.head = new Spot("test_space", 500, 105, 0);
-        assertHeated(false);
     }
 
     @Test
@@ -299,6 +338,26 @@ class PlaceExposureTest {
                 unknown,
                 true,
                 List.of(new Body("test:moon", new Vec(500, 100, 0), 10)));
+    }
+
+    /** A non-floating place with thin air and a warm shade: no air to hold heat, but shade is not cold. */
+    private static PlaceSheet ground() {
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        return new PlaceSheet(
+                "test:ground",
+                "name",
+                "terrain",
+                "weather",
+                unknown,
+                known(1_000),
+                new Fact.Unknown<>("?"),
+                known(293),
+                unknown,
+                known(1_361),
+                unknown,
+                unknown,
+                false,
+                List.of());
     }
 
     private static Fact<Double> known(double value) {

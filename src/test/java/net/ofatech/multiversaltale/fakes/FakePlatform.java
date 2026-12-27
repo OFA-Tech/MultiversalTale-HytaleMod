@@ -37,6 +37,7 @@ import net.ofatech.multiversaltale.domain.ports.game.OpenSpaceMarkers;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 import net.ofatech.multiversaltale.domain.ports.game.PlacesDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerData;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerTime;
 import net.ofatech.multiversaltale.domain.ports.game.Players;
 import net.ofatech.multiversaltale.domain.ports.game.Purse;
 import net.ofatech.multiversaltale.domain.ports.game.RealmPortals;
@@ -73,6 +74,7 @@ public final class FakePlatform implements Platform {
     public final NoAirMakerBlocks airMakers = new NoAirMakerBlocks();
     public Floating.Turn floating;
     public final FakePlayers players = new FakePlayers();
+    public final PlayerTime playerTime = new FakePlayerTime();
     public final FakeMessenger messenger = new FakeMessenger();
     public final FakePlayerData playerData = new FakePlayerData();
     public final FakeScheduler scheduler = new FakeScheduler();
@@ -251,6 +253,7 @@ public final class FakePlatform implements Platform {
         binder.bind(ModLookup.class, mods);
         binder.bind(Breathing.class, breathing);
         binder.bind(Bodies.class, turns::add);
+        binder.bind(PlayerTime.class, playerTime);
         binder.bind(Crops.class, crops);
         binder.bind(AirMakerBlocks.class, airMakers);
         binder.bind(GravityBlocks.class, gravity);

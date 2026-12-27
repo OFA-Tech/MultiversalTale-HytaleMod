@@ -84,7 +84,7 @@ public final class WorldsModule implements FeatureModule {
             String world = names.get(i);
             try {
                 Optional<Boolean> sun = main && i == 0 || ownWorlds.made(world)
-                        ? clocks.time(world).map(clocks::sunUp)
+                        ? clocks.sunUp(clocks.time(world), places.in(world))
                         : Optional.empty();
                 failures.worked(world);
                 if (sun.isEmpty()) {

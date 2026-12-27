@@ -10,12 +10,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.place.PlaceWorlds;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceRules;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -26,7 +29,9 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerTime;
 import net.ofatech.multiversaltale.domain.ports.game.Scheduler.ScheduledTask;
 import net.ofatech.multiversaltale.domain.ports.place.OwnWorlds;
 import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
@@ -43,6 +48,9 @@ public final class ClockModule implements FeatureModule {
 
     private static final double SECONDS_PER_DAY = 86_400;
 
+    /** Noon as a share of one day; Hytale's {@code dayProgressToInstant(0.5)}. */
+    private static final double NOON_DAY_PROGRESS = 0.5;
+
     private final Places places;
     private final OwnWorlds ownWorlds;
     private final WorldClocks clocks;
@@ -50,14 +58,24 @@ public final class ClockModule implements FeatureModule {
     /** Worlds whose clock was right once, so a wrong one means that somebody or something moved the time. */
     private final Set<String> inStep = new HashSet<>();
 
+    /** Floating worlds whose paused clock we restarted once at noon; never restarted again. */
+    // shortcut: a pause at exactly noon is undone once after a server restart; save a mark if a
+    // released version ever had the stopped clock.
+    private final Set<String> restarted = new HashSet<>();
+
     private final Failures failures = new Failures();
     private final Set<String> logged = new HashSet<>();
+    /** Players whose sky we are holding to a fixed instant right now, and the world they are in. */
+    private final Map<PlayerId, String> overridden = new ConcurrentHashMap<>();
+
     private final Set<String> stopped = new HashSet<>();
     /** The worlds whose time is ours, as told to other mods. */
     private final Map<String, Subscription> kept = new HashMap<>();
 
+    private final PlayerTime playerTime;
     private TimeKeeper keeper = world -> () -> {};
     private Subscription changes = () -> {};
+    private Subscription leaving = () -> {};
     private ScheduledTask turning = () -> {};
 
     private final WorldJumps jumps;
@@ -72,13 +90,15 @@ public final class ClockModule implements FeatureModule {
             WorldClocks clocks,
             WorldJumps jumps,
             Bodies bodies,
-            PlaceWorlds worlds) {
+            PlaceWorlds worlds,
+            PlayerTime playerTime) {
         this.bodies = bodies;
         this.jumps = jumps;
         this.worlds = worlds;
         this.places = places;
         this.ownWorlds = ownWorlds;
         this.clocks = clocks;
+        this.playerTime = playerTime;
     }
 
     @Override
@@ -88,6 +108,10 @@ public final class ClockModule implements FeatureModule {
                 .find(PlayerMovement.class)
                 .ifPresent(movement -> bodies.everySecond(body ->
                         movement.jump(body.player(), jumps.scale(body.head().world()))));
+        // Hold each player in open space to a fixed noon sky; the clock itself keeps running.
+        bodies.everySecond(this::trackSky);
+        leaving = context.events()
+                .subscribe(PlayerLeft.class, event -> clearPlayer(event.player().id()));
         context.capabilities().find(PlaceSettings.class).ifPresent(settings -> {
             Runnable turn = () -> turn(settings, context.log());
             turning = context.scheduler().schedule(Duration.ofSeconds(1), Duration.ofMinutes(1), turn);
@@ -97,7 +121,7 @@ public final class ClockModule implements FeatureModule {
                 if (ownWorlds.made(place.worldName())) {
                     jump(place, settings.realism(), settings.jumpCap());
                     if (place.floating()) {
-                        holdNoon(place.worldName());
+                        clocks.time(place.worldName()).ifPresent(now -> openSpaceClock(place.worldName(), now));
                     }
                 }
             });
@@ -108,10 +132,14 @@ public final class ClockModule implements FeatureModule {
     public void shutdown() {
         turning.cancel();
         changes.close();
+        leaving.close();
         worlds.whenOpened(place -> {});
         jumps.release();
         kept.values().forEach(Subscription::close);
         kept.clear();
+        // Take the fixed sky back from everyone who still has it.
+        overridden.forEach((player, world) -> playerTime.clear(player));
+        overridden.clear();
     }
 
     private synchronized void turn(PlaceSettings settings, Log log) {
@@ -138,7 +166,7 @@ public final class ClockModule implements FeatureModule {
         jump(place, realism, jumpCap);
         // Open space is lit by its stars, so it has no day or night, whatever the settings say.
         if (place.floating()) {
-            holdNoon(world);
+            openSpaceClock(world, now.get());
             return;
         }
         if (sky.isEmpty() || !(place.dayLength() instanceof Fact.Known<Double>)) {
@@ -171,16 +199,14 @@ public final class ClockModule implements FeatureModule {
         }
     }
 
-    private synchronized void holdNoon(String world) {
-        clocks.time(world).ifPresent(now -> {
-            LocalDateTime noon = now.toLocalDate().atTime(LocalTime.NOON);
-            if (!now.equals(noon)) {
-                clocks.setTime(world, noon);
-            }
-            stopped.add(world);
-            clocks.setStopped(world, true);
-            keep(world);
-        });
+    private synchronized void openSpaceClock(String world, LocalDateTime now) {
+        clocks.setDay(world, OptionalDouble.empty());
+        release(world);
+        // An older version stopped this clock at exactly noon. Any other stopped time is an admin's.
+        if (now.toLocalTime().equals(LocalTime.NOON) && restarted.add(world)) {
+            stopped.remove(world);
+            clocks.setStopped(world, false);
+        }
     }
 
     private void keep(String world) {
@@ -191,6 +217,32 @@ public final class ClockModule implements FeatureModule {
         Subscription held = kept.remove(world);
         if (held != null) {
             held.close();
+        }
+    }
+
+    /** Once a second, on the player's world thread: hold a player in open space to the fixed noon sky,
+     *  and let it go when they leave. Sends only when the player's world changes. */
+    private void trackSky(LivingBody body) {
+        PlayerId player = body.player();
+        String world = body.head().world();
+        boolean floating = ownWorlds.made(world)
+                && places.in(world).filter(PlaceSheet::floating).isPresent();
+        String before = overridden.get(player);
+        if (floating) {
+            if (!world.equals(before)) {
+                playerTime.show(player, NOON_DAY_PROGRESS);
+                overridden.put(player, world);
+            }
+        } else if (before != null) {
+            playerTime.clear(player);
+            overridden.remove(player);
+        }
+    }
+
+    private void clearPlayer(PlayerId player) {
+        String before = overridden.remove(player);
+        if (before != null) {
+            playerTime.clear(player);
         }
     }
 

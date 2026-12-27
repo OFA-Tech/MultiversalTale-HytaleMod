@@ -62,10 +62,15 @@ public final class FakeBody implements LivingBody {
     public int gasWrites;
     public int suitsAsked;
     public int askedAgain;
-    private final PlayerId player = PlayerId.of(UUID.randomUUID());
+    private PlayerId player = PlayerId.of(UUID.randomUUID());
 
     public FakeBody(Spot head) {
         this.head = head;
+    }
+
+    public FakeBody player(PlayerId player) {
+        this.player = player;
+        return this;
     }
 
     @Override

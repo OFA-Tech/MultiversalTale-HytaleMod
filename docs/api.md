@@ -438,8 +438,9 @@ switch this link off with the others.
 With TechnicalCore there, its solar panels follow our places: the sun is as strong as the place's sheet says next to
 Earth's 1,361 W/m2 (1 where the sheet does not know), and while our solar eclipse runs in the main world it is what the
 Moon leaves of the Sun. An eclipse started by hand has no orbit behind it, so it runs as a central one over its own
-length. Worlds that are not ours count as Earth. It has its own link switch. Open space has a day and night of its own,
-so solar panels there give full power by its day and stop at its night.
+length. Worlds that are not ours count as Earth. It has its own link switch. In open space the clock keeps running
+at Hytale's own day length, but the sky is fixed at noon for each player there; until TechnicalCore has a new hook,
+solar panels there stop at night by the world clock.
 
 ## Places
 

@@ -598,7 +598,12 @@ Nothing pulls you in open space: you keep your speed and direction. Players arri
 | F43 | In open space, far from any station, set a chest with items on the spot the next station would go (the coordinates of the last one, one step on in the grid), then buy a station with another player | The chest and its items are untouched, the station appears at a later spot with its whole floor, and the price is taken once |
 | F17 | Land, go to **Open Space** again from the Places page, and do not move | You float still: the old speed does not come back |
 | F18 | In open space, wait 5 minutes, then look at the sun again. Also leave and come back | The sun stands still, high overhead, in full daylight; there is no night |
-| F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | ControlCore refuses and names MultiversalTale; if Hytale's own command gets through, noon is back within a minute |
+| F19 | With ControlCore 0.28.0, run `/time 0` in open space, then set the time there on ControlCore's World page. Also run Hytale's own `/time` if it is still there | The clock accepts the change and keeps running at it; only the sky you see stays at noon, and it goes back to the world's own sky on a planet |
+| F46 | In open space, wait 5 minutes, then look at the sun again. Also leave the server and rejoin in open space | **Not seen in game yet.** The sun stays at noon while you wait, and is noon again after rejoin. The clock itself keeps running: a furnace smelts, a crop grows, and a bed still sets a respawn |
+| F47 | Go to the Moon or the main world from open space | The sun and sky go back to the world's own time of day |
+| F48 | **2 players.** One in open space, one on the Moon, both look at the sun at the same moment | One sees high noon, the other sees the Moon's own sunrise or sunset; each sees their own sky |
+| F49 | In open space, walk into and out of a player-only time trigger volume that an admin built | Known limit: the volume replaces or clears the fixed noon sky until the player changes world |
+| F50 | An admin pauses the clock in open space, then restarts the server | **Not seen in game yet.** If the saved clock was stopped at exactly noon, it runs again once; any other stopped time stays paused |
 | F20 | **2 players.** Two players in open space, thousands of blocks apart, open the map and look at the compass | Each sees the other with their name. If the map or compass does not work in an empty world, note it: finding each other then needs our own marker |
 | F21 | In open space, open the Places page, choose the Moon, fly 2,000 blocks, choose it again | Only a distance, no "Seen by day" or "night" line, and by the Moon the distance to it changed by about 27 km for each block; in open space far from any body, by a great many more |
 | F22 | Cold and heat on, no suit, stand in open sun in open space. Then wear the suit | Frostbite comes as in the shade, and the sun never warms you. With the suit, nothing |
@@ -1172,7 +1177,8 @@ switch that danger on and press **Reload places**.
       Start without HelixCore: the mod loads and nothing about it is in the log.
 - [ ] With TechnicalCore: a solar panel on Mars at noon gives 43% of what it gives on the Moon at noon; one in the main
       world dims while a solar eclipse runs and recovers after it; switch the link with TechnicalCore off: full again.
-      In open space, where the clock stands still, it gives what it gives on the Moon at noon, at any time. Start once
+      In open space, where the clock keeps running by the world clock and the sky is fixed at noon, a panel gives
+      full strength by day and none at night until TechnicalCore adds a hook. Start once
       without TechnicalCore: nothing about it in the log.
 - [ ] With TechnicalCore: start a solar eclipse by hand on a day without one: a panel dims, is weakest for most of the
       middle, and is full again when it ends.

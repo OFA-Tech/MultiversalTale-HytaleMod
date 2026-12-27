@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,9 +17,12 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.PlaceWorlds;
 import net.ofatech.multiversaltale.application.place.Places;
+import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -30,10 +34,13 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.game.LivingBody;
 import net.ofatech.multiversaltale.domain.ports.game.PlayerMovement;
+import net.ofatech.multiversaltale.domain.ports.game.PlayerTime;
 import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakePlayerTime;
+import net.ofatech.multiversaltale.fakes.FakePlayers;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.FakeWorldJumps;
@@ -46,6 +53,7 @@ class ClockModuleTest {
     private static final String MOON = "test_moon";
     private static final String MARS = "test_mars";
     private static final String FOG = "test_fog";
+    private static final String CLOUD = "test_cloud";
 
     /** The first full moon. */
     private static final LocalDateTime FULL = LocalDateTime.of(1, 1, 2, 0, 0);
@@ -55,7 +63,7 @@ class ClockModuleTest {
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeScheduler scheduler = new FakeScheduler();
     private final RecordingLog log = new RecordingLog();
-    private final Set<String> ours = new HashSet<>(Set.of(MOON, MARS, FOG));
+    private final Set<String> ours = new HashSet<>(Set.of(MOON, MARS, FOG, CLOUD));
     private boolean moonFacesUs = true;
     private String moonAround = SkyEvent.MAIN_WORLD;
     private ClockModule module;
@@ -395,26 +403,70 @@ class ClockModuleTest {
     }
 
     private final Set<String> keptTimes = new HashSet<>();
+    private final FakePlayerTime playerTime = new FakePlayerTime();
+    private final FakePlayers players = new FakePlayers();
     private final TimeKeeper keeper = world -> {
         keptTimes.add(world);
         return () -> keptTimes.remove(world);
     };
     private boolean floating;
+    private Capabilities capabilities;
 
     @Test
-    void openSpaceStaysAtNoonAndItsTimeIsOurs() {
+    void openSpaceAtNoonRestartsThePausedClockOnce() {
         floating = true;
-        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 12, 0));
+        clocks.stopped.put(FOG, true);
         settings.realism = Realism.OFF;
 
         start();
 
         assertThat(clocks.times.get(FOG)).isEqualTo(LocalDateTime.of(2001, 3, 4, 12, 0));
-        assertThat(clocks.stopped).containsEntry(FOG, true);
-        assertThat(keptTimes).containsExactly(FOG);
+        assertThat(clocks.stopped).containsEntry(FOG, false);
+        assertThat(clocks.days.get(FOG)).isEqualTo(OptionalDouble.empty());
+        assertThat(keptTimes).doesNotContain(FOG);
 
         module.shutdown();
         assertThat(keptTimes).isEmpty();
+    }
+
+    @Test
+    void openSpaceNotAtNoonStaysPaused() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.stopped.put(FOG, true);
+        settings.realism = Realism.OFF;
+
+        start();
+
+        assertThat(clocks.times.get(FOG)).isEqualTo(LocalDateTime.of(2001, 3, 4, 3, 30));
+        assertThat(clocks.stopped).containsEntry(FOG, true);
+        assertThat(clocks.days.get(FOG)).isEqualTo(OptionalDouble.empty());
+    }
+
+    @Test
+    void openSpaceAdminPauseStaysPausedAcrossTurnsAndRestart() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 12, 0));
+        clocks.stopped.put(FOG, true);
+        settings.realism = Realism.OFF;
+
+        start();
+
+        // Restarted once at noon
+        assertThat(clocks.stopped).containsEntry(FOG, false);
+
+        // An admin pauses it again at noon
+        clocks.stopped.put(FOG, true);
+        scheduler.runAll();
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(FOG, true);
+
+        // A module restart does not restart an admin's pause
+        module.shutdown();
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+        assertThat(clocks.stopped).containsEntry(FOG, true);
     }
 
     /** Only a world whose clock we set is ours to hold; a changed day length leaves /time working. */
@@ -430,7 +482,7 @@ class ClockModuleTest {
         assertThat(keptTimes).isEmpty();
     }
 
-    private Consumer<LivingBody> everySecond;
+    private final List<Consumer<LivingBody>> everySecond = new ArrayList<>();
 
     @Test
     void eachPlayerIsAskedToJumpAsTheirWorldDoes() {
@@ -450,19 +502,32 @@ class ClockModuleTest {
         start();
         FakeBody body = new FakeBody(new Spot(MOON, 0, 0, 0));
 
-        everySecond.accept(body);
+        runEverySecond(body);
         assertThat(asked.get(body.player())).isCloseTo(Math.sqrt(9.80665 / 1.62), within(1e-9));
 
         body.head = new Spot("elsewhere", 0, 0, 0);
-        everySecond.accept(body);
+        runEverySecond(body);
         assertThat(asked.get(body.player())).isEqualTo(1);
     }
 
-    private PlayerMovement movement;
+    private PlayerMovement movement = new PlayerMovement() {
+        @Override
+        public boolean frozen(PlayerId player) {
+            return false;
+        }
+
+        @Override
+        public void jump(PlayerId player, double factor) {}
+    };
 
     private void start() {
         places = Places.withoutOwners(() -> new PlaceCatalog(
-                List.of(place("test:moon", known(29.53)), place("test:mars", known(4)), place("test:fog", UNKNOWN)),
+                List.of(
+                        place("test:moon", known(29.53), false),
+                        place("test:mars", known(4), false),
+                        place("test:fog", UNKNOWN, true),
+                        place("test:cloud", UNKNOWN, true),
+                        place("test:other", UNKNOWN, true)),
                 List.of(new SkyBody(
                         "test:moon",
                         "name",
@@ -471,14 +536,16 @@ class ClockModuleTest {
                         Optional.of(new Orbit(moonAround, UNKNOWN, UNKNOWN, UNKNOWN, moonFacesUs)),
                         Optional.empty())),
                 List.of()));
-        Capabilities capabilities = new Capabilities() {
+        capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
                 Object found = capability == PlaceSettings.class
                         ? settings
                         : capability == TimeKeeper.class
                                 ? keeper
-                                : capability == PlayerMovement.class ? movement : null;
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
                 return Optional.ofNullable(found).map(capability::cast);
             }
         };
@@ -487,14 +554,19 @@ class ClockModuleTest {
                 ours::contains,
                 clocks,
                 jumps,
-                turns -> everySecond = turns,
+                everySecond::add,
                 worlds = new PlaceWorlds(
-                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH));
-        module.start(new ModuleContext(capabilities, null, null, scheduler, log));
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH),
+                playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
         scheduler.runAll();
     }
 
-    private PlaceSheet place(String id, Fact<Double> dayLength) {
+    private void runEverySecond(FakeBody body) {
+        everySecond.forEach(turn -> turn.accept(body));
+    }
+
+    private PlaceSheet place(String id, Fact<Double> dayLength, boolean floatingHere) {
         return new PlaceSheet(
                 id,
                 "name",
@@ -508,13 +580,171 @@ class ClockModuleTest {
                 UNKNOWN,
                 dayLength,
                 UNKNOWN,
-                floating && id.equals("test:fog"),
+                floatingHere,
                 List.of());
     }
 
     private static Fact<Double> known(double value) {
         return new Fact.Known<>(value, "", Optional.empty());
     }
+
+    @Test
+    void enteringOpenSpaceShowsNoonOnce() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+
+        assertThat(playerTime.shown).hasSize(1);
+        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.5);
+        assertThat(playerTime.cleared).isEmpty();
+
+        // A second tick in the same world sends nothing.
+        playerTime.shown.clear();
+        runEverySecond(body);
+        assertThat(playerTime.shown).isEmpty();
+    }
+
+    @Test
+    void anotherOpenSpaceWorldSendsAgain() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.times.put(CLOUD, LocalDateTime.of(2001, 3, 4, 4, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+
+        body.head = new Spot(CLOUD, 0, 0, 0);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(2);
+        assertThat(playerTime.cleared).isEmpty();
+    }
+
+    @Test
+    void arrivingAtAPlanetClearsTheFixedSky() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+
+        body.head = new Spot(MOON, 0, 0, 0);
+        runEverySecond(body);
+        assertThat(playerTime.cleared).containsExactly(who);
+        assertThat(playerTime.shownWorld).doesNotContainKey(who);
+    }
+
+    @Test
+    void leavingTheServerForgetsThePlayer() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+
+        bus.publish(new PlayerLeft(new PlayerInfo(who, "alice")));
+        assertThat(playerTime.cleared).containsExactly(who);
+    }
+
+    @Test
+    void showingAgainAfterRejoining() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+
+        bus.publish(new PlayerLeft(new PlayerInfo(who, "alice")));
+        assertThat(playerTime.cleared).containsExactly(who);
+
+        playerTime.cleared.clear();
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(2);
+    }
+
+    @Test
+    void twoPlayersInDifferentWorldsDoNotAffectEachOther() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        clocks.times.put(CLOUD, LocalDateTime.of(2001, 3, 4, 4, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId alice = players.join("alice").id();
+        PlayerId bob = players.join("bob").id();
+        FakeBody aliceBody = new FakeBody(new Spot(FOG, 0, 0, 0)).player(alice);
+        FakeBody bobBody = new FakeBody(new Spot(CLOUD, 0, 0, 0)).player(bob);
+        runEverySecond(aliceBody);
+        runEverySecond(bobBody);
+
+        assertThat(playerTime.shown).hasSize(2);
+        assertThat(playerTime.shown.get(0).player()).isEqualTo(alice);
+        assertThat(playerTime.shown.get(1).player()).isEqualTo(bob);
+    }
+
+    @Test
+    void anotherModsWorldWithTheSameNameGetsNoFixedSky() {
+        floating = true;
+        clocks.times.put("test_other", LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot("test_other", 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).isEmpty();
+    }
+
+    @Test
+    void shutdownClearsEveryoneStillShown() {
+        floating = true;
+        clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(FOG, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).hasSize(1);
+
+        module.shutdown();
+        assertThat(playerTime.cleared).containsExactly(who);
+    }
+
+    @Test
+    void nothingSentInAWorldThatIsNotOurs() {
+        floating = false;
+        clocks.times.put(MOON, LocalDateTime.of(2001, 3, 4, 3, 30));
+        settings.realism = Realism.OFF;
+
+        start();
+        PlayerId who = players.join("alice").id();
+        FakeBody body = new FakeBody(new Spot(MOON, 0, 0, 0)).player(who);
+        runEverySecond(body);
+        assertThat(playerTime.shown).isEmpty();
+    }
+
+    private final DomainEventBus bus = new DomainEventBus(log);
 
     @Test
     void aClockThatStaysBrokenIsLoggedOnce() {
