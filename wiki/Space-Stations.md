@@ -25,6 +25,10 @@ outside door removes weight once the room has been checked again. Standing playe
 step off. Two generators give backup. With TechnicalCore installed, each running generator needs its own 100 W and the
 **Station gravity power** link. During a crossing, generation stops until the station opens again and has power.
 
+With TechnicalCore installed and world time dilation below about 0.66, weight may flicker: TechnicalCore delivers power
+once per second of game time, and each delivery lasts 1.5 real seconds, so a slow world can leave a gap between
+deliveries. Set time dilation at about 0.66 or higher, or keep it at the default.
+
 ## What a station follows
 
 A station goes round with a body, or stays still by the Sun. **Follows** offers the 5 bodies nearest the station, and **Nothing**. Before the change you are told the sunlight there, whether it is cold or hot, and the next time a body would cross it; press again to do it. No block moves: only the place the station counts as being. Following something far away puts it beside that body. No station can follow a star: the Sun and other stars are not offered. You cannot change it while a body covers the station, or in the 24 hours before an announced crossing.

@@ -812,6 +812,24 @@ with a Gravity Generator. Keep other damage sources away.
 | SG2 | Repeat SG1 with a delayed client connection and visibly delayed movement updates | The first landing is protected, and the protection does not carry into the next fall |
 | SG3 | Teleport out of a protected fall, then teleport into the closed room while drifting and land. Try a later ordinary fall too | The old protection does not follow the teleport; gravity starts cleanly at the destination and protects only its own drifting handoff |
 
+### Station gravity: the basics
+
+Where and who: an open-space station and its owner. SG8 needs a stranger and a trusted member; SG9 needs TechnicalCore.
+
+| # | Do | Expected |
+|---|---|---|
+| SG4 | Craft a Gravity Generator at the Workbench, place it on the station deck within 32 blocks above or below Y=121, and switch it on from its page | The page shows it running, and a player standing in a closed room of the station has weight |
+| SG5 | Build a sealed stone room on the station deck with no air supply, put the generator inside, and switch it on | A player standing in the room has weight even though there is no air |
+| SG6 | With the generator running, stand on the open deck. Then switch it off and stand in a closed room filled with air | The player floats on both: open decks always float, and air alone gives no weight |
+| SG7 | With the generator on and the room closed, open the outside door, wait a few seconds, then close it | Weight goes while the door is open and comes back once the room is closed again |
+| SG8 | A player who is neither the owner nor a trusted member opens the generator page; then a trusted member does | The stranger's switch buttons are disabled; the trusted member can switch it |
+| SG9 | With TechnicalCore installed, cut power to the running generator, restore it, and watch the page for a minute | Weight stops on the cut and returns on the restore, with no flicker on and off during the minute |
+| SG10 | Stand still on the floor of the closed room with the generator on, switch it off from its page, then jump | The player stays on the floor when it goes off, and floats after jumping |
+| SG11 | Place two generators in the same room, run one and switch the other off | The room still has weight from the running generator |
+| SG12 | Break the Gravity Generator with a pickaxe, in Adventure mode, and pick up what drops | Exactly one Gravity Generator drops |
+| SG13 | Switch the generator on, restart the server, and join again | It is still on after the restart, and one left off stays off |
+| SG14 | On a server without TechnicalCore: place a generator on the station, switch it on, stand in the closed room, then break it | The block loads, gives weight in the closed room, and drops exactly one item |
+
 ## 3. One player, with a restart
 
 ### The places' worlds
