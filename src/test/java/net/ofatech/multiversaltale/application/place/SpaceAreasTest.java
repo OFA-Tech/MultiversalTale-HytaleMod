@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Body;
+import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -24,6 +25,9 @@ import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
 import net.ofatech.multiversaltale.domain.model.sky.Month;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
@@ -35,6 +39,7 @@ import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
+import net.ofatech.sciencecore.domain.science.Unit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -313,6 +318,39 @@ class SpaceAreasTest {
     }
 
     @Test
+    void aMicroPlanetDeckIsInItsLaneAndMovesWithTheClock() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        OpenSpace space = areas.space().orElseThrow();
+        List<OpenSpace.Lane> lanes = space.lanes();
+        assertThat(lanes).isNotEmpty();
+        OpenSpace.Lane lane = lanes.get(0);
+        Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+        Station micro = new Station(
+                "m",
+                0,
+                "Micro",
+                PlayerId.of(UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "c",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of(lane.id()));
+        areas.stationsAt(feet -> Optional.of(micro));
+
+        double au = lane.distanceKm() / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
+        double periodDays = Positions.YEAR * Math.pow(au, 1.5);
+        SpaceAreas.Real first = areas.real(deck).orElseThrow();
+        assertThat(first.body()).isEqualTo(Positions.SUN);
+        clocks.main = clocks.main.plusSeconds((long) (periodDays / 4 * 86_400));
+        SpaceAreas.Real later = areas.real(deck).orElseThrow();
+        assertThat(later.body()).isEqualTo(Positions.SUN);
+        assertThat(later.km().minus(first.km()).length()).isGreaterThan(1.0); // it moves in its lane
+    }
+
+    @Test
     void aDeckThatGoesWithABodyIsAsFarFromItAsItsBlocksSay() throws Exception {
         SpaceAreas areas = areas();
         areas.build(Optional.of(TURNING));
@@ -345,7 +383,17 @@ class SpaceAreasTest {
 
     private static Station station(String link, Optional<Vec> still) {
         return new Station(
-                "a", 0, "Home", PlayerId.of(UUID.randomUUID()), Set.of(), Station.State.OPEN, "c", link, still, false);
+                "a",
+                0,
+                "Home",
+                PlayerId.of(UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "c",
+                link,
+                still,
+                false,
+                Optional.empty());
     }
 
     @Test
@@ -390,7 +438,8 @@ class SpaceAreasTest {
                 "c",
                 "",
                 Optional.of(new Vec(500, 0, 150_000)),
-                false);
+                false,
+                Optional.empty());
         areas.stationsAt(feet -> Optional.of(Math.abs(feet.x() - StationGrid.x(0)) < 100 ? first : second));
         Spot viewer = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
         PlayerId mate = PlayerId.of(UUID.randomUUID());
@@ -684,6 +733,63 @@ class SpaceAreasTest {
         assertThat(built.arrival("test:giant")).isEmpty();
         assertThat(built.linkable("test:giant")).isFalse();
         assertThat(said.lines).anyMatch(line -> line.contains("test:giant is too wide"));
+    }
+
+    @Test
+    void aLaneIsDroppedWhenAMoonOrbitReachesTheMidpoint() {
+        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, 1000.0, null);
+        assertThat(space.lanes()).isEmpty();
+    }
+
+    @Test
+    void aLaneIsDroppedWhenAPlanetRadiusReachesTheMidpoint() {
+        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, null, 1000.0);
+        assertThat(space.lanes()).isEmpty();
+    }
+
+    @Test
+    void aLaneJustShortOfAMoonOrbitAndRadiusIsKept() {
+        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, 999.0, 999.0);
+        assertThat(space.lanes()).extracting(OpenSpace.Lane::distanceKm).containsExactly(2000.0);
+    }
+
+    /** Two planets round the Sun at innerKm and outerKm; optionally a moon orbiting the inner one and/or a radius. */
+    private static OpenSpace spaceWithPlanets(
+            double innerKm, double outerKm, Double moonOrbitKm, Double innerRadiusKm) {
+        Fact<Double> unknown = new Fact.Unknown<>("<>");
+        Orbit innerOrbit = new Orbit(Positions.SUN, known(innerKm), known(100.0), known(0.0), false);
+        Orbit outerOrbit = new Orbit(Positions.SUN, known(outerKm), known(200.0), known(0.0), false);
+        List<SkyBody> bodies = new ArrayList<>(List.of(
+                body(Positions.SUN, Optional.empty(), Optional.empty()),
+                body(
+                        "test:inner",
+                        Optional.of(innerOrbit),
+                        innerRadiusKm == null ? Optional.empty() : Optional.of(known(innerRadiusKm))),
+                body("test:outer", Optional.of(outerOrbit), Optional.empty())));
+        if (moonOrbitKm != null) {
+            bodies.add(body(
+                    "test:moon",
+                    Optional.of(new Orbit("test:inner", known(moonOrbitKm), known(10.0), known(0.0), false)),
+                    Optional.empty()));
+        }
+        return OpenSpace.of(bodies, Set.of(), TURNING);
+    }
+
+    private static SkyBody body(String id, Optional<Orbit> orbit, Optional<Fact<Double>> radius) {
+        return new SkyBody(
+                id,
+                id,
+                radius.orElse(new Fact.Unknown<>("<>")),
+                new Fact.Unknown<>("<>"),
+                orbit,
+                Optional.empty(),
+                Map.of(),
+                SkyBody.Surface.UNKNOWN,
+                Optional.empty());
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "<>", Optional.empty());
     }
 
     private SpaceAreas areas() throws Exception {

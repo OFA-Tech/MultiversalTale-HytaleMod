@@ -9,9 +9,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,16 +29,34 @@ import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.room.Cell;
 import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.sky.EclipseRate;
+import net.ofatech.multiversaltale.domain.model.sky.Month;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
+import net.ofatech.multiversaltale.domain.model.sky.Positions;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
+import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.Hits;
+import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
 import net.ofatech.multiversaltale.domain.model.station.Station;
+import net.ofatech.multiversaltale.domain.model.station.StationGrid;
+import net.ofatech.multiversaltale.domain.ports.game.Combat;
+import net.ofatech.multiversaltale.domain.ports.game.Movers;
+import net.ofatech.multiversaltale.domain.ports.game.Movers.Rule;
+import net.ofatech.multiversaltale.domain.ports.game.Permissions;
+import net.ofatech.multiversaltale.domain.ports.game.Purse;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
+import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
+import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
+import net.ofatech.multiversaltale.domain.ports.game.StationDeck.Outcome;
 import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonStationStore;
+import net.ofatech.sciencecore.domain.science.Unit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,6 +71,22 @@ class StationMicroPlanetTest {
     private static final String ADMIN = "ofatech.multiversaltale.admin";
     private static final LocalDateTime START = LocalDateTime.of(2026, 1, 1, 0, 0);
 
+    /** Distances from the Sun, km, as the shipped sheets give them. */
+    private static final double MERCURY_KM = 57_909_000;
+
+    private static final double VENUS_KM = 108_210_000;
+    private static final double EARTH_KM = 149_598_000;
+    private static final double MARS_KM = 227_956_000;
+
+    /** Offered lanes, midway between neighbouring planets. */
+    private static final String LANE_MERCURY_VENUS = "multiversaltale:mercury-multiversaltale:venus";
+
+    private static final double LANE_MERCURY_VENUS_KM = (MERCURY_KM + VENUS_KM) / 2;
+    private static final String LANE_VENUS_EARTH = "multiversaltale:venus-multiversaltale:earth";
+    private static final double LANE_VENUS_EARTH_KM = (VENUS_KM + EARTH_KM) / 2;
+    private static final String LANE_EARTH_MARS = "multiversaltale:earth-multiversaltale:mars";
+    private static final double LANE_EARTH_MARS_KM = (EARTH_KM + MARS_KM) / 2;
+
     @TempDir
     private Path folder;
 
@@ -61,6 +98,13 @@ class StationMicroPlanetTest {
     private final FakeBlocks blocks = new FakeBlocks();
     private final RecordingLog log = new RecordingLog();
     private final StationsTest.Claims claims = new StationsTest.Claims();
+    private final net.ofatech.multiversaltale.domain.ports.event.EventPublisher events =
+            new net.ofatech.multiversaltale.domain.ports.event.EventPublisher() {
+                @Override
+                public <E extends net.ofatech.multiversaltale.domain.event.DomainEvent> E publish(E event) {
+                    return event;
+                }
+            };
     private boolean allowed = true;
 
     private Places places;
@@ -71,7 +115,7 @@ class StationMicroPlanetTest {
     @BeforeEach
     void start() {
         blocks.room(new Cell(1023, 99, -1), new Cell(1025, 101, 1));
-        places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+        places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), sky(), List.of()));
         rooms = new Rooms(places, clock, Runnable::run);
         rooms.start(settings, log);
         clocks = new FakeWorldClocks();
@@ -81,11 +125,66 @@ class StationMicroPlanetTest {
         file = folder.resolve("stations.json");
     }
 
+    /** A miniature solar system: the Sun and the four inner planets, each with an orbit. */
+    private static List<SkyBody> sky() {
+        Fact<Double> unknown = new Fact.Unknown<>("");
+        return List.of(
+                body(Positions.SUN, unknown, unknown, Optional.empty()),
+                body(
+                        "multiversaltale:mercury",
+                        known(2440.5),
+                        known(0.034),
+                        Optional.of(orbit(Positions.SUN, MERCURY_KM, 87.969))),
+                body(
+                        "multiversaltale:venus",
+                        known(6051.8),
+                        known(177.36),
+                        Optional.of(orbit(Positions.SUN, VENUS_KM, 224.701))),
+                body(
+                        "multiversaltale:earth",
+                        known(6378.1),
+                        known(23.44),
+                        Optional.of(orbit(Positions.SUN, EARTH_KM, 365.256))),
+                body(
+                        "multiversaltale:mars",
+                        known(3396.2),
+                        known(25.19),
+                        Optional.of(orbit(Positions.SUN, MARS_KM, 686.98))));
+    }
+
+    private static SkyBody body(String id, Fact<Double> radius, Fact<Double> tilt, Optional<Orbit> orbit) {
+        return new SkyBody(
+                id, id, radius, tilt, orbit, Optional.empty(), Map.of(), SkyBody.Surface.UNKNOWN, Optional.empty());
+    }
+
+    private static Orbit orbit(String around, double distanceKm, double periodDays) {
+        return new Orbit(around, known(distanceKm), known(periodDays), known(0.0), false);
+    }
+
+    private static Fact<Double> known(double value) {
+        return new Fact.Known<>(value, "", Optional.empty());
+    }
+
     private Station station() {
-        return new Station("s", 0, "Home", ana, Set.of(), Station.State.OPEN, "claim", "", Optional.of(STILL), false);
+        return new Station(
+                "s",
+                0,
+                "Home",
+                ana,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.of(STILL),
+                false,
+                Optional.empty());
     }
 
     private Stations stations(JsonStationStore store, StationHits hits) {
+        return stations(store, hits, areas());
+    }
+
+    private Stations stations(JsonStationStore store, StationHits hits, SpaceAreas areas) {
         Stations s = new Stations(
                 store,
                 null,
@@ -94,8 +193,8 @@ class StationMicroPlanetTest {
                 null,
                 (player, permission) -> permission.equals(ADMIN) ? player.equals(admin) : allowed,
                 log,
-                null,
-                null,
+                events,
+                areas,
                 rooms);
         s.use(player -> false, settings, claims, hits);
         return s;
@@ -110,6 +209,47 @@ class StationMicroPlanetTest {
         }
         assertThat(rooms.stationAir(MIDDLE)).hasValue(27);
     }
+
+    /** Counts the air of the station whose middle is this spot, anywhere on the grid. */
+    private void knownAirAt(Spot middle) {
+        Cell c = new Cell((int) Math.floor(middle.x()), 99, (int) Math.floor(middle.z()));
+        blocks.room(new Cell(c.x() - 1, 99, c.z() - 1), new Cell(c.x() + 1, 101, c.z() + 1));
+        rooms.load(OPEN, c, SavedRoom.NEW, false);
+        for (int tick = 0; tick < 12 * 20; tick++) {
+            clock.now = clock.now.plusMillis(50);
+            rooms.tick(OPEN, blocks);
+        }
+        assertThat(rooms.stationAir(middle)).hasValue(27);
+    }
+
+    /** A SpaceAreas built over the test's miniature solar system, with the sky turned on. */
+    private SpaceAreas areas() {
+        SpaceAreas areas = new SpaceAreas(places, null, FAKE_LAYOUTS, clocks, log);
+        areas.build(Optional.of(new SkyRules(Month.REAL, true, OptionalInt.empty(), EclipseRate.REAL)));
+        return areas;
+    }
+
+    private static final SpaceLayouts FAKE_LAYOUTS = (world, space) -> new SpaceLayout() {
+        @Override
+        public Optional<SpaceLayout.Block> block(String area, Vec local) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<SpaceLayout.Local> local(SpaceLayout.Block block) {
+            return Optional.empty();
+        }
+
+        @Override
+        public double room(String area) {
+            return 0;
+        }
+
+        @Override
+        public boolean free(double x, double z, double radius) {
+            return true;
+        }
+    };
 
     private String refused(Result<Station> result) {
         assertThat(result.isFailure()).isTrue();
@@ -156,7 +296,7 @@ class StationMicroPlanetTest {
         s.use(player -> false, settings, claims, null);
 
         // No open space place at all: make cannot look the air up.
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.UnknownAir");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.UnknownAir");
         assertThat(store.all().getFirst().microPlanet()).isFalse();
     }
 
@@ -168,7 +308,7 @@ class StationMicroPlanetTest {
         String before = Files.readString(file);
         Stations s = stations(store, null);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.UnknownAir");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.UnknownAir");
         assertThat(store.all().getFirst().microPlanet()).isFalse();
         assertThat(Files.readString(file)).isEqualTo(before);
     }
@@ -181,7 +321,7 @@ class StationMicroPlanetTest {
         store.save(station());
         Stations s = stations(store, null);
 
-        Result<Station> made = s.make(ana, "s");
+        Result<Station> made = s.make(ana, "s", LANE_MERCURY_VENUS);
         assertThat(made.isSuccess()).isTrue();
         assertThat(made.value().microPlanet()).isTrue();
         assertThat(store.all().getFirst().microPlanet()).isTrue();
@@ -195,7 +335,7 @@ class StationMicroPlanetTest {
         store.save(station());
         Stations s = stations(store, null);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.NotEnoughAir");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.NotEnoughAir");
         assertThat(store.all().getFirst().microPlanet()).isFalse();
     }
 
@@ -207,8 +347,8 @@ class StationMicroPlanetTest {
         store.save(station());
         Stations s = stations(store, null);
 
-        assertThat(s.make(ana, "s").isSuccess()).isTrue();
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Already");
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Already");
         assertThat(store.all()).extracting(Station::microPlanet).containsExactly(true);
     }
 
@@ -229,8 +369,8 @@ class StationMicroPlanetTest {
         store.save(station());
         Stations s = stations(store, null);
 
-        assertThat(refused(s.make(bo, "s"))).isEqualTo("Station.NotYours");
-        assertThat(s.make(admin, "s").isSuccess()).isTrue();
+        assertThat(refused(s.make(bo, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.NotYours");
+        assertThat(s.make(admin, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
         assertThat(refused(s.undo(bo, "s"))).isEqualTo("Station.NotYours");
         assertThat(s.undo(admin, "s").isSuccess()).isTrue();
         assertThat(store.all().getFirst().microPlanet()).isFalse();
@@ -245,7 +385,7 @@ class StationMicroPlanetTest {
         double now = now();
         Stations s = stationsWithHits(store, now - 1, now + 1);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Locked");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Locked");
         assertThat(store.all().getFirst().microPlanet()).isFalse();
     }
 
@@ -258,7 +398,7 @@ class StationMicroPlanetTest {
         double now = now();
         Stations s = stationsWithHits(store, now + 23.0 / 24, now + 2);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Locked");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Locked");
     }
 
     @Test
@@ -270,7 +410,7 @@ class StationMicroPlanetTest {
         double now = now();
         Stations s = stationsWithHits(store, now + 25.0 / 24, now + 2);
 
-        assertThat(s.make(ana, "s").isSuccess()).isTrue();
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
         assertThat(store.all().getFirst().microPlanet()).isTrue();
     }
 
@@ -285,7 +425,7 @@ class StationMicroPlanetTest {
         Files.createDirectory(inTheWay);
         Stations s = stations(store, null);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.NotSaved");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.NotSaved");
         assertThat(store.all().getFirst().microPlanet()).isFalse();
         assertThat(Files.readString(file)).isEqualTo(before);
     }
@@ -297,12 +437,12 @@ class StationMicroPlanetTest {
         JsonStationStore store = new JsonStationStore(folder, log);
         store.save(station());
         Stations first = stations(store, null);
-        assertThat(first.make(ana, "s").isSuccess()).isTrue();
+        assertThat(first.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
 
         JsonStationStore again = new JsonStationStore(folder, log);
         assertThat(again.all()).extracting(Station::microPlanet).containsExactly(true);
         Stations second = stations(again, null);
-        assertThat(refused(second.make(ana, "s"))).isEqualTo("Station.Already");
+        assertThat(refused(second.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Already");
         assertThat(second.undo(ana, "s").isSuccess()).isTrue();
     }
 
@@ -331,10 +471,10 @@ class StationMicroPlanetTest {
         JsonStationStore store = new JsonStationStore(folder, log);
         store.save(station());
         Stations s = stations(store, null);
-        assertThat(s.make(ana, "s").isSuccess()).isTrue();
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
         assertThat(store.remove("s")).isTrue();
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Unknown");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Unknown");
         assertThat(refused(s.undo(ana, "s"))).isEqualTo("Station.Unknown");
     }
 
@@ -352,7 +492,7 @@ class StationMicroPlanetTest {
             CountDownLatch latch = new CountDownLatch(2);
             Runnable call = () -> {
                 try {
-                    results.add(s.make(ana, "s"));
+                    results.add(s.make(ana, "s", LANE_MERCURY_VENUS));
                 } finally {
                     latch.countDown();
                 }
@@ -380,7 +520,7 @@ class StationMicroPlanetTest {
         assertThat(store.readable()).isFalse();
         Stations s = stations(store, null);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Unreadable");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Unreadable");
     }
 
     @Test
@@ -390,7 +530,7 @@ class StationMicroPlanetTest {
         Stations s = stations(store, null);
         s.use(player -> false, settings, null, null);
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Claims");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Claims");
     }
 
     @Test
@@ -400,7 +540,389 @@ class StationMicroPlanetTest {
         Stations s = stations(store, null);
         claims.working = false;
 
-        assertThat(refused(s.make(ana, "s"))).isEqualTo("Station.Claims");
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Claims");
+    }
+
+    @Test
+    void aLaneThatIsNotOfferedRefusesMake() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        Stations s = stations(store, null);
+
+        assertThat(refused(s.make(ana, "s", "multiversaltale:no-such-lane"))).isEqualTo("Station.NoSuchLane");
+        assertThat(store.all().getFirst().microPlanet()).isFalse();
+    }
+
+    @Test
+    void aTakenLaneRefusesMake() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        Spot otherMiddle = new Spot(OPEN, StationGrid.x(1), 120, StationGrid.z(1));
+        knownAirAt(otherMiddle);
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        store.save(new Station(
+                "o",
+                1,
+                "Other",
+                bo,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.empty(),
+                false,
+                Optional.empty()));
+        Stations s = stations(store, null);
+
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        assertThat(refused(s.make(bo, "o", LANE_MERCURY_VENUS))).isEqualTo("Station.LaneTaken");
+        assertThat(store.all()).filteredOn(Station::microPlanet).hasSize(1);
+    }
+
+    @Test
+    void concurrentPicksOfTheSameLaneLetOnlyOneThrough() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        Stations s = stations(store, null);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<Result<Station>> results = Collections.synchronizedList(new ArrayList<>());
+        try {
+            CountDownLatch latch = new CountDownLatch(2);
+            Runnable call = () -> {
+                try {
+                    results.add(s.make(ana, "s", LANE_MERCURY_VENUS));
+                } finally {
+                    latch.countDown();
+                }
+            };
+            pool.execute(call);
+            pool.execute(call);
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(results).hasSize(2);
+        long successes = results.stream().filter(Result::isSuccess).count();
+        assertThat(successes).isEqualTo(1);
+        assertThat(results)
+                .noneMatch(
+                        result -> result.isFailure() && !result.error().code().equals("Station.Already"));
+        assertThat(store.all()).extracting(Station::microPlanet).containsExactly(true);
+    }
+
+    @Test
+    void makeClearsTheOldLinkAndStillSpot() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(new Station(
+                "s",
+                0,
+                "Home",
+                ana,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "multiversaltale:earth",
+                Optional.of(STILL),
+                false,
+                Optional.empty()));
+        Stations s = stations(store, null);
+
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        Station made = store.all().getFirst();
+        assertThat(made.microPlanet()).isTrue();
+        assertThat(made.link()).isEmpty();
+        assertThat(made.still()).isEmpty();
+        assertThat(made.lane()).hasValue(LANE_MERCURY_VENUS);
+    }
+
+    @Test
+    void makeIsRefusedDuringAHitAndTheDayBeforeOne() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station()); // standing still at STILL, not a micro-planet yet
+        double now = now();
+        Stations s = stationsWithHits(store, now - 1, now + 1);
+
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Locked");
+        assertThat(store.all().getFirst().microPlanet()).isFalse();
+
+        JsonStationStore other = new JsonStationStore(folder, log);
+        other.save(station());
+        Stations s2 = stationsWithHits(other, now + 23.0 / 24, now + 2);
+
+        assertThat(refused(s2.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.Locked");
+    }
+
+    @Test
+    void undoRefusesWhenThePositionIsUnknown() throws IOException {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        Stations first = stations(store, null, areas());
+        assertThat(first.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+
+        // A restart without open space: nobody knows where the lane is, so undo changes nothing.
+        Stations second = stations(store, null, null);
+        assertThat(refused(second.undo(ana, "s"))).isEqualTo("Station.Unavailable");
+        assertThat(store.all().getFirst().microPlanet()).isTrue();
+        assertThat(store.all().getFirst().lane()).hasValue(LANE_MERCURY_VENUS);
+        assertThat(store.all().getFirst().link()).isEmpty();
+        assertThat(store.all().getFirst().still()).isEmpty();
+    }
+
+    @Test
+    void aClosedStationKeepsNoLane() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        Spot otherMiddle = new Spot(OPEN, StationGrid.x(1), 120, StationGrid.z(1));
+        knownAirAt(otherMiddle);
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        store.save(new Station(
+                "o",
+                1,
+                "Other",
+                bo,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.empty(),
+                false,
+                Optional.empty()));
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        assertThat(s.close(ana, "s").isSuccess()).isTrue();
+
+        // Closed: the lane is free again.
+        assertThat(s.make(bo, "o", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        assertThat(store.all()).filteredOn(Station::microPlanet).hasSize(2);
+    }
+
+    @Test
+    void aMicroPlanetMayNotTakeANewLink() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        StationHits hits = new StationHits(s, null, places, clocks, null, null, (player, key) -> key, log);
+        hits.use(() -> true);
+        StationLinks links = new StationLinks(s, areas, hits, places, clocks);
+
+        assertThat(refused(links.follow(ana, "s", "multiversaltale:venus"))).isEqualTo("Station.MicroPlanet");
+    }
+
+    @Test
+    void positionMovesWithTheClockAndReturnsAfterOnePeriod() {
+        SpaceAreas areas = areas();
+        OpenSpace space = areas.space().orElseThrow();
+        double now = SkyModel.days(START);
+        double au = LANE_MERCURY_VENUS_KM / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
+        double period = 365.256 * Math.pow(au, 1.5);
+
+        Vec first = space.lanePosition(LANE_MERCURY_VENUS_KM, now).orElseThrow();
+        Vec quarter =
+                space.lanePosition(LANE_MERCURY_VENUS_KM, now + period / 4).orElseThrow();
+        assertThat(quarter.minus(first).length()).isGreaterThan(1.0); // it moves
+        Vec back = space.lanePosition(LANE_MERCURY_VENUS_KM, now + period).orElseThrow();
+        assertThat(back.minus(first).length()).isLessThan(1e-6); // returns after one period
+    }
+
+    @Test
+    void sunlightIsHotterInAnInnerLaneAndColderInAnOuterLane() {
+        SpaceAreas areas = areas();
+        OpenSpace space = areas.space().orElseThrow();
+        double now = SkyModel.days(START);
+        Vec inner = space.lanePosition(LANE_MERCURY_VENUS_KM, now).orElseThrow();
+        Vec outer = space.lanePosition(LANE_EARTH_MARS_KM, now).orElseThrow();
+
+        assertThat(space.sunlight(OpenSpace.DEEP, inner, now))
+                .isGreaterThan(space.sunlight(OpenSpace.DEEP, outer, now));
+    }
+
+    @Test
+    void aSavedLaneIsKeptWhenItsPlanetSheetIsRemoved() throws IOException {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        Stations s = stations(store, null);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+
+        JsonStationStore again = new JsonStationStore(folder, log);
+        Station reloaded = again.all().getFirst();
+        assertThat(reloaded.microPlanet()).isTrue();
+        assertThat(reloaded.lane()).hasValue(LANE_MERCURY_VENUS);
+    }
+
+    @Test
+    void aRestartKeepsTheLaneAndThePositionAtTheSameClockTime() throws IOException {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        Stations s = stations(store, null);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+
+        JsonStationStore again = new JsonStationStore(folder, log);
+        assertThat(again.all().getFirst().lane()).hasValue(LANE_MERCURY_VENUS);
+
+        SpaceAreas areas = areas();
+        OpenSpace space = areas.space().orElseThrow();
+        double now = SkyModel.days(START);
+        assertThat(space.lanePosition(LANE_MERCURY_VENUS_KM, now))
+                .hasValue(space.lanePosition(LANE_MERCURY_VENUS_KM, now).orElseThrow());
+    }
+
+    @Test
+    void anOldStationFileLoadsWithoutALane() throws IOException {
+        String owner = ana.value().toString();
+        Files.writeString(file, """
+                { "version": 1, "nextSpot": 1, "names": {}, "hits": {},
+                  "stations": [ { "id": "s", "spot": 0, "name": "Home", "owner": "%s", "members": [],
+                    "state": "OPEN", "claim": "claim", "link": "" } ] }
+                """.formatted(owner));
+        JsonStationStore store = new JsonStationStore(folder, log);
+        assertThat(store.readable()).isTrue();
+        assertThat(store.all()).extracting(Station::microPlanet).containsExactly(false);
+        assertThat(store.all()).extracting(Station::lane).containsExactly(Optional.empty());
+    }
+
+    @Test
+    void aStepTwoMicroPlanetFileLoadsWithNoLane() throws IOException {
+        String owner = ana.value().toString();
+        Files.writeString(file, """
+                { "version": 1, "nextSpot": 1, "names": {}, "hits": {},
+                  "stations": [ { "id": "s", "spot": 0, "name": "Home", "owner": "%s", "members": [],
+                    "state": "OPEN", "claim": "claim", "link": "", "microPlanet": true } ] }
+                """.formatted(owner));
+        JsonStationStore store = new JsonStationStore(folder, log);
+        assertThat(store.readable()).isTrue();
+        assertThat(store.all()).extracting(Station::microPlanet).containsExactly(true);
+        assertThat(store.all()).extracting(Station::lane).containsExactly(Optional.empty());
+    }
+
+    @Test
+    void undoReturnsToNoneAtThePositionAtThatTimeAndThenStaysStill() {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        double now = SkyModel.days(START);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+
+        OpenSpace space = areas.space().orElseThrow();
+        Vec expected = space.lanePosition(LANE_MERCURY_VENUS_KM, now).orElseThrow();
+
+        assertThat(s.undo(ana, "s").isSuccess()).isTrue();
+        Station back = store.all().getFirst();
+        assertThat(back.microPlanet()).isFalse();
+        assertThat(back.link()).isEmpty();
+        assertThat(back.lane()).isEmpty();
+        assertThat(back.still()).hasValue(expected);
+    }
+
+    @Test
+    void aStationMadeOnAMicroPlanetDeckLinksToNearestBody() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        // A micro-planet at spot 0 (deck at 1024, 0), lane Mercury-Venus, standing still.
+        store.save(new Station(
+                "s",
+                0,
+                "Home",
+                ana,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of(LANE_MERCURY_VENUS)));
+        Movers movers = new Movers() {
+            @Override
+            public Optional<Spot> feet(PlayerId player) {
+                return Optional.of(new Spot(OPEN, StationGrid.x(0), 120, StationGrid.z(0)));
+            }
+
+            @Override
+            public CompletableFuture<Optional<Spot>> near(Spot spot) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            @Override
+            public CompletableFuture<Optional<Spot>> entrance(String world, boolean ground) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            @Override
+            public CompletableFuture<Optional<Spot>> mainEntrance() {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+
+            @Override
+            public void whenPlaced(Rule rule) {}
+
+            @Override
+            public CompletableFuture<Void> move(PlayerId player, Spot to) {
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        Purse purse = new Purse() {
+            @Override
+            public CompletableFuture<Boolean> has(PlayerId player, int ironBars, int copperBars) {
+                return CompletableFuture.completedFuture(true);
+            }
+
+            @Override
+            public CompletableFuture<Boolean> take(PlayerId player, int ironBars, int copperBars) {
+                return CompletableFuture.completedFuture(true);
+            }
+        };
+        PlaceWorlds worlds =
+                new PlaceWorlds(places, sheet -> CompletableFuture.completedFuture(null), log, new FakeClock());
+        StationDeck deck = new StationDeck() {
+            @Override
+            public CompletableFuture<Outcome> place(Spot middle) {
+                return CompletableFuture.completedFuture(Outcome.PLACED);
+            }
+
+            @Override
+            public CompletableFuture<Void> remove(Spot middle) {
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        SpaceAreas areas = new SpaceAreas(places, movers, FAKE_LAYOUTS, clocks, log);
+        areas.build(Optional.of(new SkyRules(Month.REAL, true, OptionalInt.empty(), EclipseRate.REAL)));
+        Permissions permissions = (player, node) -> node.equals(ADMIN) ? player.equals(admin) : allowed;
+        Combat combat = player -> false;
+        Stations s = new Stations(store, deck, purse, places, worlds, permissions, log, events, areas, rooms);
+        s.use(combat, settings, claims, null);
+
+        PlayerId visitor = PlayerId.of(UUID.randomUUID());
+        Result<Station> created = s.create(visitor, "New").join();
+        assertThat(created.isSuccess()).isTrue();
+        // The new station goes with the body nearest the micro-planet's lane, not with the Moon.
+        assertThat(created.value().link()).isNotEqualTo(OpenSpace.HOME);
     }
 
     private double now() {

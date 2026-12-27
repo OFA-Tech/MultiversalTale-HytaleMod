@@ -329,16 +329,28 @@ public final class SpaceAreas {
         return Optional.of(new Where(area, area, ball, frame, at, frame.logical(at), day));
     }
 
-    /** A station's deck is where the station is: beside its body, or where it stays. */
+    /** A station's deck is where the station is: beside its body, where it stays, or in its lane round the Sun. */
     private static Optional<Where> beside(OpenSpace now, Station station, Vec local, double day) {
-        String link = station.link();
-        Optional<Vec> logical = station.still().or(() -> now.stationSpot(link, day));
-        return logical.map(spot -> {
-            String body = station.still().isPresent() ? OpenSpace.DEEP : link;
+        Optional<Vec> logical;
+        String body;
+        String scale;
+        if (station.still().isPresent()) {
+            logical = station.still();
+            body = OpenSpace.DEEP;
+            scale = OpenSpace.DEEP;
+        } else if (station.microPlanet() && station.lane().isPresent()) {
+            // A micro-planet moves in its lane: its logical spot follows the lane by the clock.
+            logical = now.laneDistance(station.lane().get()).flatMap(distance -> now.lanePosition(distance, day));
+            body = Positions.SUN;
+            scale = OpenSpace.DEEP;
+        } else {
+            String link = station.link();
+            logical = now.stationSpot(link, day);
+            body = link;
             // Blocks do not turn here, and the deck is its own middle.
-            String scale = station.still().isPresent() ? OpenSpace.DEEP : now.scaleAround(link);
-            return new Where(scale, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day);
-        });
+            scale = now.scaleAround(link);
+        }
+        return logical.map(spot -> new Where(scale, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day));
     }
 
     /** The day bodies are moved by; empty while the sky is left to Hytale, when nobody knows where they are. */

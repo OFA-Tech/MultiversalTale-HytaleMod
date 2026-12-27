@@ -283,12 +283,27 @@ public final class Stations {
         PlaceSheet place = space.get();
         // Read here: what follows may run away from the thread of the player's world.
         // On the deck of a station that stays still, the nearest body to where that one stays.
-        String link = areas.linkFor(
-                player,
-                spot -> at(spot).map(deckOf -> deckOf.still()
-                        .flatMap(still ->
-                                areas.day().flatMap(day -> areas.space().flatMap(all -> all.nearest(still, day))))
-                        .orElseGet(() -> deckOf.link().isEmpty() ? OpenSpace.HOME : deckOf.link())));
+        // On the deck of a micro-planet, the nearest body to where its lane stands today.
+        String link = areas.linkFor(player, spot -> {
+            Optional<Station> deck = at(spot);
+            if (deck.isEmpty()) {
+                return Optional.empty();
+            }
+            Station deckOf = deck.get();
+            if (deckOf.microPlanet() && deckOf.lane().isPresent()) {
+                return areas.day()
+                        .flatMap(day -> areas.space()
+                                .flatMap(osp -> osp.laneDistance(deckOf.lane().get())
+                                        .flatMap(distance -> osp.lanePosition(distance, day))
+                                        .flatMap(laneSpot -> osp.nearest(laneSpot, day))));
+            }
+            Optional<String> stillLink = deckOf.still()
+                    .flatMap(still ->
+                            areas.day().flatMap(day -> areas.space().flatMap(all -> all.nearest(still, day))));
+            return stillLink.isPresent()
+                    ? stillLink
+                    : Optional.of(deckOf.link().isEmpty() ? OpenSpace.HOME : deckOf.link());
+        });
         return purse.has(player, iron, copper)
                 .thenCompose(carried -> carried
                         ? worlds.open(place)
@@ -499,14 +514,14 @@ public final class Stations {
     }
 
     /**
-     * Makes the station a micro-planet, or returns it to an ordinary station at its current spot. Both are link
-     * changes: the same refusals apply as for a link change, in particular a hit that is announced or running. The station's name is its own name,
-     * and undoing it returns it to "none".
+     * Makes the station a micro-planet in the chosen lane. The lane is saved on the station; its old link and still
+     * spot do not survive, and it moves in its lane from now on. {@link Rooms#stationAir} is asked on the calling
+     * thread, so the caller must be on the thread of the station's world (open space). No page action, command or API
+     * reaches this yet; only tests call it.
      *
-     * <p>{@link Rooms#stationAir} is asked on the calling thread, so the caller must be on the thread of the
-     * station's world (open space). No page action, command or API reaches this yet; only tests call it.
+     * @param laneId the id of an offered lane; refused when it is not offered or is already taken
      */
-    synchronized Result<Station> make(PlayerId actor, String id) {
+    synchronized Result<Station> make(PlayerId actor, String id, String laneId) {
         return change(actor, id, false, station -> {
             if (station.microPlanet()) {
                 return no("Already", "It is a micro-planet already");
@@ -526,7 +541,21 @@ public final class Stations {
             if (air.getAsInt() < need) {
                 return no("NotEnoughAir", "It holds " + air.getAsInt() + " blocks of air, " + need + " are needed");
             }
-            return Result.success(station.withMicroPlanet(true));
+            Optional<OpenSpace> space = areas == null ? Optional.empty() : areas.space();
+            if (space.isEmpty()) {
+                return no("Unavailable", "Nobody knows where the lanes are");
+            }
+            Optional<OpenSpace.Lane> lane = space.get().lanes().stream()
+                    .filter(offered -> offered.id().equals(laneId))
+                    .findFirst();
+            if (lane.isEmpty()) {
+                return no("NoSuchLane", "That lane is not offered");
+            }
+            if (taken(lane.get())) {
+                return no("LaneTaken", "That lane is already taken");
+            }
+            return Result.success(
+                    station.following("", Optional.empty()).withLane(laneId).withMicroPlanet(true));
         });
     }
 
@@ -536,11 +565,36 @@ public final class Stations {
             if (!station.microPlanet()) {
                 return no("None", "It is not a micro-planet");
             }
-            if (hits != null && hits.held(station)) {
-                return no("Locked", "Not during a hit or in the day before one");
+            Optional<Vec> at = currentSpot(station);
+            if (at.isEmpty()) {
+                return no("Unavailable", "Nobody knows where the lanes are");
             }
-            return Result.success(station.withMicroPlanet(false));
+            // Back to "none" at where it is at that moment, then it stays still there.
+            return Result.success(station.following("", at).withLane(null).withMicroPlanet(false));
         });
+    }
+
+    /** Whether another open micro-planet already takes this lane. A closed one keeps no lane. */
+    private boolean taken(OpenSpace.Lane lane) {
+        return store.all().stream()
+                .filter(station -> station.state() == Station.State.OPEN)
+                .filter(Station::microPlanet)
+                .anyMatch(station -> station.lane().map(lane.id()::equals).orElse(false));
+    }
+
+    /** Where this micro-planet is at the current moment: its lane position at the clock's day. */
+    private Optional<Vec> currentSpot(Station station) {
+        if (areas == null || !station.microPlanet() || station.lane().isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Double> day = areas.day();
+        Optional<OpenSpace> space = areas.space();
+        if (day.isEmpty() || space.isEmpty()) {
+            return Optional.empty();
+        }
+        return space.get()
+                .laneDistance(station.lane().get())
+                .flatMap(distance -> space.get().lanePosition(distance, day.get()));
     }
 
     private interface Change {

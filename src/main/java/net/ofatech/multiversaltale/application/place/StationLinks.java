@@ -59,10 +59,15 @@ public final class StationLinks {
         }
         Optional<OpenSpace> space = areas.space();
         Optional<Double> day = areas.day();
-        Optional<Vec> spot = station.value()
-                .still()
-                .or(() -> space.flatMap(found ->
-                        day.flatMap(now -> found.stationSpot(station.value().link(), now))));
+        Station st = station.value();
+        Optional<Vec> spot;
+        if (st.microPlanet() && st.lane().isPresent()) {
+            // A micro-planet's spot is its lane position at the clock's day.
+            spot = space.flatMap(found -> day.flatMap(
+                    now -> found.laneDistance(st.lane().get()).flatMap(distance -> found.lanePosition(distance, now))));
+        } else {
+            spot = st.still().or(() -> space.flatMap(found -> day.flatMap(now -> found.stationSpot(st.link(), now))));
+        }
         return space.isEmpty() || day.isEmpty() || spot.isEmpty()
                 ? no("Unavailable", "Nobody knows where the bodies are")
                 : Result.success(new Asked(station.value(), space.get(), day.get(), spot.get()));
@@ -176,6 +181,9 @@ public final class StationLinks {
             return Result.failure(found.error());
         }
         Asked asked = found.value();
+        if (asked.station().microPlanet()) {
+            return no("MicroPlanet", "Undo the micro-planet first before changing its link");
+        }
         Result<Vec> spot = spotFor(asked, body);
         if (spot.isFailure()) {
             return Result.failure(spot.error());
@@ -185,6 +193,9 @@ public final class StationLinks {
             if (!now.link().equals(asked.station().link())
                     || !now.still().equals(asked.station().still())) {
                 return no("Busy", "It changed meanwhile");
+            }
+            if (now.microPlanet()) {
+                return no("MicroPlanet", "Undo the micro-planet first before changing its link");
             }
             if (body.equals(now.link()) || body.isEmpty() && now.link().equals(Positions.SUN)) {
                 return no("Already", "It follows that already");

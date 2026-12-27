@@ -15,7 +15,7 @@ public final class Positions {
     public static final String EARTH = "multiversaltale:earth";
     private static final String MOON = "multiversaltale:moon";
     /** Days of one real year, as the sheets give periods. */
-    private static final double YEAR = 365.256;
+    public static final double YEAR = 365.256;
 
     private final SkyModel sky;
     private final Map<String, Orbit> orbits;
