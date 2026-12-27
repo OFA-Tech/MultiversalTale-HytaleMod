@@ -79,6 +79,16 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
         return new Exposure(strengths);
     }
 
+    /** Cold water below 0 C is the strongest cold; applied after lit() too, so light cannot undo it. */
+    public static Exposure coldWater(Exposure exposure, Fact<Double> shade, boolean inWater) {
+        if (!inWater || !(shade instanceof Fact.Known<Double> coldest) || coldest.value() >= COLD_STARTS) {
+            return exposure;
+        }
+        Map<Danger, Double> strengths = new HashMap<>(exposure.strengths);
+        strengths.put(Danger.COLD, 1.0);
+        return new Exposure(strengths, exposure.starHeat);
+    }
+
     /**
      * In the vacuum around a star, the strength of its light decides cold and heat, not a measured temperature.
      *

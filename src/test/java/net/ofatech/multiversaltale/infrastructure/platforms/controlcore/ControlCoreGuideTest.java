@@ -207,10 +207,11 @@ class ControlCoreGuideTest {
 
         String cold = shown(partText("multiversaltale.guide.dangers.cold.value"), english);
         assertThat(cold)
-                .isEqualTo("At its strongest and normal speed: warning at "
-                        + warningSeconds(Danger.COLD) + " s, full at "
-                        + seconds(Danger.COLD) + " s."
-                        + " A suit, or a room with air, stops it.");
+                .isEqualTo(
+                        "At its strongest and normal speed: warning at "
+                                + warningSeconds(Danger.COLD) + " s, full at "
+                                + seconds(Danger.COLD) + " s."
+                                + " A suit, or a room with air, stops it. If the server turns on Cold water, water on a freezing place is the strongest cold.");
 
         String heat = shown(partText("multiversaltale.guide.dangers.heat.value"), english);
         assertThat(heat)

@@ -112,6 +112,9 @@ public final class HytaleBodies implements Bodies {
             StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private final Map<UUID, ChosenLanding> landings = new ConcurrentHashMap<>();
     private final Set<UUID> haunting = ConcurrentHashMap.newKeySet();
+    /** Players whose feet-fluid read already failed, so the error is logged once. */
+    private final Set<UUID> feetInWaterFailed = ConcurrentHashMap.newKeySet();
+
     private final Failures failures = new Failures();
     private final Log log;
     private final SuitKinds suits;
@@ -458,6 +461,33 @@ public final class HytaleBodies implements Bodies {
             long found = LivingEntity.getPackedMaterialAndFluidAtBreathingHeight(entity, store);
             return BlockMaterial.VALUES[MathUtil.unpackLeft(found)] == BlockMaterial.Empty
                     && MathUtil.unpackRight(found) == Fluid.EMPTY_ID;
+        }
+
+        @Override
+        public boolean feetInWater() {
+            try {
+                var transform = chunk.getComponent(index, TransformComponent.getComponentType());
+                var position = transform.getPosition();
+                var world = store.getExternalData().getWorld();
+                if (world == null || !world.isAlive()) {
+                    return false;
+                }
+                SectionReader reader = new SectionReader(world.getChunkStore());
+                int x = MathUtil.floor(position.x());
+                int y = MathUtil.floor(position.y());
+                int z = MathUtil.floor(position.z());
+                int fluidId = reader.getFluidId(x, y, z);
+                if (fluidId == Fluid.EMPTY_ID) {
+                    return false;
+                }
+                Fluid fluid = Fluid.getAssetMap().getAsset(fluidId);
+                return fluid != null && HytaleFluids.isWater(fluid.getId());
+            } catch (RuntimeException t) {
+                if (feetInWaterFailed.add(player)) {
+                    log.error("Could not read the fluid under a player's feet", t);
+                }
+                return false;
+            }
         }
 
         @Override

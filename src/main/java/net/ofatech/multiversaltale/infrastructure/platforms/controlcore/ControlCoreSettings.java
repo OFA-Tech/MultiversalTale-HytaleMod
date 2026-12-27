@@ -71,6 +71,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> roomReach;
     private final Setting<Integer> roomSpeed;
     private final Setting<List<String>> leakyBlocks;
+    private final Setting<Boolean> coldWater;
 
     public ControlCoreSettings(SettingsApi settings) {
         registry = settings;
@@ -306,6 +307,15 @@ public final class ControlCoreSettings implements PlaceSettings {
                                                 "settings.leaky_blocks.desc",
                                                 "Ids of blocks that let air through. Fences, bars, cages, ladders and leaves always do."))
                                 .inCategory(category))
+                .value();
+        coldWater = settings.register(SettingDefinition.server(MOD, "cold-water", SettingType.bool(), false)
+                        .named(text("settings.cold_water", "Cold water"))
+                        .describedAs(
+                                text(
+                                        "settings.cold_water.desc",
+                                        "On a place whose coldest temperature is known and below 0 C, water is the strongest cold. "
+                                                + "Cold must be on too; suits and rooms protect as they do from other cold. Off by default."))
+                        .inCategory(category))
                 .value();
     }
 
@@ -591,6 +601,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean safeReturn() {
         return safeReturn.get();
+    }
+
+    @Override
+    public boolean coldWater() {
+        return coldWater.get();
     }
 
     @Override

@@ -105,11 +105,13 @@ class ControlCoreSettingsTest {
                         "multiversaltale:room-size",
                         "multiversaltale:room-reach",
                         "multiversaltale:room-speed",
-                        "multiversaltale:leaky-blocks");
+                        "multiversaltale:leaky-blocks",
+                        "multiversaltale:cold-water");
         assertThat(settings.roomSize()).isEqualTo(4096);
         assertThat(settings.roomReach()).isEqualTo(64);
         assertThat(settings.roomSpeed()).isEqualTo(2000);
         assertThat(settings.leakyBlocks()).isEmpty();
+        assertThat(settings.coldWater()).isFalse();
         assertThat(settings.travelInFights()).isFalse();
         assertThat(settings.callReach()).isEqualTo(512);
         assertThat(settings.callWait()).isEqualTo(60);
@@ -165,6 +167,15 @@ class ControlCoreSettingsTest {
         assertThat(settings.jumpCap()).isEqualTo(8);
         stored.put("multiversaltale:drift-drag", 25);
         assertThat(settings.driftDrag()).isEqualTo(25);
+    }
+
+    @Test
+    void coldWaterIsOffByDefaultAndCanBeSwitchedOn() {
+        assertThat(settings.coldWater()).isFalse();
+
+        stored.put("multiversaltale:cold-water", true);
+
+        assertThat(settings.coldWater()).isTrue();
     }
 
     @Test

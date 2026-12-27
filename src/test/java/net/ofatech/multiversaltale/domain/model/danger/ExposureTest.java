@@ -283,6 +283,91 @@ class ExposureTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "273.15, 0, 0",
+        "273.14, 0, 1",
+        "272.15, 0, 1",
+        "3, 0, 1",
+        "100, 0, 1",
+        "293, 0, 0",
+        "318.15, 0, 0",
+        "356.15, 0, 0",
+        "500, 0, 0"
+    })
+    void coldWaterRaisesColdToStrongestBelowZeroC(double kelvin, double dryCold, double wetCold) {
+        // Breathable air, no realm: the place's own temperature does nothing. Only cold water adds cold.
+        Fact<Double> shade = known(kelvin);
+        Exposure dry = Exposure.of(known(101_325), Air.BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, false);
+        assertThat(dry.strength(Danger.COLD)).isCloseTo(dryCold, within(1e-9));
+
+        Exposure wet = Exposure.coldWater(dry, shade, true);
+        assertThat(wet.strength(Danger.COLD)).isCloseTo(wetCold, within(1e-9));
+    }
+
+    @Test
+    void coldWaterInARealmRaisesColdToStrongest() {
+        // A realm's own cold counts; cold water on top reaches the strongest.
+        Fact<Double> shade = known(194.65);
+        Exposure dry = Exposure.of(known(101_325), Air.BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, true);
+        assertThat(dry.strength(Danger.COLD)).isCloseTo(0.5, within(1e-9));
+        Exposure wet = Exposure.coldWater(dry, shade, true);
+        assertThat(wet.strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @Test
+    void coldWaterColdestUnknownChangesNothing() {
+        Exposure dry = Exposure.of(known(101_325), Air.BREATHABLE, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false);
+        assertThat(dry.strength(Danger.COLD)).isZero();
+        Exposure wet = Exposure.coldWater(dry, UNKNOWN, true);
+        assertThat(wet.strength(Danger.COLD)).isZero();
+    }
+
+    @Test
+    void coldWaterNotBreathableAirWithKnownPressureIsFullCold() {
+        Fact<Double> shade = known(273.15 - 1);
+        Exposure wet = Exposure.coldWater(
+                Exposure.of(known(101_325), Air.NOT_BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, false),
+                shade,
+                true);
+        assertThat(wet.strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @Test
+    void coldWaterInTheSunWithWarmDayAndColdColdestIsFullCold() {
+        Fact<Double> shade = known(273.15 - 1);
+        Exposure wet = Exposure.coldWater(
+                Exposure.of(known(101_325), Air.BREATHABLE, shade, known(318.15), UNKNOWN, UNKNOWN, true, false),
+                shade,
+                true);
+        assertThat(wet.strength(Danger.COLD)).isEqualTo(1);
+        assertThat(wet.strength(Danger.HEAT)).isZero();
+    }
+
+    @Test
+    void aSuitAndASealedRoomProtectFromColdWaterAsFromOtherCold() {
+        Suit basic = Suit.basic(Suit.BASIC_GAS);
+        Fact<Double> shade = known(116.15);
+        Exposure wet = Exposure.coldWater(
+                Exposure.of(known(101_325), Air.BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, true),
+                shade,
+                true);
+        assertThat(wet.factors(danger -> Rating.NORMAL, basic, danger -> 1).get(Danger.COLD))
+                .isZero();
+        assertThat(wet.factors(danger -> Rating.NORMAL, Suit.NONE, danger -> 0).get(Danger.COLD))
+                .isZero();
+    }
+
+    @Test
+    void coldWaterDoesNotChangeAlreadyFullCold() {
+        // Cold water only raises cold; already full cold stays full.
+        Fact<Double> shade = known(116.15);
+        Exposure full = Exposure.of(known(101_325), Air.BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, true);
+        assertThat(full.strength(Danger.COLD)).isEqualTo(1);
+        Exposure wet = Exposure.coldWater(full, shade, true);
+        assertThat(wet.strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @ParameterizedTest
     @CsvSource({"true", "false"})
     void pressureKillsAHumanLongBeforeColdOrHeat(boolean inSun) {
         Map<Danger, Double> factors = human(space(inSun), Suit.NONE);

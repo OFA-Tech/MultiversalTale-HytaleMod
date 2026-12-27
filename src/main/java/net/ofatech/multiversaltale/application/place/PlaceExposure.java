@@ -22,6 +22,7 @@ public final class PlaceExposure {
 
     private final Places places;
     private final PlaceAir air;
+    private volatile PlaceSettings settings;
 
     public PlaceExposure(Places places, PlaceAir air) {
         this.places = places;
@@ -35,9 +36,15 @@ public final class PlaceExposure {
         lights = byPosition;
     }
 
+    void useSettings(PlaceSettings settings) {
+        this.settings = settings;
+    }
+
     public Exposure of(LivingBody body) {
         Spot head = body.head();
         Surroundings here = air.around(body.player(), head);
+        // A sealed room keeps cold water out, as it keeps out the place's own cold.
+        boolean inWater = coldWaterOn() && body.feetInWater() && !air.keptOut(body.player(), head);
         return places.in(head.world())
                 .map(place -> {
                     Optional<SpaceAreas.Light> light = place.floating() ? lights.apply(head) : Optional.empty();
@@ -53,7 +60,8 @@ public final class PlaceExposure {
                                         new Fact.Known<>(found.sunlight(), "", Optional.empty(), true),
                                         shining > 0,
                                         shining,
-                                        place.realmPlayersMayEnter().isPresent());
+                                        place.realmPlayersMayEnter().isPresent(),
+                                        inWater);
                             })
                             .orElseGet(() -> of(
                                     place,
@@ -61,7 +69,8 @@ public final class PlaceExposure {
                                     here.air(),
                                     place.sunlight(),
                                     inSun(place, head, body),
-                                    place.realmPlayersMayEnter().isPresent()));
+                                    place.realmPlayersMayEnter().isPresent(),
+                                    inWater));
                 })
                 .orElse(NONE);
     }
@@ -84,23 +93,30 @@ public final class PlaceExposure {
 
     /** The strongest each danger gets in this place, in the sun or out of it. */
     public Exposure worst(PlaceSheet place) {
-        return of(place, true).orWorse(of(place, false));
+        return of(place, true, false).orWorse(of(place, false, false));
     }
 
-    private static Exposure of(PlaceSheet place, boolean inSun) {
+    private static Exposure of(PlaceSheet place, boolean inSun, boolean inWater) {
         return of(
                 place,
                 place.pressure(),
                 Air.of(place.pressure(), place.air()),
                 place.sunlight(),
                 inSun,
-                place.realmPlayersMayEnter().isPresent());
+                place.realmPlayersMayEnter().isPresent(),
+                inWater);
     }
 
     private static Exposure of(
-            PlaceSheet place, Fact<Double> pressure, Air air, Fact<Double> sunlight, boolean inSun, boolean realm) {
+            PlaceSheet place,
+            Fact<Double> pressure,
+            Air air,
+            Fact<Double> sunlight,
+            boolean inSun,
+            boolean realm,
+            boolean inWater) {
         double shining = inSun && sunlight instanceof Fact.Known<Double> light ? light.value() : 0;
-        return of(place, pressure, air, sunlight, inSun, shining, realm);
+        return of(place, pressure, air, sunlight, inSun, shining, realm, inWater);
     }
 
     private static Exposure of(
@@ -110,20 +126,17 @@ public final class PlaceExposure {
             Fact<Double> sunlight,
             boolean inSun,
             double shining,
-            boolean realm) {
-        Exposure found = Exposure.of(
-                pressure,
-                air,
-                place.temperatureMin(),
-                place.temperatureMax(),
-                sunlight,
-                place.radiation(),
-                inSun,
-                realm);
-        // A room in open space has its pressure back, and keeps the rules of rooms.
-        return place.floating() && Exposure.noPressure(pressure) && sunlight instanceof Fact.Known<Double> light
-                ? found.lit(place.starlight(), light.value(), shining)
-                : found;
+            boolean realm,
+            boolean inWater) {
+        Fact<Double> shade = place.temperatureMin();
+        Exposure found =
+                Exposure.of(pressure, air, shade, place.temperatureMax(), sunlight, place.radiation(), inSun, realm);
+        // A room in open space has its pressure back, and keeps the rules of rooms. lit() replaces COLD with the
+        // light's answer, so cold water is re-applied after it: light cannot undo cold water.
+        if (place.floating() && Exposure.noPressure(pressure) && sunlight instanceof Fact.Known<Double> light) {
+            found = found.lit(place.starlight(), light.value(), shining);
+        }
+        return Exposure.coldWater(found, shade, inWater);
     }
 
     public boolean needsGas(PlayerId player, Spot spot, PlaceSettings settings) {
@@ -138,5 +151,10 @@ public final class PlaceExposure {
                 .filter(sun -> place.bodies().stream().noneMatch(planet -> planet.shades(head, sun)))
                 .filter(sun -> !body.blockTowards(sun))
                 .isPresent();
+    }
+
+    /** Only read the fluid when Cold water and Cold are both on. */
+    private boolean coldWaterOn() {
+        return settings != null && settings.coldWater() && settings.speed(Danger.COLD) > 0;
     }
 }

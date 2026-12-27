@@ -529,6 +529,9 @@ a speed (`...-speed`), 1 at first. Radiation is on at first. Switch on only the 
 | D14 | Wear armour and repeat D2 | The same harm as without armour |
 | D15 | Set the game to Spanish, then to Brazilian Portuguese, and repeat D2 and D4. Look at our settings in the panel | Warnings, death messages and settings are in that language |
 | D16 | Stay passed out, then keep frostbite for 20 s | The dark screen, the frost and the slowness stay steady, without a flicker each second |
+| CW1 | On the Moon in direct sunlight, with Cold and Cold water on, pour water and stand in it | The cold meter fills at its strongest speed: warning, then frostbite and harm |
+| CW2 | Same spot and water, but Cold water off | The water does nothing; no cold warning or harm |
+| CW3 | With Cold and Cold water on, stand in a sealed full room (no breathable air there) and pour water | The room keeps the cold water out; no cold from the water |
 
 Radiation, on Mars, with ScienceCore 0.2.0 and `/sc-dose` or its screen to read the dose:
 

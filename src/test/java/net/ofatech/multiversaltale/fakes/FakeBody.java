@@ -30,6 +30,8 @@ public final class FakeBody implements LivingBody {
 
     public java.util.OptionalLong teleported = java.util.OptionalLong.empty();
     public boolean headInAir = true;
+    public boolean feetInWater = false;
+    public int feetInWaterReads;
     public boolean dead;
     public String biome;
     public boolean blockInReach;
@@ -87,6 +89,12 @@ public final class FakeBody implements LivingBody {
     @Override
     public boolean headInAir() {
         return headInAir;
+    }
+
+    @Override
+    public boolean feetInWater() {
+        feetInWaterReads++;
+        return feetInWater;
     }
 
     @Override

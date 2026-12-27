@@ -117,7 +117,7 @@ final class ControlCoreGuide {
                                 "cold",
                                 "Cold",
                                 "At its strongest and normal speed: warning at {warning} s, full at {seconds} s. A suit, or a room with air,"
-                                        + " stops it.",
+                                        + " stops it. If the server turns on Cold water, water on a freezing place is the strongest cold.",
                                 Danger.COLD),
                         dangerFact(
                                 "heat",

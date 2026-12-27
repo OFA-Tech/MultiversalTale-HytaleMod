@@ -20,6 +20,9 @@ public interface LivingBody extends SuitWearer {
     /** Whether the head is in neither a liquid nor a block. Says nothing about the place's air. */
     boolean headInAir();
 
+    /** Whether the player's feet are in water; false where the cell or section is not loaded, or the read fails. */
+    boolean feetInWater();
+
     /** The biome the player is in; empty where Hytale tells none. */
     default Optional<String> biome() {
         return Optional.empty();

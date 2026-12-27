@@ -104,6 +104,11 @@ public interface PlaceSettings {
         return false;
     }
 
+    /** With Cold also on, cold water on a place whose coldest temperature is below 0 C is the strongest cold. Off by default. */
+    default boolean coldWater() {
+        return false;
+    }
+
     /** Percent of a drifting player's speed lost each second; 0 keeps it, as in space. */
     default int driftDrag() {
         return 0;

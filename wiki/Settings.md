@@ -51,3 +51,4 @@ each gets its own switch there.
 | Rooms: distance | `multiversaltale:room-reach` | 64 | Blocks from the Air Maker, 8 to 127 |
 | Rooms: search speed | `multiversaltale:room-speed` | 2000 | Blocks per world and tick, 100 to 20000 |
 | Rooms: blocks that leak | `multiversaltale:leaky-blocks` | none | Block ids that let air through |
+| Cold water | `multiversaltale:cold-water` | off | On a cold place, water is the strongest cold; off by default |

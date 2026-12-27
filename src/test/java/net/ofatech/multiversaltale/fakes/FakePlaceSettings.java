@@ -68,6 +68,7 @@ public final class FakePlaceSettings implements PlaceSettings {
     public int roomReach = 64;
     public int roomSpeed = 2000;
     public List<String> leakyBlocks = List.of();
+    public boolean coldWater;
     /** Ids of dangers whose settings cannot be made. */
     public final Set<String> broken = new HashSet<>();
 
@@ -257,6 +258,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     @Override
     public List<String> leakyBlocks() {
         return leakyBlocks;
+    }
+
+    @Override
+    public boolean coldWater() {
+        return coldWater;
     }
 
     @Override

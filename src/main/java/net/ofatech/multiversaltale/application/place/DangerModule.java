@@ -172,7 +172,10 @@ public final class DangerModule implements FeatureModule {
     @Override
     public void start(ModuleContext context) {
         context.capabilities().find(DangerWarnings.class).ifPresent(found -> warnings = found);
-        context.capabilities().find(PlaceSettings.class).ifPresent(found -> settings = found);
+        context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
+            settings = found;
+            exposure.useSettings(found);
+        });
         context.capabilities().find(PlayerKeep.class).ifPresent(kept::store);
         context.capabilities().find(DangerRatings.class).ifPresent(found -> ratings = found);
         context.capabilities().find(RadiationOffers.class).ifPresent(offers -> radiation = offers.start(forDose()));

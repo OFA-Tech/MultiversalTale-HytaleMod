@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New admin setting "Cold water" (off by default). With "Cold" also on, a player whose feet are in water on a place whose coldest temperature is known and below 0 C gets the strongest cold. Suits and rooms protect exactly as from other cold; lava, other fluids and empty cells do nothing. Not seen in game yet.
+
 - The Places page lists open space stations you own or are trusted on. The list is private and offers no new travel action. Not seen in game yet.
 
 - Guide pages in ControlCore's hub: Places, Dangers, Suits and Rooms. Each danger says what it does and how a suit or a room protects against it, with fill times, warning times and suit coverage taken straight from the mod's own rules. Not seen in game yet.
