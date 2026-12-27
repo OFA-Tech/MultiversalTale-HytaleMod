@@ -207,7 +207,7 @@ public final class StationModule implements FeatureModule, StationMenu {
     @Override
     public CompletableFuture<String> go(PlayerId player, String station) {
         Optional<Station> found = stations.all().stream()
-                .filter(one -> one.id().equals(station) && (one.has(player) || stations.manages(player, one)))
+                .filter(one -> one.id().equals(station) && stations.mayVisit(player, one))
                 .findFirst();
         Optional<Spot> arrival = found.flatMap(stations::arrival);
         if (arrival.isEmpty()) {

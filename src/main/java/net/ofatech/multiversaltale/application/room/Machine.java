@@ -296,6 +296,21 @@ final class Machine {
         return air && room == null && doubtEnds != null && Room.distance(cell, at) <= reach;
     }
 
+    boolean confirmedAt(Spot head, Cell at, AirBlocks blocks, Limits limits) {
+        return air
+                && runs
+                && !unloaded
+                && !broken
+                && ends().isEmpty()
+                && searchedAt != null
+                && last != null
+                && !changed(limits)
+                && holds(head, at, blocks)
+                && blocks.changes(at.area()) != AirBlocks.NOT_LOADED
+                && blocks.shape(at).pocketAt(head.x() - at.x(), head.y() - at.y(), head.z() - at.z())
+                        != BlockShape.SOLID;
+    }
+
     /** Empty while the air is not running out. */
     Optional<Instant> ends() {
         return Stream.of(Optional.ofNullable(leakEnds), Optional.ofNullable(offEnds), Optional.ofNullable(brokenEnds))

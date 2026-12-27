@@ -31,6 +31,7 @@ import net.ofatech.multiversaltale.application.ghost.BlockRefusals;
 import net.ofatech.multiversaltale.application.ghost.GhostCommand;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
 import net.ofatech.multiversaltale.application.ghost.GhostsApiService;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.DomainEvent;
 import net.ofatech.multiversaltale.domain.event.GhostLeft;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
@@ -41,6 +42,9 @@ import net.ofatech.multiversaltale.domain.event.RealmEntering;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.Suit;
+import net.ofatech.multiversaltale.domain.model.place.Air;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
@@ -49,12 +53,16 @@ import net.ofatech.multiversaltale.domain.model.place.Realm;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.multiversaltale.domain.model.room.Cell;
+import net.ofatech.multiversaltale.domain.model.room.SavedRoom;
+import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.game.ActGuards;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.Breathing;
 import net.ofatech.multiversaltale.domain.ports.game.Claims;
 import net.ofatech.multiversaltale.domain.ports.game.Combat;
 import net.ofatech.multiversaltale.domain.ports.game.Floating;
@@ -88,10 +96,22 @@ class TravelTest {
     private static final Spot SPACE = new Spot("test_space", 0, 0, 0);
     private static final Spot SPAWN = new Spot("default", 0, 70, 0);
     private static final Spot MAIN = new Spot("main", 0, 70, 0);
+    private static final Spot BED = new Spot("test_moon", 0.5, 100.5, 0.5);
+    private static final Cell MAKER = new Cell(0, 100, 0);
 
     private final FakePlaceSettings settings = new FakePlaceSettings();
     private final FakeClock clock = new FakeClock();
     private Consumer<PlayerId> revived = who -> {};
+    private Consumer<PlayerId> leftWorld = who -> {};
+    private Spot bedLanding;
+    private boolean bedReadThrows;
+    private final BreathingCache lungs = new BreathingCache();
+    private final RecordingLog travelLog = new RecordingLog();
+    private Rooms rooms;
+    private PlaceAir air;
+    private Arrivals roomArrivals;
+    private final PlaceAirTest.OneBlockRoom bedBlocks = new PlaceAirTest.OneBlockRoom();
+    private final StationsTest.Store stationStore = new StationsTest.Store();
     private final FakeScheduler scheduler = new FakeScheduler();
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeBody ana = new FakeBody(HOME);
@@ -176,6 +196,10 @@ class TravelTest {
     void start() {
         places = Places.withoutOwners(
                 () -> new PlaceCatalog(sheets, List.of(), List.of(), Optional.of(place("test:earth", false)), layers));
+        rooms = new Rooms(places, clock, Runnable::run);
+        rooms.start(settings, travelLog);
+        roomArrivals = new Arrivals(clock);
+        air = new PlaceAir(places, rooms, roomArrivals);
         DangerModule dangers = new DangerModule(
                 new PlaceExposure(places, SettledAir.of(places)),
                 turns::add,
@@ -288,12 +312,30 @@ class TravelTest {
                     public void onRevived(Consumer<PlayerId> listener) {
                         revived = listener;
                     }
+
+                    @Override
+                    public void onWorldLeft(Consumer<PlayerId> listener) {
+                        leftWorld = listener;
+                    }
+
+                    @Override
+                    public Optional<Spot> ownBedLanding(PlayerId who) {
+                        if (bedReadThrows) {
+                            throw new IllegalStateException("bed read");
+                        }
+                        return Optional.ofNullable(bedLanding);
+                    }
+
+                    @Override
+                    public void refreshRespawnBreathing(PlayerId who) {
+                        lungs.askAgain();
+                    }
                 },
                 messenger,
                 (who, key) -> key,
                 clock,
                 scheduler,
-                new RecordingLog(),
+                travelLog,
                 new EventAsker() {
                     @Override
                     public <E extends DomainEvent> boolean cancelledNow(
@@ -308,7 +350,20 @@ class TravelTest {
                     }
                 },
                 events::publish,
-                ghosts);
+                ghosts,
+                rooms,
+                roomArrivals,
+                new Stations(
+                        stationStore,
+                        null,
+                        null,
+                        null,
+                        places,
+                        worlds,
+                        (who, node) -> false,
+                        travelLog,
+                        events::publish,
+                        areas));
         Map<Class<?>, Object> offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(ReturnStore.class, store);
@@ -1314,6 +1369,513 @@ class TravelTest {
         second();
         ana.dead = false;
         revived.accept(player);
+    }
+
+    private void wakeAtBed() {
+        wake(BED, true);
+    }
+
+    /** The engine changes the transform, then removes DeathComponent and synchronously calls the listener. */
+    private void wake(Spot target, boolean ownBed) {
+        ana.dead = true;
+        second();
+        engineRespawn(target, ownBed);
+    }
+
+    private void engineRespawn(Spot target, boolean ownBed) {
+        ana.head = target;
+        ana.dead = false;
+        bedLanding = ownBed ? target : null;
+        try {
+            revived.accept(player);
+        } finally {
+            bedLanding = null;
+        }
+    }
+
+    private void fillBedRoom() {
+        rooms.load(BED.world(), MAKER, SavedRoom.NEW, false);
+        roomSeconds(12);
+    }
+
+    private void roomSeconds(int seconds) {
+        for (int tick = 0; tick < seconds * 20; tick++) {
+            clock.now = clock.now.plusMillis(50);
+            rooms.tick(BED.world(), bedBlocks);
+        }
+    }
+
+    @Test
+    void anOwnBedInAFullRoomKeepsThePlayerThere() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        second();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+    }
+
+    @Test
+    void stayingAtABedKeepsTheOrdinaryWayHome() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        assertThat(travel.back(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void walkingBeforeTheFirstTurnDoesNotChangeTheBedAnswer() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        Spot walked = new Spot(BED.world(), 0.8, 100.5, 0.8);
+        ana.head = walked;
+        second();
+        assertThat(ana.head).isEqualTo(walked);
+    }
+
+    @Test
+    void aLaterTeleportToTheBedDoesNotChangeTheSpawnAnswer() {
+        go("test:moon").join();
+        fillBedRoom();
+        wake(MOON, false);
+        ana.head = BED;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void dyingBesideABlockedBedDoesNotMakeAWorldSpawnABedLanding() {
+        go("test:moon").join();
+        fillBedRoom();
+        ana.head = new Spot(BED.world(), 1.5, 100.5, 0.5);
+        wake(new Spot(BED.world(), 54, 100, 0), false);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void anOpenRoomDoesNotKeepABedAfterGraceEnds() {
+        go("test:moon").join();
+        bedBlocks.open(true);
+        fillBedRoom();
+        wakeAtBed();
+        clock.now = clock.now.plusSeconds(10);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aLeakingRoomDoesNotKeepABed() {
+        go("test:moon").join();
+        fillBedRoom();
+        bedBlocks.open(true);
+        roomSeconds(2);
+        assertThat(rooms.ending(BED)).isPresent();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void switchedOffAirDoesNotKeepABed() {
+        go("test:moon").join();
+        fillBedRoom();
+        rooms.switchTo(BED.world(), MAKER, false);
+        assertThat(rooms.ending(BED)).isPresent();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aChangedRoomCannotBeConfirmedFromItsOldFullCache() {
+        go("test:moon").join();
+        fillBedRoom();
+        bedBlocks.open(true);
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        roomSeconds(2);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void anUnloadedMachineCannotBeConfirmedFromItsOldFullCache() {
+        go("test:moon").join();
+        fillBedRoom();
+        rooms.unload(BED.world(), MAKER);
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        clock.now = clock.now.plusSeconds(10);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aSavedRoomCanBeConfirmedAfterTheRespawnTurn() {
+        go("test:moon").join();
+        rooms.load(BED.world(), MAKER, new SavedRoom(true, true, Optional.empty()), false);
+        wakeAtBed();
+        clock.now = clock.now.plusSeconds(12);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        roomSeconds(2);
+        second();
+        clock.now = clock.now.plusSeconds(30);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+    }
+
+    @Test
+    void anUnsearchedRoomCannotKeepThePlayerAtTheThirtySecondEdge() {
+        go("test:moon").join();
+        rooms.load(BED.world(), MAKER, new SavedRoom(true, true, Optional.empty()), false);
+        wakeAtBed();
+        clock.now = clock.now.plusSeconds(30).minusMillis(1);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        clock.now = clock.now.plusMillis(1);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aMachineThatLoadsAfterTheBedGetsItsChanceToFillTheRoom() {
+        go("test:moon").join();
+        wakeAtBed();
+        clock.now = clock.now.plusSeconds(2);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        rooms.load(BED.world(), MAKER, new SavedRoom(true, true, Optional.empty()), false);
+        roomSeconds(2);
+        second();
+        clock.now = clock.now.plusSeconds(10);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+    }
+
+    @Test
+    void absentMachineGraceEndsAtTenSeconds() {
+        go("test:moon").join();
+        wakeAtBed();
+        clock.now = clock.now.plusSeconds(10).minusMillis(1);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        clock.now = clock.now.plusMillis(1);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void disconnectDuringTheWaitKeepsTheWayHomeDue() {
+        go("test:moon").join();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        logOut();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void restartingDuringTheWaitKeepsTheWayHomeDue() {
+        go("test:moon").join();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        assertThat(keep.read(player, "respawned")).isNotEmpty();
+        travel.saveKept();
+        travel.shutdown();
+        turns.clear();
+        start();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void wokeInFullRoomThenWalksOutIsNotSentHomeByRespawnRule() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        second(); // FULL confirmed: returnDue=false, way home kept
+        assertThat(ana.head).isEqualTo(BED);
+        clock.now = clock.now.plusSeconds(31);
+        ana.head = new Spot(BED.world(), 51, 100, 0); // walked out of the room, still in the moon
+        second();
+        assertThat(ana.head).isEqualTo(new Spot(BED.world(), 51, 100, 0)); // not sent home by the respawn rule
+    }
+
+    @Test
+    void wokeInFullRoomThenRoomOpensNoRespawnTripHome() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        second(); // FULL confirmed: returnDue=false
+        assertThat(ana.head).isEqualTo(BED);
+        bedBlocks.open(true); // the sealed room opens / leaks
+        clock.now = clock.now.plusSeconds(31);
+        second(); // returnDue=false: ordinary air rules handle it, no respawn trip home
+        assertThat(ana.head).isEqualTo(BED); // still at the bed
+    }
+
+    @Test
+    void wokeInFullRoomThenRestartStillAtBedNotSentHome() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        second(); // FULL confirmed: returnDue=false, way home kept
+        assertThat(ana.head).isEqualTo(BED);
+        assertThat(keep.read(player, "respawned")).isEmpty(); // settled, not due
+        travel.saveKept();
+        travel.shutdown();
+        turns.clear();
+        start(); // ana is back at HOME; simulate the player being in the no-air moon
+        ana.head = MOON;
+        second(); // returnDue=false was persisted: not sent home by the respawn rule
+        assertThat(ana.head).isEqualTo(MOON); // still in the moon, not sent home
+    }
+
+    @Test
+    void aSecondDeathDoesNotInheritThePreviousBedAnswer() {
+        go("test:moon").join();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        engineRespawn(MOON, false);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aPlaceRemovedDuringTheWaitSendsThePlayerHome() {
+        go("test:moon").join();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        sheets = List.of();
+        places.reload();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void bedReadFailureSendsThePlayerHome() {
+        go("test:moon").join();
+        bedReadThrows = true;
+        fillBedRoom();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(travelLog.lines.stream().filter(line -> line.contains("Could not read a player's respawn bed")))
+                .hasSize(1);
+    }
+
+    @Test
+    void aRoomReadFailureSendsThePlayerHomeAndIsLogged() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        bedBlocks.failRead = true;
+        second();
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+        assertThat(travelLog.lines.stream().filter(line -> line.contains("Could not read the air at a respawn bed")))
+                .hasSize(1);
+    }
+
+    @Test
+    void missingAirWhileWaitingDoesNotDrainAirOrExposeThePlayerToPressureDamage() {
+        go("test:moon").join();
+        var exposure = new PlaceExposure(places, air);
+        var airModule = new AirModule(air, lungs);
+        airModule.setup(context);
+        airModule.start(context);
+        settings.speed(Danger.AIR, 10);
+        settings.speed(Danger.PRESSURE, 10);
+        var worldDangers = new ArrayList<Consumer<LivingBody>>();
+        var dangerModule =
+                new DangerModule(exposure, worldDangers::add, new Dangers(travelLog), NoZones.make(), events);
+        dangerModule.setup(new ModuleContext(context.capabilities(), null, events, scheduler, travelLog));
+        dangerModule.start(context);
+        assertThat(air.around(player, MOON).air()).isEqualTo(Air.UNKNOWN);
+        for (int i = 0; i < 11; i++) {
+            clock.now = clock.now.plusSeconds(1);
+            air.around(player, MOON);
+        }
+        assertThat(exposure.needsGas(player, MOON, settings)).isTrue();
+        assertThat(exposure.of(ana).strengths()).containsEntry(Danger.PRESSURE, 1.0);
+        lungs.tick();
+        assertThat(lungs.oxygen).isEqualTo(9);
+
+        wakeAtBed();
+        // The next engine breathing tick may come before the mod's once-per-second turns.
+        lungs.tick();
+        second();
+        for (int i = 0; i < 3; i++) {
+            worldDangers.forEach(turn -> turn.accept(ana));
+        }
+
+        assertThat(lungs.oxygen).isEqualTo(9);
+        assertThat(exposure.needsGas(player, BED, settings)).isFalse();
+        assertThat(exposure.of(ana).strength(Danger.PRESSURE)).isZero();
+        assertThat(ana.harm).isEmpty();
+    }
+
+    /** Hytale reuses the breathing answer when the block and fluid have not changed. */
+    private final class BreathingCache implements Breathing {
+        private Predicate<Breather> noAir;
+        private Boolean suffocating;
+        private int oxygen = 10;
+
+        @Override
+        public void stopWhere(Predicate<Breather> check) {
+            noAir = check;
+        }
+
+        @Override
+        public void askAgain() {
+            suffocating = null;
+        }
+
+        void tick() {
+            if (suffocating == null) {
+                suffocating = noAir.test(new Breather(player, ana.head, Suit.NONE));
+            }
+            if (suffocating) {
+                oxygen--;
+            }
+        }
+    }
+
+    @Test
+    void walkingOutDuringTheWaitUsesTheCurrentHeadForAir() {
+        go("test:moon").join();
+        wakeAtBed();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+        fillBedRoom();
+        ana.head = new Spot(BED.world(), 51, 100, 0);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void leavingTheWorldEndsTheBedWait() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        assertThat(ana.head).isEqualTo(BED);
+        hands.moving = CompletableFuture.failedFuture(new IllegalStateException("home is loading"));
+        ana.head = new Spot("test_space", 30, 100, 0);
+        second();
+        hands.moving = CompletableFuture.completedFuture(null);
+        clock.now = clock.now.plusSeconds(11);
+        ana.head = BED;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aTripOutAndBackBetweenTurnsStillEndsTheWait() {
+        go("test:moon").join();
+        fillBedRoom();
+        wakeAtBed();
+        // Cross-world teleports remove the old player entity from its store.
+        leftWorld.accept(player);
+        ana.head = new Spot("test_space", 30, 100, 0);
+        leftWorld.accept(player);
+        ana.head = BED;
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void aBedCannotPreventBeingSentHomeFromAnOwnLandRealm(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        ownLand(folder);
+        go("test:land").join();
+        wake(new Spot("test_land", 0, 100, 0), true);
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void losingStationMembershipDuringTheWaitSendsThePlayerHome() {
+        PlaceSheet openSpace = place(Stations.OPEN_SPACE, true);
+        go("test:moon").join();
+        sheets = List.of(place("test:moon", false), openSpace);
+        places.reload();
+        Spot stationBed = new Spot(openSpace.worldName(), 1024.5, 120.5, 0.5);
+        var station = new Station(
+                "test", 0, "Station", PlayerId.of(UUID.randomUUID()), Set.of(player), Station.State.OPEN, "claim", "");
+        stationStore.save(station);
+        ana.head = stationBed;
+        wake(stationBed, true);
+        second();
+        assertThat(ana.head).isEqualTo(stationBed);
+        stationStore.save(station.without(player));
+        second();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void ghostsAreNotMovedByTheBedOrHomeRule() {
+        settings.ghosts = true;
+        go("test:moon").join();
+        wakeAtBed();
+        assertThat(dies.test(new GhostBodies.Death(player, BED, false, null))).isTrue();
+        clock.now = clock.now.plusSeconds(31);
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+    }
+
+    @Test
+    void aMatchedRealmTripTakesPriorityOverAFullRoom(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        go("test:moon").join();
+        fillBedRoom();
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        wakeAtBed();
+        second();
+        assertThat(ana.head.world()).isEqualTo("test_land");
+    }
+
+    @Test
+    void aRefusedRealmTripStillLetsThePlayerStayAtTheBed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        go("test:moon").join();
+        fillBedRoom();
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        events.subscribe(RealmEntering.class, RealmEntering::cancel);
+        wakeAtBed();
+        second();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
+    }
+
+    @Test
+    void aFailedRealmTripStillLetsThePlayerStayAtTheBed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        settings.realmsDead = true;
+        deathRealm(folder);
+        go("test:moon").join();
+        fillBedRoom();
+        opening = CompletableFuture.failedFuture(new IllegalStateException("world could not open"));
+        answer = CompletableFuture.completedFuture(Optional.empty());
+        assertThat(dies.test(new GhostBodies.Death(player, MOON, false, null))).isFalse();
+        wakeAtBed();
+        second();
+        assertThat(ghosts.deathRealm(player)).isEmpty();
+        second();
+        assertThat(ana.head).isEqualTo(BED);
     }
 
     @Test

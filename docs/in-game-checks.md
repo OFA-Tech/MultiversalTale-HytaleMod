@@ -104,8 +104,20 @@ Where and who: a place other than the main world, then the main world; admin wit
 
 Where and who: Moon and open space; `ofatech.multiversaltale.travel`.
 
-- [ ] Die on the Moon and in open space, then press respawn: you are back where you left from, with a message, and
-      lose no health to the lack of air. A bed on the Moon changes nothing.
+| Check | Do this | Look for this |
+|---|---|---|
+| BED1 | On the Moon, use an unclaimed bed in a sealed room and confirm the claim in Hytale's bed screen. Let its Air Maker fill the room. Die far away, then respawn | You wake at the bed, stay in the room without losing air or health while it is checked, and **Go back** still takes you to the ordinary world |
+| BED2 | Open the room, then die and respawn while its remaining air is still leaking | You return to the ordinary world |
+| BED3 | Close and refill the room, switch off the Air Maker, then die and respawn before the leftover air runs out | You return to the ordinary world |
+| BED4 | Block the saved bed landing but leave a nearby fallback spot inside the full room. Die and respawn. Repeat with all the fallback spots blocked and the world spawn away from the bed | The nearby landing lets you stay while its room is full; the world-spawn landing sends you to the ordinary world |
+| BED5 | On the Moon or in open space, die and respawn without using a claimed bed | You return to the ordinary world with a message |
+| BED6 | Respawn at the bed while the room is still being checked; stop and restart the server before it is confirmed, then rejoin | You return to the ordinary world; the interrupted wait does not clear the way home |
+
+For the station check, use a station in open space. A second player (the owner) is needed to remove access.
+
+| Check | Do this | Look for this |
+|---|---|---|
+| BED7 | Claim a bed in a station's sealed, full room as a member, then die and respawn. Repeat after the owner removes your access | You stay on the first respawn and return to the ordinary world on the second |
 
 ### Ghosts: leaving and a killed server
 

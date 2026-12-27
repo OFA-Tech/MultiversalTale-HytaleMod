@@ -1,14 +1,20 @@
 package net.ofatech.multiversaltale.infrastructure.platforms.hytale.player;
 
+import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentRegistryProxy;
 import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.SystemGroup;
+import com.hypixel.hytale.component.dependency.Dependency;
+import com.hypixel.hytale.component.dependency.Order;
+import com.hypixel.hytale.component.dependency.SystemDependency;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.RefChangeSystem;
+import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.DelayedEntitySystem;
 import com.hypixel.hytale.math.util.MathUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
@@ -19,10 +25,13 @@ import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.EntityEffect;
 import com.hypixel.hytale.server.core.asset.type.entityeffect.config.OverlapBehavior;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.asset.type.gameplay.respawn.HomeOrSpawnPoint;
+import com.hypixel.hytale.server.core.asset.type.gameplay.respawn.WorldSpawnPoint;
 import com.hypixel.hytale.server.core.asset.type.particle.config.ParticleSystem;
 import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEvent;
 import com.hypixel.hytale.server.core.entity.LivingEntity;
 import com.hypixel.hytale.server.core.entity.effect.EffectControllerComponent;
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.modules.entity.component.BreathingComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
 import com.hypixel.hytale.server.core.modules.entity.component.Invulnerable;
@@ -33,7 +42,9 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DamageModule;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.gamemode.GameModeTypes;
+import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.entity.teleport.TeleportRecord;
+import com.hypixel.hytale.server.core.modules.entity.teleport.TeleportSystems;
 import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
 import com.hypixel.hytale.server.core.modules.entitystats.StatChangeDirection;
 import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
@@ -47,6 +58,7 @@ import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -91,6 +103,14 @@ public final class HytaleBodies implements Bodies {
     private final Set<UUID> notHealing = ConcurrentHashMap.newKeySet();
 
     private final List<Consumer<PlayerId>> revived = new CopyOnWriteArrayList<>();
+
+    private final List<Consumer<PlayerId>> departed = new CopyOnWriteArrayList<>();
+
+    private record ChosenLanding(Ref<EntityStore> entity, Spot target) {}
+
+    private static final StackWalker TELEPORT_CALLER =
+            StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+    private final Map<UUID, ChosenLanding> landings = new ConcurrentHashMap<>();
     private final Set<UUID> haunting = ConcurrentHashMap.newKeySet();
     private final Failures failures = new Failures();
     private final Log log;
@@ -116,14 +136,52 @@ public final class HytaleBodies implements Bodies {
     @Override
     public void forget(PlayerId player) {
         failures.forget(player);
+        clearLanding(player.value());
     }
 
     @Override
     public void onRevived(Consumer<PlayerId> listener) {
         if (revived.isEmpty()) {
             registry.registerSystem(new Revivals());
+            registry.registerSystem(new RespawnTeleports());
         }
         revived.add(listener);
+    }
+
+    @Override
+    public void onWorldLeft(Consumer<PlayerId> listener) {
+        // Hytale refuses a second system of the same class, so one system tells every listener.
+        if (departed.isEmpty()) {
+            registry.registerSystem(new Departures());
+        }
+        departed.add(listener);
+    }
+
+    private final class Departures extends RefSystem<EntityStore> {
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public void onEntityAdded(
+                Ref<EntityStore> ref,
+                AddReason reason,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onEntityRemove(
+                Ref<EntityStore> ref,
+                RemoveReason reason,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {
+            PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+            if (player != null) {
+                clearLanding(player.getUuid());
+                departed.forEach(one -> one.accept(PlayerId.of(player.getUuid())));
+            }
+        }
     }
 
     /** Set while this player's death is turned into a ghost. */
@@ -137,7 +195,116 @@ public final class HytaleBodies implements Bodies {
 
     void revived(UUID player) {
         PlayerId id = PlayerId.of(player);
-        revived.forEach(one -> one.accept(id));
+        try {
+            revived.forEach(one -> one.accept(id));
+        } finally {
+            clearLanding(player);
+        }
+    }
+
+    void clearLanding(UUID player) {
+        landings.remove(player);
+    }
+
+    @Override
+    public Optional<Spot> ownBedLanding(PlayerId player) {
+        ChosenLanding landing = landings.get(player.value());
+        if (landing == null || !landing.entity().isValid()) {
+            return Optional.empty();
+        }
+        var entity = landing.entity();
+        var store = entity.getStore();
+        var world = store.getExternalData().getWorld();
+        var target = landing.target();
+        if (!world.getName().equals(target.world())) {
+            return Optional.empty();
+        }
+        var data = store.getComponent(entity, Player.getComponentType());
+        if (data == null) {
+            throw new IllegalStateException("The respawned player has no Player component");
+        }
+        var saved = data.getPlayerConfigData().getPerWorldData().get(target.world());
+        return saved != null && BedLanding.matchesAny(target, saved.getRespawnPoints())
+                ? Optional.of(target)
+                : Optional.empty();
+    }
+
+    @Override
+    public void refreshRespawnBreathing(PlayerId player) {
+        ChosenLanding landing = landings.get(player.value());
+        if (landing != null && landing.entity().isValid()) {
+            var entity = landing.entity();
+            HytaleBreathing.forget(entity.getStore().getComponent(entity, BreathingComponent.getComponentType()));
+        }
+    }
+
+    private final class RespawnTeleports extends RefChangeSystem<EntityStore, Teleport> {
+        @Override
+        public ComponentType<EntityStore, Teleport> componentType() {
+            return Teleport.getComponentType();
+        }
+
+        @Override
+        public Query<EntityStore> getQuery() {
+            return PlayerRef.getComponentType();
+        }
+
+        @Override
+        public Set<Dependency<EntityStore>> getDependencies() {
+            return Set.of(new SystemDependency<>(Order.BEFORE, TeleportSystems.PlayerMoveSystem.class));
+        }
+
+        @Override
+        public void onComponentAdded(
+                Ref<EntityStore> ref,
+                Teleport teleport,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {
+            try {
+                if (teleport.getWorld() != null) {
+                    return;
+                }
+                // 0.8.3 provides no teleport cause. The native controllers add this component directly to Store.
+                // Fail closed if that call path changes; unrelated teleports supply no bed landing.
+                boolean nativeRespawn = TELEPORT_CALLER.walk(
+                        frames -> frames.dropWhile(frame -> frame.getDeclaringClass() != Store.class)
+                                .dropWhile(frame -> frame.getDeclaringClass() == Store.class)
+                                .findFirst()
+                                .map(frame -> frame.getDeclaringClass() == HomeOrSpawnPoint.class
+                                        || frame.getDeclaringClass() == WorldSpawnPoint.class)
+                                .orElse(false));
+                if (nativeRespawn) {
+                    PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+                    var target = teleport.getPosition();
+                    landings.put(
+                            player.getUuid(),
+                            new ChosenLanding(
+                                    ref,
+                                    new Spot(
+                                            store.getExternalData().getWorld().getName(),
+                                            target.x(),
+                                            target.y(),
+                                            target.z())));
+                }
+            } catch (Throwable e) {
+                failures.report(log, "respawn landing", "Could not read Hytale's chosen respawn landing", e);
+            }
+        }
+
+        @Override
+        public void onComponentSet(
+                Ref<EntityStore> ref,
+                Teleport before,
+                Teleport after,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {}
+
+        @Override
+        public void onComponentRemoved(
+                Ref<EntityStore> ref,
+                Teleport teleport,
+                Store<EntityStore> store,
+                CommandBuffer<EntityStore> commands) {}
     }
 
     private final class Revivals extends RefChangeSystem<EntityStore, DeathComponent> {
@@ -157,7 +324,12 @@ public final class HytaleBodies implements Bodies {
                 @Nonnull Ref<EntityStore> ref,
                 @Nonnull DeathComponent death,
                 @Nonnull Store<EntityStore> store,
-                @Nonnull CommandBuffer<EntityStore> commands) {}
+                @Nonnull CommandBuffer<EntityStore> commands) {
+            PlayerRef player = store.getComponent(ref, PlayerRef.getComponentType());
+            if (player != null) {
+                clearLanding(player.getUuid());
+            }
+        }
 
         @Override
         public void onComponentSet(

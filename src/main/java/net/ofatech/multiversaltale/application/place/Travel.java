@@ -12,9 +12,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.ofatech.multiversaltale.application.component.Failures;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.ghost.GhostModule;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.event.PlaceEntered;
 import net.ofatech.multiversaltale.domain.event.PlaceEntering;
 import net.ofatech.multiversaltale.domain.event.PlaceLeft;
@@ -73,6 +75,10 @@ public final class Travel implements FeatureModule {
     private final Scheduler scheduler;
     private final Log log;
     private final EventAsker entering;
+    private final Rooms rooms;
+    private final Arrivals roomArrivals;
+    private final Stations stations;
+    private final Failures bedFailures = new Failures();
 
     private final Map<PlayerId, Trip> trips = new ConcurrentHashMap<>();
     private final Map<PlayerId, String> refusals = new ConcurrentHashMap<>();
@@ -124,7 +130,10 @@ public final class Travel implements FeatureModule {
             Log log,
             EventAsker entering,
             EventPublisher events,
-            GhostModule ghosts) {
+            GhostModule ghosts,
+            Rooms rooms,
+            Arrivals roomArrivals,
+            Stations stations) {
         this.ghosts = ghosts;
         this.events = events;
         this.places = places;
@@ -141,6 +150,9 @@ public final class Travel implements FeatureModule {
         this.scheduler = scheduler;
         this.log = log;
         this.entering = entering;
+        this.rooms = rooms;
+        this.roomArrivals = roomArrivals;
+        this.stations = stations;
     }
 
     @Override
@@ -149,6 +161,7 @@ public final class Travel implements FeatureModule {
         movers.whenPlaced(this::instead);
         bodies.everySecond(this::turn);
         bodies.onRevived(this::revived);
+        bodies.onWorldLeft(roomArrivals::endBedWait);
         ready = context.events().subscribe(PlayerJoined.class, event -> {
             PlayerId player = event.player().id();
             movers.feet(player).ifPresent(feet -> nowInWorld(player, feet.world()));
@@ -162,6 +175,7 @@ public final class Travel implements FeatureModule {
             arrivals.remove(player);
             refusals.remove(player);
             sentBack.remove(player);
+            roomArrivals.endBedWait(player);
             returnDue.leave(player);
             inOwnLand.remove(player);
             nowIn(player, null);
@@ -173,6 +187,9 @@ public final class Travel implements FeatureModule {
     }
 
     private void nowInWorld(PlayerId player, String world) {
+        if (roomArrivals.bed(player).filter(bed -> !bed.in(world)).isPresent()) {
+            roomArrivals.endBedWait(player);
+        }
         PlaceSheet place = places.in(world).orElse(null);
         PlaceSheet previous = inOwnLand.get(player);
         if (previous != null && !previous.worldName().equals(world) && inOwnLand.remove(player, previous)) {
@@ -255,9 +272,22 @@ public final class Travel implements FeatureModule {
     /** Hytale's respawn leaves a player in the world they died in, where they would only die again. */
     private void revived(PlayerId player) {
         cancelOutward(player);
-        if (movers.feet(player).filter(at -> returnAfterDeath(at.world())).isPresent()) {
-            returnAfterRespawn(player, true);
+        roomArrivals.endBedWait(player);
+        sentBack.remove(player);
+        try {
+            Optional<Spot> bed = bodies.ownBedLanding(player).filter(at -> mayTryBed(at.world()));
+            if (bed.isPresent()) {
+                returnAfterRespawn(player, true);
+                bodies.refreshRespawnBreathing(player);
+                roomArrivals.wokeAtBed(player, bed.get());
+                return;
+            }
+        } catch (Throwable e) {
+            bedFailures.report(log, "bed " + player.value(), "Could not read a player's respawn bed", e);
         }
+        returnAfterRespawn(
+                player,
+                movers.feet(player).filter(at -> returnAfterDeath(at.world())).isPresent());
     }
 
     private void cancelOutward(PlayerId player) {
@@ -270,6 +300,9 @@ public final class Travel implements FeatureModule {
     }
 
     private void returnAfterRespawn(PlayerId player, boolean due) {
+        if (!due) {
+            roomArrivals.endBedWait(player);
+        }
         returnDue.put(player, due);
         returnDue.write(player);
     }
@@ -289,6 +322,46 @@ public final class Travel implements FeatureModule {
                 || places.in(world).flatMap(PlaceSheet::realmPlayersMayEnter).isPresent();
     }
 
+    private boolean mayTryBed(String world) {
+        return withoutAir(world)
+                && places.in(world).flatMap(PlaceSheet::realmPlayersMayEnter).isEmpty();
+    }
+
+    /** Called by the player's turn only, on the thread that owns the room blocks. */
+    private boolean giveBedTime(PlayerId player, Spot head) {
+        var bed = roomArrivals.bed(player).orElse(null);
+        if (bed == null) {
+            return false;
+        }
+        try {
+            Instant now = clock.now();
+            if (bed.in(head.world())
+                    && bed.mayDoubt(now)
+                    && mayTryBed(head.world())
+                    && stations.mayRespawn(player, bed.landing())
+                    && rooms.ending(head).isEmpty()) {
+                switch (rooms.atRespawn(head)) {
+                    case FULL -> {
+                        returnAfterRespawn(player, false);
+                        return true;
+                    }
+                    case UNSURE -> {
+                        return true;
+                    }
+                    case NONE -> {
+                        if (bed.mayLoad(now)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            bedFailures.report(log, "bed room " + player.value(), "Could not read the air at a respawn bed", e);
+        }
+        roomArrivals.endBedWait(player);
+        return false;
+    }
+
     /**
      * Sends players out of removed places, and home after respawning in own land or where there is no air.
      */
@@ -297,6 +370,9 @@ public final class Travel implements FeatureModule {
         String world = body.head().world();
         nowIn(player, places.in(world).map(PlaceSheet::id).orElse(null));
         nowInWorld(player, world);
+        if (body.dead() || body.inWorldDeathMode() || ghosts.isGhost(player)) {
+            roomArrivals.endBedWait(player);
+        }
         if (body.inWorldDeathMode()) {
             return;
         }
@@ -329,6 +405,9 @@ public final class Travel implements FeatureModule {
         boolean closed = places.in(world).isEmpty() && points.atPlace(world);
         if (body.dead() || !closed && (!respawned || ghosts.isGhost(player))) {
             sentBack.remove(player);
+            return;
+        }
+        if (!closed && giveBedTime(player, body.head())) {
             return;
         }
         Instant last = sentBack.get(player);
@@ -391,8 +470,11 @@ public final class Travel implements FeatureModule {
                                         .text(player, "multiversaltale.travel.death_arrived")
                                         .replace("{realm}", translations.text(player, realm.name())));
                     } else if (withoutAir(respawnWorld)) {
-                        // Cancelled or failed and there is no air where they respawned: send home as today.
+                        // The next player's turn can check the landing's room, on the right world thread.
                         returnAfterRespawn(player, true);
+                        if (roomArrivals.bed(player).isPresent()) {
+                            return;
+                        }
                         begin(player, Why.CLOSED, from -> null, trip2 -> carry(trip2, wayBack(player), false))
                                 .thenAccept(end2 -> {
                                     if (end2 == TripEnd.ARRIVED) {

@@ -411,6 +411,7 @@ class PlaceAirTest {
 
         private boolean open;
         private int changes;
+        boolean failRead;
 
         void open(boolean now) {
             open = now;
@@ -424,6 +425,9 @@ class PlaceAirTest {
 
         @Override
         public int changes(Area area) {
+            if (failRead) {
+                throw new IllegalStateException("room read");
+            }
             return changes;
         }
 

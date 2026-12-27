@@ -177,6 +177,16 @@ public final class Rooms {
         return in(head.world()).flatMap(rooms -> rooms.ending(head, clock.now()));
     }
 
+    /** Unlike ordinary breathing, staying after respawn requires a current search and a running machine. */
+    public RoomAir atRespawn(Spot head) {
+        PlaceSettings now = settings;
+        return now == null
+                ? RoomAir.NONE
+                : in(head.world())
+                        .map(rooms -> rooms.atRespawn(head, limits(now)))
+                        .orElse(RoomAir.NONE);
+    }
+
     public void playerAt(PlayerId player, Spot head) {
         players.put(player, head);
     }

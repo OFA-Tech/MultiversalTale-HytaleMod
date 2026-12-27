@@ -38,7 +38,7 @@ public final class PlaceAir {
 
     /** Whether a room keeps out a danger that rooms stop. While that is not known yet, it does. */
     boolean keptOut(PlayerId player, Spot spot) {
-        boolean justArrived = arrivals.justArrived(player, spot.world());
+        boolean justArrived = arrivals.justArrived(player, spot.world()) || arrivals.waitingAtBed(player, spot.world());
         RoomAir room = rooms.around(spot);
         if (room == RoomAir.FULL) {
             return true;
@@ -54,6 +54,9 @@ public final class PlaceAir {
         boolean justArrived = arrivals.justArrived(player, spot.world());
         Optional<PlaceSheet> place = places.in(spot.world());
         if (place.isEmpty()) {
+            return UNKNOWN;
+        }
+        if (arrivals.waitingAtBed(player, spot.world())) {
             return UNKNOWN;
         }
         RoomAir room = rooms.around(spot);

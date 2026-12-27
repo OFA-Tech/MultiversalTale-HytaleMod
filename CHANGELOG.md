@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A claimed bed can keep you on an airless world after respawn when you land in a sealed room that still holds air.
+  This also works at a station you can visit. Leaking rooms and switched-off machines send you home; a successful
+  bed respawn keeps your way back. Not seen in game yet.
+
 - Station gravity: existing stations float until you place and switch on a Gravity Generator. It gives normal weight in
   closed station rooms, even without air. Open decks still float. The generator starts off; the owner and trusted
   members can switch it. With TechnicalCore installed it needs 100 W. Not seen in game yet.

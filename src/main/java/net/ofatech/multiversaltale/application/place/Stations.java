@@ -105,10 +105,26 @@ public final class Stations {
         String world = places.get(OPEN_SPACE).map(PlaceSheet::worldName).orElse(null);
         return !spot.world().equals(world)
                 ? Optional.empty()
-                : all().stream()
-                        .filter(station -> near(spot.x(), StationGrid.x(station.spot()))
-                                && near(spot.z(), StationGrid.z(station.spot())))
-                        .findFirst();
+                : all().stream().filter(station -> covers(station, spot)).findFirst();
+    }
+
+    boolean mayVisit(PlayerId player, Station station) {
+        return station.has(player) || manages(player, station);
+    }
+
+    boolean mayRespawn(PlayerId player, Spot landing) {
+        return places.get(OPEN_SPACE)
+                        .filter(space -> space.worldName().equals(landing.world()))
+                        .isEmpty()
+                || store.readable()
+                        && store.all().stream()
+                                .filter(station -> covers(station, landing))
+                                .allMatch(
+                                        station -> station.state() == Station.State.OPEN && mayVisit(player, station));
+    }
+
+    private static boolean covers(Station station, Spot spot) {
+        return near(spot.x(), StationGrid.x(station.spot())) && near(spot.z(), StationGrid.z(station.spot()));
     }
 
     /** Within the 3 by 3 chunks of 32 blocks around the deck. */

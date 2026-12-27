@@ -107,6 +107,21 @@ final class WorldRooms {
         return machines.stream().anyMatch(machine -> machine.unsure(at, reach)) ? RoomAir.UNSURE : RoomAir.NONE;
     }
 
+    synchronized RoomAir atRespawn(Spot head, Machine.Limits limits) {
+        Cell at = Rooms.cell(head);
+        if (machines.stream().anyMatch(machine -> machine.confirmedAt(head, at, blocks, limits))) {
+            return RoomAir.FULL;
+        }
+        if (machines.stream()
+                .anyMatch(machine -> !machine.unloaded()
+                        && (machine.unsure(at, limits.reach())
+                                || machine.holds(head, at, blocks)
+                                        && machine.ends().isEmpty()))) {
+            return RoomAir.UNSURE;
+        }
+        return RoomAir.NONE;
+    }
+
     synchronized Optional<RoomEnd> ending(Spot head, Instant now) {
         Cell at = Rooms.cell(head);
         List<Machine> here = machines.stream()

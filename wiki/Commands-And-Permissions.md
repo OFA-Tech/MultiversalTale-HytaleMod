@@ -61,7 +61,8 @@ A hidden layer shares its world's ground and blocks. People in different layers 
 An own-land realm has its own world and cannot be watched. `/realm enter` and **Enter realm** on the Places page do
 not require travel permission; they still ask before travelling to a realm whose dangers you are unprotected from.
 `/places go` takes ordinary travel permission. From own land, **Leave realm** or `/realm leave` takes you back to the
-first return point. Death sends you back after respawn, or after your ghost ends.
+first return point. Death can send you back after respawn or after your ghost ends. On an airless world, an
+[owned bed in a sealed room](Rooms-With-Air#respawning-at-a-bed) can let you stay.
 
 A watcher stands in the realm's world and sees who is inside. Those inside never see them. While watching you cannot touch blocks, hit anything, chat in public, talk by voice or travel, and `/realm` is the only command left (ControlCore does not hold an admin's commands). It ends with `/realm unwatch`, on going to another world or leaving the server, and when you lose the right.
 

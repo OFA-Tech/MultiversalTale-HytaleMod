@@ -601,7 +601,10 @@ class PlacesModuleTest {
                 log,
                 events,
                 events::publish,
-                new GhostModule(null, null, null, null));
+                new GhostModule(null, null, null, null),
+                null,
+                new Arrivals(clock),
+                null);
         this.travel = travel;
         Survivors survivors = new Survivors(turns::add, places, travel, data);
         SkyEntries skies = new SkyEntries(skyFiles, log, clock);

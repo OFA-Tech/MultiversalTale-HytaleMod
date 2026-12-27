@@ -3,8 +3,10 @@ package net.ofatech.multiversaltale.application.place;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
 /** Who has just come into a world, so that rooms there can be searched before anything harms them. */
@@ -15,6 +17,7 @@ public final class Arrivals {
     private final Clock clock;
     private final Duration just;
     private final Map<PlayerId, Stay> stays = new ConcurrentHashMap<>();
+    private final Map<PlayerId, Bed> beds = new ConcurrentHashMap<>();
 
     public Arrivals(Clock clock) {
         this(clock, JUST);
@@ -39,6 +42,39 @@ public final class Arrivals {
 
     public void left(PlayerId player) {
         stays.remove(player);
+        endBedWait(player);
+    }
+
+    void wokeAtBed(PlayerId player, Spot landing) {
+        beds.put(player, new Bed(landing, clock.now()));
+    }
+
+    Optional<Bed> bed(PlayerId player) {
+        return Optional.ofNullable(beds.get(player));
+    }
+
+    void endBedWait(PlayerId player) {
+        beds.remove(player);
+    }
+
+    boolean waitingAtBed(PlayerId player, String world) {
+        return bed(player)
+                .filter(bed -> bed.in(world) && bed.mayDoubt(clock.now()))
+                .isPresent();
+    }
+
+    record Bed(Spot landing, Instant since) {
+        boolean in(String world) {
+            return landing.world().equals(world);
+        }
+
+        boolean mayDoubt(Instant now) {
+            return now.isBefore(since.plusSeconds(30));
+        }
+
+        boolean mayLoad(Instant now) {
+            return now.isBefore(since.plusSeconds(10));
+        }
     }
 
     private record Stay(String world, Instant since, Instant seen) {}

@@ -201,6 +201,7 @@ public final class HytaleGhosts implements GhostBodies {
         ghosts.remove(player.getUuid());
         out.run();
         World world = store.getExternalData().getWorld();
+        bodies.clearLanding(player.getUuid());
         world.getDeathConfig()
                 .getRespawnController()
                 .respawnPlayer(world, ref, store)
