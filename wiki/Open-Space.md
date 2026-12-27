@@ -12,8 +12,9 @@ The map and compass show other players where they really are.
 
 - **Thrusters.** Hold the Thruster Control to push or brake. Each push uses 10 seconds of suit gas. It asks first when
   only enough is left to get back.
-- **Planets and moons** pull you near them. Drift down to one and you land on it, if you may travel there; landing on
-  the Earth takes you back to where you left it. The Sun and the giant planets have no surface to land on.
+- **No gravity.** Nothing pulls you: you keep your speed and direction. Drift down to a planet or moon and you land on
+  it, if you may travel there; landing on the Earth takes you back to where you left it. A body you may not land on, or
+  that cannot open, lets you pass through. The Sun and the giant planets have no surface to land on.
 - **Emergency call.** It sends your position, speed and gas to your group or to players nearby.
 - **Rescue.** Within 4 blocks you can give a floating player air, or pull one who called or passed out.
 - **Survivor's return.** Stay alive for 10 minutes and you can go back without losing anything.

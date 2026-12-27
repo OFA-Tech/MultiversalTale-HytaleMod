@@ -18,10 +18,8 @@ import net.ofatech.multiversaltale.application.place.PlaceExposure;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
 import net.ofatech.multiversaltale.domain.model.danger.Exposure;
 import net.ofatech.multiversaltale.domain.model.place.Air;
-import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
-import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.sky.Eclipse;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseKind;
 import net.ofatech.multiversaltale.domain.model.sky.EclipseLimits;
@@ -31,7 +29,6 @@ import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
-import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import org.junit.jupiter.api.Test;
@@ -111,24 +108,6 @@ class ScienceResultsTest {
             }
         }
         same("air");
-    }
-
-    @Test
-    void pull() throws IOException {
-        for (Fact<Double> gravity : facts(null, 0.0, 0.0001, 1.62, 3.72, 9.80665, 274.0)) {
-            for (double radius : new double[] {1, 64, 1000.5}) {
-                List<Pull> pulls =
-                        Pull.of(List.of(new Body("a", new Vec(3, -7, 11), radius)), place -> Optional.of(gravity));
-                for (double radii : new double[] {0, 0.3, 0.999999999, 1, 1.000000001, 2, 3.7, 7.999999, 8, 8.000001}) {
-                    for (Vec way : List.of(new Vec(1, 0, 0), new Vec(1, 2, -3))) {
-                        Vec spot = new Vec(3, -7, 11).plus(way.withLength(radii * radius));
-                        lines.add(
-                                text(gravity) + " " + radius + " " + radii + " " + way + " " + Pull.total(pulls, spot));
-                    }
-                }
-            }
-        }
-        same("pull");
     }
 
     @Test

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 import java.util.Optional;
+import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,22 +49,21 @@ class WayBackTest {
     }
 
     @Test
-    void aBodyNearTheWayMakesItDearer() {
-        List<Pull> beside = List.of(new Pull(new Vec(50, 100, 0), 64, 1.62));
-        List<Pull> farAway = List.of(new Pull(new Vec(0, 5000, 0), 64, 1.62));
+    void aBodyBesideTheWayDoesNotBlockIt() {
+        Drift behind = new Drift(new Vec(300, 0, 0), Vec.ZERO);
+        List<Body> beside = List.of(new Body("a", new Vec(150, 100, 0), 64));
 
-        assertThat(needed(Vec.ZERO, beside)).isGreaterThan(needed(Vec.ZERO, List.of()) + 100);
-        assertThat(needed(Vec.ZERO, farAway)).isEqualTo(needed(Vec.ZERO, List.of()));
+        assertThat(WayBack.of(behind, HOME, beside, 600).answer()).isEqualTo(WayBack.Answer.ENOUGH);
     }
 
     @Test
     void aBodyInTheWayIsSaidInsteadOfANumber() {
         Drift behind = new Drift(new Vec(300, 0, 0), Vec.ZERO);
 
-        assertThat(WayBack.of(behind, HOME, List.of(new Pull(new Vec(150, 10, 0), 64, 1.62)), 600)
+        assertThat(WayBack.of(behind, HOME, List.of(new Body("a", new Vec(150, 10, 0), 64)), 600)
                         .answer())
                 .isEqualTo(WayBack.Answer.BLOCKED);
-        assertThat(WayBack.of(behind, HOME, List.of(new Pull(new Vec(450, 0, 0), 64, 1.62)), 600)
+        assertThat(WayBack.of(behind, HOME, List.of(new Body("a", new Vec(450, 0, 0), 64)), 600)
                         .answer())
                 .isNotEqualTo(WayBack.Answer.BLOCKED);
     }
@@ -139,7 +139,7 @@ class WayBackTest {
         assertThat(needed).isCloseTo(best, within(1e-6));
     }
 
-    private static double needed(Vec speed, List<Pull> pulls) {
-        return WayBack.of(new Drift(AWAY, speed), HOME, pulls, 600).gasNeeded();
+    private static double needed(Vec speed, List<Body> bodies) {
+        return WayBack.of(new Drift(AWAY, speed), HOME, bodies, 600).gasNeeded();
     }
 }

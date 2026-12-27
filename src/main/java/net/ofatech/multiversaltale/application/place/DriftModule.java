@@ -24,7 +24,6 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Course;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.OpenSpace;
-import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.model.space.WayBack;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -60,6 +59,9 @@ public final class DriftModule implements FeatureModule {
 
     /** With the safe return, how far from where they last stood a player may drift. */
     private static final double RETURN_AT = 16;
+
+    /** Beyond this many radii a body is too far to land on or be told about. */
+    private static final double BODY_REACH = 8;
 
     private static final double SETTLE_SECONDS = 2;
 
@@ -324,18 +326,10 @@ public final class DriftModule implements FeatureModule {
         boolean stale = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
         Optional<List<Body>> ours = areas.bodies(feet);
         List<Body> bodies = ours.orElseGet(() -> sheetBodies(feet.world()));
-        List<Pull> pulls = stale ? open.in(body.player(), bodies) : before.pulls();
         double above = ours.isPresent() ? LANDS_ABOVE : 0;
         for (Body planet : bodies) {
             meet(body.player(), planet, between(from, position, planet.position()), above, stale);
         }
-        Set<String> closed = shut.getOrDefault(body.player(), Set.of());
-        pulls = pulls.stream()
-                .filter(pull -> bodies.stream()
-                        .noneMatch(
-                                planet -> planet.position().equals(pull.centre()) && closed.contains(planet.place())))
-                .toList();
-        now = now.pulled(Pull.total(pulls, position).times(seconds));
         Vec push = pushes.remove(body.player());
         if (push != null) {
             now = now.withSpeed(new Drift(position, now.speed()).boosted(push).speed(), position);
@@ -345,7 +339,17 @@ public final class DriftModule implements FeatureModule {
             now = now.withSpeed(now.speed().times(Math.pow(1 - percent / 100.0, seconds)), position);
         }
         now = tow(body.player(), feet, now);
-        flights.put(body.player(), new Flight(now, feet, pulls, stale ? 0 : before.age() + seconds));
+        // Only a body that takes them in can be in their way; the rest are flown through.
+        List<Body> solid = stale
+                ? bodies.stream()
+                        .filter(planet -> open.way(body.player(), planet.place()) == OpenBodies.Way.OPEN)
+                        .toList()
+                : before.solid();
+        Set<String> closed = shut.getOrDefault(body.player(), Set.of());
+        solid = solid.stream()
+                .filter(planet -> !closed.contains(planet.place()))
+                .toList();
+        flights.put(body.player(), new Flight(now, feet, solid, stale ? 0 : before.age() + seconds));
         if (before == null) {
             events.announce(new Drifting(body.player()));
         }
@@ -453,7 +457,7 @@ public final class DriftModule implements FeatureModule {
     private void meet(PlayerId player, Body planet, double closest, double above, boolean stale) {
         String id = planet.place();
         double near = closest / planet.radius();
-        if (near > Pull.REACH) {
+        if (near > BODY_REACH) {
             forget(shut, player, id);
             forget(told, player, id);
             return;
@@ -559,9 +563,10 @@ public final class DriftModule implements FeatureModule {
                 .map(DriftModule::vec);
     }
 
-    List<Pull> pulls(PlayerId player) {
+    /** The planets and moons that take this floating player in. */
+    List<Body> solid(PlayerId player) {
         Flight flight = flights.get(player);
-        return flight == null ? List.of() : flight.pulls();
+        return flight == null ? List.of() : flight.solid();
     }
 
     /** The name of the planet or moon between a floating player and their way back. */
@@ -570,11 +575,8 @@ public final class DriftModule implements FeatureModule {
         return flight == null
                 ? Optional.empty()
                 : home(player)
-                        .flatMap(home -> WayBack.inTheWay(vec(flight.at()), home, flight.pulls()))
-                        .flatMap(pull -> open.name(
-                                areas.bodies(flight.at())
-                                        .orElseGet(() -> sheetBodies(flight.at().world())),
-                                pull.centre()));
+                        .flatMap(home -> WayBack.inTheWay(vec(flight.at()), home, flight.solid()))
+                        .flatMap(body -> open.name(flight.solid(), body.position()));
     }
 
     /** Adds to the speed of a floating player on the next tick; nothing for anyone else. */
@@ -589,7 +591,7 @@ public final class DriftModule implements FeatureModule {
         flights.computeIfPresent(
                 player,
                 (id, flight) -> new Flight(
-                        flight.course().withSpeed(speed, vec(flight.at())), flight.at(), flight.pulls(), flight.age()));
+                        flight.course().withSpeed(speed, vec(flight.at())), flight.at(), flight.solid(), flight.age()));
     }
 
     private static Vec vec(Spot spot) {
@@ -607,6 +609,6 @@ public final class DriftModule implements FeatureModule {
         }
     }
 
-    /** @param age seconds since the pulls were asked for */
-    private record Flight(Course course, Spot at, List<Pull> pulls, double age) {}
+    /** @param age seconds since the bodies were asked about */
+    private record Flight(Course course, Spot at, List<Body> solid, double age) {}
 }

@@ -167,7 +167,7 @@ public final class SuitModule implements FeatureModule {
         if (next.speed().minus(drift.speed()).length() < SAME_SPEED) {
             return;
         }
-        if (!answers && WayBack.asksFirst(drift, next, drifting.home(player), drifting.pulls(player), suit.gas())) {
+        if (!answers && WayBack.asksFirst(drift, next, drifting.home(player), drifting.solid(player), suit.gas())) {
             asked.put(player, clock.now());
             show(player, suit);
             return;
@@ -219,7 +219,7 @@ public final class SuitModule implements FeatureModule {
             return Note.IN_THE_WAY;
         }
         boolean cannotReturn = drift.filter(
-                        now -> WayBack.of(now, home, drifting.pulls(player), suit.thrusters() ? suit.gas() : 0)
+                        now -> WayBack.of(now, home, drifting.solid(player), suit.thrusters() ? suit.gas() : 0)
                                         .answer()
                                 == WayBack.Answer.NOT_ENOUGH)
                 .isPresent();

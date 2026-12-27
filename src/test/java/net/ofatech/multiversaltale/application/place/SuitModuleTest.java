@@ -511,6 +511,19 @@ class SuitModuleTest {
     }
 
     @Test
+    void withABodyInTheWayBackAPushIsNotAskedAboutTwice() {
+        floater.position = new Vec(9_900, 0, 0);
+        leaveABlock();
+        floater.position = new Vec(10_100, 0, 0);
+        ticks(1);
+        gas(190);
+
+        push(EAST);
+
+        assertThat(floater.moving).isEqualTo(new Vec(0.5, 0, 0));
+    }
+
+    @Test
     void aBodyBetweenThemAndTheWayBackIsNamed() {
         standAndDriftBehindTheMoon();
 

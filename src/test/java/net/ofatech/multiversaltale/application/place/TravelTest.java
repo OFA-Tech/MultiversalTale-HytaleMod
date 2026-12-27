@@ -2128,14 +2128,13 @@ class TravelTest {
     }
 
     @Test
-    void withNoSpotClearOfEveryBodyNobodyIsMoved() {
+    void theyArriveAtTheFirstSideOutsideEveryBody() {
         openSpaceWith(body(5, 64), body(700, 1000));
-        Spot before = ana.head;
 
         TripEnd end = go("test:space").join();
 
-        assertThat(end).isEqualTo(TripEnd.UNAVAILABLE);
-        assertThat(ana.head).isEqualTo(before);
+        assertThat(end).isEqualTo(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(new Spot("test_space", -635, 6, 7));
     }
 
     private static net.ofatech.multiversaltale.domain.model.place.Body body(double x, double radius) {

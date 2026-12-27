@@ -154,7 +154,7 @@ public final class SpaceAreas {
     }
 
     /**
-     * The planets and moons to reach or be pulled by here: the one in the middle of this area, and any the sheet puts
+     * The planets and moons to reach here: the one in the middle of this area, and any the sheet puts
      * in open space that has no area of its own. Empty outside our open space.
      */
     Optional<List<Body>> bodies(Spot feet) {

@@ -30,7 +30,6 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
-import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.config.PlaceSettings;
 import net.ofatech.multiversaltale.domain.ports.event.EventAsker;
 import net.ofatech.multiversaltale.domain.ports.event.EventPublisher;
@@ -89,7 +88,7 @@ public final class Travel implements FeatureModule {
 
     private final SpaceAreas areas;
 
-    /** How far out from a body players arrive in open space, in its radii; nothing pulls beyond 8. */
+    /** How far out from a body players arrive in open space, in its radii. */
     private static final double ARRIVAL_RADII = 10;
 
     private static final List<Vec> ARRIVAL_SIDES =
@@ -627,14 +626,17 @@ public final class Travel implements FeatureModule {
         carry(trip, entrance, true);
     }
 
-    /** 10 radii from the first body, on the first side that no body's pull reaches; empty when there is none. */
+    /** 10 radii from the first body, on the first side that no body stands in; empty when there is none. */
     private static Optional<Spot> arrival(PlaceSheet place) {
         Body first = place.bodies().getFirst();
-        return ARRIVAL_SIDES.stream()
-                .map(side -> first.position().plus(side.times(ARRIVAL_RADII * first.radius())))
-                .filter(spot -> Pull.clearOfAll(spot, place.bodies()))
-                .findFirst()
-                .map(spot -> new Spot(place.worldName(), spot.x(), spot.y(), spot.z()));
+        for (Vec side : ARRIVAL_SIDES) {
+            Vec spot = first.position().plus(side.times(ARRIVAL_RADII * first.radius()));
+            if (place.bodies().stream()
+                    .allMatch(body -> body.position().minus(spot).length() > body.radius())) {
+                return Optional.of(new Spot(place.worldName(), spot.x(), spot.y(), spot.z()));
+            }
+        }
+        return Optional.empty();
     }
 
     /** Free, without a permission, and also from a place that is broken or gone. */

@@ -470,53 +470,96 @@ class DriftModuleTest {
 
         assertThat(bodies.way(body.player(), earth)).isEqualTo(OpenBodies.Way.OPEN);
         assertThat(bodies.ready(earth)).isTrue();
-        assertThat(bodies.in(body.player(), List.of(new Body(earth, Vec.ZERO, 159))))
-                .hasSize(1);
     }
 
     @Test
-    void aBodyWhoseWorldFailedToOpenDoesNotPull() {
-        worldOpening = CompletableFuture.failedFuture(new IllegalStateException("broken"));
-        body.position = new Vec(10_128, 0, 0);
-        ticks(60);
-        Vec after = body.moving;
+    void noChangeOfVelocityNextToABodyAtOnePointOneRadii() {
+        body.position = new Vec(10_000 + 1.1 * 64, 0, 0);
+        body.ownSpeed = new Vec(3, 0, 0);
+        ticks(30);
 
-        ticks(60);
-
-        assertThat(body.moving).isEqualTo(after);
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
     }
 
     @Test
-    void anOpenBodyPullsADriftingPlayer() {
+    void noChangeOfVelocityNextToABodyAtTwoRadii() {
         body.position = new Vec(10_128, 0, 0);
+        body.ownSpeed = new Vec(3, 0, 0);
+        ticks(30);
 
-        ticks(31);
-
-        assertThat(body.moving.x()).isCloseTo(-1.62 / 4, within(0.02));
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
     }
 
     @Test
-    void aBodyTheyMayNotLandOnDoesNotPull() {
-        mayLand = false;
-        body.position = new Vec(10_128, 0, 0);
+    void noChangeOfVelocityNextToABodyAtEightRadii() {
+        body.position = new Vec(10_512, 0, 0);
+        body.ownSpeed = new Vec(3, 0, 0);
+        ticks(30);
 
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
+    }
+
+    @Test
+    void driftKeepsSpeedAndDirection() {
+        body.ownSpeed = new Vec(3, 4, 0);
         ticks(90);
 
-        assertThat(body.moving).isEqualTo(Vec.ZERO);
+        assertThat(body.moving).isEqualTo(new Vec(3, 4, 0));
     }
 
     @Test
-    void aFallFromRestIsNotTakenForSomethingInTheWay() {
-        listen(module);
-        body.position = new Vec(9_936, 0, 0);
-        double expected = 0;
-        for (int i = 0; i < 61; i++) {
-            ticks(1);
-            body.position = body.position.plus(body.moving.times(1.0 / 30));
-            expected = body.moving.x();
-        }
+    void zeroDriftSpeedNextToABodyStaysPut() {
+        body.position = new Vec(10_128, 0, 0);
+        body.ownSpeed = Vec.ZERO;
+        ticks(60);
 
-        assertThat(expected).isGreaterThan(2.5);
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+        assertThat(body.position).isEqualTo(new Vec(10_128, 0, 0));
+    }
+
+    @Test
+    void aBodyTheyMayNotEnterIsPassedThrough() {
+        listen(module);
+        mayLand = false;
+        body.position = new Vec(10_128, 0, 0);
+        body.ownSpeed = new Vec(3, 0, 0);
+        ticks(30);
+
+        assertThat(body.moving).isEqualTo(new Vec(3, 0, 0));
+        assertThat(closed).containsExactly("test:moon false");
+    }
+
+    @Test
+    void theWayBackNamesTheBodyBetweenPlayerAndHome() {
+        listen(module);
+        body.canFloat = false;
+        body.standing = true;
+        body.position = new Vec(0, 0, 0);
+        ticks(1);
+        body.canFloat = true;
+        body.standing = false;
+        ticks(1);
+        body.position = new Vec(20_000, 0, 0);
+        ticks(5);
+
+        assertThat(module.inTheWay(body.player())).contains("test:moon");
+    }
+
+    @Test
+    void aBodyTheyMayNotEnterIsNotInTheWayBack() {
+        listen(module);
+        mayLand = false;
+        body.canFloat = false;
+        body.standing = true;
+        body.position = new Vec(0, 0, 0);
+        ticks(1);
+        body.canFloat = true;
+        body.standing = false;
+        ticks(1);
+        body.position = new Vec(20_000, 0, 0);
+        ticks(5);
+
+        assertThat(module.inTheWay(body.player())).isEmpty();
     }
 
     /** A new module on the same disk. */

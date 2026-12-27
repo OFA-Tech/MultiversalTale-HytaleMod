@@ -535,7 +535,7 @@ sets probably lasts about one tick. The switch is never saved, so nobody can los
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
 Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
-The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
+Nothing pulls you in open space: you keep your speed and direction. Players arrive 10 radii from the body they come from, floating.
 
 | # | Do | Expected |
 |---|---|---|
@@ -546,13 +546,13 @@ The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
 | F4 | Drift into a wall | The player stops there within about a second, and stays there without shaking |
 | F5 | Drift onto the top of a block | The player stands and walks as usual |
 | F7 | Travel, die, or be teleported to the main world while floating. Then jump | The player falls at once, and the jump is as high as always |
-| F11 | Travel to open space from the Moon. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. Near the Moon you speed up towards it, with no false stop |
+| F11 | Travel to open space from the Moon. Then fly to about 2 radii from the Moon (128 blocks from its centre) and let go | You arrive 640 blocks out, floating, with no pull. You keep floating: nothing speeds you up or slows you down |
 | F12 | Stand on a block, then drift to the far side of the Moon with the suit on | The suit says the Moon is in the way |
 | F13 | With the travel permission, drift into the Moon at walking pace | You arrive at a safe spot on the Moon and walk as usual there. **Back** on the Places page returns you to where you left the main world |
 | F14 | Again, as fast as the thrusters go (20 blocks/s) | The same: you never come out the other side |
 | F15 | Without the permission for the Moon, drift into it | Told once "You may not land on Moon". No pull, and you pass through. Flying far out and back says it once more |
 | F35 | In open space, drift down onto the Moon from far out, then do the same at the Earth after flying to its area | The Moon takes you to its surface from about 16 blocks above the drawn size; the Earth takes you back to the spot you left the main world from |
-| F36 | Fly to Mars's area with and without the permission to travel there, then to Jupiter's | Mars pulls and lands you, or says you may not land and lets you pass. Jupiter neither pulls nor takes you in |
+| F36 | Fly to Mars's area with and without the permission to travel there, then to Jupiter's | No pull anywhere: Mars lands you if you may travel there, or says you may not land and lets you pass; Jupiter neither pulls nor takes you in |
 | F38 | As an admin in the Overworld, on flat ground, `/launchbase place`. Then look at each side, open the door as a player with no permission, and try to break a block with that player | A 9 by 9 stone base appears in front of you with the door facing you; the door opens and both its halves are there; the player cannot break anything |
 | F39 | Do F38 on Mars, then stand inside with the door shut, without a suit | The room holds air and you can breathe; the Air Maker works and only an admin can switch it |
 | F40 | Stand facing a hill, then a ledge, and `/launchbase place` at each | Nothing is placed; the message names what is in the way |
@@ -931,7 +931,7 @@ an admin.
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
 Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
-The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
+Nothing pulls you in open space: you keep your speed and direction. Players arrive 10 radii from the body they come from, floating.
 
 | # | Do | Expected |
 |---|---|---|
@@ -1040,7 +1040,7 @@ player in Adventure mode, and `multiversaltale:air-danger`, which is off at firs
 Where and who: open space; `ofatech.multiversaltale.travel`, Adventure mode.
 
 Go there on the Places page (pick **Open Space**, **Go**), which needs the travel permission. One player in Adventure mode with every danger off.
-The Moon pulls, from 8 radii (512 blocks) out; players arrive 10 radii out.
+Nothing pulls you in open space: you keep your speed and direction. Players arrive 10 radii from the body they come from, floating.
 
 | # | Do | Expected |
 |---|---|---|

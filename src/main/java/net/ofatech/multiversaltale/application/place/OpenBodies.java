@@ -6,10 +6,9 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Body;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
-import net.ofatech.multiversaltale.domain.model.space.Pull;
 import net.ofatech.multiversaltale.domain.ports.game.Permissions;
 
-/** The planets and moons that pull a player: those whose place they may travel to and whose world can open. */
+/** The planets and moons whose place a floating player may travel to, and whose world can open. */
 public final class OpenBodies {
 
     private final Places places;
@@ -28,7 +27,7 @@ public final class OpenBodies {
         UNAVAILABLE
     }
 
-    /** Whether the body of this place takes this player in. */
+    /** Whether the body of this place takes this player in (for landing; going home needs nobody's permission). */
     Way way(PlayerId player, String placeId) {
         // Going home needs nobody's permission.
         if (isMain(placeId)) {
@@ -60,12 +59,6 @@ public final class OpenBodies {
                 .findFirst()
                 .flatMap(body -> sheet(body.place()))
                 .map(PlaceSheet::name);
-    }
-
-    List<Pull> in(PlayerId player, List<Body> bodies) {
-        return Pull.of(
-                bodies,
-                id -> sheet(id).filter(there -> way(player, id) == Way.OPEN).map(PlaceSheet::gravity));
     }
 
     private Optional<PlaceSheet> sheet(String id) {
