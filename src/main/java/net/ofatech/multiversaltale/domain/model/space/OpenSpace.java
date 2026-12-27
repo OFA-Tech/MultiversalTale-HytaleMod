@@ -19,6 +19,8 @@ import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.sciencecore.domain.science.Constants;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /**
  * The solar system at open-space scale: logical positions in blocks from the Sun, on one flat plane, and the areas
@@ -44,12 +46,12 @@ public final class OpenSpace {
     /** The edge is left this much farther out than it is entered, so nobody goes back and forth. */
     private static final double EDGE = 8;
 
-    private static final double AU_KM = 149_597_870.7;
+    private static final double AU_KM = Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
 
     /** The Sun's luminosity in W, and the W/m2 it gives at 1 AU; other stars are measured against it. */
     private static final double SUN_WATTS = 3.828e26;
 
-    private static final double SUN_AT_AU = 1361;
+    private static final double SUN_AT_AU = Constants.SUNLIGHT_AT_EARTH;
 
     private final Map<String, Orbit> orbits;
     private final Map<String, Double> radiiKm;

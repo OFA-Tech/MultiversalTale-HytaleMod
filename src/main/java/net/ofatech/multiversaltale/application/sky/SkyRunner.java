@@ -71,6 +71,7 @@ import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
 import net.ofatech.multiversaltale.domain.result.Error;
 import net.ofatech.multiversaltale.domain.result.Result;
+import net.ofatech.sciencecore.domain.science.Constants;
 
 /** Shows each open world its sky, once a second. */
 @AutoService(FeatureModule.class)
@@ -87,7 +88,7 @@ public final class SkyRunner implements FeatureModule {
     // Such a tilt gave a place seasons without a set until 2026-12-25; whoever wrote such a sheet is told.
     private static final double SEASON_TILT = 10;
     /** W/m2 where the Earth is. */
-    private static final double EARTH_SUNLIGHT = 1361;
+    private static final double EARTH_SUNLIGHT = Constants.SUNLIGHT_AT_EARTH;
 
     private static final String SEASONS = "multiversaltale:four_seasons";
 
