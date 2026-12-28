@@ -739,6 +739,21 @@ class SpaceAreasTest {
         assertThat(said.lines).anyMatch(line -> line.contains("test:giant is too wide"));
     }
 
+    @Test
+    void aMoonWithNoAreaOfItsOwnIsNotSomewhereToArriveBeside() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        OpenSpace built = areas.space().orElseThrow();
+        String moon = built.nearestFirst(Vec.ZERO, 0).stream()
+                .filter(body -> !built.isStar(body) && !built.areas().contains(body))
+                .findFirst()
+                .orElseThrow();
+        Vec there = built.at(moon, 0).orElseThrow();
+
+        assertThat(built.nearestFirst(there, 0)).first().isEqualTo(moon);
+        assertThat(built.nearestArrivable(there, 0)).isPresent().get().isNotEqualTo(moon);
+    }
+
     /** Two planets far enough apart that the lane between them has this many blocks of room to the inner one. */
     private static final double INNER_KM = 100e6;
 

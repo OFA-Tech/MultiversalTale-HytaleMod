@@ -399,6 +399,19 @@ public final class StationHits {
         });
     }
 
+    /** The body beside which a player moved out of this closed station lands.
+     * A planet or moon hit keeps its own body. A micro-planet hit lands beside the nearest body a player can
+     * arrive beside, measured from the station's place in open space, or beside the Moon when none qualifies
+     * or the station's place or the sky is not known. "Nearest" is taken at the moment the station closes. */
+    String movedOutBody(Station station, Hits.Hit hit) {
+        if (stations.microPlanet(hit.body()).isEmpty()) {
+            return hit.body();
+        }
+        return station.still()
+                .flatMap(spot -> areas.space().flatMap(space -> space.nearestArrivable(spot, hit.from())))
+                .orElse(OpenSpace.HOME);
+    }
+
     /** What a player is told who is moved out of a closed station. */
     void movedOut(PlayerId player, Station station) {
         covering(station)

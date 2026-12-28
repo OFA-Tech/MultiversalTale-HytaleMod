@@ -131,7 +131,9 @@ public final class StationModule implements FeatureModule, StationMenu {
             }
         });
         areas.stationsAt(stations::at);
-        areas.bar(feet -> hits.closedAt(feet).flatMap(hits::covering).flatMap(hit -> areas.outTo(hit.body())));
+        areas.bar(feet -> hits.closedAt(feet)
+                .flatMap(station ->
+                        hits.covering(station).flatMap(hit -> areas.outTo(hits.movedOutBody(station, hit)))));
         EdgeThings edge = new EdgeThings(areas, hits::closedFor);
         looseThings.everyTick(world -> {
             hits.check();

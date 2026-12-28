@@ -15,6 +15,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -170,6 +171,97 @@ class StationHitsTest {
         assertThat(hits.closedFor(deck)).isPresent();
         at(THERE + left / DAY + 2 / DAY);
         assertThat(hits.closedFor(deck)).isEmpty();
+    }
+
+    @Test
+    void aMicroPlanetClosureMovesBesideTheNearestBodyNotTheMoon() throws Exception {
+        start(inTheLane(111));
+        saved.add(rock());
+        at(0);
+        Station station = saved.getFirst();
+        Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+        areas.bar(feet ->
+                hits.closedAt(feet).flatMap(s -> hits.covering(s).flatMap(h -> areas.outTo(hits.movedOutBody(s, h)))));
+        at(THERE - 0.6);
+        assertThat(areas.step(ana, deck, 0.05)).isEmpty();
+        assertThat(hits.closedFor(deck)).isEmpty();
+
+        at(THERE);
+
+        assertThat(hits.covering(station)).isPresent();
+        Hits.Hit hit = hits.covering(station).orElseThrow();
+        SpaceAreas.Step step = areas.step(ana, deck, 0.05).orElseThrow();
+        OpenSpace space = areas.space().orElseThrow();
+        double now = SkyModel.days(clocks.main);
+        String nearest = space.nearestFirst(station.still().orElseThrow(), now).stream()
+                .filter(space.areas()::contains)
+                .findFirst()
+                .orElse(OpenSpace.HOME);
+        assertThat(nearest).isNotEqualTo(OpenSpace.HOME);
+        assertThat(step.to()).isEqualTo(areas.outTo(nearest).orElseThrow().to());
+        assertThat(step.to()).isNotEqualTo(areas.outTo(hit.body()).orElseThrow().to());
+    }
+
+    @Test
+    void aPlanetHitStillMovesBesideThatBody() throws Exception {
+        start(still());
+        at(0);
+        at(THERE);
+        Station station = saved.getFirst();
+        Hits.Hit hit = hits.covering(station).orElseThrow();
+        assertThat(hit.body()).isEqualTo(EARTH);
+        assertThat(hits.movedOutBody(station, hit)).isEqualTo(EARTH);
+    }
+
+    @Test
+    void aMicroPlanetHitMovesBesideTheNearestArrivableBody() throws Exception {
+        start(inTheLane(111));
+        saved.add(rock());
+        at(0);
+        at(THERE);
+        Station station = saved.getFirst();
+        Hits.Hit hit = hits.covering(station).orElseThrow();
+        assertThat(stations.microPlanet(hit.body())).isPresent();
+        OpenSpace space = areas.space().orElseThrow();
+        double now = SkyModel.days(clocks.main);
+        String nearest = space.nearestFirst(station.still().orElseThrow(), now).stream()
+                .filter(space.areas()::contains)
+                .findFirst()
+                .orElse(OpenSpace.HOME);
+        assertThat(hits.movedOutBody(station, hit)).isEqualTo(nearest);
+    }
+
+    @Test
+    void theNearestBodyIsMeasuredWhenTheStationClosesNotWhenSomebodyIsMoved() throws Exception {
+        start(inTheLane(111));
+        saved.add(rock());
+        at(0);
+        at(THERE);
+        Station station = saved.getFirst();
+        Hits.Hit hit = hits.covering(station).orElseThrow();
+        OpenSpace space = areas.space().orElseThrow();
+        Vec spot = station.still().orElseThrow();
+        String now = space.nearestArrivable(spot, SkyModel.days(clocks.main)).orElseThrow();
+        double other = IntStream.range(1, 4_000)
+                .mapToDouble(later -> hit.from() + later)
+                .filter(day -> !space.nearestArrivable(spot, day).orElseThrow().equals(now))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(hits.movedOutBody(station, new Hits.Hit(hit.body(), other, other + 1)))
+                .isEqualTo(space.nearestArrivable(spot, other).orElseThrow());
+    }
+
+    @Test
+    void aMicroPlanetHitWithNoKnownPlaceLandsBesideTheMoon() throws Exception {
+        start(inTheLane(111));
+        saved.add(rock());
+        at(0);
+        at(THERE);
+        Station station = saved.getFirst();
+        Hits.Hit hit = hits.covering(station).orElseThrow();
+        Station nowhere = new Station("z", 0, "Nowhere", ana(), Set.of(), Station.State.OPEN, "c", "");
+        assertThat(hits.movedOutBody(nowhere, hit)).isEqualTo(OpenSpace.HOME);
     }
 
     @Test

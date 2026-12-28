@@ -393,6 +393,13 @@ public final class OpenSpace {
         return at(body, day).map(middle -> middle.plus(new Vec(radius(body) + STATION, 0, 0)));
     }
 
+    /** The body with an area nearest to this spot on this day: one a player can really arrive beside. */
+    public Optional<String> nearestArrivable(Vec spot, double day) {
+        return nearestFirst(spot, day).stream()
+                .filter(body -> areas().contains(body))
+                .findFirst();
+    }
+
     /** Real km from a logical spot of an area to where a body really is. */
     public Optional<Double> kmTo(String area, Vec logical, String body, double day) {
         return km(area, logical, day)
