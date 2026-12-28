@@ -21,7 +21,11 @@ public interface SpaceApi {
     /** @return what to tell the player, in their language; empty once they are on their way */
     String returnHome(PlayerId player);
 
-    /** @return whether they die now; only a stranded player outside a fight does */
+    /**
+     * Does not ask the player to confirm: your mod must ask them first.
+     *
+     * @return whether they die now; only a stranded player outside a fight does
+     */
     boolean giveUp(PlayerId player);
 
     /** @return whether air is on its way */
