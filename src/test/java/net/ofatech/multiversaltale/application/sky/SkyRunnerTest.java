@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.ofatech.multiversaltale.api.SkyApi;
+import net.ofatech.multiversaltale.api.SkyEventHandle;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
@@ -252,6 +253,38 @@ class SkyRunnerTest {
 
         assertThat(said).containsExactly("+test:a by hand", "-test:a STOPPED");
         assertThat(settings.offeredEvents).containsExactly("test test:a");
+    }
+
+    @Test
+    void aModStartsAndStopsItsOwnEventThroughTheApi() {
+        SkyApi api = new SkyService(entries, runner);
+        SkyEvent event = handOnly("test:api");
+        at(2.4);
+
+        SkyEventHandle handle = api.addEvent("mymod", 0, event);
+
+        assertThat(handle.start(MAIN).isSuccess()).isTrue();
+        at(2.41);
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+        assertThat(said).containsExactly("+test:api by hand");
+
+        assertThat(handle.stop(MAIN).isSuccess()).isTrue();
+        at(2.42);
+        assertThat(said).containsExactly("+test:api by hand", "-test:api STOPPED");
+    }
+
+    @Test
+    void anUnknownWorldIsRefusedThroughTheApi() {
+        SkyApi api = new SkyService(entries, runner);
+        SkyEvent event = handOnly("test:api2");
+        at(2.4);
+
+        SkyEventHandle handle = api.addEvent("mymod", 0, event);
+
+        assertThat(handle.start(MAIN).isSuccess()).isTrue();
+        at(2.41);
+        assertThat(handle.start("no such world").isSuccess()).isFalse();
+        assertThat(said).containsExactly("+test:api2 by hand");
     }
 
     @Test

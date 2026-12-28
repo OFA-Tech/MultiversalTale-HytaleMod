@@ -340,7 +340,7 @@ This event subscription example uses `PlayerJoined`; delivery needs a player.
 | `Result<Void> stop(PlayerId player, String world)` | `api.sky().stop(player, world)` | Ends the running event for a player. | `SkyRunnerTest.anAdminStartsAndStopsByHandAndTheLogSaysWho` | needs a player | |
 | `Optional<MoonNow> moon(String world)` | `api.sky().moon(world)` | The moon of a world; empty for a world without a moon. | none | `sky.moon(default)`: present=true | |
 | `Optional<LocalDateTime> nextPhase(String world, MoonPhase phase)` | `api.sky().nextPhase(world, phase)` | When this phase is drawn next. | none | `sky.nextPhase(default,first)`: present=true | |
-| `SkyEventHandle addEvent(String modId, int priority, SkyEvent event)` | `api.sky().addEvent("mymod", 0, event)` | Adds an event; returns a handle to start/stop/close it. | none | not tested | |
+| `SkyEventHandle addEvent(String modId, int priority, SkyEvent event)` | `api.sky().addEvent("mymod", 0, event)` | Adds an event; returns a handle to start/stop/close it. | `SkyRunnerTest.aModStartsAndStopsItsOwnEventThroughTheApi` | not tested | |
 | `SkyEventHandle addEvent(String modId, int priority, String json)` | `api.sky().addEvent("mymod", 0, "{...}")` | `addEvent` with the text of a `sky_events` file; throws `IllegalArgumentException` if wrong. | none | not tested | |
 | `Subscription addWeatherKind(String modId, int priority, WeatherKind kind)` | `api.sky().addWeatherKind("mymod", 0, kind)` | Adds a weather kind; close it to remove. | none | not tested | |
 | `List<WeatherKind> weatherKinds(String modId)` | `api.sky().weatherKinds("mymod")` | The kinds this mod added. | none | `sky.weatherKinds(overnight)`: count=0 | |
@@ -359,14 +359,14 @@ Server (run 6, at universe readiness): `[OvernightProbe|P] API sky.forecast(defa
 | `ZonesApi.register(String modId, int priority, String zone)` | `api.zones().register("mymod", 0, json)` | Adds a zone from JSON text; throws `IllegalArgumentException` for a bad field. | none | not tested | |
 | `ZonesApi.problems()` | `api.zones().problems()` | Why zones or files are off (as of the last reload). | none | `zones.problems`: count=0 | |
 | `SuitsApi.register(String modId, int priority, SuitKind suit)` | `api.suits().register("mymod", 0, suit)` | Makes an item a suit; close it when the mod stops. | none | not tested | |
-| `PlacesApi.register(String modId, int priority, String sheet)` | `api.places().register("mymod", 0, sheet)` | Adds a place from a sheet JSON; throws `IllegalArgumentException` for a bad field or an id that is ours. | none | not tested | |
-| `PlacesApi.list()` | `api.places().list()` | All registered place sheets. | none | `places.list`: count=8 | |
-| `PlacesApi.get(String id)` | `api.places().get(id)` | A place sheet by id; empty if not present. | none | `places.get(moon)`: present=false | |
-| `PlacesApi.whyUnavailable(String id)` | `api.places().whyUnavailable(id)` | Why a place's world could not be opened last time. | none | `places.whyUnavailable(moon)`: present=false | |
-| `PlacesApi.problems()` | `api.places().problems()` | What was wrong with sheets and files at the last reading. | none | `places.problems`: count=0 | |
+| `PlacesApi.register(String modId, int priority, String sheet)` | `api.places().register("mymod", 0, sheet)` | Adds a place from a sheet JSON; throws `IllegalArgumentException` for a bad field or an id that is ours. | `PlaceServiceTest.aModsOwnSheetAppearsAndVanishesWhenClosed`, `PlaceServiceTest.aBadSheetThrowsThroughTheApi`, `PlaceServiceTest.noOtherModAddsAPlaceUnderOurId` | not tested | |
+| `PlacesApi.list()` | `api.places().list()` | All registered place sheets. | `PlaceServiceTest.listsThePlacesAndSaysWhyOneCannotBeOpened` | `places.list`: count=8 | |
+| `PlacesApi.get(String id)` | `api.places().get(id)` | A place sheet by id; empty if not present. | `PlaceServiceTest.reloadReadsTheChangedSheetFromDiskAndShowsItThroughTheApi` | `places.get(moon)`: present=false | |
+| `PlacesApi.whyUnavailable(String id)` | `api.places().whyUnavailable(id)` | Why a place's world could not be opened last time. | `PlaceServiceTest.listsThePlacesAndSaysWhyOneCannotBeOpened` | `places.whyUnavailable(moon)`: present=false | |
+| `PlacesApi.problems()` | `api.places().problems()` | What was wrong with sheets and files at the last reading. | `PlaceServiceTest.problemsNamesABrokenSheetAfterReload` | `places.problems`: count=0 | |
 | `PlacesApi.travel(PlayerId player, String placeId)` | `api.places().travel(player, id)` | Takes a player to a place (checks as the Places page); call on the player's world thread. | `PlacesModuleTest.otherModsTravelAndGoBackThroughTheApi` | needs a player | |
 | `PlacesApi.goBack(PlayerId player)` | `api.places().goBack(player)` | Takes the player home; free, no permission. | `PlacesModuleTest.otherModsTravelAndGoBackThroughTheApi` | needs a player | |
-| `PlacesApi.reload(PlayerId player)` | `api.places().reload(player)` | Re-reads all files, if the player may do that. | none | needs a player | |
+| `PlacesApi.reload(PlayerId player)` | `api.places().reload(player)` | Re-reads all files, if the player may do that. | `PlaceServiceTest.reloadReadsTheChangedSheetFromDiskAndShowsItThroughTheApi` | needs a player | |
 | `SpaceApi.state(PlayerId player)` | `api.space().state(player)` | What the player's `/space` page shows. | `SpaceModuleTest.otherModsReadTheSuitGasThroughTheApi` | needs a player | |
 | `SpaceApi.call(PlayerId player, SpaceApi.To to)` | `api.space().call(player, To.GROUP)` | Whether somebody heard the call. | `CallModuleTest.otherModsCallForHelpThroughTheApi` | needs a player | |
 | `SpaceApi.returnHome(PlayerId player)` | `api.space().returnHome(player)` | What to tell the player; empty once they are on their way. | `PlacesModuleTest.otherModsBringASurvivorHomeThroughTheApi` | needs a player | |
@@ -409,26 +409,26 @@ Server (run 6): `[OvernightProbe|P] API places.list count=8`, `[OvernightProbe|P
 
 | Interface | Method | How a mod offers it | Expected result (from the code) | Automatic test | Test server result | In-game result |
 |-----------|--------|---------------------|---------------------------------|----------------|--------------------|----------------|
-| `AirTight` | `Tightness holdsAir(String block)` | `context.offer(AirTight.class, priority, block -> ...)` | Whether a block holds air (YES/NO/BY_SHAPE); one no is enough; on failure our list + shape decide. | none | not tested | |
-| `AirMaker` | `Optional<Integer> airLimit(String world, Cell machine)` | `context.offer(AirMaker.class, priority, (world, cell) -> ...)` | Air blocks a mod's machine can fill now (max 32768; 0 = off; empty = not yours); block file needs `"MultiversalTaleAirMaker": { "RunByMod": true }`. | none | not tested | |
-| `DangerSource` | `double strength(String danger, PlayerId player, Spot spot)` | `context.offer(DangerSource.class, priority, (danger, player, spot) -> ...)` | How strong a danger is at a spot (0–1; answers summed to 1 max); asked every second on the player's world thread. | none | needs a player | |
-| `ProgressSource` | `Optional<Boolean> reached(PlayerId player, String name)` | `context.offer(ProgressSource.class, priority, (player, name) -> ...)` | Whether a zone's `until` condition is met for a player; one yes is enough. | none | needs a player | |
-| `DangerRating` | `Optional<Rating> rating(PlayerId player, String danger)` | `context.offer(DangerRating.class, priority, ...)` | Immune/resistant/normal/weaker/stronger; first source with something to say wins. | none | needs a player | |
-| `DangerRating` | `default void exposed(PlayerId player, String danger, double strength)` | (default method on `DangerRating`) | Called each second right after `rating` said STRONGER, while the danger reaches the player. | none | needs a player | |
-| `GroupSource` | `Set<PlayerId> membersWith(PlayerId player)` | `context.offer(GroupSource.class, priority, player -> ...)` | Who is in a group with the player (hear emergency calls with position). | none | needs a player | |
-| `CanMove` | `boolean canMove(PlayerId player)` | `context.offer(CanMove.class, priority, player -> ...)` | Whether a floating player can still move themselves (a yes means not stranded). | none | needs a player | |
-| `SeasonCalendar` | `List<CalendarSeason> seasons()` | `context.offer(SeasonCalendar.class, priority, () -> ...)` | Every season of one year in order; decides the season in the main world; empty hands seasons back. | none | not tested | |
+| `AirTight` | `Tightness holdsAir(String block)` | `context.offer(AirTight.class, priority, block -> ...)` | Whether a block holds air (YES/NO/BY_SHAPE); one no is enough; on failure our list + shape decide. | `ControlCoreAirServicesTest.everyModAnswersAboutABlock` | not tested | |
+| `AirMaker` | `Optional<Integer> airLimit(String world, Cell machine)` | `context.offer(AirMaker.class, priority, (world, cell) -> ...)` | Air blocks a mod's machine can fill now (max 32768; 0 = off; empty = not yours); block file needs `"MultiversalTaleAirMaker": { "RunByMod": true }`. | `ControlCoreAirServicesTest.theModThatRunsTheMachineAnswersForIt` | not tested | |
+| `DangerSource` | `double strength(String danger, PlayerId player, Spot spot)` | `context.offer(DangerSource.class, priority, (danger, player, spot) -> ...)` | How strong a danger is at a spot (0–1; answers summed to 1 max); asked every second on the player's world thread. | `ControlCoreDangerSourcesTest.aSourceThatIsSlowFiveTimesInARowIsNotAskedAnyMoreAndTheOthersAre` | needs a player | |
+| `ProgressSource` | `Optional<Boolean> reached(PlayerId player, String name)` | `context.offer(ProgressSource.class, priority, (player, name) -> ...)` | Whether a zone's `until` condition is met for a player; one yes is enough. | `ControlCoreProgressSourcesTest.oneYesIsEnoughAndNobodyKnowingIsNoAnswer` | needs a player | |
+| `DangerRating` | `Optional<Rating> rating(PlayerId player, String danger)` | `context.offer(DangerRating.class, priority, ...)` | Immune/resistant/normal/weaker/stronger; first source with something to say wins. | `ControlCoreDangerRatingsTest.theFirstWithSomethingToSayCountsAndOtherwiseItIsNormal` | needs a player | |
+| `DangerRating` | `default void exposed(PlayerId player, String danger, double strength)` | (default method on `DangerRating`) | Called each second right after `rating` said STRONGER, while the danger reaches the player. | `ControlCoreDangerRatingsTest.onlyTheOneWhoRatedStrongerIsToldOfTheExposure` | needs a player | |
+| `GroupSource` | `Set<PlayerId> membersWith(PlayerId player)` | `context.offer(GroupSource.class, priority, player -> ...)` | Who is in a group with the player (hear emergency calls with position). | `ControlCoreSmallLinksTest.theMembersOfEveryModsGroupsAreTakenTogetherOnce` | needs a player | |
+| `CanMove` | `boolean canMove(PlayerId player)` | `context.offer(CanMove.class, priority, player -> ...)` | Whether a floating player can still move themselves (a yes means not stranded). | `ControlCoreSmallLinksTest.oneModThatSaysTheyCanMoveIsEnough` | needs a player | |
+| `SeasonCalendar` | `List<CalendarSeason> seasons()` | `context.offer(SeasonCalendar.class, priority, () -> ...)` | Every season of one year in order; decides the season in the main world; empty hands seasons back. | `ControlCoreWrittenCalendarTest.theFirstOfTwoAlwaysWinsAndOneWarningSaysSo` | not tested | |
 
 ### 6.6 Supporting API types
 
 | Type | Member | Expected result (from the code) | Automatic test | Test server result | In-game result |
 |------|--------|---------------------------------|----------------|--------------------|----------------|
-| `SkyEventHandle extends Subscription` | `Result<Void> start(String world)` | Starts the mod's own event in a world (no player, no permission; refused while admins' sky events or this event are off). | none | not tested | |
-| `SkyEventHandle extends Subscription` | `Result<Void> stop(String world)` | Ends the mod's own event in a world. | none | not tested | |
-| `MultiversalTaleApiProvider` | `static MultiversalTaleApi get()` | The running API; throws if not registered. | none | not tested | |
-| `MultiversalTaleApiProvider` | `static Optional<MultiversalTaleApi> find()` | Empty if not registered. | none | not tested | |
-| `MultiversalTaleApiProvider` | `static void register(MultiversalTaleApi api)` | Internal: called by this mod at the end of `setup()`. | none | not tested | |
-| `MultiversalTaleApiProvider` | `static void unregister(MultiversalTaleApi api)` | Internal: called by this mod at shutdown. | none | not tested | |
+| `SkyEventHandle extends Subscription` | `Result<Void> start(String world)` | Starts the mod's own event in a world (no player, no permission; refused while admins' sky events or this event are off). | `SkyRunnerTest.aModStartsAndStopsItsOwnEventThroughTheApi` | not tested | |
+| `SkyEventHandle extends Subscription` | `Result<Void> stop(String world)` | Ends the mod's own event in a world. | `SkyRunnerTest.aModStartsAndStopsItsOwnEventThroughTheApi` | not tested | |
+| `MultiversalTaleApiProvider` | `static MultiversalTaleApi get()` | The running API; throws if not registered. | `MultiversalTaleApiProviderTest.providerHoldsTheApiOnlyWhileRegistered` | not tested | |
+| `MultiversalTaleApiProvider` | `static Optional<MultiversalTaleApi> find()` | Empty if not registered. | `MultiversalTaleApiProviderTest.providerHoldsTheApiOnlyWhileRegistered` | not tested | |
+| `MultiversalTaleApiProvider` | `static void register(MultiversalTaleApi api)` | Internal: called by this mod at the end of `setup()`. | `MultiversalTaleApiProviderTest.providerHoldsTheApiOnlyWhileRegistered` | not tested | |
+| `MultiversalTaleApiProvider` | `static void unregister(MultiversalTaleApi api)` | Internal: called by this mod at shutdown. | `MultiversalTaleApiProviderTest.providerHoldsTheApiOnlyWhileRegistered` | not tested | |
 
 ---
 
