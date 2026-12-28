@@ -19,6 +19,7 @@ import net.ofatech.multiversaltale.domain.model.sky.Positions;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
+import net.ofatech.sciencecore.domain.science.Calculations;
 import net.ofatech.sciencecore.domain.science.Constants;
 import net.ofatech.sciencecore.domain.science.Unit;
 
@@ -129,7 +130,7 @@ public final class OpenSpace {
         List<Shine> shines = new ArrayList<>();
         double au = au(Math.max(1, Math.hypot(logical.x(), logical.z())));
         double sun = stars.getOrDefault(Positions.SUN, Optional.empty()).orElse(SUN_WATTS);
-        shines.add(new Shine(Positions.SUN, Vec.ZERO, SUN_AT_AU * (sun / SUN_WATTS) / (au * au)));
+        shines.add(new Shine(Positions.SUN, Vec.ZERO, starlight(sun, au)));
         stars.forEach((star, watts) -> {
             if (star.equals(Positions.SUN) || watts.isEmpty()) {
                 return;
@@ -138,7 +139,7 @@ public final class OpenSpace {
                     .ifPresent(middle -> kmTo(area, logical, star, day).ifPresent(km -> {
                         // No nearer than its surface.
                         double away = Math.max(km, radiiKm.getOrDefault(star, 1.0)) / AU_KM;
-                        shines.add(new Shine(star, middle, SUN_AT_AU * (watts.get() / SUN_WATTS) / (away * away)));
+                        shines.add(new Shine(star, middle, starlight(watts.get(), away)));
                     }));
         });
         return shines;
@@ -326,12 +327,27 @@ public final class OpenSpace {
         if (!(distanceKm > 0)) {
             return Optional.empty();
         }
-        double au = distanceKm / AU_KM;
         // The same blocks-per-km rule as deep space; the year Positions uses for every planet.
         double blocks = blocksFrom(Positions.SUN, distanceKm);
-        double periodDays = Positions.YEAR * Math.pow(au, 1.5);
+        double periodDays = Positions.YEAR * period(distanceKm) / period(AU_KM);
         double angle = 2 * Math.PI * day / periodDays;
         return Optional.of(new Vec(Math.cos(angle), 0, Math.sin(angle)).times(blocks));
+    }
+
+    /** W/m2 of a star at this many AU: what our Sun gives at 1 AU, scaled by ScienceCore's inverse square law. */
+    private static double starlight(double watts, double au) {
+        // ScienceCore refuses a star that gives nothing.
+        if (!(watts > 0)) {
+            return 0;
+        }
+        double metres = Unit.ASTRONOMICAL_UNIT.to(Unit.METRE, 1);
+        var light = Calculations.get().light();
+        return SUN_AT_AU * light.sunlight(watts, au * metres) / light.sunlight(SUN_WATTS, metres);
+    }
+
+    /** Only the ratio of two of these is used, so the mass cancels out. */
+    private static double period(double km) {
+        return Calculations.get().orbits().period(km * 1000, 1);
     }
 
     /** The body a logical spot is inside of. */

@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.assertj.core.api.Assertions.withinPercentage;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -680,7 +681,8 @@ class SpaceAreasTest {
             for (Vec spot : List.of(new Vec(75_000, 0, 0), new Vec(0, 0, -44_600), new Vec(3, 0, 4), Vec.ZERO)) {
                 double au = Math.pow(Math.max(1, Math.hypot(spot.x(), spot.z())) / 75_000, 1 / 0.55);
                 assertThat(space.shines(OpenSpace.DEEP, spot, 0)).hasSize(1);
-                assertThat(space.sunlight(OpenSpace.DEEP, spot, 0)).isEqualTo(1361 / (au * au));
+                assertThat(space.sunlight(OpenSpace.DEEP, spot, 0))
+                        .isCloseTo(1361 / (au * au), withinPercentage(1e-12));
             }
         }
         // A list of bodies in which the Sun says nothing of its strength.
@@ -742,6 +744,32 @@ class SpaceAreasTest {
 
     private static final double OUTER_KM = 200e6;
 
+    /** The formulas as they were before ScienceCore did them; nothing may move. */
+    @Test
+    void lanesAndStarlightAreWhatTheyWereBeforeScienceCore() throws Exception {
+        fromMods.add(star("test:star", "{ \"value\": 1.1e27, \"unit\": \"W\", \"rule\": \"test\" }", true));
+        areas();
+        double au = Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
+        for (OpenSpace.Lane lane : space.lanes()) {
+            for (double day : new double[] {0, 1.5, 365.256, 40_000}) {
+                double angle = 2 * Math.PI * day / (Positions.YEAR * Math.pow(lane.distanceKm() / au, 1.5));
+                Vec old = new Vec(Math.cos(angle), 0, Math.sin(angle)).times(sunBlocks(lane.distanceKm()));
+                Vec now = space.lanePosition(lane.distanceKm(), day).orElseThrow();
+                assertThat(now.minus(old).length()).isLessThan(1e-6);
+            }
+        }
+        for (double blocks : new double[] {1, 640, 30_000, 75_000, 400_000}) {
+            Vec spot = new Vec(0, 0, -blocks);
+            List<OpenSpace.Shine> shines = space.shines(OpenSpace.DEEP, spot, 0);
+            double fromSun = Math.pow(blocks / 75_000, 1 / 0.55);
+            assertThat(shines.get(0).light()).isCloseTo(1361.0 / (fromSun * fromSun), withinPercentage(1e-9));
+            double km = space.kmTo(OpenSpace.DEEP, spot, "test:star", 0).orElseThrow();
+            double fromStar = Math.max(km, 695_700) / au;
+            assertThat(shines.get(1).light())
+                    .isCloseTo(1361.0 * (1.1e27 / 3.828e26) / (fromStar * fromStar), withinPercentage(1e-9));
+        }
+    }
+
     private static double sunBlocks(double km) {
         return 75_000 * Math.pow(km / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1), 0.55);
     }
@@ -794,7 +822,7 @@ class SpaceAreasTest {
                 - (4_800 * Math.sqrt(384_400 * 1.0549 / 384_400)
                         + space.radius("multiversaltale:moon")
                         + OpenSpace.STATION);
-        System.out.println("venus-earth spare blocks: " + spare);
+        assertThat(spare).isPositive();
         List<String> bodies = new ArrayList<>(space.areas());
         bodies.add("multiversaltale:moon");
         for (OpenSpace.Lane lane : lanes) {
