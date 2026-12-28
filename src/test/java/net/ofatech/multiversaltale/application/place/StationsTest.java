@@ -898,6 +898,19 @@ class StationsTest {
     }
 
     @Test
+    void aHigherStationLimitLetsAPlayerOwnMoreThanOne() {
+        settings.stationLimit = 2;
+        Station first = made();
+        wallet.iron.put(ana, 40);
+        wallet.copper.put(ana, 20);
+
+        Station second = create(ana, "Two").value();
+
+        assertThat(second.spot()).isEqualTo(1);
+        assertThat(stations.owned(ana)).hasSize(2);
+    }
+
+    @Test
     void aSecondPressWhileTheFirstIsStillBeingMadeIsRefused() {
         wallet.later = new CompletableFuture<>();
         stations.create(ana, "Home");

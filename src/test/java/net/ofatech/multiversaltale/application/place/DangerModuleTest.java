@@ -71,6 +71,48 @@ class DangerModuleTest {
         assertThat(body.looksAtTheSun).isZero();
     }
 
+    @ParameterizedTest
+    @CsvSource({"cold, COLD", "heat, HEAT", "radiation, RADIATION"})
+    void aHigherSpeedMakesADangerHarmSooner(String path, String name) {
+        Danger danger = Danger.OURS.stream()
+                .filter(our -> our.path().equals(path))
+                .findFirst()
+                .orElseThrow();
+        sheets.set(0, space(false, path.equals("heat") ? 18_000 : 1361));
+        places.reload();
+        body.inSun = path.equals("heat");
+
+        int normal = secondsUntilHarm(danger, 1, name);
+        int fast = secondsUntilHarm(danger, 4, name);
+
+        assertThat(fast).isLessThanOrEqualTo(normal / 2);
+    }
+
+    private int secondsUntilHarm(Danger danger, double speed, String name) {
+        Dangers dangers = new Dangers(new RecordingLog());
+        DangerModule fresh = new DangerModule(
+                new PlaceExposure(places, SettledAir.of(places)),
+                everySecond -> turn = everySecond,
+                dangers,
+                NoZones.make(),
+                events,
+                () -> nanos);
+        warnings.clear();
+        settings.speed(danger, speed);
+        start(fresh, settings);
+        if (danger.equals(Danger.RADIATION)) {
+            // Its speed is for other mods' zones only; a place's radiation is a dose.
+            dangers.sources((id, player, spot) -> id.equals(danger.id()) ? List.of(1.0) : List.of());
+        }
+        int count = 0;
+        while (!warnings.contains(name + " HARM") && count < 2000) {
+            seconds(1);
+            count++;
+        }
+        assertThat(warnings).contains(name + " HARM");
+        return count;
+    }
+
     @Test
     void aRestartKeepsTheMeters() {
         settings.speed(Danger.PRESSURE, 1);

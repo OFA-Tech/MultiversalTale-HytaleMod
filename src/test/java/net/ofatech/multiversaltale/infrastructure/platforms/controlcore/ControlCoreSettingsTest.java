@@ -181,6 +181,23 @@ class ControlCoreSettingsTest {
     }
 
     @Test
+    void theSwitchesThatProtectPlayersAndWorldsAreWhatTheAdminSet() {
+        stored.put("multiversaltale:travel-in-fights", true);
+        stored.put("multiversaltale:safe-return", true);
+        stored.put("multiversaltale:ghosts", true);
+        stored.put("multiversaltale:realms-dead", true);
+
+        assertThat(settings.travelInFights()).isTrue();
+        assertThat(settings.safeReturn()).isTrue();
+        assertThat(settings.ghosts()).isTrue();
+        assertThat(settings.realmsDead()).isTrue();
+
+        assertThat(settings.stationHits()).isTrue();
+        stored.put("multiversaltale:station-hits", "off");
+        assertThat(settings.stationHits()).isFalse();
+    }
+
+    @Test
     void theStationLimitAndPriceAreWhatTheAdminSet() {
         stored.put("multiversaltale:station-limit", 3);
         stored.put("multiversaltale:station-iron", 7);

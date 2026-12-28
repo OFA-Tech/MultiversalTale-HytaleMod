@@ -142,10 +142,50 @@ class StationHitsTest {
     }
 
     @Test
+    void theStartedModuleLetsTheAdminSwitchHitsOff() throws Exception {
+        start(still());
+        var settings = new net.ofatech.multiversaltale.fakes.FakePlaceSettings();
+        settings.stationHits = false;
+        StationModule module = new StationModule(
+                stations,
+                null,
+                null,
+                places(),
+                new net.ofatech.multiversaltale.application.place.DriftModule(places(), null, null, null),
+                null,
+                (player, key) -> key,
+                turn -> {},
+                messenger,
+                StationsTest.ghost(false),
+                areas,
+                hits,
+                links(),
+                rooms,
+                clock);
+        net.ofatech.multiversaltale.domain.ports.platform.Capabilities capabilities =
+                new net.ofatech.multiversaltale.domain.ports.platform.Capabilities() {
+                    @Override
+                    public <T> Optional<T> find(Class<T> capability) {
+                        return capability == net.ofatech.multiversaltale.domain.ports.config.PlaceSettings.class
+                                ? Optional.of(capability.cast(settings))
+                                : Optional.empty();
+                    }
+                };
+
+        module.start(new net.ofatech.multiversaltale.application.component.ModuleContext(
+                capabilities, null, new net.ofatech.multiversaltale.application.event.DomainEventBus(log), null, log));
+        at(0);
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+    }
+
+    @Test
     void nothingClosesWhenHitsAreOff() throws Exception {
         start(still());
         hits.use(() -> false);
 
+        at(0);
         at(THERE);
 
         assertThat(hits.covering(saved.getFirst())).isEmpty();
