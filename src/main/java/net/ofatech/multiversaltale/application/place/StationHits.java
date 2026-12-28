@@ -2,10 +2,13 @@ package net.ofatech.multiversaltale.application.place;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
@@ -50,12 +53,12 @@ public final class StationHits {
 
     /** {@link Hits#next} for a station that stays still. */
     interface Search {
-        Optional<Hits.Hit> next(OpenSpace space, Vec spot, double from, double until);
+        Optional<Hits.Hit> next(OpenSpace space, Map<String, Double> lanes, Vec spot, double from, double until);
     }
 
     Executor background = ForkJoinPool.commonPool();
-    Search search = (space, spot, from, until) ->
-            Hits.next(space, space.canHit(Optional.empty()), day -> spot, from, until, STEP);
+    Search search = (space, lanes, spot, from, until) ->
+            Hits.next(space, space.canHit(Optional.empty()), lanes, day -> spot, from, until, STEP);
 
     private volatile BooleanSupplier on = () -> true;
     private final Map<String, Watch> watches = new ConcurrentHashMap<>();
@@ -64,6 +67,12 @@ public final class StationHits {
     /** What is known of one still station. */
     private static final class Watch {
         private Vec spot;
+        /** Until when each body's late pass has been told, so that a new look does not tell it again. */
+        private final Map<String, Double> told = new HashMap<>();
+
+        /** The micro-planets the last look was started with. */
+        private Map<String, Double> lanes = Map.of();
+
         /** The hits that close it, soonest first. */
         private volatile List<Hits.Hit> announced = List.of();
         /** Found too late to warn of: the station stays open, and is only told. */
@@ -146,19 +155,41 @@ public final class StationHits {
                 .filter(station -> station.still().isPresent())
                 .toList();
         watches.keySet().retainAll(still.stream().map(Station::id).toList());
-        still.forEach(station -> watch(space.get(), station, now));
+        Map<String, Double> lanes = microPlanets(space.get());
+        still.forEach(station -> watch(space.get(), lanes, station, now));
     }
 
-    private void watch(OpenSpace space, Station station, double now) {
+    /** Each micro-planet's id and km from the Sun: a copy, safe to look through on another thread. */
+    Map<String, Double> microPlanets(OpenSpace space) {
+        Map<String, Double> lanes = new HashMap<>();
+        for (Station station : stations.all()) {
+            if (station.microPlanet()) {
+                OptionalDouble saved = station.laneKm();
+                Optional<Double> km = saved.isPresent()
+                        ? Optional.of(saved.getAsDouble())
+                        : station.lane().flatMap(space::laneDistance);
+                km.ifPresent(distance -> lanes.put(station.id(), distance));
+            }
+        }
+        return Map.copyOf(lanes);
+    }
+
+    private void watch(OpenSpace space, Map<String, Double> lanes, Station station, double now) {
         Watch watch = watches.computeIfAbsent(station.id(), id -> new Watch());
         Vec spot = station.still().orElseThrow();
         if (!spot.equals(watch.spot)) {
             watch.spot = spot;
+            watch.told.clear();
             watch.announced = stations.hitNotes(station.id())
                     .filter(notes -> notes.spot().equals(spot))
                     .map(HitNotes::announced)
                     .orElse(List.of());
             watch.sudden = List.of();
+            watch.known = false;
+        }
+        // One made or undone changes what was found.
+        if (!lanes.equals(watch.lanes)) {
+            watch.lanes = lanes;
             watch.known = false;
         }
         double ahead = WARNINGS[0] / clocks.mainDaySeconds();
@@ -170,13 +201,14 @@ public final class StationHits {
             watch.looking = true;
             double from = again ? now : Math.max(watch.searched, now);
             double until = now + 2 * ahead;
-            background.execute(() -> look(space, station.id(), watch, spot, again, now, from, until));
+            background.execute(() -> look(space, lanes, station.id(), watch, spot, again, now, from, until));
         }
         tell(station, watch, now);
     }
 
     private void look(
             OpenSpace space,
+            Map<String, Double> lanes,
             String station,
             Watch watch,
             Vec spot,
@@ -189,7 +221,7 @@ public final class StationHits {
         try {
             double start = from;
             while (start <= until) {
-                Optional<Hits.Hit> next = search.next(space, spot, start, until);
+                Optional<Hits.Hit> next = search.next(space, lanes, spot, start, until);
                 if (next.isEmpty()) {
                     break;
                 }
@@ -211,9 +243,11 @@ public final class StationHits {
         synchronized (this) {
             watch.looking = false;
             watch.failed = false;
-            // The station moved while this ran.
-            if (spot.equals(watch.spot)) {
-                take(station, watch, found, again, now);
+            // The station moved, or the micro-planets changed, while this ran.
+            if (spot.equals(watch.spot) && lanes.equals(watch.lanes)) {
+                Set<String> there = new HashSet<>(space.canHit(Optional.empty()));
+                there.addAll(lanes.keySet());
+                take(station, watch, there, found, again, now);
                 watch.lookedAt = now;
                 watch.searched = searched;
                 watch.known = true;
@@ -222,7 +256,7 @@ public final class StationHits {
     }
 
     /** A look from now replaces what was known; one further ahead adds to it. */
-    private void take(String station, Watch watch, List<Hits.Hit> found, boolean again, double now) {
+    private void take(String station, Watch watch, Set<String> there, List<Hits.Hit> found, boolean again, double now) {
         double ahead = WARNINGS[0] / clocks.mainDaySeconds();
         List<Hits.Hit> announced = new ArrayList<>(again ? List.of() : watch.announced);
         List<Hits.Hit> sudden = new ArrayList<>(again ? List.of() : watch.sudden);
@@ -232,10 +266,13 @@ public final class StationHits {
                     .findFirst();
             if (before.isPresent()) {
                 announced.remove(before.get());
-                announced.add(new Hits.Hit(hit.body(), Math.min(before.get().from(), hit.from()), hit.to()));
+                Hits.Hit old = before.get();
+                // A hit found late joins an announced one without closing the station sooner than was said.
+                boolean keep = there.contains(old.body()) && (hit.from() - now < ahead || old.from() <= hit.from());
+                announced.add(keep ? new Hits.Hit(old.body(), old.from(), hit.to()) : hit);
             } else if (hit.from() - now >= ahead) {
                 announced.add(hit);
-            } else {
+            } else if (hit.from() > watch.told.getOrDefault(hit.body(), Double.NEGATIVE_INFINITY)) {
                 sudden.add(hit);
             }
         }
@@ -260,6 +297,7 @@ public final class StationHits {
         if (!started.isEmpty()) {
             watch.sudden =
                     watch.sudden.stream().filter(hit -> !started.contains(hit)).toList();
+            started.forEach(hit -> watch.told.put(hit.body(), hit.to()));
             passed(station, watch, started.getFirst().body());
         }
         Optional<Hits.Hit> coming =
@@ -384,8 +422,11 @@ public final class StationHits {
     }
 
     private String name(PlayerId player, String body) {
-        return places.get(body)
-                .map(sheet -> translations.text(player, sheet.name()))
+        return stations.all().stream()
+                .filter(station -> station.id().equals(body))
+                .map(Station::name)
+                .findFirst()
+                .or(() -> places.get(body).map(sheet -> translations.text(player, sheet.name())))
                 .orElseGet(() -> body.substring(body.indexOf(':') + 1));
     }
 

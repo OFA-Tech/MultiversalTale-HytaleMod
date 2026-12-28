@@ -1,7 +1,9 @@
 package net.ofatech.multiversaltale.domain.model.space;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 
@@ -30,13 +32,26 @@ public final class Hits {
      */
     public static Optional<Hit> next(
             OpenSpace space, List<String> bodies, DoubleFunction<Vec> station, double from, double until, double step) {
+        return next(space, bodies, Map.of(), station, from, until, step);
+    }
+
+    /** @param lanes micro-planets that can hit it too: each one's id and km from the Sun */
+    public static Optional<Hit> next(
+            OpenSpace space,
+            List<String> bodies,
+            Map<String, Double> lanes,
+            DoubleFunction<Vec> station,
+            double from,
+            double until,
+            double step) {
         for (long i = 0; from + i * step <= until; i++) {
             double start = from + i * step;
-            Optional<String> body = covering(space, bodies, station.apply(start), start);
+            Optional<String> body = covering(space, bodies, lanes, station.apply(start), start);
             if (body.isPresent()) {
                 double end = start;
                 while (end < start + LONGEST
-                        && covering(space, bodies, station.apply(end), end).isPresent()) {
+                        && covering(space, bodies, lanes, station.apply(end), end)
+                                .isPresent()) {
                     end += step;
                 }
                 return Optional.of(new Hit(body.get(), start, end));
@@ -45,11 +60,19 @@ public final class Hits {
         return Optional.empty();
     }
 
-    private static Optional<String> covering(OpenSpace space, List<String> bodies, Vec spot, double day) {
-        return bodies.stream()
+    private static Optional<String> covering(
+            OpenSpace space, List<String> bodies, Map<String, Double> lanes, Vec spot, double day) {
+        Optional<String> hit = bodies.stream()
                 .filter(body -> space.at(body, day)
                         .filter(at -> at.minus(spot).length() < space.radius(body) + OpenSpace.STATION)
                         .isPresent())
                 .findFirst();
+        // A micro-planet has no ball of its own: only the station's size.
+        return hit.or(() -> lanes.entrySet().stream()
+                .filter(lane -> space.laneSpot(Optional.empty(), OptionalDouble.of(lane.getValue()), day)
+                        .filter(at -> at.minus(spot).length() < OpenSpace.STATION)
+                        .isPresent())
+                .map(Map.Entry::getKey)
+                .findFirst());
     }
 }

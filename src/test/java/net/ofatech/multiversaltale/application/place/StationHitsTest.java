@@ -212,6 +212,246 @@ class StationHitsTest {
         assertThat(new JsonStationStore(folder, new RecordingLog()).all()).containsExactly(station);
     }
 
+    private OpenSpace.Lane innerLane() throws Exception {
+        build();
+        return areas.space().orElseThrow().lanes().getFirst();
+    }
+
+    private Station rock() throws Exception {
+        OpenSpace.Lane lane = innerLane();
+        return new Station(
+                "m",
+                1,
+                "Rock",
+                PlayerId.of(java.util.UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "d",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of(lane.id()),
+                OptionalDouble.of(lane.distanceKm()));
+    }
+
+    /** A still station this far outward of where the micro-planet is at {@link #THERE}. */
+    private Station inTheLane(double aside) throws Exception {
+        OpenSpace.Lane lane = innerLane();
+        Vec on = areas.space()
+                .orElseThrow()
+                .laneSpot(Optional.empty(), OptionalDouble.of(lane.distanceKm()), SkyModel.days(START) + THERE)
+                .orElseThrow();
+        Vec spot = on.times(1 + aside / on.length());
+        return still().following("", Optional.of(spot));
+    }
+
+    private void undoRock() {
+        saved.set(1, saved.get(1).withMicroPlanet(false));
+    }
+
+    @Test
+    void aMicroPlanetClosesAStationInItsLaneWhileItPasses() throws Exception {
+        start(inTheLane(111));
+        saved.add(rock());
+        at(0);
+
+        at(THERE - 0.6);
+        assertThat(told()).hasSize(1).first().asString().contains("hit.warn", "Rock");
+        at(THERE);
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+        assertThat(hits.covering(saved.get(1))).isEmpty();
+        assertThat(told()).last().asString().contains("hit.closed", "Rock");
+        at(THERE + 1);
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).last().asString().contains("hit.open");
+    }
+
+    @Test
+    void aStationJustOutsideAMicroPlanetsReachStaysOpen() throws Exception {
+        start(inTheLane(113));
+        saved.add(rock());
+        at(0);
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).isEmpty();
+    }
+
+    @Test
+    void aMicroPlanetMadeAfterALookIsFound() throws Exception {
+        start(inTheLane(0));
+        at(0);
+        saved.add(rock());
+        at(1);
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+    }
+
+    @Test
+    void aMicroPlanetMadeTooLateToWarnOfPassesWithoutClosing() throws Exception {
+        start(inTheLane(0));
+        at(0);
+        at(THERE - 5);
+        saved.add(rock());
+        at(THERE - 4);
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).hasSize(1).first().asString().contains("hit.passed", "Rock");
+    }
+
+    @Test
+    void anUndoneMicroPlanetNoLongerClosesOrHoldsAnything() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock());
+        at(0);
+        at(THERE - 0.6);
+        assertThat(hits.held(saved.getFirst())).isTrue();
+
+        undoRock();
+        at(THERE - 0.5);
+
+        assertThat(hits.held(saved.getFirst())).isFalse();
+        assertThat(hits.notice(ana, saved.getFirst())).isEmpty();
+        at(THERE);
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+    }
+
+    @Test
+    void aStationOpensWhenTheMicroPlanetClosingItIsUndone() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock());
+        at(0);
+        at(THERE);
+
+        undoRock();
+        at(THERE + 0.001);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).last().asString().contains("hit.open");
+    }
+
+    @Test
+    void aRestartForgetsAMicroPlanetThatIsGone() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock());
+        at(0);
+        undoRock();
+        restart(places());
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+    }
+
+    @Test
+    void aLateHitNeverMovesAnAnnouncedOneEarlier() throws Exception {
+        start(still());
+        double base = SkyModel.days(START);
+        Hits.Hit[] next = {new Hits.Hit(EARTH, base + 40, base + 41)};
+        hits.search = (space, lanes, spot, from, until) ->
+                Optional.ofNullable(next[0]).filter(hit -> from < hit.to() && hit.from() <= until);
+        at(0);
+        next[0] = new Hits.Hit("m", base + 10, base + 41);
+        saved.add(rock());
+        at(5);
+
+        at(20);
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        at(40.5);
+        assertThat(hits.covering(saved.getFirst())).isPresent();
+    }
+
+    @Test
+    void theLinkPreviewCountsAMicroPlanetAmongWhatHitsAStationStayingStill() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock());
+        clocks.main = START.plusDays((long) THERE - 35);
+
+        assertThat(links().preview(ana, "a", "").join().value().hit())
+                .map(LinkPreview.NextHit::body)
+                .contains("m");
+    }
+
+    @Test
+    void aClosedMicroPlanetHitsNothing() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock().withState(Station.State.CLOSED));
+        at(0);
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        assertThat(told()).isEmpty();
+    }
+
+    @Test
+    void aPassingAlreadyToldIsNotToldAgainWhenAnotherMicroPlanetAppears() throws Exception {
+        start(inTheLane(0));
+        at(0);
+        at(THERE - 5);
+        saved.add(rock());
+        at(THERE - 4);
+        at(THERE);
+        OpenSpace.Lane far = areas.space().orElseThrow().lanes().getLast();
+        saved.add(new Station(
+                "n",
+                2,
+                "Pebble",
+                PlayerId.of(java.util.UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "e",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of(far.id()),
+                OptionalDouble.of(far.distanceKm())));
+
+        at(THERE + 0.001);
+
+        assertThat(told()).hasSize(1);
+    }
+
+    @Test
+    void aLookStartedBeforeAnUndoIsDropped() throws Exception {
+        start(inTheLane(0));
+        saved.add(rock());
+        List<Runnable> waiting = new ArrayList<>();
+        hits.background = waiting::add;
+        at(0);
+        undoRock();
+        at(1);
+        waiting.removeFirst().run();
+        hits.background = Runnable::run;
+
+        at(THERE);
+
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+    }
+
+    @Test
+    void anUndoneMicroPlanetLeavesNoTraceOnAHitThatOverlappedIt() throws Exception {
+        start(still());
+        double base = SkyModel.days(START);
+        Hits.Hit[] next = {new Hits.Hit("m", base + 40, base + 44)};
+        hits.search = (space, lanes, spot, from, until) ->
+                Optional.ofNullable(next[0]).filter(hit -> from < hit.to() && hit.from() <= until);
+        saved.add(rock());
+        at(0);
+        next[0] = new Hits.Hit(EARTH, base + 42, base + 43);
+        undoRock();
+
+        at(40.5);
+        assertThat(hits.covering(saved.getFirst())).isEmpty();
+        at(42.5);
+        assertThat(hits.covering(saved.getFirst())).map(Hits.Hit::body).contains(EARTH);
+    }
+
     private PlayerId ana() {
         if (ana == null) {
             ana = players.join("Ana").id();
@@ -398,7 +638,7 @@ class StationHitsTest {
         start(still());
         StationHits.Search working = hits.search;
         int[] looks = {0};
-        hits.search = (space, spot, from, until) -> {
+        hits.search = (space, lanes, spot, from, until) -> {
             looks[0]++;
             throw new IllegalStateException("broken");
         };

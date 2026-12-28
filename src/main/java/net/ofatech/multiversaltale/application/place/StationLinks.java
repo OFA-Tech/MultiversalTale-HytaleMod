@@ -195,6 +195,7 @@ public final class StationLinks {
         return Hits.next(
                         asked.space(),
                         asked.space().canHit(Optional.empty()),
+                        hits.microPlanets(asked.space()),
                         day -> asked.spot(),
                         asked.day(),
                         asked.day() + AHEAD / daySeconds,
