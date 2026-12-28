@@ -1256,3 +1256,28 @@ These need a small test mod that adds a place and calls `travel` from a block.
 | M3 | Stand in a block that calls `travel` every tick, without a suit, towards the Moon | One question, repeated at most every 5 seconds, and no trip |
 | M4 | Step off the block and on again within 30 seconds | You travel |
 | M5 | Give a player only `ofatech.multiversaltale.travel.<mod>.<name>` | That place opens for them and the Moon does not |
+
+### Server cost of the worlds
+
+Where and who: a throwaway server folder, never your own worlds; the console only.
+
+| # | Do | Expect |
+|---|---|---|
+| SC1 | With none, one (Moon), three (Moon, Mars, Titan) and all 8 of our worlds already saved, start the server four times each, alternating the cases. Read "Server Booted! ... took", the java process's memory 30 s later, and the size of `universe\worlds` after `stop` | Done 2026-12-27 at 101c2d5, no players. Below |
+
+The worlds were set up by writing each one's `config.json` and owner file as the mod does on first travel; the log showed all 8 loading with their terrain. Quiet Hollow is off by default and was left out. Ryzen 7 9800X3D, 31 GB RAM, Java 25.0.4.1, no `-Xmx`, Hytale 0.8.3, ControlCore 0.29.0, ScienceCore 0.3.1. Other builds ran at the same time (CPU 15-79%, 2-7 Gradle processes). The first start (worlds new on disk) took 6.3 / 6.6 / 7.0 / 7.0 s; its memory was not read.
+
+| Restart | Value | none | one | three | all |
+|---|---|---|---|---|---|
+| 1 | start, s | 8.3 | 7.8 | 7.9 | 6.7 |
+| 2 | start, s | 7.2 | 7.0 | 8.3 | 7.6 |
+| 3 | start, s | 9.3 | 9.5 | 10.3 | 6.9 |
+| median | start, s | 8.3 | 7.8 | 8.3 | 6.9 |
+| 1 | working set / private, MB | 1208 / 1256 | 1134 / 1190 | 1170 / 1220 | 1431 / 1619 |
+| 2 | working set / private, MB | 1129 / 1177 | 1130 / 1183 | 1200 / 1253 | 1545 / 1681 |
+| 3 | working set / private, MB | 1022 / 1071 | 1019 / 1075 | 1126 / 1176 | 1428 / 2014 |
+| median | working set / private, MB | 1129 / 1177 | 1130 / 1183 | 1170 / 1220 | 1431 / 1681 |
+| first start | worlds folder, bytes | 184414 | 369257 | 737800 | 1638444 |
+| 3 | worlds folder, bytes | 630653 | 1259530 | 2521068 | 5592104 |
+
+"none" still has the mod installed and Hytale's own default world.
