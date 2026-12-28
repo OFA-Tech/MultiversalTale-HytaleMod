@@ -9,13 +9,21 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.ServiceConfigurationError;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import net.ofatech.multiversaltale.api.GhostsApi.Revived;
 import net.ofatech.multiversaltale.api.MultiversalTaleApi;
+import net.ofatech.multiversaltale.api.RealmsApi.Entered;
 import net.ofatech.multiversaltale.application.sky.StormModule;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
+import net.ofatech.multiversaltale.domain.event.Subscription;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
+import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.SuitKind;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.place.TripEnd;
 import net.ofatech.multiversaltale.domain.model.room.RoomAir;
@@ -161,10 +169,70 @@ class ModRuntimeTest {
     @Test
     void otherModsReachTheDangersThroughTheApi() {
         runtime.setup();
+        // An id that looks like ours is refused, even by another mod.
+        assertThatThrownBy(() -> MultiversalTaleApi.get()
+                        .dangers()
+                        .register(
+                                "mymod",
+                                0,
+                                new Danger(
+                                        "multiversaltale:toxin",
+                                        "Toxin",
+                                        60,
+                                        0.1,
+                                        10,
+                                        Optional.empty(),
+                                        Optional.empty(),
+                                        false,
+                                        false,
+                                        new Danger.Texts("first", Optional.empty(), "harm", Optional.of("death")))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("are ours");
+    }
 
-        assertThat(MultiversalTaleApi.get().dangers()).isNotNull();
-        assertThat(MultiversalTaleApi.get().space()).isNotNull();
-        assertThat(MultiversalTaleApi.get().ghosts()).isNotNull();
+    @Test
+    void otherModsReachTheGhostsThroughTheApi() {
+        runtime.setup();
+        runtime.start();
+        // A player who never joined is not online, so reviving them is refused.
+        assertThat(MultiversalTaleApi.get()
+                        .ghosts()
+                        .revive(PlayerId.of(UUID.randomUUID()))
+                        .join())
+                .isEqualTo(Revived.NOT_ONLINE);
+    }
+
+    @Test
+    void otherModsReachTheRealmsThroughTheApi() {
+        runtime.setup();
+        PlayerInfo alice = platform.players.join("Alice");
+        assertThat(MultiversalTaleApi.get().realms().enter(alice.id(), "no_such_realm"))
+                .isEqualTo(Entered.UNKNOWN);
+    }
+
+    @Test
+    void otherModsReachTheZonesThroughTheApi() {
+        runtime.setup();
+        assertThatThrownBy(() -> MultiversalTaleApi.get()
+                        .zones()
+                        .register(
+                                "mymod",
+                                0,
+                                "{\"id\":\"mymod:z\",\"place\":\"multiversaltale:earth\","
+                                        + "\"area\":{\"from\":[0,0,0],\"to\":[10,10,10]}}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("danger");
+    }
+
+    @Test
+    void otherModsReachTheSuitsThroughTheApi() {
+        runtime.setup();
+        // Our basic suit item is refused and the refusal is logged, not thrown.
+        Subscription handle = MultiversalTaleApi.get()
+                .suits()
+                .register("mymod", 0, new SuitKind("MT_Space_Suit", SuitKind.Slot.CHEST, Map.of(), 0, false));
+        assertThat(handle).isNotNull();
+        assertThat(platform.log.lines).anyMatch(line -> line.contains("MT_Space_Suit is ours"));
     }
 
     @Test

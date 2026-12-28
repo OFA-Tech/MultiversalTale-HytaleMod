@@ -79,6 +79,7 @@ class SkyRunnerTest {
     private final List<String> recorded = new ArrayList<>();
     private final net.ofatech.multiversaltale.fakes.FakeCrops crops = new net.ofatech.multiversaltale.fakes.FakeCrops();
     private SkyRunner runner;
+    private SkyService api;
     private Places places;
     private final List<PlaceSheet> sheets = new ArrayList<>(List.of(sheet("test:one"), sheet("test:two")));
     private Predicate<String> made = world -> true;
@@ -218,6 +219,7 @@ class SkyRunnerTest {
         runner.start(context);
         clocks.times.put(MAIN, SkyModel.time(2.5));
         worlds.players.put(MAIN, List.of(admin));
+        api = new SkyService(entries, runner);
     }
 
     private void at(double day) {
@@ -271,6 +273,22 @@ class SkyRunnerTest {
         assertThat(handle.stop(MAIN).isSuccess()).isTrue();
         at(2.42);
         assertThat(said).containsExactly("+test:api by hand", "-test:api STOPPED");
+
+        handle.close();
+        assertThat(handle.start(MAIN).isSuccess()).isFalse();
+    }
+
+    @Test
+    void aModAddsAnEventFromTextThroughTheApiAndClosesIt() {
+        at(2.4);
+        SkyEventHandle handle = api.addEvent(
+                "mymod", 0, "{ \"id\": \"mymod:text_event\", \"name\": \"Text event\", \"when\": \"night\" }");
+        assertThat(handle.start(MAIN).isSuccess()).isTrue();
+        at(2.41);
+        assertThat(said).contains("+mymod:text_event by hand");
+
+        handle.close();
+        assertThat(handle.start(MAIN).isSuccess()).isFalse();
     }
 
     @Test
@@ -355,8 +373,8 @@ class SkyRunnerTest {
         at(4.0);
 
         assertThat(said).containsExactly("+test:a", "-test:a STOPPED");
-        assertThat(runner.next(MAIN, "test:a")).isEmpty();
-        assertThat(runner.forecast(MAIN, 10)).isEmpty();
+        assertThat(api.next(MAIN, "test:a")).isEmpty();
+        assertThat(api.forecast(MAIN, 10)).isEmpty();
     }
 
     @Test
@@ -364,9 +382,23 @@ class SkyRunnerTest {
         night("test:a", WEATHER);
 
         at(2.5);
-        assertThat(runner.forecast(MAIN, 3)).hasSize(3);
-        assertThat(runner.forecast(MAIN, 5000)).hasSize(100);
-        assertThat(runner.forecast("nowhere", 3)).isEmpty();
+        assertThat(api.forecast(MAIN, 3)).hasSize(3);
+        assertThat(api.forecast(MAIN, 5000)).hasSize(100);
+        assertThat(api.forecast("nowhere", 3)).isEmpty();
+    }
+
+    @Test
+    void skyServiceSaysTheWeatherOfTheWorld() {
+        worlds.open.add(MAIN);
+        night("test:a", WEATHER);
+        assertThat(api.weather(MAIN)).isEmpty();
+
+        at(2.5);
+        assertThat(api.weather(MAIN)).contains(new WeatherNow(Optional.empty(), Optional.empty()));
+
+        at(3.0);
+        assertThat(api.weather(MAIN)).contains(new WeatherNow(Optional.of(WEATHER), Optional.of("test:a")));
+        assertThat(api.weather("nowhere")).isEmpty();
     }
 
     @Test
@@ -737,16 +769,16 @@ class SkyRunnerTest {
     @Test
     void theApiSaysWhatRunsAndUntilWhen() {
         night("test:a", WEATHER);
-        assertThat(runner.now(MAIN)).isEmpty();
+        assertThat(api.now(MAIN)).isEmpty();
 
         at(3.0);
 
-        assertThat(runner.now(MAIN)).hasValueSatisfying(now -> {
+        assertThat(api.now(MAIN)).hasValueSatisfying(now -> {
             assertThat(now.event().id()).isEqualTo("test:a");
             assertThat(now.end()).isEqualTo(SkyModel.time(3.2));
             assertThat(now.byHand()).isFalse();
         });
-        assertThat(runner.now("no_such_world")).isEmpty();
+        assertThat(api.now("no_such_world")).isEmpty();
     }
 
     @Test
@@ -754,12 +786,12 @@ class SkyRunnerTest {
         night("test:a", WEATHER);
         clocks.main = SkyModel.time(3.0);
 
-        assertThat(runner.next(MAIN, "test:a")).contains(SkyModel.time(3.8));
-        assertThat(runner.next(MAIN, "test:none")).isEmpty();
-        assertThat(runner.next("no_such_world", "test:a")).isEmpty();
+        assertThat(api.next(MAIN, "test:a")).contains(SkyModel.time(3.8));
+        assertThat(api.next(MAIN, "test:none")).isEmpty();
+        assertThat(api.next("no_such_world", "test:a")).isEmpty();
 
         settings.skyEvents = false;
-        assertThat(runner.next(MAIN, "test:a")).isEmpty();
+        assertThat(api.next(MAIN, "test:a")).isEmpty();
     }
 
     @Test
@@ -767,14 +799,14 @@ class SkyRunnerTest {
         // On 5 days the first full moon is at midnight of day 2.
         clocks.main = SkyModel.time(1.0);
 
-        assertThat(runner.moon(MAIN)).hasValueSatisfying(moon -> {
+        assertThat(api.moon(MAIN)).hasValueSatisfying(moon -> {
             assertThat(moon.phase()).isEqualTo(MoonPhase.FULL);
             assertThat(moon.lit()).isEqualTo(1);
             assertThat(moon.up()).isTrue();
         });
 
         clocks.main = SkyModel.time(1.4);
-        assertThat(runner.moon(MAIN))
+        assertThat(api.moon(MAIN))
                 .hasValueSatisfying(moon -> assertThat(moon.up()).isFalse());
     }
 
@@ -803,8 +835,9 @@ class SkyRunnerTest {
     void theNextPhaseIsWhenItIsDrawnNext() {
         clocks.main = SkyModel.time(1.0);
 
-        assertThat(runner.nextPhase(MAIN, MoonPhase.FULL))
+        assertThat(api.nextPhase(MAIN, MoonPhase.FULL))
                 .hasValueSatisfying(next -> assertThat(SkyModel.days(next)).isBetween(5.0, 6.0));
+        assertThat(api.nextPhase("no_such_world", MoonPhase.FULL)).isEmpty();
     }
 
     @Test
@@ -1426,7 +1459,7 @@ class SkyRunnerTest {
 
     @Test
     void aSheetCanAskForAKindAModAddedAndItsEventEndsWhenTheKindGoes() {
-        Subscription added = entries.kinds().add("mymod", 0, hail().build());
+        Subscription added = api.addWeatherKind("mymod", 0, hail().build());
         asks(airy("test:one", 600, daily("mymod:hail")));
         runner.stop(admin, MAIN);
         clocks.times.put("test_one", SkyModel.time(2.5));
@@ -1436,10 +1469,16 @@ class SkyRunnerTest {
         at(2.51);
         assertThat(said).contains("+mymod:hail_test_one by hand");
 
-        added.close();
+        said.clear();
         at(2.52);
+        assertThat(said).noneMatch(line -> line.startsWith("-mymod:hail_test_one"));
 
+        added.close();
+        at(2.53);
         assertThat(said).anyMatch(line -> line.startsWith("-mymod:hail_test_one"));
+
+        assertThat(runner.start(admin, "test_one", "mymod:hail_test_one").isSuccess())
+                .isFalse();
     }
 
     @Test

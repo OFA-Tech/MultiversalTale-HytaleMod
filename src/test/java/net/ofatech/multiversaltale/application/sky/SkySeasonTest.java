@@ -13,6 +13,7 @@ import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.Places;
 import net.ofatech.multiversaltale.domain.event.SeasonChanged;
+import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.sky.CalendarSeason;
@@ -312,6 +313,22 @@ class SkySeasonTest {
         tiltTheMoon(", \"seasons\": \"multiversaltale:four_seasons\"");
 
         assertThat(runner.season(moon())).isPresent();
+    }
+
+    @Test
+    void aPlaceThatNamesAnAddedSeasonSetHasSeasonsAndLosesThemWhenClosed() throws java.io.IOException {
+        SeasonSet set = new SeasonSet("mymod:set", List.of(season("mild", 1.0), season("harsh", 0.5)));
+        SkyService api = new SkyService(entries, runner);
+        Subscription handle = api.addSeasons("mymod", 0, set);
+        tiltTheMoon(", \"seasons\": \"mymod:set\"");
+
+        assertThat(api.season(moon())).isPresent();
+        SeasonNow now = api.season(moon()).orElseThrow();
+        assertThat(now.season().id()).isEqualTo("mild");
+        assertThat(now.dayOfYear()).isEqualTo(3);
+
+        handle.close();
+        assertThat(api.season(moon())).isEmpty();
     }
 
     private void tiltTheMoon(String more) throws java.io.IOException {

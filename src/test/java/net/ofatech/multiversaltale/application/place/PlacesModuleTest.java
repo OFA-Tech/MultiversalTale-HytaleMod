@@ -123,6 +123,7 @@ class PlacesModuleTest {
     private final Map<PlayerId, Spot> points = new HashMap<>();
     private final List<PlayerId> called = new ArrayList<>();
     private final List<PlacesScreen> opened = new ArrayList<>();
+    private final List<PlayerId> spaceOpened = new ArrayList<>();
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private final FakeWorldClocks skyClocks = new FakeWorldClocks();
@@ -744,10 +745,11 @@ class PlacesModuleTest {
         });
         placeRegistry = places;
         exposure = new PlaceExposure(places, SettledAir.of(places));
+        Dangers registry = new Dangers(new RecordingLog());
         DangerModule dangers = new DangerModule(
                 exposure,
                 turns::add,
-                new Dangers(new RecordingLog()),
+                registry,
                 NoZones.make(),
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
@@ -775,6 +777,14 @@ class PlacesModuleTest {
                 openCalls -> {},
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        SpaceModule spaceModule = new SpaceModule(
+                turns::add,
+                drifting,
+                dangers,
+                registry,
+                calls,
+                (who, screen) -> spaceOpened.add(who),
+                (who, key) -> ENGLISH.getOrDefault(key, key));
         ReturnPoints returnPoints = new ReturnPoints(
                 places, turns::add, world -> world.startsWith("test_land") || world.equals(QUIET_HOLLOW_WORLD));
         Hands hands = new Hands();
@@ -888,7 +898,7 @@ class PlacesModuleTest {
         realms = layers.get();
         realmCommand = new RealmCommand(realms, hands);
         spaceCommand = new SpaceCommand(
-                givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);
+                givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, spaceModule);
 
         offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
@@ -3059,6 +3069,26 @@ class PlacesModuleTest {
     }
 
     @Test
+    void theCommandStartsAnEventByEventId() {
+        rights.add(SkyRunner.RUN);
+        new net.ofatech.multiversaltale.application.sky.SkyService(skies, skyRunner)
+                .addEvent(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:hand", "Falling stars", SkyMoment.NEVER)
+                                .minutes(600)
+                                .build());
+        skyRunner.start(context);
+        skyClocks.times.put("default", SkyModel.time(2.5));
+        skyClocks.main = SkyModel.time(2.5);
+
+        assertThat(places("sky start --event=test:hand")).isEqualTo("Falling stars started.");
+        skyClocks.main = SkyModel.time(2.51);
+        ((FakeScheduler) context.scheduler()).runAll();
+        assertThat(skyRunner.now("default")).map(now -> now.event().id()).contains("test:hand");
+    }
+
+    @Test
     void theCommandTakesShortNamesAndRefusesOthers() {
         assertThat(places("info Open Space")).startsWith("Open Space");
         assertThat(places("info " + MOON)).startsWith("Moon");
@@ -3379,6 +3409,12 @@ class PlacesModuleTest {
         ana.head = new Spot("multiversaltale_open_space", 0, 0, 0);
         seconds(1);
         assertThat(space("return")).contains("10 min");
+    }
+
+    @Test
+    void spaceWithNoActionOpensTheSpacePageOnceForThePlayer() {
+        assertThat(space("")).isEmpty();
+        assertThat(spaceOpened).containsExactly(player);
     }
 
     @Test

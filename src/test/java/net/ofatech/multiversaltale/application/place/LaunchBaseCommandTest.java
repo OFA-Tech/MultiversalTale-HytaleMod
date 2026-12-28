@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
+import net.ofatech.multiversaltale.api.LaunchBasesApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
@@ -220,6 +221,21 @@ class LaunchBaseCommandTest {
         } finally {
             allowed = true;
         }
+    }
+
+    @Test
+    void launchBaseListEmptyBeforePlacedAndEmptyAfterConfirmedRemove() {
+        LaunchBaseModule module = module();
+        LaunchBasesApi api = new LaunchBaseService(module);
+
+        assertThat(api.list()).isEmpty();
+
+        assertThat(api.place(ADMIN).join().end()).isEqualTo(End.PLACED);
+        LaunchBase base = store.all().getFirst();
+        assertThat(api.list()).containsExactly(base);
+
+        assertThat(api.remove(ADMIN, true).join().end()).isEqualTo(End.REMOVED);
+        assertThat(api.list()).isEmpty();
     }
 
     @Test

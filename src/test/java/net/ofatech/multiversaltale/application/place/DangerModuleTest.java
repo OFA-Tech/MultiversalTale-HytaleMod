@@ -18,6 +18,7 @@ import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.danger.Affliction;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.danger.DangerNow;
 import net.ofatech.multiversaltale.domain.model.danger.Rating;
 import net.ofatech.multiversaltale.domain.model.danger.Suit;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
@@ -31,6 +32,8 @@ import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
+import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
+import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.NoZones;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
@@ -523,17 +526,19 @@ class DangerModuleTest {
 
         seconds(1);
 
-        net.ofatech.multiversaltale.domain.model.danger.DangerNow pressure =
-                module.now(body.player()).get(Danger.PRESSURE.id());
+        WorldsService api = new WorldsService(
+                places, world -> true, new FakeWorldClocks(), new FakeSkyWorlds(), module, new RecordingLog());
+
+        DangerNow pressure = api.dangers(body.player()).get(Danger.PRESSURE.id());
         assertThat(pressure.speed()).isEqualTo(2);
         assertThat(pressure.level()).isGreaterThan(0);
-        assertThat(module.now(body.player())).containsOnlyKeys(Danger.PRESSURE.id());
+        assertThat(api.dangers(body.player())).containsOnlyKeys(Danger.PRESSURE.id());
         assertThat(said).containsExactly("+" + Danger.PRESSURE.id());
 
         body.head = AT_HOME;
         seconds(100);
 
-        assertThat(module.now(body.player())).isEmpty();
+        assertThat(api.dangers(body.player())).isEmpty();
         assertThat(said).containsExactly("+" + Danger.PRESSURE.id(), "-" + Danger.PRESSURE.id());
     }
 

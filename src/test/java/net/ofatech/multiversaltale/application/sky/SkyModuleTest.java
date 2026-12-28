@@ -1,8 +1,10 @@
 package net.ofatech.multiversaltale.application.sky;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -13,6 +15,7 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import net.ofatech.multiversaltale.api.SkyApi;
+import net.ofatech.multiversaltale.api.SkyEventHandle;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
@@ -23,16 +26,20 @@ import net.ofatech.multiversaltale.domain.model.sky.Season;
 import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
+import net.ofatech.multiversaltale.domain.model.sky.WeatherKind;
 import net.ofatech.multiversaltale.domain.ports.place.EntryTable;
 import net.ofatech.multiversaltale.domain.ports.place.SkyTables;
 import net.ofatech.multiversaltale.domain.ports.platform.Capabilities;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
+import net.ofatech.multiversaltale.fakes.FakeSkyTables;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonSkyFiles;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SkyModuleTest {
 
@@ -51,6 +58,10 @@ class SkyModuleTest {
 
     private final DomainEventBus events = new DomainEventBus(new RecordingLog());
     private final FakeSkyFiles files = new FakeSkyFiles();
+
+    @TempDir
+    Path jsonFolder;
+
     private final Tables tables = new Tables();
     private final SkyEntries entries = new SkyEntries(files, new RecordingLog(), new FakeClock());
     private final SkyModule module = new SkyModule(entries);
@@ -180,6 +191,54 @@ class SkyModuleTest {
 
         assertThat(entries.events().find("test:stars")).isEmpty();
         assertThat(entries.seasons().find("test:wet_and_dry")).isEmpty();
+    }
+
+    @Test
+    void anAddonAddsAWeatherKindAndClosesIt() {
+        WeatherKind kind =
+                WeatherKind.builder("mymod:acid", "Acid", (world, spot) -> {}).build();
+        Subscription kindHandle = sky.addWeatherKind("mymod", 0, kind);
+
+        assertThat(sky.weatherKinds("mymod")).singleElement().isEqualTo(kind);
+        assertThat(entries.kinds().find("mymod:acid")).contains(kind);
+
+        kindHandle.close();
+
+        assertThat(sky.weatherKinds("mymod")).isEmpty();
+        assertThat(entries.kinds().find("mymod:acid")).isEmpty();
+    }
+
+    @Test
+    void addEventFromJsonReadsTheRealFormatAndIsRemovedOnClose() throws Exception {
+        JsonSkyFiles skyFiles = new JsonSkyFiles(jsonFolder, new RecordingLog());
+        SkyEntries jsonEntries = new SkyEntries(skyFiles, new RecordingLog(), new FakeClock());
+        jsonEntries.start(new FakeSkyTables());
+        SkyApi jsonSky = new SkyService(jsonEntries, null);
+
+        SkyEventHandle handle = jsonSky.addEvent(
+                "mymod", 0, "{ \"id\": \"mymod:stars\", \"name\": \"Falling stars\", \"when\": \"night\" }");
+
+        assertThat(jsonEntries.events().find("mymod:stars")).isPresent();
+        SkyEvent read = jsonEntries.events().find("mymod:stars").orElseThrow();
+        assertThat(read.name()).isEqualTo("Falling stars");
+        assertThat(read.when()).isEqualTo(SkyMoment.NIGHT);
+
+        handle.close();
+
+        assertThat(jsonEntries.events().find("mymod:stars")).isEmpty();
+    }
+
+    @Test
+    void aBrokenJsonEventIsRefusedAndNamesTheWrongField() throws Exception {
+        JsonSkyFiles skyFiles = new JsonSkyFiles(jsonFolder, new RecordingLog());
+        SkyEntries jsonEntries = new SkyEntries(skyFiles, new RecordingLog(), new FakeClock());
+        SkyApi jsonSky = new SkyService(jsonEntries, null);
+
+        assertThatThrownBy(() -> jsonSky.addEvent(
+                        "mymod", 0, "{ \"id\": \"mymod:bad\", \"name\": \"Bad\", \"when\": \"night\", \"chanse\": 1 }"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .message()
+                .contains("chanse");
     }
 
     @Test

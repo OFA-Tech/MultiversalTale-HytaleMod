@@ -14,6 +14,7 @@ import net.ofatech.multiversaltale.application.room.FakeBlocks;
 import net.ofatech.multiversaltale.application.runtime.ModRuntime;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.base.BaseResult;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
@@ -247,9 +248,23 @@ class StationRuntimeTest {
     void apiOfReturnsTheStationsThePlayerOwns() {
         PlayerId ana = start();
         station(ana, "create Home");
+        PlayerId bo = platform.players.join("Bo").id();
 
         var api = MultiversalTaleApi.get().stations();
         assertThat(api.of(ana)).containsExactly(store.all().getFirst());
+        assertThat(api.of(bo)).isEmpty();
+    }
+
+    @Test
+    void apiAtReturnsTheStationAtASpot() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+        String world = StationsTest.space().worldName();
+        var api = MultiversalTaleApi.get().stations();
+
+        assertThat(api.at(new Spot(world, 1024, 64, 0))).contains(store.all().getFirst());
+        assertThat(api.at(new Spot("default", 1024, 64, 0))).isEmpty();
+        assertThat(api.at(new Spot(world, 5000, 64, 5000))).isEmpty();
     }
 
     @Test
@@ -338,5 +353,32 @@ class StationRuntimeTest {
         platform.connectedPublisher.publish(new ServerStarted());
 
         assertThat(laidOut).containsExactly(StationsTest.space().worldName());
+    }
+
+    @Test
+    void worldsApiAtOpenSpaceThroughTheApi() {
+        PlayerId ana = start();
+        assertThat(MultiversalTaleApi.get().places().reload(ana).isSuccess()).isTrue();
+        assertThat(MultiversalTaleApi.get()
+                        .worlds()
+                        .at(StationsTest.space().worldName())
+                        .place())
+                .hasValue(StationsTest.space().id());
+    }
+
+    @Test
+    void spaceApiStateThroughTheApi() {
+        PlayerId ana = start();
+        FakeFloatingBody body = new FakeFloatingBody(ana);
+        body.world = StationsTest.space().worldName();
+        platform.floating.take(body, 0.05);
+        assertThat(MultiversalTaleApi.get().space().state(ana).speed()).isPresent();
+    }
+
+    @Test
+    void launchBasePlaceWhileNotStandingThroughTheApi() {
+        PlayerId ana = start();
+        assertThat(MultiversalTaleApi.get().launchBases().place(ana).join().end())
+                .isEqualTo(BaseResult.End.NOT_ONLINE);
     }
 }
