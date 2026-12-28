@@ -3279,6 +3279,31 @@ class PlacesModuleTest {
     }
 
     @Test
+    void otherModsBringASurvivorHomeThroughTheApi() {
+        points.put(player, HOME);
+        strand();
+        seconds(590);
+
+        assertThat(new SpaceApiService(null, null, null, null, null, module).returnHome(player))
+                .isEmpty();
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void theApiBringsNobodyHomeWhomTheCommandWouldRefuse() {
+        SpaceApiService api = new SpaceApiService(null, null, null, null, null, module);
+        points.put(player, HOME);
+        strand();
+        seconds(589);
+        assertThat(api.returnHome(player)).contains("1 min");
+        seconds(1);
+        fighting = true;
+        assertThat(api.returnHome(player)).isEqualTo(ENGLISH.get("multiversaltale.travel.in_fight"));
+
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
+    }
+
+    @Test
     void theAdminSetsTheWait() {
         settings.survivorWait = 1;
         strand();

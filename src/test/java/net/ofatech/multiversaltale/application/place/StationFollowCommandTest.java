@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -24,6 +25,7 @@ import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyRules;
 import net.ofatech.multiversaltale.domain.model.space.Hits;
 import net.ofatech.multiversaltale.domain.model.station.HitNotes;
+import net.ofatech.multiversaltale.domain.model.station.LinkPreview;
 import net.ofatech.multiversaltale.domain.model.station.Station;
 import net.ofatech.multiversaltale.domain.ports.command.CommandContext;
 import net.ofatech.multiversaltale.domain.ports.command.CommandSender;
@@ -288,7 +290,16 @@ class StationFollowCommandTest {
     @Test
     void aStationCanPreviewFollowingAMoonThroughTheLinks() throws Exception {
         start(moonLinked());
-        assertThat(api().previewLink(ana(), "a", MOON).join().value()).isNotNull();
+        var earth =
+                api().previewLink(ana(), "a", "multiversaltale:earth").join().value();
+        var still = api().previewLink(ana(), "a", "").join().value();
+
+        assertThat(earth.body()).isEqualTo("multiversaltale:earth");
+        assertThat(earth.sunlight()).isCloseTo(1399.77, within(0.01));
+        assertThat(earth.warmth()).isEqualTo(LinkPreview.Warmth.COLD);
+        assertThat(earth.hit()).isEmpty();
+        assertThat(still.body()).isEmpty();
+        assertThat(still.sunlight()).isCloseTo(1653.82, within(0.01));
     }
 
     @Test

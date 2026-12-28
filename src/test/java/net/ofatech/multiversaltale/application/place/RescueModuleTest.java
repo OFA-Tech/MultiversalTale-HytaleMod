@@ -461,6 +461,72 @@ class RescueModuleTest {
         assertThat(api.pull(ana.id(), ana.id())).isFalse();
     }
 
+    private SpaceApi api() {
+        return new SpaceApiService(null, drifting, calls, rescue, null, null);
+    }
+
+    @Test
+    void otherModsShareAirThroughTheApi() {
+        assertThat(api().shareAir(ana.id(), ben.id())).isTrue();
+        second();
+        second();
+
+        assertThat(ana.gas()).isEqualTo(250);
+        assertThat(ben.gas()).isEqualTo(250);
+    }
+
+    @Test
+    void theApiSharesNoAirWhereTheCommandWouldNot() {
+        assertThat(api().shareAir(ben.id(), ana.id())).isFalse();
+        ben.floating.position = new Vec(4.5, 0, 0);
+        ticks(1);
+        assertThat(api().shareAir(ana.id(), ben.id())).isFalse();
+        second();
+        second();
+
+        assertThat(ana.gas()).isEqualTo(400);
+        assertThat(ben.gas()).isEqualTo(100);
+    }
+
+    @Test
+    void otherModsPullACallerAlongThroughTheApi() {
+        call(ben);
+        assertThat(api().pull(ana.id(), ben.id())).isTrue();
+        api().push(ana.id(), new Vec(-3, 0, 0));
+        ticks(30);
+
+        assertThat(ben.floating.position.x()).isLessThan(2.5);
+    }
+
+    @Test
+    void theApiPullsNobodyWhoHasNotCalled() {
+        assertThat(api().pull(ana.id(), ben.id())).isFalse();
+        api().push(ana.id(), new Vec(-3, 0, 0));
+        ticks(30);
+
+        assertThat(ben.floating.position.x()).isEqualTo(3);
+    }
+
+    @Test
+    void theApiPushMovesAFloatingPlayerWithoutGas() {
+        api().push(ana.id(), new Vec(3, 0, 0));
+        ticks(1);
+
+        assertThat(ana.floating.moving).isEqualTo(new Vec(3, 0, 0));
+        assertThat(ana.gas()).isEqualTo(400);
+    }
+
+    @Test
+    void theApiPushesNobodyWhoIsNotFloating() {
+        ana.floating.canFloat = false;
+        ticks(1);
+        api().push(ana.id(), new Vec(3, 0, 0));
+        ana.floating.canFloat = true;
+        ticks(2);
+
+        assertThat(ana.floating.position.x()).isZero();
+    }
+
     private void call(Someone who) {
         assertThat(calls.call(who.id(), Optional.of(CallModule.To.NEAR))).isEqualTo(CallModule.Answer.SENT);
     }

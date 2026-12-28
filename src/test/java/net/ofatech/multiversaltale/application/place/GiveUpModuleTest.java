@@ -219,6 +219,30 @@ class GiveUpModuleTest {
     }
 
     @Test
+    void otherModsLetAStrandedPlayerGiveUpThroughTheApi() {
+        SpaceApiService api = new SpaceApiService(null, null, null, null, giveUp, null);
+        seconds(10);
+
+        assertThat(api.giveUp(body.player())).isTrue();
+        seconds(1);
+
+        assertThat(body.deaths).isEqualTo(1);
+    }
+
+    @Test
+    void theApiLetsNobodyDieWhomTheCommandWouldRefuse() {
+        SpaceApiService api = new SpaceApiService(null, null, null, null, giveUp, null);
+        assertThat(api.giveUp(body.player())).isFalse();
+        seconds(10);
+        fighting = true;
+        assertThat(api.giveUp(body.player())).isFalse();
+        fighting = false;
+        seconds(2);
+
+        assertThat(body.deaths).isZero();
+    }
+
+    @Test
     void rescuedBetweenTheAnswerAndTheDeath() {
         seconds(10);
         giveUp.ask(body.player());
