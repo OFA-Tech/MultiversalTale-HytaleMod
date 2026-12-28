@@ -235,6 +235,7 @@ public final class PlacesModule implements FeatureModule {
         realms = module;
         travel.onlyWatching(module::isWatching);
         travel.leftLayerWhenMoving(module::leftWorld);
+        travel.putThere(drifting::rest);
     }
 
     /** Adds the buttons that place and remove a launch base, for those who may. */

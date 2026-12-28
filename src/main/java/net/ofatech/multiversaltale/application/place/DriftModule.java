@@ -76,6 +76,9 @@ public final class DriftModule implements FeatureModule {
     /** Seconds since a player was put back and has not stood yet. */
     private final Map<PlayerId, Double> settling = new ConcurrentHashMap<>();
 
+    /** Where travel put a player who has not moved by themselves since. */
+    private final Map<PlayerId, Spot> rested = new ConcurrentHashMap<>();
+
     /** What happens at a planet or moon; trips and messages belong to the places module. */
     interface Landing {
 
@@ -220,6 +223,7 @@ public final class DriftModule implements FeatureModule {
             speeds.leave(player);
             pushes.remove(player);
             settling.remove(player);
+            rested.remove(player);
             stopTowing(player);
             areas.forget(player);
         });
@@ -232,6 +236,28 @@ public final class DriftModule implements FeatureModule {
 
     void saveKept() {
         speeds.save();
+    }
+
+    /** Travel put them there: they start at rest, whatever their own game still says they are doing. */
+    void rest(PlayerId player, Spot at) {
+        pushes.remove(player);
+        steer(player, Vec.ZERO);
+        speeds.put(player, Vec.ZERO);
+        rested.put(player, at);
+    }
+
+    /** Where travel put them, or null once they jumped or walked away from it by themselves. */
+    private Spot restedAt(PlayerId player, Spot feet) {
+        Spot at = rested.get(player);
+        if (at == null || !at.world().equals(feet.world())) {
+            return null;
+        }
+        double up = feet.y() - at.y();
+        if (up > 0.5 || up > -0.5 && Math.hypot(feet.x() - at.x(), feet.z() - at.z()) > 1) {
+            rested.remove(player, at);
+            return null;
+        }
+        return at;
     }
 
     private void turn(FloatingBody body, double seconds) {
@@ -258,14 +284,19 @@ public final class DriftModule implements FeatureModule {
             shut.remove(body.player());
             told.remove(body.player());
             footholds.remove(body.player());
-        } else if (body.standing()) {
+        }
+        Spot arrival = restedAt(body.player(), feet);
+        // Nobody stands below where they were put without walking there, so "on ground" is left from before.
+        boolean stale = arrival != null && feet.y() < arrival.y() - 1 && body.standing();
+        boolean floats = body.canFloat() || stale;
+        if (space && !stale && body.standing()) {
             footholds.put(body.player(), feet);
         }
         boolean weighted = weight.test(body.player(), feet) && space;
         if (!weighted) {
             body.releaseWeight();
         }
-        if (!space || !body.canFloat() || weighted) {
+        if (!space || !floats || weighted) {
             boolean flew = flights.remove(body.player()) != null;
             pushes.remove(body.player());
             towed.remove(body.player());
@@ -315,11 +346,13 @@ public final class DriftModule implements FeatureModule {
             return;
         }
         Flight before = flights.get(body.player());
+        Vec kept = speeds.get(body.player());
         Course now = before == null
-                ? new Course(
-                        speeds.get(body.player()).equals(Vec.ZERO) ? body.ownSpeed() : speeds.get(body.player()),
-                        position)
+                ? new Course(kept.equals(Vec.ZERO) && arrival == null ? body.ownSpeed() : kept, position)
                 : before.course().after(position, seconds);
+        if (arrival != null && body.canFloat()) {
+            rested.remove(body.player(), arrival);
+        }
         now = now.withSpeed(body.withHits(now.speed()), position);
         Vec from = position;
         if (before != null && before.at().world().equals(feet.world())) {
@@ -332,12 +365,12 @@ public final class DriftModule implements FeatureModule {
             }
         }
         // Asked once a second, as the design says.
-        boolean stale = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
+        boolean ask = before == null || !before.at().world().equals(feet.world()) || before.age() + seconds >= 1;
         Optional<List<Body>> ours = areas.bodies(feet);
         List<Body> bodies = ours.orElseGet(() -> sheetBodies(feet.world()));
         double above = ours.isPresent() ? LANDS_ABOVE : 0;
         for (Body planet : bodies) {
-            meet(body.player(), planet, between(from, position, planet.position()), above, stale);
+            meet(body.player(), planet, between(from, position, planet.position()), above, ask);
         }
         Vec push = pushes.remove(body.player());
         if (push != null) {
@@ -349,7 +382,7 @@ public final class DriftModule implements FeatureModule {
         }
         now = tow(body.player(), feet, now);
         // Only a body that takes them in can be in their way; the rest are flown through.
-        List<Body> solid = stale
+        List<Body> solid = ask
                 ? bodies.stream()
                         .filter(planet -> open.way(body.player(), planet.place()) == OpenBodies.Way.OPEN)
                         .toList()
@@ -358,7 +391,7 @@ public final class DriftModule implements FeatureModule {
         solid = solid.stream()
                 .filter(planet -> !closed.contains(planet.place()))
                 .toList();
-        flights.put(body.player(), new Flight(now, feet, solid, stale ? 0 : before.age() + seconds));
+        flights.put(body.player(), new Flight(now, feet, solid, ask ? 0 : before.age() + seconds));
         if (before == null) {
             events.announce(new Drifting(body.player()));
         }

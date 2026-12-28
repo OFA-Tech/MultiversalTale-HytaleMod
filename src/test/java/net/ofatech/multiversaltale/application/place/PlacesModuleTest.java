@@ -3310,6 +3310,27 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aTripToOpenSpaceStartsAtRest() {
+        for (Spot start : List.of(HOME, ON_THE_MOON)) {
+            ana.head = start;
+            clock.now = clock.now.plusSeconds(31);
+            places("go open_space");
+            assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
+            floater.world = ana.head.world();
+            floater.position = new Vec(ana.head.x(), ana.head.y() - 256, ana.head.z());
+            floater.ownSpeed = new Vec(0, -129, 0);
+            tick.take(floater, 1 / 30.0);
+
+            assertThat(floater.moving).isEqualTo(Vec.ZERO);
+
+            floater.world = "test";
+            floater.canFloat = false;
+            tick.take(floater, 1 / 30.0);
+            floater.canFloat = true;
+        }
+    }
+
+    @Test
     void aSurvivorGoesBackAfterTheWaitAlsoWhileStranded() {
         points.put(player, HOME);
         strand();

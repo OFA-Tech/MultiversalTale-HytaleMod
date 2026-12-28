@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Travelling into open space no longer leaves you falling for ever: you arrive at rest. Before, floating could start a few seconds late and kept the speed of the fall. Not seen in game yet.
 - The Moon's clock no longer stands at noon, jumping back about once a minute, during a new world's first day with the five-day month. The Moon also moves along its orbit that day instead of standing at full.
 - A place's world now has its day length and time as soon as it opens, not up to a minute later. Seen in game on 2026-12-28: the clock running on the first day and being set when the Moon opened. Not checked: the Moon moving along its orbit on day 1, later days and a restart.
 

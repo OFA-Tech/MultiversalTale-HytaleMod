@@ -186,6 +186,12 @@ public final class Travel implements FeatureModule {
         changedWorld = listener;
     }
 
+    private volatile BiConsumer<PlayerId, Spot> arrived = (player, spot) -> {};
+
+    void putThere(BiConsumer<PlayerId, Spot> listener) {
+        arrived = listener;
+    }
+
     private void nowInWorld(PlayerId player, String world) {
         if (roomArrivals.bed(player).filter(bed -> !bed.in(world)).isPresent()) {
             roomArrivals.endBedWait(player);
@@ -874,6 +880,7 @@ public final class Travel implements FeatureModule {
                 // Moved after we gave up on it: the point was let go, and the player needs it after all.
                 points.leave(player, from.get());
             }
+            arrived.accept(player, to);
             if (!from.orElseThrow().world().equals(to.world())) {
                 changedWorld.accept(player, to.world());
                 nowInWorld(player, to.world());

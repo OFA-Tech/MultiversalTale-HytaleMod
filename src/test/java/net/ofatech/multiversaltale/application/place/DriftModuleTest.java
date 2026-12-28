@@ -852,6 +852,73 @@ class DriftModuleTest {
         assertThat(body.moving).isEqualTo(new Vec(1, 0, 0));
     }
 
+    /** The server still says "on ground" for a while after a world change, and the player falls meanwhile. */
+    @Test
+    void whoeverIsPutInSpaceIsHeldAtRestThoughTheGroundStateIsOld() {
+        module.rest(body.player(), body.feet());
+        body.canFloat = false;
+        body.standing = true;
+        body.ownSpeed = new Vec(0, -129, 0);
+        ticks(1);
+        body.position = new Vec(0, -2, 0);
+        ticks(30);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+
+        body.canFloat = true;
+        body.standing = false;
+        ticks(30);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void floatingThatStartsLateAfterArrivingStartsAtRest() {
+        module.rest(body.player(), body.feet());
+        body.canFloat = false;
+        body.ownSpeed = new Vec(0, -129, 0);
+        ticks(30);
+        body.position = new Vec(0, -256, 0);
+        body.canFloat = true;
+        ticks(1);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
+    @Test
+    void jumpingOrWalkingOffADeckAfterArrivingKeepsTheSpeed() {
+        for (Vec moved : List.of(new Vec(0, 1, 0), new Vec(3, 0, 0))) {
+            body.position = Vec.ZERO;
+            body.canFloat = false;
+            body.standing = true;
+            module.rest(body.player(), body.feet());
+            ticks(1);
+            body.position = moved;
+            ticks(1);
+            body.canFloat = true;
+            body.standing = false;
+            body.ownSpeed = new Vec(3, 1, 0);
+            ticks(1);
+
+            assertThat(body.moving).isEqualTo(new Vec(3, 1, 0));
+
+            body.canFloat = false;
+            body.standing = true;
+            ticks(1);
+        }
+    }
+
+    @Test
+    void aTripStopsADrifterWhoStaysInTheSameWorld() {
+        body.ownSpeed = new Vec(3, 1, 0);
+        ticks(30);
+        body.position = new Vec(500, 0, 0);
+        module.rest(body.player(), body.feet());
+        ticks(1);
+
+        assertThat(body.moving).isEqualTo(Vec.ZERO);
+    }
+
     private void ticks(int count) {
         for (int i = 0; i < count; i++) {
             turn.take(body, TICK);
