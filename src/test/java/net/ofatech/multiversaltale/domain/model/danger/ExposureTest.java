@@ -108,11 +108,24 @@ class ExposureTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 1", "6265, 1", "6266, 0", "101325, 0"})
+    @CsvSource({"0, 1", "6265, 1", "6266, 1", "6267, 0", "101325, 0"})
     void pressureIsADangerBelowThePointWhereBodyWaterBoils(double pascal, double strength) {
         assertThat(Exposure.of(known(pascal), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false)
                         .strength(Danger.PRESSURE))
                 .isEqualTo(strength);
+    }
+
+    @Test
+    void pressureFlipsJustAroundTheBodyWaterBoilingPressure() {
+        // ScienceCore's constant is 47 mmHg = 6266.1528 Pa, 0.1528 Pa above the old 6266 Pa.
+        double below = 6266.1527;
+        double above = 6266.1529;
+        assertThat(Exposure.of(known(below), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false)
+                        .strength(Danger.PRESSURE))
+                .isEqualTo(1);
+        assertThat(Exposure.of(known(above), Air.UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, false)
+                        .strength(Danger.PRESSURE))
+                .isEqualTo(0);
     }
 
     @Test
@@ -362,7 +375,7 @@ class ExposureTest {
         // Cold water only raises cold; already full cold stays full.
         Fact<Double> shade = known(116.15);
         Exposure full = Exposure.of(known(101_325), Air.BREATHABLE, shade, UNKNOWN, UNKNOWN, UNKNOWN, false, true);
-        assertThat(full.strength(Danger.COLD)).isEqualTo(1);
+        assertThat(full.strength(Danger.COLD)).isCloseTo(1, within(1e-9));
         Exposure wet = Exposure.coldWater(full, shade, true);
         assertThat(wet.strength(Danger.COLD)).isEqualTo(1);
     }

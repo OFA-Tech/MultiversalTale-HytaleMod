@@ -101,6 +101,8 @@
   sunlight.
 - What our timers tell (sky, day and night, weather, places) now reaches listeners on a thread of its own, so a listener
   of another mod that hangs no longer stops our timers.
+- Needs ScienceCore 0.3.1 or newer: body-water boiling pressure, the real month, the Celsius-to-kelvin danger
+  thresholds, the open-space body size, and unit conversions all come from ScienceCore now. Game rules stay.
 
 ### Added
 - Where no air holds the heat and the night temperature is unknown, shade is as cold as the sunlit side:
@@ -259,4 +261,4 @@
 - The MultiversalTale project: identity, build, layered structure and the public API entry point
   (`MultiversalTaleApi`, `MultiversalTaleEvents`). There is no gameplay yet.
 - Starting or stopping a sky event by command, page or API shows in ControlCore's History with who did it.
-- Requires ControlCore 0.27.0 or newer and ScienceCore 0.3.0 or newer.
+- Requires ControlCore 0.27.0 or newer and ScienceCore 0.3.1 or newer.

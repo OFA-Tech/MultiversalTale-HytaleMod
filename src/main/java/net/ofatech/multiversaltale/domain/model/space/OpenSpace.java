@@ -400,10 +400,13 @@ public final class OpenSpace {
                         from -> positions.of(body, day).map(to -> to.minus(from).length()));
     }
 
+    /** The Moon's diameter in km, from ScienceCore's mean radius (1 737.4 km). */
+    private static final double MOON_DIAMETER_KM = 2 * Unit.METRE.to(Unit.KILOMETRE, Constants.MOON_RADIUS);
+
     /** In blocks. */
     public double radius(String body) {
         Double km = radiiKm.get(body);
-        return km == null ? 8 : Math.max(8, 64 * Math.pow(2 * km / 3_475, 0.7));
+        return km == null ? 8 : Math.max(8, 64 * Math.pow(2 * km / MOON_DIAMETER_KM, 0.7));
     }
 
     /** Every planet, and every moon with a surface, that the layout has room for; sorted by id. */

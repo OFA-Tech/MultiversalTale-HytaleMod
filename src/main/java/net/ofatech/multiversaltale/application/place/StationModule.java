@@ -297,7 +297,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         Map<String, String> named = new LinkedHashMap<>();
         named.put("", text(viewer, "follow.nothing"));
         choices.value().forEach(choice -> {
-            double au = choice.km() / (Unit.ASTRONOMICAL_UNIT.toSi(1) / 1000);
+            double au = choice.km() / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
             String far = choice.km() < IN_AU
                     ? Math.round(choice.km()) + " km"
                     : translations

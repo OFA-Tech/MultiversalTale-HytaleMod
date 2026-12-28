@@ -11,6 +11,7 @@ import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Starlight;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
 import net.ofatech.sciencecore.domain.science.Calculations;
+import net.ofatech.sciencecore.domain.science.Constants;
 import net.ofatech.sciencecore.domain.science.Unit;
 
 /** How strong each danger is at one spot, from 0 to 1. What is unknown is no danger. */
@@ -21,14 +22,14 @@ public record Exposure(Map<Danger, Double> strengths, boolean starHeat) {
     }
 
     /** Pa, 47 mmHg: body water starts to boil below it. NASA ebullism review 2023, page 7. */
-    private static final double BOILING_PRESSURE = 6_266;
+    private static final double BOILING_PRESSURE = Constants.BODY_WATER_BOILING_PRESSURE;
 
     /** K. The strongest cold and heat are NASA's range for spacewalks, -157 to 121 C; the starts are game rules. */
     private static final double COLD_STARTS = Unit.CELSIUS.toSi(0);
 
-    private static final double COLD_STRONGEST = 116.15;
-    private static final double HEAT_STARTS = 318.15;
-    private static final double HEAT_STRONGEST = 394.15;
+    private static final double COLD_STRONGEST = Unit.CELSIUS.toSi(-157);
+    private static final double HEAT_STARTS = Unit.CELSIUS.toSi(45);
+    private static final double HEAT_STRONGEST = Unit.CELSIUS.toSi(121);
 
     /** mSv/day, a game rule. */
     private static final double RADIATION_STRONGEST = 1000;

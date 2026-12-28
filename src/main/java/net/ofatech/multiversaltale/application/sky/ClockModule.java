@@ -40,6 +40,7 @@ import net.ofatech.multiversaltale.domain.ports.place.TimeKeeper;
 import net.ofatech.multiversaltale.domain.ports.place.WorldClocks;
 import net.ofatech.multiversaltale.domain.ports.place.WorldJumps;
 import net.ofatech.multiversaltale.domain.ports.system.Log;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /** Gives every place its jump and the length of its day, and keeps the Moon's clock in step with the moon in the sky. */
 @AutoService(FeatureModule.class)
@@ -48,7 +49,7 @@ public final class ClockModule implements FeatureModule {
     /** Real seconds a clock may be wrong. */
     private static final double TOLERANCE = 5;
 
-    private static final double SECONDS_PER_DAY = 86_400;
+    private static final double SECONDS_PER_DAY = Unit.DAY.toSi(1);
 
     /** Noon as a share of one day; Hytale's {@code dayProgressToInstant(0.5)}. */
     private static final double NOON_DAY_PROGRESS = 0.5;

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.sciencecore.domain.science.Calculations;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /**
  * A sun, planet or moon, or a group that only holds others. Some are also a place to go to, with the same id.
@@ -71,7 +72,7 @@ public record SkyBody(
     /** Speed in m/s to leave the body for good from its surface; empty without a known mass and radius. */
     public Optional<Double> escapeSpeed() {
         return physics.mass() instanceof Fact.Known<Double> mass && radius instanceof Fact.Known<Double> km
-                ? Optional.of(Calculations.get().gravity().escapeSpeed(mass.value(), km.value() * 1000))
+                ? Optional.of(Calculations.get().gravity().escapeSpeed(mass.value(), Unit.KILOMETRE.toSi(km.value())))
                 : Optional.empty();
     }
 
@@ -84,7 +85,7 @@ public record SkyBody(
         return orbit.filter(path -> path.around().equals(around.id)).isPresent()
                         && around.physics.mass() instanceof Fact.Known<Double> mass
                         && orbit.get().distance() instanceof Fact.Known<Double> km
-                ? Optional.of(Calculations.get().orbits().circularSpeed(mass.value(), km.value() * 1000))
+                ? Optional.of(Calculations.get().orbits().circularSpeed(mass.value(), Unit.KILOMETRE.toSi(km.value())))
                 : Optional.empty();
     }
 
@@ -98,7 +99,7 @@ public record SkyBody(
                         && physics.rotationPeriod() instanceof Fact.Known<Double> days
                 ? Calculations.get()
                         .orbits()
-                        .synchronousAltitude(mass.value(), days.value() * 86_400, km.value() * 1000)
+                        .synchronousAltitude(mass.value(), Unit.DAY.toSi(days.value()), Unit.KILOMETRE.toSi(km.value()))
                 : Optional.empty();
     }
 

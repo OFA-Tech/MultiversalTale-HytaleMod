@@ -670,8 +670,8 @@ class PlacesModuleTest {
 
         ana.head = new Spot(space, 640, 0, 0);
 
-        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 17376.8 km from here");
-        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 401776.8 km from here");
+        assertThat(lines("multiversaltale:moon")).containsExactly("Now: 17376.1 km from here");
+        assertThat(lines("multiversaltale:earth")).containsExactly("Now: 401776.1 km from here");
     }
 
     /** The sheet's Moon would shade a spot under it from a sun overhead; the Sun in the sky model is level. */

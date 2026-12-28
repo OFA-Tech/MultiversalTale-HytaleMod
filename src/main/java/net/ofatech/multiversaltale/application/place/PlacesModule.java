@@ -782,7 +782,7 @@ public final class PlacesModule implements FeatureModule {
         // Within one planet's family in km, between the circles around the Sun in AU.
         String distance = family(orbits, id).equals(family(orbits, here))
                 ? number(km) + " km"
-                : text(player, "places.au").replace("{n}", number(km / (Unit.ASTRONOMICAL_UNIT.toSi(1) / 1000)));
+                : text(player, "places.au").replace("{n}", number(km / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1)));
         String line = text(player, "places.now").replace("{distance}", distance);
         // With no day or night in open space, only the distance says something there.
         return id.equals(Positions.SUN) || inSpace
