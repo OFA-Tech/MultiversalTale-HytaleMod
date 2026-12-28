@@ -36,7 +36,10 @@ public final class RealPlaceSettings {
     @SuppressWarnings("unchecked")
     private <T> Setting<T> handle(SettingDefinition<?> definition) {
         return (Setting<T>) fake(Setting.class, (m, a) -> switch (m) {
-            case "get" -> (T) stored.getOrDefault(definition.id().toString(), definition.defaultValue());
+            case "get" ->
+                (T) stored.getOrDefault(
+                        definition.id().toString() + (a == null || a.length == 0 ? "" : "@" + a[0]),
+                        definition.defaultValue());
             case "onChange" -> {
                 Consumer<Object> listener = (Consumer<Object>) a[0];
                 yield (Subscription) () -> {};

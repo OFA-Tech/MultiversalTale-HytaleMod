@@ -26,7 +26,11 @@ import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Realism;
 import net.ofatech.multiversaltale.domain.model.place.Spot;
 import net.ofatech.multiversaltale.domain.model.sky.MoonPhase;
+import net.ofatech.multiversaltale.domain.model.sky.Orbit;
 import net.ofatech.multiversaltale.domain.model.sky.PlanetWeather;
+import net.ofatech.multiversaltale.domain.model.sky.Season;
+import net.ofatech.multiversaltale.domain.model.sky.SeasonSet;
+import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 import net.ofatech.multiversaltale.domain.model.sky.SkyEvent;
 import net.ofatech.multiversaltale.domain.model.sky.SkyModel;
 import net.ofatech.multiversaltale.domain.model.sky.SkyMoment;
@@ -44,6 +48,7 @@ import net.ofatech.multiversaltale.fakes.FakeSkyFiles;
 import net.ofatech.multiversaltale.fakes.FakeSkyTables;
 import net.ofatech.multiversaltale.fakes.FakeSkyWorlds;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,10 +82,104 @@ class SkyRunnerTest {
     private final List<PlaceSheet> sheets = new ArrayList<>(List.of(sheet("test:one"), sheet("test:two")));
     private Predicate<String> made = world -> true;
 
+    /** A second runner fed by real ControlCoreSettings over a fake SettingsApi; a test changes a saved value through stored. */
+    private RealPlaceSettings real;
+
+    private SkyRunner realRunner;
+    private FakeScheduler realScheduler;
+
+    /** Starts a sky runner whose PlaceSettings is the real ControlCoreSettings, reusing this test's fixtures. */
+    private void realStart() {
+        real = new RealPlaceSettings();
+        realScheduler = new FakeScheduler();
+        Capabilities realCapabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                if (capability == PlaceSettings.class) {
+                    return Optional.of(capability.cast(real.settings));
+                }
+                return Optional.empty();
+            }
+        };
+        ModuleContext realContext = new ModuleContext(realCapabilities, null, events, realScheduler, log);
+        realRunner = new SkyRunner(
+                entries,
+                places,
+                world -> made.test(world),
+                clocks,
+                worlds,
+                messenger,
+                (player, key) -> key.endsWith("sky.soon") || key.endsWith("sky.hidden") ? key + " {event}" : key,
+                (player, permission) -> player.equals(admin) && permission.equals(SkyRunner.RUN),
+                events,
+                crops);
+        realRunner.start(realContext);
+    }
+
+    /** Advances the clock and runs exactly this real runner's turn once. */
+    private void realAt(double day) {
+        clocks.main = SkyModel.time(day);
+        realScheduler.runAll();
+    }
+
     @BeforeEach
     void setUp() {
         entries.start(new FakeSkyTables());
-        places = Places.withoutOwners(() -> new PlaceCatalog(sheets, List.of()));
+        entries.seasons()
+                .add(
+                        "multiversaltale",
+                        0,
+                        new SeasonSet(
+                                "multiversaltale:four_seasons",
+                                List.of(
+                                        new Season("spring", "Spring", 1.5, 2),
+                                        new Season("summer", "Summer", 1, 1),
+                                        new Season("autumn", "Autumn", 1, 1),
+                                        new Season("winter", "Winter", 0.5, 0.5))));
+        places = Places.withoutOwners(() -> new PlaceCatalog(
+                sheets,
+                List.of(
+                        new SkyBody(
+                                "multiversaltale:sun",
+                                "sun",
+                                new Fact.Known<>(696_340.0, "", Optional.empty()),
+                                new Fact.Unknown<>("no source"),
+                                Optional.empty(),
+                                Optional.empty(),
+                                Map.of(),
+                                SkyBody.Surface.UNKNOWN,
+                                Optional.empty()),
+                        new SkyBody(
+                                SkyEvent.MAIN_WORLD,
+                                "earth",
+                                new Fact.Known<>(6_371.0, "", Optional.empty()),
+                                new Fact.Unknown<>("no source"),
+                                Optional.of(new Orbit(
+                                        "multiversaltale:sun",
+                                        new Fact.Known<>(149_600_000.0, "", Optional.empty()),
+                                        new Fact.Unknown<>("no source"),
+                                        new Fact.Unknown<>("no source"),
+                                        false)),
+                                Optional.of("multiversaltale:four_seasons"),
+                                Map.of(),
+                                SkyBody.Surface.UNKNOWN,
+                                Optional.empty()),
+                        new SkyBody(
+                                "multiversaltale:moon",
+                                "moon",
+                                new Fact.Known<>(1_737.0, "", Optional.empty()),
+                                new Fact.Unknown<>("no source"),
+                                Optional.of(new Orbit(
+                                        SkyEvent.MAIN_WORLD,
+                                        new Fact.Known<>(384_400.0, "", Optional.empty()),
+                                        new Fact.Unknown<>("no source"),
+                                        new Fact.Known<>(5.0, "", Optional.empty()),
+                                        false)),
+                                Optional.empty(),
+                                Map.of(),
+                                SkyBody.Surface.UNKNOWN,
+                                Optional.empty())),
+                List.of()));
         events.subscribe(SkyEventStarted.class, e -> said.add("+" + e.event().id() + (e.byHand() ? " by hand" : "")));
         events.subscribe(SkyEventEnded.class, e -> said.add("-" + e.event().id() + " " + e.why()));
         runner = new SkyRunner(
@@ -1548,5 +1647,238 @@ class SkyRunnerTest {
 
         assertThat(said).isEmpty();
         assertThat(runner.stop(admin, MAIN).isFailure()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "multiversaltale:weather-storm",
+        "multiversaltale:weather-aurora",
+        "multiversaltale:weather-meteors",
+        "multiversaltale:weather-tornado",
+        "multiversaltale:weather-dust-storm",
+    })
+    void aPlaceWeatherKindHappensOnlyWhileItsSwitchIsOn(String setting) {
+        realStart();
+        String kindId = "multiversaltale:"
+                + setting.substring("multiversaltale:weather-".length()).replace('-', '_');
+        asks(airy("test:one", 600, daily(kindId)));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        worlds.open.add("test_one");
+
+        real.stored.put(setting, false);
+        realAt(5.0);
+        assertThat(worlds.forced).doesNotContainKey("test_one");
+
+        real.stored.put(setting, true);
+        realAt(5.01);
+        assertThat(worlds.forced).containsEntry("test_one", WEATHER);
+    }
+
+    @Test
+    void skyEventsRunOnlyWhileSkyEventsAreOn() {
+        realStart();
+        night("test:a", WEATHER);
+        clocks.times.put(MAIN, SkyModel.time(2.5));
+        worlds.open.add(MAIN);
+
+        real.stored.put("multiversaltale:sky-events", false);
+        realAt(3.0);
+        assertThat(said).doesNotContain("+test:a");
+        assertThat(worlds.forced).doesNotContainKey(MAIN);
+
+        real.stored.put("multiversaltale:sky-events", true);
+        realAt(3.01);
+        assertThat(said).contains("+test:a");
+        assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
+    }
+
+    @Test
+    void skyNoticesTellOnlyWhileNoticesAreOn() {
+        realStart();
+        real.stored.put("multiversaltale:sky-notices", false);
+        night("test:quiet", WEATHER);
+        clocks.times.put(MAIN, SkyModel.time(2.5));
+        worlds.open.add(MAIN);
+        List<String> before = new ArrayList<>(messenger.textsTo(admin));
+        realAt(2.7);
+        realAt(2.755);
+        realAt(2.762);
+        assertThat(messenger.textsTo(admin)).isEqualTo(before);
+
+        real.stored.put("multiversaltale:sky-notices", true);
+        night("test:a", WEATHER);
+        realAt(2.7);
+        realAt(2.755);
+        realAt(2.762);
+        assertThat(messenger.textsTo(admin))
+                .filteredOn(text -> text.contains("test:a"))
+                .containsExactly("multiversaltale.sky.soon test:a");
+    }
+
+    @Test
+    void mySkyNoticesTellOnlyThePlayersWhoOptedIn() {
+        worlds.players.put(MAIN, List.of(admin, guest));
+        realStart();
+        String guestOut =
+                "multiversaltale:my-sky-notices@" + net.ofatech.controlcore.domain.model.PlayerId.of(guest.value());
+        real.stored.put("multiversaltale:sky-notices", true);
+        real.stored.put(guestOut, false);
+
+        // Guest opted out, admin opted in (default): only the admin is told.
+        Subscription first = night("test:a", WEATHER);
+        clocks.times.put(MAIN, SkyModel.time(2.5));
+        worlds.open.add(MAIN);
+        realAt(2.7);
+        realAt(2.762);
+        assertThat(messenger.textsTo(admin)).contains("multiversaltale.sky.soon test:a");
+        assertThat(messenger.textsTo(guest)).noneMatch(text -> text.contains("test:a"));
+        int toldAdmin = messenger.textsTo(admin).size();
+        int toldGuest = messenger.textsTo(guest).size();
+
+        // Guest opted in: both are told of the new event. First one closes, so it cannot announce again.
+        first.close();
+        real.stored.put(guestOut, true);
+        night("test:b", WEATHER);
+        clocks.times.put(MAIN, SkyModel.time(5.5));
+        realAt(5.762);
+        assertThat(messenger.textsTo(admin)).hasSizeGreaterThan(toldAdmin);
+        assertThat(messenger.textsTo(admin)).contains("multiversaltale.sky.soon test:b");
+        assertThat(messenger.textsTo(guest)).hasSizeGreaterThan(toldGuest);
+        assertThat(messenger.textsTo(guest)).contains("multiversaltale.sky.soon test:b");
+    }
+
+    @Test
+    void realismDecidesWhetherTheMoonIsDrawn() {
+        realStart();
+        clocks.main = SkyModel.time(1.0);
+
+        real.stored.put("multiversaltale:realism", "balanced");
+        assertThat(realRunner.moon(MAIN)).isPresent();
+
+        real.stored.put("multiversaltale:realism", "off");
+        assertThat(realRunner.moon(MAIN)).isEmpty();
+    }
+
+    @Test
+    void anAddonWeatherKindHappensOnlyWhileItsSwitchIsOn() {
+        realStart();
+        entries.kinds().add("mymod", 0, hail().build());
+        asks(airy("test:one", 600, daily("mymod:hail")));
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        worlds.open.add("test_one");
+
+        real.stored.put("multiversaltale:weather-mymod.hail", false);
+        realAt(5.0);
+        assertThat(worlds.forced).doesNotContainKey("test_one");
+
+        real.stored.put("multiversaltale:weather-mymod.hail", true);
+        realAt(5.01);
+        assertThat(worlds.forced).containsEntry("test_one", WEATHER);
+    }
+
+    @Test
+    void anAddonEventStartsOnlyWhileItsSwitchIsOn() {
+        realStart();
+        SkyEvent mine = SkyEvent.builder("mymod:x", "x", SkyMoment.NIGHT)
+                .minutes(60)
+                .weather(WEATHER)
+                .places("test:one")
+                .build();
+        entries.events().add("mymod", 0, mine);
+        clocks.times.put("test_one", SkyModel.time(2.5));
+        worlds.open.add("test_one");
+
+        clocks.main = SkyModel.time(2.5);
+        real.stored.put("multiversaltale:event-mymod.x", true);
+        assertThat(realRunner.next("test_one", "mymod:x")).isPresent();
+
+        real.stored.put("multiversaltale:event-mymod.x", false);
+        assertThat(realRunner.next("test_one", "mymod:x")).isEmpty();
+    }
+
+    @Test
+    void seasonsDecideWhetherTheYearHasASeason() {
+        realStart();
+        clocks.main = SkyModel.time(2.5);
+
+        real.stored.put("multiversaltale:seasons", true);
+        assertThat(realRunner.season(MAIN)).isPresent();
+
+        real.stored.put("multiversaltale:seasons", false);
+        assertThat(realRunner.season(MAIN)).isEmpty();
+    }
+
+    @Test
+    void seasonCropsChangeHowFastCropsGrow() {
+        realStart();
+        clocks.main = SkyModel.time(3);
+
+        real.stored.put("multiversaltale:seasons", true);
+        real.stored.put("multiversaltale:year-days", 8);
+        real.stored.put("multiversaltale:season-crops", true);
+        realAt(3);
+        double with = realRunner.growth(MAIN, 2);
+
+        real.stored.put("multiversaltale:season-crops", false);
+        realAt(3);
+        double without = realRunner.growth(MAIN, 2);
+
+        assertThat(with).isNotEqualTo(without);
+        assertThat(without).isEqualTo(1);
+    }
+
+    @Test
+    void yearDaysChangeTheYearsLength() {
+        realStart();
+        clocks.main = SkyModel.time(10);
+
+        real.stored.put("multiversaltale:year-days", 8);
+        int shortDay = realRunner.season(MAIN).orElseThrow().dayOfYear();
+
+        real.stored.put("multiversaltale:year-days", 0);
+        int realDay = realRunner.season(MAIN).orElseThrow().dayOfYear();
+
+        assertThat(shortDay).isNotEqualTo(realDay);
+    }
+
+    @Test
+    void ownMoonPicturesChangeTheDrawnMoonPhase() {
+        realStart();
+        clocks.main = SkyModel.time(2.5);
+
+        real.stored.put("multiversaltale:own-moon-pictures", true);
+        realAt(2.5);
+        MoonPhase with = realRunner.moon(MAIN).orElseThrow().phase();
+
+        real.stored.put("multiversaltale:own-moon-pictures", false);
+        realAt(2.5);
+        MoonPhase without = realRunner.moon(MAIN).orElseThrow().phase();
+
+        assertThat(with).isNotEqualTo(without);
+    }
+
+    @Test
+    void moreEclipsesMakeTheNextEclipseComeSooner() {
+        realStart();
+        entries.events()
+                .add(
+                        "test",
+                        0,
+                        SkyEvent.builder("test:eclipse", "e", SkyMoment.SOLAR_ECLIPSE)
+                                .build());
+        clocks.main = SkyModel.time(1);
+
+        real.stored.put("multiversaltale:own-moon-pictures", true);
+        real.stored.put("multiversaltale:moon-eclipses", "more");
+        realAt(1);
+        Optional<java.time.LocalDateTime> moreNext = realRunner.next(MAIN, "test:eclipse");
+
+        real.stored.put("multiversaltale:moon-eclipses", "real");
+        realAt(1);
+        Optional<java.time.LocalDateTime> realNext = realRunner.next(MAIN, "test:eclipse");
+
+        assertThat(moreNext).isPresent();
+        assertThat(realNext).isPresent();
+        assertThat(moreNext.get()).isBefore(realNext.get());
     }
 }
