@@ -35,18 +35,18 @@ $C.@PageOverlay {
 
       $C.@SmallSecondaryTextButton #ShowWay {
         Anchor: (Height: 32, Bottom: 8);
-        Text: %multiversaltale.room.show_way;
+        Text: %multiversaltale.room.showWay;
       }
 
       $C.@SmallSecondaryTextButton #SwitchOn {
         Anchor: (Height: 32);
-        Text: %multiversaltale.room.switch_on;
+        Text: %multiversaltale.room.switchOn;
         Visible: false;
       }
 
       $C.@SmallSecondaryTextButton #SwitchOff {
         Anchor: (Height: 32);
-        Text: %multiversaltale.room.switch_off;
+        Text: %multiversaltale.room.switchOff;
       }
     }
   }
