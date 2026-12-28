@@ -43,6 +43,7 @@ import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerData;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.NoZones;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,81 @@ class CallModuleTest {
         floater.ownSpeed = new Vec(3, 0, 4);
         drift();
         seconds(1);
+    }
+
+    private void startCallsWith(PlaceSettings settings) {
+        Places places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), List.of()));
+        PlaceExposure exposure = new PlaceExposure(places, SettledAir.of(places));
+        DangerModule dangers = new DangerModule(
+                exposure,
+                turns::add,
+                new Dangers(new RecordingLog()),
+                NoZones.make(),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        DriftModule drifting = new DriftModule(
+                places,
+                everyTick -> tick = everyTick,
+                new OpenBodies(places, null, null),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        calls = new CallModule(
+                turns::add,
+                places,
+                drifting,
+                dangers,
+                data,
+                clock,
+                source -> markers = source,
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        Map<Class<?>, Object> offered = new HashMap<>();
+        offered.put(PlaceSettings.class, settings);
+        offered.put(CallDisplay.class, display);
+        offered.put(Groups.class, (Groups) player -> group);
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                return Optional.ofNullable(offered.get(capability)).map(capability::cast);
+            }
+        };
+        ModuleContext context = new ModuleContext(capabilities, null, events, null, null);
+        List.of(dangers, drifting, calls).forEach(module -> {
+            module.setup(context);
+            module.start(context);
+        });
+        floater.ownSpeed = new Vec(3, 0, 4);
+        drift();
+        seconds(1);
+    }
+
+    @Test
+    void theSavedCallReachDecidesWhoHearsANearbyCall() {
+        RealPlaceSettings near = new RealPlaceSettings();
+        near.stored.put("multiversaltale:call-reach", 512);
+        startCallsWith(near.settings);
+
+        assertThat(call(To.NEAR)).isEqualTo(Answer.SENT);
+
+        RealPlaceSettings shortReach = new RealPlaceSettings();
+        shortReach.stored.put("multiversaltale:call-reach", 100);
+        startCallsWith(shortReach.settings);
+
+        assertThat(call(To.NEAR)).isEqualTo(Answer.NOBODY);
+    }
+
+    @Test
+    void theSavedCallWaitDecidesHowSoonANewCallMayBeMade() {
+        RealPlaceSettings settings = new RealPlaceSettings();
+        settings.stored.put("multiversaltale:call-wait", 60);
+        startCallsWith(settings.settings);
+
+        assertThat(call(To.NEAR)).isEqualTo(Answer.SENT);
+        assertThat(call(To.NEAR)).isEqualTo(Answer.TOO_SOON);
+
+        settings.stored.put("multiversaltale:call-wait", 5);
+        clock.now = clock.now.plusSeconds(5);
+        assertThat(call(To.NEAR)).isEqualTo(Answer.SENT);
     }
 
     @Test

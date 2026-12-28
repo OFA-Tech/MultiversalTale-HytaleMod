@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakeFloatingBody;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
 import net.ofatech.multiversaltale.fakes.FakePlayerKeep;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -73,6 +74,36 @@ class DriftModuleTest {
         ticks(30);
 
         assertThat(body.moving.x()).isCloseTo(2, within(0.05));
+    }
+
+    @Test
+    void theSavedDriftDragSlowsADrifterThroughTheRealSettings() {
+        RealPlaceSettings drag = new RealPlaceSettings();
+        drag.stored.put("multiversaltale:drift-drag", 50);
+        DriftModule slowed = driftWith(drag.settings);
+        body.ownSpeed = new Vec(4, 0, 0);
+        ticks(30);
+
+        assertThat(body.moving.x()).isCloseTo(2, within(0.05));
+
+        RealPlaceSettings none = new RealPlaceSettings();
+        DriftModule plain = driftWith(none.settings);
+        body.ownSpeed = new Vec(4, 0, 0);
+        ticks(30);
+
+        assertThat(body.moving.x()).isEqualTo(4);
+    }
+
+    private DriftModule driftWith(PlaceSettings settings) {
+        DriftModule drift = new DriftModule(
+                places,
+                everyTick -> turn = everyTick,
+                open(),
+                new net.ofatech.multiversaltale.application.event.DomainEventBus(
+                        new net.ofatech.multiversaltale.fakes.RecordingLog()));
+        drift.setup(null);
+        started(drift, settings);
+        return drift;
     }
 
     @Test

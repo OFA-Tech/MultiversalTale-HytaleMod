@@ -15,6 +15,7 @@ import net.ofatech.multiversaltale.domain.model.room.Tightness;
 import net.ofatech.multiversaltale.domain.ports.game.AirServices;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -123,6 +124,33 @@ class BlockRulesTest {
         rules.askOthers();
 
         assertThat(of("My_Net")).isEqualTo(Tightness.NO);
+    }
+
+    @Test
+    void theSavedLeakyBlocksListCountsThroughTheRealSettings() {
+        AirServices others = new AirServices() {
+            @Override
+            public List<Tightness> holdsAir(String block) {
+                return answers.getOrDefault(block, List.of());
+            }
+
+            @Override
+            public Optional<Integer> airLimit(String world, Cell machine) {
+                return Optional.empty();
+            }
+        };
+        RealPlaceSettings leaking = new RealPlaceSettings();
+        leaking.stored.put("multiversaltale:leaky-blocks", List.of("My_Net"));
+        BlockRules strict = new BlockRules(clock);
+        strict.start(leaking.settings, others);
+
+        assertThat(strict.of("My_Net", "My_Net")).isEqualTo(Tightness.NO);
+
+        RealPlaceSettings notLeaking = new RealPlaceSettings();
+        BlockRules clean = new BlockRules(clock);
+        clean.start(notLeaking.settings, others);
+
+        assertThat(clean.of("My_Net", "My_Net")).isEqualTo(Tightness.BY_SHAPE);
     }
 
     @Test

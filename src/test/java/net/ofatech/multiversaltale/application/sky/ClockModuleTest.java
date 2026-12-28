@@ -49,6 +49,7 @@ import net.ofatech.multiversaltale.fakes.FakePlayers;
 import net.ofatech.multiversaltale.fakes.FakeScheduler;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.FakeWorldJumps;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.Test;
 
@@ -570,8 +571,77 @@ class ClockModuleTest {
         scheduler.runAll();
     }
 
+    private void startWith(PlaceSettings settings) {
+        places = Places.withoutOwners(() -> new PlaceCatalog(
+                List.of(
+                        place("test:moon", known(29.53), false),
+                        place("test:mars", known(4), false),
+                        place("test:ground_day", UNKNOWN, false, Optional.of(FixedSky.DAY)),
+                        place("test:ground_night", UNKNOWN, false, Optional.of(FixedSky.NIGHT)),
+                        place("test:fog", UNKNOWN, true),
+                        place("test:cloud", UNKNOWN, true),
+                        place("test:other", UNKNOWN, true)),
+                List.of(new SkyBody(
+                        "test:moon",
+                        "name",
+                        UNKNOWN,
+                        UNKNOWN,
+                        Optional.of(new Orbit(moonAround, UNKNOWN, UNKNOWN, UNKNOWN, moonFacesUs)),
+                        Optional.empty())),
+                List.of()));
+        Capabilities capabilities = new Capabilities() {
+            @Override
+            public <T> Optional<T> find(Class<T> capability) {
+                Object found = capability == PlaceSettings.class
+                        ? settings
+                        : capability == TimeKeeper.class
+                                ? keeper
+                                : capability == PlayerMovement.class
+                                        ? movement
+                                        : capability == PlayerTime.class ? playerTime : null;
+                return Optional.ofNullable(found).map(capability::cast);
+            }
+        };
+        module = new ClockModule(
+                places,
+                ours::contains,
+                clocks,
+                jumps,
+                everySecond::add,
+                worlds = new PlaceWorlds(
+                        places, place -> CompletableFuture.completedFuture(null), log, () -> Instant.EPOCH),
+                playerTime);
+        module.start(new ModuleContext(capabilities, null, bus, scheduler, log));
+        scheduler.runAll();
+    }
+
     private void runEverySecond(FakeBody body) {
         everySecond.forEach(turn -> turn.accept(body));
+    }
+
+    @Test
+    void theSavedJumpCapChangesTheMoonJump() {
+        RealPlaceSettings low = new RealPlaceSettings();
+        low.stored.put("multiversaltale:jump-cap", 5);
+        startWith(low.settings);
+        openMoon();
+
+        assertThat(jumps.scales.get(MOON)).isCloseTo(3.03 * Math.sqrt(5 / 20.0), within(1e-9));
+
+        RealPlaceSettings high = new RealPlaceSettings();
+        high.stored.put("multiversaltale:jump-cap", 20);
+        startWith(high.settings);
+        openMoon();
+
+        assertThat(jumps.scales.get(MOON)).isCloseTo(Math.sqrt(9.80665 / 1.62), within(1e-9));
+    }
+
+    private void openMoon() {
+        worlds.open(places.all().stream()
+                        .filter(place -> place.worldName().equals(MOON))
+                        .findFirst()
+                        .orElseThrow())
+                .join();
     }
 
     private PlaceSheet place(String id, Fact<Double> dayLength, boolean floatingHere) {
