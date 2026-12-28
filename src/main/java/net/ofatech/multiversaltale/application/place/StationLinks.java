@@ -232,7 +232,8 @@ public final class StationLinks {
         if (spot.isFailure()) {
             return Result.failure(spot.error());
         }
-        boolean planet = stations.microPlanet(body).isPresent();
+        // From the id alone: an undo between a look and the lock must not turn it into a follow with no lane.
+        boolean planet = station(body);
         return stations.follow(actor, station, now -> {
             Optional<Station> target = stations.microPlanet(body);
             if (planet && target.isEmpty()) {
@@ -258,6 +259,11 @@ public final class StationLinks {
                     target.flatMap(Station::lane).orElse(null),
                     target.map(Station::laneKm).orElse(OptionalDouble.empty())));
         });
+    }
+
+    /** Whether a link names a station, a micro-planet, and not a sky body: theirs have a namespace. */
+    static boolean station(String body) {
+        return !body.isEmpty() && body.indexOf(':') < 0;
     }
 
     private static <T> Result<T> no(String code, String description) {

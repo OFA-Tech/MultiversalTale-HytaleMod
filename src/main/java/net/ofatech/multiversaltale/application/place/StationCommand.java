@@ -176,7 +176,7 @@ public final class StationCommand implements ModCommand {
             }
             // Bodies first: a micro-planet's owner may have named it like one.
             Optional<String> body = choices.entrySet().stream()
-                    .sorted(Comparator.comparing(choice -> station(choice.getKey())))
+                    .sorted(Comparator.comparing(choice -> StationLinks.station(choice.getKey())))
                     .filter(choice -> word(choice).equalsIgnoreCase(wanted)
                             || name(choice.getValue()).equalsIgnoreCase(wanted))
                     .map(Map.Entry::getKey)
@@ -190,14 +190,10 @@ public final class StationCommand implements ModCommand {
         });
     }
 
-    /** A micro-planet's choice has its station's id, which says nothing: its name is the word. */
-    private static boolean station(String id) {
-        return !id.isEmpty() && id.indexOf(':') < 0;
-    }
-
     private static String word(Map.Entry<String, String> choice) {
         String id = choice.getKey();
-        if (station(id)) {
+        // A micro-planet's choice has its station's id, which says nothing: its name is the word.
+        if (StationLinks.station(id)) {
             return name(choice.getValue());
         }
         return id.isEmpty() ? "none" : id.substring(id.indexOf(':') + 1);

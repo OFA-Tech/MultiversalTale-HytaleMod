@@ -20,6 +20,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntPredicate;
 import net.ofatech.multiversaltale.application.room.FakeBlocks;
 import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
@@ -52,6 +53,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceLayouts;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck;
 import net.ofatech.multiversaltale.domain.ports.game.StationDeck.Outcome;
+import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
@@ -182,11 +184,11 @@ class StationMicroPlanetTest {
                 Optional.empty());
     }
 
-    private Stations stations(JsonStationStore store, StationHits hits) {
+    private Stations stations(StationStore store, StationHits hits) {
         return stations(store, hits, areas());
     }
 
-    private Stations stations(JsonStationStore store, StationHits hits, SpaceAreas areas) {
+    private Stations stations(StationStore store, StationHits hits, SpaceAreas areas) {
         Stations s = new Stations(
                 store,
                 null,
@@ -1015,6 +1017,131 @@ class StationMicroPlanetTest {
     }
 
     @Test
+    void aMicroPlanetCannotFollowAnother() {
+        SpaceAreas areas = areas();
+        JsonStationStore store = planetAndOther(areas);
+        Stations s = stations(store, null, areas);
+        knownAirAt(new Spot(OPEN, StationGrid.x(1), 120, StationGrid.z(1)));
+        assertThat(s.make(bo, "o", LANE_EARTH_MARS).isSuccess()).isTrue();
+        Station before = saved(store, "s");
+
+        assertThat(links(s, areas).follow(ana, "s", "o").error().code()).isEqualTo("Station.MicroPlanet");
+        assertThat(saved(store, "s")).isEqualTo(before);
+    }
+
+    @Test
+    void aStationWithAHitWithinADayCannotStartFollowing() {
+        SpaceAreas areas = areas();
+        JsonStationStore store = planetAndOther(areas);
+        double soon = now() + 3_600 / clocks.mainDaySeconds();
+        store.note("o", new HitNotes(STILL, List.of(new Hits.Hit("multiversaltale:earth", soon, soon + 1)), ""));
+        Stations s = stations(store, null, areas);
+
+        assertThat(links(s, areas).follow(bo, "o", "s").error().code()).isEqualTo("Station.Locked");
+        assertThat(saved(store, "o")).isEqualTo(plain("o", 1, bo));
+    }
+
+    @Test
+    void aFollowerHasNoHitAndAnOlderFarOneDoesNotMoveWithIt() {
+        SpaceAreas areas = areas();
+        JsonStationStore store = planetAndOther(areas);
+        double later = now() + 10;
+        store.note("o", new HitNotes(STILL, List.of(new Hits.Hit("multiversaltale:earth", later, later + 1)), ""));
+        Stations s = stations(store, null, areas);
+        StationHits hits = new StationHits(s, null, places, clocks, null, null, (player, key) -> key, log);
+        hits.use(() -> true);
+        assertThat(new StationLinks(s, areas, hits, places, clocks)
+                        .follow(bo, "o", "s")
+                        .isSuccess())
+                .isTrue();
+
+        clocks.main = START.plusDays(10).plusHours(1);
+        assertThat(hits.held(saved(store, "o"))).isFalse();
+        assertThat(s.undo(ana, "s").isSuccess()).isTrue();
+        // Where it is left is another spot, so what was announced for the old one is not its hit.
+        assertThat(hits.held(saved(store, "o"))).isFalse();
+    }
+
+    @Test
+    void aMicroPlanetUndoneWhileSomebodyFollowsItLeavesNoHalfFollower() {
+        SpaceAreas areas = areas();
+        planetAndOther(areas);
+        // The undo lands before the n-th look the follow takes at the stations, for every n.
+        for (int n = 1; n <= 12; n++) {
+            JsonStationStore store = new JsonStationStore(folder, log);
+            store.save(plain("o", 1, bo));
+            store.save(station()
+                    .following("", Optional.empty())
+                    .withLane(LANE_MERCURY_VENUS, OptionalDouble.of(LANE_MERCURY_VENUS_KM))
+                    .withMicroPlanet(true));
+            int[] left = {n};
+            Runnable[] undo = {() -> {}};
+            StationStore racing = racing(store, () -> {
+                if (--left[0] == 0) {
+                    undo[0].run();
+                }
+            });
+            Stations s = stations(racing, null, areas);
+            undo[0] = () -> assertThat(s.undo(ana, "s").isSuccess()).isTrue();
+
+            links(s, areas).follow(bo, "o", "s");
+
+            Station follower = saved(store, "o");
+            if (saved(store, "s").microPlanet()) {
+                assertThat(follower.lane()).as("look %s", n).hasValue(LANE_MERCURY_VENUS);
+            } else {
+                assertThat(follower.link()).as("look %s", n).isEmpty();
+                assertThat(follower.lane()).as("look %s", n).isEmpty();
+            }
+        }
+    }
+
+    private static StationStore racing(StationStore store, Runnable beforeLook) {
+        return new StationStore() {
+            @Override
+            public boolean readable() {
+                return store.readable();
+            }
+
+            @Override
+            public List<Station> all() {
+                beforeLook.run();
+                return List.copyOf(store.all());
+            }
+
+            @Override
+            public OptionalInt takeSpot(IntPredicate fits) {
+                return store.takeSpot(fits);
+            }
+
+            @Override
+            public int skipSpot(IntPredicate fits) {
+                return store.skipSpot(fits);
+            }
+
+            @Override
+            public boolean save(Station station) {
+                return store.save(station);
+            }
+
+            @Override
+            public boolean saveAll(List<Station> changed) {
+                return store.saveAll(changed);
+            }
+
+            @Override
+            public boolean remove(String id) {
+                return store.remove(id);
+            }
+
+            @Override
+            public Optional<HitNotes> hitNotes(String station) {
+                return store.hitNotes(station);
+            }
+        };
+    }
+
+    @Test
     void microPlanetsCountAmongTheFiveListed() {
         SpaceAreas areas = roomyAreas();
         JsonStationStore store = planetAndOther(areas);
@@ -1091,6 +1218,10 @@ class StationMicroPlanetTest {
         assertThat(s.make(bo, "o", LANE_EARTH_MARS).isSuccess()).isTrue();
         assertThat(saved(store, "o").link()).isEmpty();
         assertThat(saved(store, "o").lane()).hasValue(LANE_EARTH_MARS);
+
+        Station made = saved(store, "o");
+        assertThat(s.undo(ana, "s").isSuccess()).isTrue();
+        assertThat(saved(store, "o")).isEqualTo(made);
     }
 
     @Test
