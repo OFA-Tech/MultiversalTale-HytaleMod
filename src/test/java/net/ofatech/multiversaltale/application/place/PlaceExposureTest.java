@@ -30,6 +30,7 @@ import net.ofatech.multiversaltale.domain.ports.game.AirBlocks;
 import net.ofatech.multiversaltale.fakes.FakeBody;
 import net.ofatech.multiversaltale.fakes.FakeClock;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -558,6 +559,52 @@ class PlaceExposureTest {
         body.feetInWater = true;
         body.inSun = true;
 
+        assertThat(coldExposure.of(body).strength(Danger.COLD)).isEqualTo(1);
+    }
+
+    @Test
+    void coldWaterThroughTheRealSettingTurnsColdWaterOn() {
+        // One place whose own air gives no cold (breathable-ish, normal pressure, not a realm),
+        // so any cold comes only from cold water; its coldest is below 0 C so cold water can bite.
+        Fact<Double> unknown = new Fact.Unknown<>("?");
+        PlaceSheet coldPlace = new PlaceSheet(
+                "test:cold",
+                "name",
+                PlaceSheet.NO_TERRAIN,
+                "weather",
+                unknown,
+                known(101_325),
+                UNKNOWN_AIR,
+                known(100),
+                unknown,
+                unknown,
+                unknown,
+                unknown,
+                false,
+                List.<Body>of(),
+                Map.<String, String>of(),
+                unknown,
+                List.<PlanetWeather>of(),
+                Starlight.DEFAULT);
+        Places coldPlaces = Places.withoutOwners(() -> new PlaceCatalog(List.of(coldPlace), List.of()));
+        PlaceExposure coldExposure = new PlaceExposure(coldPlaces, SettledAir.of(coldPlaces));
+        // Cold water only bites when the Cold danger is on too (coldWaterOn needs speed(COLD) > 0),
+        // so the Cold danger stays on throughout; only cold-water is toggled.
+        RealPlaceSettings real = new RealPlaceSettings();
+        real.stored.put("multiversaltale:cold-danger", true);
+        coldExposure.useSettings(real.settings);
+
+        body.head = new Spot("test_cold", 0, 0, 0);
+        body.feetInWater = true;
+        body.inSun = true;
+
+        // Cold water off: the fluid under the feet is never read and no cold comes from water.
+        body.feetInWaterReads = 0;
+        assertThat(coldExposure.of(body).strength(Danger.COLD)).isZero();
+        assertThat(body.feetInWaterReads).isZero();
+
+        // Cold water on: the water is the strongest cold.
+        real.stored.put("multiversaltale:cold-water", true);
         assertThat(coldExposure.of(body).strength(Danger.COLD)).isEqualTo(1);
     }
 

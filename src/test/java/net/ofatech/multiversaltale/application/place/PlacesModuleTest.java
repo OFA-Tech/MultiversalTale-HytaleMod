@@ -85,6 +85,7 @@ import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.NoZones;
+import net.ofatech.multiversaltale.fakes.RealPlaceSettings;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonStationStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
@@ -158,6 +159,8 @@ class PlacesModuleTest {
     private boolean offline;
     private boolean returnWorldGone;
     private Movers.Rule placement;
+    private Map<Class<?>, Object> offered = new HashMap<>();
+    private boolean[] starting = new boolean[] {false};
     private Travel travel;
     private final List<Consumer<PlayerId>> revivals = new ArrayList<>();
     private final List<String> translated = new ArrayList<>();
@@ -887,7 +890,7 @@ class PlacesModuleTest {
         spaceCommand = new SpaceCommand(
                 givingUp, calls, module, (who, key) -> ENGLISH.getOrDefault(key, key), null, null, null);
 
-        Map<Class<?>, Object> offered = new HashMap<>();
+        offered = new HashMap<>();
         offered.put(PlaceSettings.class, settings);
         offered.put(
                 net.ofatech.multiversaltale.domain.ports.game.Claims.class,
@@ -912,7 +915,7 @@ class PlacesModuleTest {
             public void calledForYou(PlayerId caller) {}
         });
         // As in the runtime: what the platforms offer is there at start, not at setup.
-        boolean[] starting = {false};
+        starting = new boolean[] {false};
         Capabilities capabilities = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -2171,6 +2174,25 @@ class PlacesModuleTest {
         // without waiting for a change notification.
         module.start(context);
         assertThat(placeRegistry.all().stream().map(PlaceSheet::id)).contains(QUIET_HOLLOW);
+        assertThat(placeRegistry.get(QUIET_HOLLOW)).isPresent();
+    }
+
+    @Test
+    void exampleRealmThroughTheRealSettingIsOffFirstAndOn() {
+        withQuietHollow();
+        // Off first: the real setting is off by default, so the realm is not listed.
+        RealPlaceSettings off = new RealPlaceSettings();
+        offered.put(PlaceSettings.class, off.settings);
+        module.start(context);
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isEmpty();
+        assertThat(placeRegistry.get(QUIET_HOLLOW)).isEmpty();
+
+        // On: a fresh setting saved on, read at the same start, lists and reveals the realm.
+        RealPlaceSettings on = new RealPlaceSettings();
+        on.stored.put("multiversaltale:example-realm", true);
+        offered.put(PlaceSettings.class, on.settings);
+        module.start(context);
+        assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isPresent();
         assertThat(placeRegistry.get(QUIET_HOLLOW)).isPresent();
     }
 
