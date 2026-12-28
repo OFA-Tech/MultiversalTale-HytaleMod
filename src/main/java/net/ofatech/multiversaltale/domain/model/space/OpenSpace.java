@@ -50,7 +50,7 @@ public final class OpenSpace {
     private static final double AU_KM = Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1);
 
     /** The Sun's luminosity in W, and the W/m2 it gives at 1 AU; other stars are measured against it. */
-    private static final double SUN_WATTS = 3.828e26;
+    private static final double SUN_WATTS = Constants.SUN_POWER;
 
     private static final double SUN_AT_AU = Constants.SUNLIGHT_AT_EARTH;
 
@@ -225,7 +225,9 @@ public final class OpenSpace {
     }
 
     private static double blocksFrom(String around, double km) {
-        return around.equals(Positions.SUN) ? 75_000 * Math.pow(km / AU_KM, 0.55) : 4_800 * Math.sqrt(km / 384_400);
+        return around.equals(Positions.SUN)
+                ? 75_000 * Math.pow(km / AU_KM, 0.55)
+                : 4_800 * Math.sqrt(km / Unit.METRE.to(Unit.KILOMETRE, Constants.MOON_DISTANCE));
     }
 
     /**
@@ -293,7 +295,8 @@ public final class OpenSpace {
 
     /** The nearest and farthest a body on this path comes to what it goes round, km. */
     private static double[] extremes(Orbit orbit, double halfKm) {
-        return new double[] {halfKm * (1 - orbit.oval()), halfKm * (1 + orbit.oval())};
+        var orbits = Calculations.get().orbits();
+        return new double[] {orbits.nearest(halfKm, orbit.oval()), orbits.farthest(halfKm, orbit.oval())};
     }
 
     /** Whether two distances from the Sun are so close that stations on them would meet. */

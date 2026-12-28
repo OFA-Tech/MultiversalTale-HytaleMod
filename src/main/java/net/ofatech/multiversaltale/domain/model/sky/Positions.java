@@ -4,6 +4,9 @@ import java.util.Map;
 import java.util.Optional;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
+import net.ofatech.sciencecore.domain.science.Calculations;
+import net.ofatech.sciencecore.domain.science.Constants;
+import net.ofatech.sciencecore.domain.science.Unit;
 
 /**
  * Where the bodies stand, in km from the Sun, on one flat plane: circles or ovals, all starting at one angle at the world's
@@ -15,7 +18,7 @@ public final class Positions {
     public static final String EARTH = "multiversaltale:earth";
     private static final String MOON = "multiversaltale:moon";
     /** Days of one real year, as the sheets give periods. */
-    public static final double YEAR = 365.256;
+    public static final double YEAR = Constants.EARTH_ORBIT_TIME / Unit.DAY.to(Unit.SECOND, 1);
 
     private final SkyModel sky;
     private final Map<String, Orbit> orbits;
@@ -59,16 +62,11 @@ public final class Positions {
         double out = half;
         if (e > 0 && orbit.closestPoint() instanceof Fact.Known<Double> degrees) {
             double closest = Math.toRadians(degrees.value());
+            var orbits = Calculations.get().orbits();
             // Where an even clock stands on day 1, so that the body itself starts on the line at angle 0.
-            double first = 2 * Math.atan(Math.sqrt((1 - e) / (1 + e)) * Math.tan(-closest / 2));
-            double mean = Math.IEEEremainder(first - e * Math.sin(first) + turned, 2 * Math.PI);
-            double eccentric = Math.copySign(Math.PI, mean);
-            for (int i = 0; i < 30; i++) {
-                eccentric -= (eccentric - e * Math.sin(eccentric) - mean) / (1 - e * Math.cos(eccentric));
-            }
-            double fromClosest = 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(eccentric / 2));
-            angle = closest + fromClosest;
-            out = half * (1 - e * Math.cos(eccentric));
+            var place = orbits.placeAt(half, e, orbits.meanAngle(e, -closest) + turned);
+            angle = closest + place.angle();
+            out = place.distance();
         }
         return new Vec(Math.cos(angle), 0, Math.sin(angle)).times(out);
     }

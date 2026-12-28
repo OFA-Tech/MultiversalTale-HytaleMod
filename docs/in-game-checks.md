@@ -533,7 +533,7 @@ a speed (`...-speed`), 1 at first. Radiation is on at first. Switch on only the 
 | CW2 | Same spot and water, but Cold water off | The water does nothing; no cold warning or harm |
 | CW3 | With Cold and Cold water on, stand in a sealed full room (no breathable air there) and pour water | The room keeps the cold water out; no cold from the water |
 
-Radiation, on Mars, with ScienceCore 0.2.0 and `/sc-dose` or its screen to read the dose:
+Radiation, on Mars, with ScienceCore 0.3.0 and `/sc-dose` or its screen to read the dose:
 
 | # | Do | Expected |
 |---|---|---|

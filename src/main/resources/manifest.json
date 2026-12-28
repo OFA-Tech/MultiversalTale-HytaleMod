@@ -20,7 +20,7 @@
         "Hytale:PermissionsModule": "*",
         "Hytale:I18nModule": "*",
         "OFATech:ControlCore": ">=0.29.0",
-        "OFATech:ScienceCore": ">=0.2.0"
+        "OFATech:ScienceCore": ">=0.3.0"
     },
     "OptionalDependencies": {
         "Hytale:VoiceModule": "*",

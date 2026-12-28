@@ -82,6 +82,43 @@ class PositionsTest {
         assertThat(degrees(Vec.ZERO, farthest)).isCloseTo(270, within(0.5));
     }
 
+    /** Our own Kepler solver as it was before ScienceCore did it; no body may move. */
+    @Test
+    void ovalPathsAreWhereTheyWereBeforeScienceCore() {
+        Positions at = positions(OptionalInt.of(40));
+        double worst = 0;
+        for (double e : new double[] {0, 0.0167, 0.2056, 0.252, 0.89}) {
+            for (double closest : new double[] {0, 75, 180, 336.04}) {
+                orbits.put(
+                        MARS, new Orbit(SUN, known(6e9), known(730.512), known(0.0), false, known(e), known(closest)));
+                for (double day : new double[] {0, 1, 13.25, 79.9, 1_000_000}) {
+                    double turned = 2 * Math.PI * (model(OptionalInt.of(40)).years(day) * 365.256 / 730.512);
+                    Vec now = at.of(MARS, day).orElseThrow();
+                    worst = Math.max(
+                            worst, now.minus(old(6e9, e, closest, turned)).length());
+                }
+            }
+        }
+        assertThat(worst).isLessThan(0.01);
+    }
+
+    private static Vec old(double half, double e, double degrees, double turned) {
+        double angle = turned;
+        double out = half;
+        if (e > 0) {
+            double closest = Math.toRadians(degrees);
+            double first = 2 * Math.atan(Math.sqrt((1 - e) / (1 + e)) * Math.tan(-closest / 2));
+            double mean = Math.IEEEremainder(first - e * Math.sin(first) + turned, 2 * Math.PI);
+            double eccentric = Math.copySign(Math.PI, mean);
+            for (int i = 0; i < 30; i++) {
+                eccentric -= (eccentric - e * Math.sin(eccentric) - mean) / (1 - e * Math.cos(eccentric));
+            }
+            angle = closest + 2 * Math.atan(Math.sqrt((1 + e) / (1 - e)) * Math.tan(eccentric / 2));
+            out = half * (1 - e * Math.cos(eccentric));
+        }
+        return new Vec(Math.cos(angle), 0, Math.sin(angle)).times(out);
+    }
+
     @Test
     void oneFullPeriodComesBackToTheStart() {
         Positions at = positions(OptionalInt.of(40));
