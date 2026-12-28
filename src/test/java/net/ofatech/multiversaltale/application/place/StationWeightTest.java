@@ -79,7 +79,9 @@ class StationWeightTest {
                         null,
                         new SpaceAreas(places, new net.ofatech.multiversaltale.fakes.NoMovers(), null, null, null),
                         new StationHits(stations, null, places, null, null, null, null, null),
-                        null)
+                        null,
+                        rooms,
+                        clock)
                 .start(new ModuleContext(nothing(), null, events, null, new RecordingLog()));
         FakeFloatingBody body = new FakeFloatingBody(PlayerId.of(UUID.randomUUID()));
 

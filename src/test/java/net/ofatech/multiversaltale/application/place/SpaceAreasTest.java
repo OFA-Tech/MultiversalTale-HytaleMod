@@ -871,7 +871,8 @@ class SpaceAreasTest {
                 Optional.empty(),
                 true,
                 Optional.of(lane.id()),
-                OptionalDouble.of(saved));
+                OptionalDouble.of(saved),
+                0L);
         Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
         areas.stationsAt(feet -> Optional.of(micro));
         Vec before = areas.real(deck).orElseThrow().km();

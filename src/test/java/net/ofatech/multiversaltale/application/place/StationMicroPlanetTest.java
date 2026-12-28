@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,6 +25,7 @@ import java.util.function.IntPredicate;
 import net.ofatech.multiversaltale.application.room.FakeBlocks;
 import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.model.PlayerInfo;
 import net.ofatech.multiversaltale.domain.model.place.Fact;
 import net.ofatech.multiversaltale.domain.model.place.PlaceCatalog;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
@@ -56,8 +58,11 @@ import net.ofatech.multiversaltale.domain.ports.game.StationDeck.Outcome;
 import net.ofatech.multiversaltale.domain.ports.place.StationStore;
 import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.multiversaltale.fakes.FakeClock;
+import net.ofatech.multiversaltale.fakes.FakeMessenger;
 import net.ofatech.multiversaltale.fakes.FakePlaceSettings;
+import net.ofatech.multiversaltale.fakes.FakePlayers;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
+import net.ofatech.multiversaltale.fakes.Lang;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
 import net.ofatech.multiversaltale.infrastructure.persistence.JsonStationStore;
 import net.ofatech.sciencecore.domain.science.Unit;
@@ -826,7 +831,8 @@ class StationMicroPlanetTest {
                 Optional.empty(),
                 true,
                 Optional.of("test:old-name"),
-                OptionalDouble.of(LANE_MERCURY_VENUS_KM)));
+                OptionalDouble.of(LANE_MERCURY_VENUS_KM),
+                0L));
         Stations s = stations(store, null);
 
         assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.LaneTaken");
@@ -1340,5 +1346,429 @@ class StationMicroPlanetTest {
         store.note("s", new HitNotes(STILL, List.of(new Hits.Hit("multiversaltale:earth", fromDays, toDays)), ""));
         s.use(player -> false, settings, claims, hits);
         return s;
+    }
+
+    /* ---------- MT-520 step 3: shrink rule ---------- */
+
+    /** A micro-planet "s" whose air is known (27 blocks, under half of the default 30,000 threshold). */
+    private Stations microPlanet() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        return s;
+    }
+
+    private static Station micro(Stations s) {
+        return s.all().stream()
+                .filter(station -> station.id().equals("s"))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private StationShrink shrink(Stations s) {
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        return new StationShrink(s, rooms, places, settings, clock, players, messenger, (player, key) -> key, log);
+    }
+
+    private void tickTenMinutes(StationShrink shrink) {
+        clock.now = clock.now.plusSeconds(600);
+        shrink.tick(OPEN);
+    }
+
+    @Test
+    void underHalfAirCountsExactlyHalfDoesNotOddThresholdToo() throws Exception {
+        Stations s = microPlanet();
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline: no time is fabricated before the first check
+        settings.microPlanetAir = 55; // half is 27.5, air 27 is under half
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+        assertThat(micro(s).microPlanet()).isTrue();
+
+        // exactly half (54 / 2 == 27) does not count: the clock resets
+        settings.microPlanetAir = 54;
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isZero();
+        assertThat(micro(s).microPlanet()).isTrue();
+
+        // above half resets too
+        settings.microPlanetAir = 53;
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isZero();
+    }
+
+    @Test
+    void unknownAirNeitherAddsNorResets() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // air known and under half: 600 s
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+
+        // unload the machine: the air count becomes unknown, so nothing changes
+        rooms.unload(OPEN, MACHINE);
+        assertThat(rooms.stationAir(MIDDLE)).isEmpty();
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+        assertThat(micro(s).microPlanet()).isTrue();
+    }
+
+    @Test
+    void knownAtOrAboveHalfResetsTheClock() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station().withShrinkSeconds(600));
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 54; // half is 27, air 27 is exactly half
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // known at half: resets to zero
+        assertThat(micro(s).shrinkSeconds()).isZero();
+        assertThat(micro(s).microPlanet()).isTrue();
+    }
+
+    @Test
+    void serverOffTimeIsCappedToOneCheckInterval() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // 600 s
+        clock.now = clock.now.plus(Duration.ofDays(1)); // server was off for a day
+        shrink.tick(OPEN); // one check adds at most one interval: 600 s, not 86,400 s
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(1200);
+    }
+
+    @Test
+    void shrinkTimeIsSavedAndReloaded() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        Station micro = micro(s).withShrinkSeconds(1234);
+        assertThat(store.save(micro)).isTrue();
+
+        JsonStationStore reloaded = new JsonStationStore(folder, log);
+        assertThat(reloaded.all().stream()
+                        .filter(st -> st.id().equals("s"))
+                        .findFirst()
+                        .get()
+                        .shrinkSeconds())
+                .isEqualTo(1234L);
+
+        // an old file without the field loads as zero
+        String owner = ana.value().toString();
+        Files.writeString(file, """
+                { "version": 1, "nextSpot": 1, "names": {}, "hits": {},
+                  "stations": [ { "id": "s", "spot": 0, "name": "Home", "owner": "%s", "members": [],
+                    "state": "OPEN", "claim": "claim", "link": "", "microPlanet": true } ] }
+                """.formatted(owner));
+        assertThat(new JsonStationStore(folder, log)
+                        .all().stream()
+                                .filter(st -> st.id().equals("s"))
+                                .findFirst()
+                                .get()
+                                .shrinkSeconds())
+                .isZero();
+    }
+
+    @Test
+    void refusedUndoLeavesEverythingAndRetries() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        Station micro = micro(s).withShrinkSeconds(StationShrink.LIMIT_SECONDS - 1);
+        assertThat(store.save(micro)).isTrue();
+
+        // No open space: nobody knows where the lane is, so the shrink undo is refused and nothing changes.
+        Stations noSpace = stations(store, null, null);
+        StationShrink shrink = shrink(noSpace);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // shrink attempted, refused (sky/day unknown), everything left as it was
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(StationShrink.LIMIT_SECONDS - 1);
+        assertThat(micro(s).microPlanet()).isTrue();
+        assertThat(micro(s).lane()).hasValue(LANE_MERCURY_VENUS);
+    }
+
+    @Test
+    void thresholdIsReadAtEachCheck() throws Exception {
+        Stations s = microPlanet();
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        settings.microPlanetAir = 55; // air 27 is under half of 55
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+        settings.microPlanetAir = 54; // air 27 is exactly half of 54: resets
+        tickTenMinutes(shrink);
+        assertThat(micro(s).shrinkSeconds()).isZero();
+    }
+
+    @Test
+    void manualUndoClearsTheShrinkTime() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // 600 s
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+
+        assertThat(s.undo(ana, "s").isSuccess()).isTrue();
+        assertThat(micro(s).microPlanet()).isFalse();
+        assertThat(micro(s).shrinkSeconds()).isZero();
+    }
+
+    @Test
+    void closedStationIsNotChecked() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // 600 s
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+        assertThat(s.close(ana, "s").isSuccess()).isTrue();
+        tickTenMinutes(shrink); // skipped: the station is closed
+        JsonStationStore reloaded = new JsonStationStore(folder, log);
+        Station closed = reloaded.all().stream()
+                .filter(st -> st.id().equals("s"))
+                .findFirst()
+                .get();
+        assertThat(closed.state()).isEqualTo(Station.State.CLOSED);
+        assertThat(closed.shrinkSeconds()).isEqualTo(600);
+        assertThat(closed.microPlanet()).isTrue();
+    }
+
+    @Test
+    void warnedOnceWhenTimeStartsNotEveryCheckAndAgainAfterReset() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000;
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        StationShrink shrink = new StationShrink(
+                s,
+                rooms,
+                places,
+                settings,
+                clock,
+                players,
+                messenger,
+                (player, key) -> Lang.read("en-US").get(key),
+                log);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // time starts: warns once
+        assertThat(messenger.textsTo(ana)).hasSize(1);
+        assertThat(messenger.textsTo(ana).get(0)).contains("Home").contains("30000");
+        tickTenMinutes(shrink); // running: no repeat every check
+        assertThat(messenger.textsTo(ana)).hasSize(1);
+
+        // reset, then a new start warns again
+        settings.microPlanetAir = 54;
+        tickTenMinutes(shrink); // resets
+        assertThat(micro(s).shrinkSeconds()).isZero();
+        settings.microPlanetAir = 30_000;
+        tickTenMinutes(shrink); // starts again: warns again
+        assertThat(messenger.textsTo(ana)).hasSize(2);
+    }
+
+    @Test
+    void joinWarnsWhileRunning() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000;
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        StationShrink shrink = new StationShrink(
+                s,
+                rooms,
+                places,
+                settings,
+                clock,
+                players,
+                messenger,
+                (player, key) -> Lang.read("en-US").get(key),
+                log);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // time starts, shrinkSeconds = 600 (one start warning)
+        assertThat(messenger.textsTo(ana)).hasSize(1);
+        shrink.warnJoin(ana); // next join while running: warned again
+        assertThat(messenger.textsTo(ana)).hasSize(2);
+        assertThat(messenger.textsTo(ana).get(1)).contains("Home").contains("30000");
+    }
+
+    @Test
+    void shrinkingSendsDoneMessageAndBecomesOrdinary() throws Exception {
+        Stations s = microPlanet();
+        settings.microPlanetAir = 30_000;
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        StationShrink shrink = new StationShrink(
+                s,
+                rooms,
+                places,
+                settings,
+                clock,
+                players,
+                messenger,
+                (player, key) -> Lang.read("en-US").get(key),
+                log);
+        Station micro = micro(s).withShrinkSeconds(StationShrink.LIMIT_SECONDS - 1);
+        s.saveStation(micro);
+        shrink.tick(OPEN); // baseline
+        tickTenMinutes(shrink); // reaches the limit: shrinks
+        assertThat(micro(s).microPlanet()).isFalse();
+        assertThat(micro(s).shrinkSeconds()).isZero();
+        assertThat(messenger.textsTo(ana)).anyMatch(text -> text.contains("is now an ordinary station"));
+    }
+
+    @Test
+    void tenMinuteGateCountsOncePerInterval() throws Exception {
+        settings.microPlanetAir = 27; // air 27 meets the threshold, so make succeeds
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        StationShrink shrink =
+                new StationShrink(s, rooms, places, settings, clock, players, messenger, (player, key) -> key, log);
+        shrink.tick(OPEN); // baseline: lastCheck = now, nothing counted
+        // Drive tick() in 50 ms steps across 10 minutes: only one check may fire, adding one interval (600 s).
+        for (int i = 0; i < 12000; i++) {
+            clock.now = clock.now.plusMillis(50);
+            shrink.tick(OPEN);
+        }
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(600);
+        assertThat(micro(s).microPlanet()).isTrue();
+        // Across another 10 minutes: exactly one more interval, never the skipped server-off time.
+        for (int i = 0; i < 12000; i++) {
+            clock.now = clock.now.plusMillis(50);
+            shrink.tick(OPEN);
+        }
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(1200);
+    }
+
+    @Test
+    void oneCheckBeforeLimitDoesNotShrinkAtLimitShrinks() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(s);
+        shrink.tick(OPEN); // baseline
+        // One interval before the limit lands at LIMIT - 1: no shrink.
+        Station justBefore =
+                micro(s).withShrinkSeconds(StationShrink.LIMIT_SECONDS - StationShrink.INTERVAL_SECONDS - 1);
+        s.saveStation(justBefore);
+        clock.now = clock.now.plusSeconds(600);
+        shrink.tick(OPEN);
+        assertThat(micro(s).microPlanet()).isTrue();
+        assertThat(micro(s).shrinkSeconds()).isEqualTo(StationShrink.LIMIT_SECONDS - 1);
+        // At the limit: shrinks.
+        Station atLimit = micro(s).withShrinkSeconds(StationShrink.LIMIT_SECONDS - StationShrink.INTERVAL_SECONDS);
+        s.saveStation(atLimit);
+        clock.now = clock.now.plusSeconds(600);
+        shrink.tick(OPEN);
+        assertThat(micro(s).microPlanet()).isFalse();
+        assertThat(micro(s).shrinkSeconds()).isZero();
+    }
+
+    @Test
+    void restartContinuesFromSavedCountAndShrinksAtRightCheck() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations first = stations(store, null, areas);
+        assertThat(first.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        StationShrink shrink = shrink(first);
+        shrink.tick(OPEN); // baseline
+        clock.now = clock.now.plusSeconds(600);
+        shrink.tick(OPEN); // count = 600
+        assertThat(micro(first).shrinkSeconds()).isEqualTo(600);
+
+        // Restart: a new store AND a new StationShrink continue from the saved count.
+        JsonStationStore again = new JsonStationStore(folder, log);
+        Stations second = stations(again, null, areas);
+        assertThat(micro(second).shrinkSeconds()).isEqualTo(600);
+        StationShrink shrink2 = shrink(second);
+        shrink2.tick(OPEN); // baseline
+        clock.now = clock.now.plusSeconds(600);
+        shrink2.tick(OPEN); // 600 + 600 = 1200
+        assertThat(micro(second).shrinkSeconds()).isEqualTo(1200);
+
+        // One interval from the limit: lands exactly on LIMIT and shrinks.
+        Station nearLimit =
+                micro(second).withShrinkSeconds(StationShrink.LIMIT_SECONDS - StationShrink.INTERVAL_SECONDS);
+        second.saveStation(nearLimit);
+        shrink2.tick(OPEN); // baseline
+        clock.now = clock.now.plusSeconds(600);
+        shrink2.tick(OPEN); // LIMIT -> shrinks
+        assertThat(micro(second).microPlanet()).isFalse();
+    }
+
+    @Test
+    void hoursLeftRoundsUp() throws Exception {
+        settings.microPlanetAir = 27;
+        knownAir();
+        JsonStationStore store = new JsonStationStore(folder, log);
+        store.save(station());
+        SpaceAreas areas = areas();
+        Stations s = stations(store, null, areas);
+        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        settings.microPlanetAir = 30_000; // air 27 is under half of 30,000
+        FakePlayers players = new FakePlayers();
+        players.join(new PlayerInfo(ana, "Ana"));
+        FakeMessenger messenger = new FakeMessenger();
+        StationShrink shrink = new StationShrink(
+                s,
+                rooms,
+                places,
+                settings,
+                clock,
+                players,
+                messenger,
+                (player, key) -> Lang.read("en-US").get(key),
+                log);
+        // 20 minutes left: rounds up to "1 h", never "0 h".
+        Station twentyMinutesLeft = micro(s).withShrinkSeconds(StationShrink.LIMIT_SECONDS - 1200);
+        s.saveStation(twentyMinutesLeft);
+        shrink.warnJoin(ana);
+        assertThat(messenger.textsTo(ana)).hasSize(1);
+        assertThat(messenger.textsTo(ana).get(0)).contains("1 h").contains("checked time");
     }
 }

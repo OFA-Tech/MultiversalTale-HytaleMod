@@ -38,3 +38,7 @@ A station goes round with a body, or stays still by the Sun. **Follows** offers 
 A station that stays still can be crossed by a planet or a moon. It is warned a day, an hour, 10 minutes and 1 minute ahead, in chat, on joining and on the station page. While it is covered nobody can travel there, whoever is on it is moved beside the body; when the body that closes it is a micro-planet, they are moved beside the planet or moon nearest the station instead of the Moon. Loose items are kept until after it opens again. Nothing is lost, and it opens by itself. A crossing that could not be known a day ahead, after the time was set forward for example, does not close it: you are only told that the body passed. An admin can turn this off with the setting `station-hits`.
 
 A station that goes with a body is never crossed.
+
+## Micro-planets shrinking
+
+A super big station can be made into a micro-planet that orbits the Sun in a free lane. If its known air stays below half the "Space station: air for a micro-planet" setting for 72 real hours, it is warned in chat and then becomes an ordinary station again at its current spot. Unknown air (unloaded land or an unknown Air Maker) neither adds nor resets the count, and known air at or above half resets it to zero; server-off time does not count. The warning shows the hours left. Because only checked time counts, this can take weeks for a station nobody visits. Players cannot make a micro-planet yet; not tested in game yet.

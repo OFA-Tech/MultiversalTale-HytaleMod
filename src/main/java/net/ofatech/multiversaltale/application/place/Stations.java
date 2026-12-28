@@ -563,7 +563,8 @@ public final class Stations {
             }
             return Result.success(station.following("", Optional.empty())
                     .withLane(laneId, OptionalDouble.of(lane.get().distanceKm()))
-                    .withMicroPlanet(true));
+                    .withMicroPlanet(true)
+                    .withShrinkSeconds(0));
         });
     }
 
@@ -581,8 +582,56 @@ public final class Stations {
             // Back to "none" at where it is at that moment, then it stays still there.
             return Result.success(station.following("", at)
                     .withLane(null, OptionalDouble.empty())
-                    .withMicroPlanet(false));
+                    .withMicroPlanet(false)
+                    .withShrinkSeconds(0));
         });
+    }
+
+    /** Persist a record the shrink task changed; no actor and no claim check. */
+    synchronized void saveStation(Station station) {
+        store.save(station);
+    }
+
+    /**
+     * Read the open micro-planet with this id and apply one shrink tick to it, atomically with respect to station
+     * changes (rename, member, close, undo) on another thread. Returns null when the station is no longer an open
+     * micro-planet or when the shrink undo was refused and must be retried.
+     */
+    synchronized StationShrink.Applied applyShrink(
+            String id, String world, long added, int threshold, long limitSeconds) {
+        Optional<Station> found = store.all().stream()
+                .filter(station ->
+                        station.id().equals(id) && station.state() == Station.State.OPEN && station.microPlanet())
+                .findFirst();
+        if (found.isEmpty()) {
+            return null;
+        }
+        Station station = found.get();
+        OptionalInt air = rooms.stationAir(Stations.middle(world, station.spot()));
+        Station next = station;
+        boolean warnStart = false;
+        if (air.isPresent()) {
+            boolean underHalf = 2 * air.getAsInt() < threshold;
+            if (underHalf) {
+                warnStart = station.shrinkSeconds() == 0;
+                next = next.withShrinkSeconds(station.shrinkSeconds() + added);
+            } else if (station.shrinkSeconds() != 0) {
+                next = next.withShrinkSeconds(0);
+            }
+        }
+        // Unknown air (unloaded land / unknown Air Maker): neither adds nor resets; never shrinks.
+        if (next.shrinkSeconds() >= limitSeconds) {
+            Result<Station> undone = undo(null, station.id());
+            if (undone.isFailure()) {
+                // Refused (sky/day unknown, or cannot save): leave everything, retry at the next check.
+                return null;
+            }
+            return new StationShrink.Applied(false, true, undone.value());
+        }
+        if (!next.equals(station)) {
+            saveStation(next);
+        }
+        return new StationShrink.Applied(warnStart, false, next);
     }
 
     /** The open micro-planet with this id, which others may follow. */

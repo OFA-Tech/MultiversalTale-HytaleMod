@@ -4,6 +4,8 @@
 
 - New admin setting "Space station: air for a micro-planet" (`multiversaltale:micro-planet-air`), default 30,000 blocks of air, 1 to 1,000,000. It does nothing yet; a micro-planet feature comes later. Not seen in game yet.
 
+- A micro-planet whose known station air stays under half that threshold for 72 real hours becomes an ordinary station again at its current logical spot, after a warning in chat. Unknown air neither adds nor resets the count; known air at or above half resets it to zero; server-off time does not count. The 72 hours count only while the air can be checked, so for a station nobody visits it can take weeks; the warning shows the hours left. Players cannot make a micro-planet yet; not seen in game yet.
+
 - Model asset keys now match Hytale's casing (MT_Body_Uranus, not MT_Body_uranus), so the server no longer warns that an asset key has an incorrect format. Not seen in game.
 
 - New admin setting "Cold water" (off by default). With "Cold" also on, a player whose feet are in water on a place whose coldest temperature is known and below 0 C gets the strongest cold. Suits and rooms protect exactly as from other cold; lava, other fluids and empty cells do nothing. Not seen in game yet.

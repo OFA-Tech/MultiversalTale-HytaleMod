@@ -67,6 +67,8 @@ class StationsTest {
     private final RecordingLog log = new RecordingLog();
     private Stations stations;
     private SpaceAreas areas;
+    private Rooms rooms;
+    private FakeClock clock;
 
     @BeforeEach
     void start() {
@@ -78,6 +80,8 @@ class StationsTest {
                         : CompletableFuture.failedFuture(new IllegalStateException("no")),
                 new RecordingLog(),
                 new FakeClock());
+        clock = new FakeClock();
+        rooms = new Rooms(places, clock, Runnable::run);
         areas = new SpaceAreas(places, movers(), (world, space) -> grid, null, null);
         stations = new Stations(
                 store,
@@ -89,7 +93,7 @@ class StationsTest {
                 log,
                 events,
                 areas,
-                new Rooms(places, new FakeClock(), Runnable::run));
+                rooms);
         stations.use(player -> fighting, settings, claims);
         wallet.iron.put(ana, 40);
         wallet.copper.put(ana, 20);
@@ -674,7 +678,9 @@ class StationsTest {
                 ghost(false),
                 null,
                 null,
-                null);
+                null,
+                rooms,
+                clock);
 
         assertThat(module.price(ana)).isEqualTo("A station costs 7 iron bars and 3 copper bars.");
     }
@@ -696,7 +702,9 @@ class StationsTest {
                 ghost(true),
                 null,
                 null,
-                null);
+                null,
+                rooms,
+                clock);
 
         String no = "multiversaltale.station.ghost";
         assertThat(module.create(ana, "Second")).isCompletedWithValue(no);

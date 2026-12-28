@@ -183,7 +183,9 @@ public final class JsonStationStore implements StationStore {
                 saved.has("microPlanet") && saved.get("microPlanet").getAsBoolean(),
                 // Stations from before lanes have no lane.
                 saved.has("lane") ? Optional.of(saved.get("lane").getAsString()) : Optional.empty(),
-                saved.has("laneKm") ? OptionalDouble.of(saved.get("laneKm").getAsDouble()) : OptionalDouble.empty());
+                saved.has("laneKm") ? OptionalDouble.of(saved.get("laneKm").getAsDouble()) : OptionalDouble.empty(),
+                // Stations from before shrinking have no shrink time.
+                saved.has("shrinkSeconds") ? saved.get("shrinkSeconds").getAsLong() : 0L);
     }
 
     private static Optional<Vec> still(JsonObject saved) {
@@ -335,6 +337,7 @@ public final class JsonStationStore implements StationStore {
             record.addProperty("microPlanet", station.microPlanet());
             station.lane().ifPresent(lane -> record.addProperty("lane", lane));
             station.laneKm().ifPresent(km -> record.addProperty("laneKm", km));
+            record.addProperty("shrinkSeconds", station.shrinkSeconds());
             station.still().ifPresent(spot -> record.add("still", array(spot)));
             records.add(record);
         }

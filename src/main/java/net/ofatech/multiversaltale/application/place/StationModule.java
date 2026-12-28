@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import net.ofatech.multiversaltale.api.GhostsApi;
 import net.ofatech.multiversaltale.application.component.FeatureModule;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
+import net.ofatech.multiversaltale.application.room.Rooms;
 import net.ofatech.multiversaltale.application.sky.SkySettings;
 import net.ofatech.multiversaltale.domain.event.PlayerJoined;
 import net.ofatech.multiversaltale.domain.event.ServerStarted;
@@ -32,6 +33,7 @@ import net.ofatech.multiversaltale.domain.ports.game.StationClaims;
 import net.ofatech.multiversaltale.domain.ports.game.StationMenu;
 import net.ofatech.multiversaltale.domain.ports.game.StationPage;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
 import net.ofatech.multiversaltale.domain.result.Result;
 import net.ofatech.sciencecore.domain.science.Unit;
 
@@ -52,6 +54,9 @@ public final class StationModule implements FeatureModule, StationMenu {
     private final SpaceAreas areas;
     private final StationHits hits;
     private final StationLinks links;
+    private final Rooms rooms;
+    private final Clock clock;
+    private StationShrink shrink;
     private Subscription told = () -> {};
 
     private Subscription shown = () -> {};
@@ -70,7 +75,9 @@ public final class StationModule implements FeatureModule, StationMenu {
             GhostsApi ghosts,
             SpaceAreas areas,
             StationHits hits,
-            StationLinks links) {
+            StationLinks links,
+            Rooms rooms,
+            Clock clock) {
         this.stations = stations;
         this.travel = travel;
         this.places = places;
@@ -84,6 +91,8 @@ public final class StationModule implements FeatureModule, StationMenu {
         this.areas = areas;
         this.hits = hits;
         this.links = links;
+        this.rooms = rooms;
+        this.clock = clock;
     }
 
     @Override
@@ -137,6 +146,7 @@ public final class StationModule implements FeatureModule, StationMenu {
         EdgeThings edge = new EdgeThings(areas, hits::closedFor);
         looseThings.everyTick(world -> {
             hits.check();
+            shrink.tick(world);
             return edge.tick(world);
         });
         PlaceSettings chosen = context.capabilities().find(PlaceSettings.class).orElse(null);
@@ -147,9 +157,12 @@ public final class StationModule implements FeatureModule, StationMenu {
         if (chosen != null) {
             hits.use(chosen::stationHits);
         }
-        told = context.events()
-                .subscribe(
-                        PlayerJoined.class, event -> hits.joined(event.player().id()));
+        shrink = new StationShrink(
+                stations, rooms, sheets, chosen, clock, players, messenger, translations, context.log());
+        told = context.events().subscribe(PlayerJoined.class, event -> {
+            hits.joined(event.player().id());
+            shrink.warnJoin(event.player().id());
+        });
         context.capabilities().find(StationPage.class).ifPresent(page -> shown = page.show(this));
     }
 

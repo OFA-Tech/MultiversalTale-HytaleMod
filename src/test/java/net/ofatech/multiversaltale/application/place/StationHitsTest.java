@@ -67,6 +67,8 @@ class StationHitsTest {
     private StationHits hits;
     private PlayerId ana;
     private String openSpace;
+    private Rooms rooms;
+    private FakeClock clock;
     /** Days from the start at which the Earth is where the station stands. */
     private static final double THERE = 40;
 
@@ -323,7 +325,8 @@ class StationHitsTest {
                 Optional.empty(),
                 true,
                 Optional.of(lane.id()),
-                OptionalDouble.of(lane.distanceKm()));
+                OptionalDouble.of(lane.distanceKm()),
+                0L);
     }
 
     /** A still station this far outward of where the micro-planet is at {@link #THERE}. */
@@ -502,7 +505,8 @@ class StationHitsTest {
                 Optional.empty(),
                 true,
                 Optional.of(far.id()),
-                OptionalDouble.of(far.distanceKm())));
+                OptionalDouble.of(far.distanceKm()),
+                0L));
 
         at(THERE + 0.001);
 
@@ -588,6 +592,8 @@ class StationHitsTest {
         saved.add(station);
         Places places = Places.withoutOwners(
                 () -> new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load(fromMods, Set.of(), true));
+        clock = new FakeClock();
+        rooms = new Rooms(places, clock, Runnable::run);
         stations = new Stations(
                 new StationStore() {
                     @Override
@@ -653,7 +659,7 @@ class StationHitsTest {
                 new RecordingLog(),
                 null,
                 areas,
-                new Rooms(places, new FakeClock(), Runnable::run));
+                rooms);
         stations.use(player -> false, null, new StationsTest.Claims());
         restart(places);
     }
@@ -964,7 +970,9 @@ class StationHitsTest {
                 StationsTest.ghost(false),
                 areas,
                 hits,
-                links());
+                links(),
+                rooms,
+                clock);
         StationCommand command = new StationCommand(module, players);
 
         assertThat(say(command, "follow")).startsWith("none (").contains("moon * (", "earth (");
@@ -1004,7 +1012,9 @@ class StationHitsTest {
                 StationsTest.ghost(false),
                 areas,
                 hits,
-                links());
+                links(),
+                rooms,
+                clock);
         StationCommand command = new StationCommand(module, players);
 
         assertThat(say(command, "follow")).contains("Far Rock (Far Rock, ").doesNotContain("0f9c");
@@ -1033,7 +1043,9 @@ class StationHitsTest {
                         StationsTest.ghost(false),
                         areas,
                         hits,
-                        links),
+                        links,
+                        rooms,
+                        clock),
                 players);
         messenger.sent.clear();
 
