@@ -206,6 +206,33 @@ class ClockModuleTest {
     }
 
     @Test
+    void onTheWorldsFirstDayTheMoonsClockIsNeverSetBack() {
+        open(MOON);
+        clocks.main = LocalDateTime.of(1, 1, 1, 0, 0);
+        start();
+
+        for (int turn = 1; turn <= 5; turn++) {
+            // A real minute: half an hour in the main world, six minutes on the Moon.
+            clocks.main = clocks.main.plusMinutes(30);
+            LocalDateTime running = clocks.times.get(MOON).plusMinutes(6);
+            clocks.times.put(MOON, running);
+            scheduler.runAll();
+            assertThat(clocks.times.get(MOON)).as("turn %d", turn).isAfterOrEqualTo(running);
+        }
+    }
+
+    @Test
+    void aMoonOpenedForTheFirstTimeHasItsDayAndTimeBeforeTheNextTurn() {
+        start();
+        open(MOON);
+
+        openMoon();
+
+        assertThat(clocks.days.get(MOON)).hasValue(5 * 2880);
+        assertThat(clocks.times.get(MOON).toLocalTime()).isEqualTo("12:00");
+    }
+
+    @Test
     void aClockThatIsAlmostRightIsLeftAlone() {
         open(MOON);
         start();

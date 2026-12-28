@@ -449,6 +449,28 @@ class SkyModelTest {
     }
 
     @Test
+    void theMoonsClockRunsForwardThroughTheWorldsFirstDay() {
+        assertThat(five.moonClock(0)).isEqualTo(LocalDateTime.of(1, 1, 1, 6, 14, 24));
+        assertThat(five.moonClock(0.54)).isEqualTo(LocalDateTime.of(1, 1, 1, 9, 21, 1));
+        assertClock(five.moonClock(1), 1, 12, 0);
+
+        LocalDateTime before = five.moonClock(0);
+        for (int step = 1; step <= 200; step++) {
+            LocalDateTime now = five.moonClock(step * 0.01);
+            assertThat(Duration.between(before, now))
+                    .as("day %s", step * 0.01)
+                    .isPositive()
+                    .isLessThan(Duration.ofMinutes(5));
+            before = now;
+        }
+    }
+
+    @Test
+    void theNewMoonBeforeTheFirstFullMoonIsHalfAMonthEarlier() {
+        assertThat(five.time(EclipseKind.SOLAR, -1)).isCloseTo(-1.5, within(1e-9));
+    }
+
+    @Test
     void theMoonsNoonIsStillTheFullMoonAfterAHundredLeapYears() {
         for (int night = 1; night <= FOUR_HUNDRED_YEARS; night++) {
             if (five.drawnPhase(night) == MoonPhase.FULL) {

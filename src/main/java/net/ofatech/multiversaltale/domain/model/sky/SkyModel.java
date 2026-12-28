@@ -258,7 +258,7 @@ public final class SkyModel {
 
     double time(EclipseKind kind, long meeting) {
         double days = (meeting + offset(kind)) * rules.month().days();
-        if (!waitsOnLeapDays()) {
+        if (days < 0 || !waitsOnLeapDays()) {
             return days + 1;
         }
         int year = (int) Math.floor(days / 365);
@@ -268,7 +268,8 @@ public final class SkyModel {
     /** Days the Moon has moved since the first full moon, which is at the midnight after day 1. */
     private double moonDays(double day) {
         double days = day - 1;
-        if (!waitsOnLeapDays()) {
+        // Before day 1 the date is in year 0, a leap year, whose last day would hold the Moon still.
+        if (days < 0 || !waitsOnLeapDays()) {
             return days;
         }
         LocalDate date = date(days);

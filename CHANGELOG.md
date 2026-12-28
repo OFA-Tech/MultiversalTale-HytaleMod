@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Moon's clock no longer stands at noon, jumping back about once a minute, during a new world's first day with the five-day month. The Moon also moves along its orbit that day instead of standing at full.
+- A place's world now has its day length and time as soon as it opens, not up to a minute later. Neither fix has been seen in game.
+
 - New admin setting "Space station: air for a micro-planet" (`multiversaltale:micro-planet-air`), default 30,000 blocks of air, 1 to 1,000,000. Used by the micro-planet shrink rule below. Players cannot make a micro-planet yet; not seen in game yet.
 
 - A micro-planet whose known station air stays under half that threshold for 72 real hours becomes an ordinary station again at its current logical spot, after a warning in chat. Unknown air neither adds nor resets the count; known air at or above half resets it to zero; server-off time does not count. The 72 hours count only while the air can be checked, so for a station nobody visits it can take weeks; the warning shows the hours left. Players cannot make a micro-planet yet; not seen in game yet.

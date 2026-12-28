@@ -126,9 +126,7 @@ public final class ClockModule implements FeatureModule {
             worlds.whenOpened(place -> {
                 if (ownWorlds.made(place.worldName())) {
                     jump(place, settings.realism(), settings.jumpCap());
-                    if (place.sky().isPresent()) {
-                        clocks.time(place.worldName()).ifPresent(now -> openSpaceClock(place.worldName(), now, place));
-                    }
+                    opened(place, settings, context.log());
                 }
             });
         });
@@ -146,6 +144,10 @@ public final class ClockModule implements FeatureModule {
         // Take the fixed sky back from everyone who still has it.
         overridden.forEach((player, shown) -> playerTime.clear(player));
         overridden.clear();
+    }
+
+    private synchronized void opened(PlaceSheet place, PlaceSettings settings, Log log) {
+        turn(place, settings.realism(), settings.jumpCap(), SkySettings.rules(settings), log);
     }
 
     private synchronized void turn(PlaceSettings settings, Log log) {
