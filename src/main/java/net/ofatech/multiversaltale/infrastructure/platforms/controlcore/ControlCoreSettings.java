@@ -246,10 +246,11 @@ public final class ControlCoreSettings implements PlaceSettings {
         microPlanetAir = settings.register(
                         SettingDefinition.server(MOD, "micro-planet-air", SettingType.integer(1, 1_000_000), 30_000)
                                 .named(text("settings.micro_planet_air", "Space station: air for a micro-planet"))
-                                .describedAs(text(
-                                        "settings.micro_planet_air.desc",
-                                        "Blocks of air a station needs to become a micro-planet. "
-                                                + "A coming feature; nothing uses it yet."))
+                                .describedAs(
+                                        text(
+                                                "settings.micro_planet_air.desc",
+                                                "With less than half this much air for 72 counted hours, a mi"
+                                                        + "cro-planet becomes an ordinary station. Players cannot make a micro-planet yet."))
                                 .inCategory(category))
                 .value();
         ghosts = settings.register(SettingDefinition.server(MOD, "ghosts", SettingType.bool(), false)

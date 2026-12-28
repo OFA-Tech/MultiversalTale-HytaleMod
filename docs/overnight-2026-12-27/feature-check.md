@@ -80,9 +80,9 @@ Command spec source: `SpaceCommand.java` — `CommandSpec.named("space")`, optio
 | `station handover <player> confirm` | `/station handover <player> confirm` | none (everyone) | Confirms the handover (`stations.handOver(player, id, member)`). | `StationRuntimeTest.theCommandInvitesRemovesHandsOverAndLetsAMemberLeave` | Console refusal; needs a player | |
 | `station close` subcommand | `/station close` | none (everyone) | Asks to close (`stations.text(player, "confirm_close")`). | `StationRuntimeTest.theCommandBuildsTravelsToAndRenamesAStation` | Console refusal; needs a player | |
 | `station close confirm` subcommand | `/station close confirm` | none (everyone) | Confirms and closes the station (`stations.close(player, id)`). | `StationRuntimeTest.theCommandBuildsTravelsToAndRenamesAStation` | Console refusal; needs a player | |
-| `station follow` subcommand | `/station follow` | none (everyone) | Lists bodies the station can follow. | none | Console refusal; needs a player | |
-| `station follow <body>` subcommand | `/station follow <body>` | none (everyone) | Previews following the body (`stations.preview`). | none | Console refusal; needs a player | |
-| `station follow <body> confirm` | `/station follow <body> confirm` | none (everyone) | Confirms following the body (`stations.follow`); refused for a star. | none | Console refusal; needs a player | |
+| `station follow` subcommand | `/station follow` | none (everyone) | Lists bodies the station can follow. | `StationFollowCommandTest.theCommandListsTheBodiesTheStationCanFollow` | Console refusal; needs a player | |
+| `station follow <body>` subcommand | `/station follow <body>` | none (everyone) | Previews following the body (`stations.preview`). | `StationFollowCommandTest.theCommandPreviewsFollowingABody` | Console refusal; needs a player | |
+| `station follow <body> confirm` | `/station follow <body> confirm` | none (everyone) | Confirms following the body (`stations.follow`); refused for a star. | `StationFollowCommandTest.theCommandConfirmsFollowingABody` | Console refusal; needs a player | |
 
 Server (run 1): `[CommandManager] Console executed command: station` → `Only players can use this command.` Every listed form returned that exact reply; the refusal does not exercise the verb.
 
@@ -106,10 +106,10 @@ Command spec source: `RealmCommand.java` — `CommandSpec.named("realm")`, optio
 
 | Entry | Exact syntax | Permission | Expected result (from the code) | Automatic test | Test server result | In-game result |
 |-------|--------------|------------|---------------------------------|----------------|--------------------|----------------|
-| `launchbase` command (no action) | `/launchbase` | `launchbase` | Shows usage `/launchbase place | remove | remove confirm`. | none | Console refusal; needs a player | |
-| `launchbase place` subcommand | `/launchbase place` | `launchbase` | Places a launch base in front of the player (`bases.place(player)`); refused without the permission, outside our places, or when it cannot read. | none | Console refusal; needs a player | |
-| `launchbase remove` subcommand | `/launchbase remove` | `launchbase` | Asks to remove (only checks; answers ASK). | none | Console refusal; needs a player | |
-| `launchbase remove confirm` subcommand | `/launchbase remove confirm` | `launchbase` | Removes the base without re-asking (`bases.remove(player, true)`). | none | Console refusal; needs a player | |
+| `launchbase` command (no action) | `/launchbase` | `launchbase` | Shows usage `/launchbase place | remove | remove confirm`. | `LaunchBaseCommandTest.theCommandAloneShowsUsage` | Console refusal; needs a player | |
+| `launchbase place` subcommand | `/launchbase place` | `launchbase` | Places a launch base in front of the player (`bases.place(player)`); refused without the permission, outside our places, or when it cannot read. | `LaunchBaseCommandTest.theCommandPlacesABaseBesideTheAdmin` | Console refusal; needs a player | |
+| `launchbase remove` subcommand | `/launchbase remove` | `launchbase` | Asks to remove (only checks; answers ASK). | `LaunchBaseCommandTest.theCommandRemoveAsksFirstAndRemovesNothing` | Console refusal; needs a player | |
+| `launchbase remove confirm` subcommand | `/launchbase remove confirm` | `launchbase` | Removes the base without re-asking (`bases.remove(player, true)`). | `LaunchBaseCommandTest.theCommandRemoveConfirmRemovesTheBase` | Console refusal; needs a player | |
 
 Server (run 1): `[CommandManager] Console executed command: launchbase` → `Only players can use this command.` Every listed form returned that exact reply; the refusal does not exercise the verb.
 
@@ -382,8 +382,8 @@ Server (run 6, at universe readiness): `[OvernightProbe|P] API sky.forecast(defa
 | `StationsApi.previewLink(PlayerId actor, String station, String body)` | `api.stations().previewLink(actor, station, body)` | What the station would have if it followed this body (off the calling thread). | none | needs a player | |
 | `StationsApi.follow(PlayerId actor, String station, String body)` | `api.stations().follow(actor, station, body)` | Changes what the station follows; refused during a hit and in the day before an announced one. | none | needs a player | |
 | `LaunchBasesApi.list()` | `api.launchBases().list()` | The launch bases. | none | `launchBases.list`: count=0 | |
-| `LaunchBasesApi.place(PlayerId actor)` | `api.launchBases().place(actor)` | Places a base in front of the actor (needs the `launchbase` permission). | none | needs a player | |
-| `LaunchBasesApi.remove(PlayerId actor, boolean confirmed)` | `api.launchBases().remove(actor, false)` | Without confirmed: only checks and answers ASK. With confirmed: removes. | none | needs a player | |
+| `LaunchBasesApi.place(PlayerId actor)` | `api.launchBases().place(actor)` | Places a base in front of the actor (needs the `launchbase` permission). | `LaunchBaseCommandTest.theApiPlaceIsRefusedWithoutThePermission`, `LaunchBaseCommandTest.theCommandPlacesABaseBesideTheAdmin` | needs a player | |
+| `LaunchBasesApi.remove(PlayerId actor, boolean confirmed)` | `api.launchBases().remove(actor, false)` | Without confirmed: only checks and answers ASK. With confirmed: removes. | `LaunchBaseCommandTest.theApiRemoveWithoutConfirmOnlyAsksAndRemovesNothing` | needs a player | |
 | `GhostsApi.isGhost(PlayerId player)` | `api.ghosts().isGhost(player)` | Whether a player is a ghost; any thread. | none | needs a player | |
 | `GhostsApi.revive(PlayerId player)` | `api.ghosts().revive(player)` | Brings a ghost back to life; `REVIVED`/`NOT_A_GHOST`/`NOT_ONLINE`. | none | needs a player | |
 | `RealmsApi.of(PlayerId player)` | `api.realms().of(player)` | The id of the player's hidden layer, or the own-land realm they stand in, if any. | none | needs a player | |
@@ -463,6 +463,6 @@ None found after correction:
 
 - I ran selected Gradle tests to verify a few citations by breaking the production code, running the test, and reverting via `git checkout` (no src change left behind); no Hytale server was run, so no in-game result exists (all `not tested` / empty).
 - I did not run `graphify` (navigated by direct file reads); nothing else of graphify was run.
-- I read each cited test method body and the production code it reaches; a test is cited only if breaking the row's feature fails it, otherwise the cell is `none`. Two citations were proven by breaking production code and reverting (micro-planet-air shrink, `/places` no-action); the rest were decided by reading.
+- I read each cited test method body and the production code it reaches; a test is cited only if breaking the row's feature fails it, otherwise the cell is `none`. Citations added in this session were proven by breaking production code and reverting; the rest were decided by reading.
 - The shipped place sheets, sky files, models, biomes, world structures, status effects, and language files under `src\main\resources` were not enumerated row-by-row (not a requested group).
 - The full permission node (`<basePermission>.launchbase`) depends on Hytale's `plugin.getBasePermission()` at runtime, which I could not read without running the server.

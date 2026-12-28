@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New admin setting "Space station: air for a micro-planet" (`multiversaltale:micro-planet-air`), default 30,000 blocks of air, 1 to 1,000,000. It does nothing yet; a micro-planet feature comes later. Not seen in game yet.
+- New admin setting "Space station: air for a micro-planet" (`multiversaltale:micro-planet-air`), default 30,000 blocks of air, 1 to 1,000,000. Used by the micro-planet shrink rule below. Players cannot make a micro-planet yet; not seen in game yet.
 
 - A micro-planet whose known station air stays under half that threshold for 72 real hours becomes an ordinary station again at its current logical spot, after a warning in chat. Unknown air neither adds nor resets the count; known air at or above half resets it to zero; server-off time does not count. The 72 hours count only while the air can be checked, so for a station nobody visits it can take weeks; the warning shows the hours left. Players cannot make a micro-planet yet; not seen in game yet.
 

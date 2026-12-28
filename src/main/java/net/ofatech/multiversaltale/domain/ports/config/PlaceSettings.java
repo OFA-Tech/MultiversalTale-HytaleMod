@@ -132,7 +132,7 @@ public interface PlaceSettings {
         return 20;
     }
 
-    /** Blocks of air a station needs to become a micro-planet. A coming feature; nothing uses it yet. */
+    /** Blocks of air a station needs to become a micro-planet. */
     int microPlanetAir();
 
     /** Blocks of air a basic machine can fill. */
