@@ -139,6 +139,7 @@ class ModRuntimeTest {
         assertThatThrownBy(MultiversalTaleApi::get).isInstanceOf(IllegalStateException.class);
 
         runtime.setup();
+        assertThat(MultiversalTaleApi.find()).contains(MultiversalTaleApi.get());
         assertThat(MultiversalTaleApi.get().apiVersion()).isEqualTo(MultiversalTaleApi.VERSION);
 
         runtime.shutdown();

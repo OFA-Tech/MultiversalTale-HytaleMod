@@ -2687,6 +2687,18 @@ class PlacesModuleTest {
     }
 
     @Test
+    void otherModsTravelAndGoBackThroughTheApi() {
+        points.put(player, HOME);
+        PlaceService api = new PlaceService(null, null, null, null, module);
+
+        assertThat(api.travel(player, "multiversaltale:moon")).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isNotEqualTo(HOME);
+        clock.now = clock.now.plusSeconds(10);
+        assertThat(api.goBack(player)).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
     void aBodyThatTakesNobodyInSaysWhy() {
         rights.clear();
 
