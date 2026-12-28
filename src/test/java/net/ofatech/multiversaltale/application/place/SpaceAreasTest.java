@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +38,7 @@ import net.ofatech.multiversaltale.domain.ports.game.SpaceLayout;
 import net.ofatech.multiversaltale.fakes.FakeWorldClocks;
 import net.ofatech.multiversaltale.fakes.NoMovers;
 import net.ofatech.multiversaltale.fakes.RecordingLog;
+import net.ofatech.multiversaltale.infrastructure.persistence.JsonStationStore;
 import net.ofatech.multiversaltale.infrastructure.persistence.PlaceFiles;
 import net.ofatech.multiversaltale.infrastructure.space.OneWorldLayouts;
 import net.ofatech.sciencecore.domain.science.Unit;
@@ -735,42 +737,126 @@ class SpaceAreasTest {
         assertThat(said.lines).anyMatch(line -> line.contains("test:giant is too wide"));
     }
 
-    @Test
-    void aLaneIsDroppedWhenAMoonOrbitReachesTheMidpoint() {
-        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, 1000.0, null);
-        assertThat(space.lanes()).isEmpty();
+    /** Two planets far enough apart that the lane between them has this many blocks of room to the inner one. */
+    private static final double INNER_KM = 100e6;
+
+    private static final double OUTER_KM = 200e6;
+
+    private static double sunBlocks(double km) {
+        return 75_000 * Math.pow(km / Unit.ASTRONOMICAL_UNIT.to(Unit.KILOMETRE, 1), 0.55);
+    }
+
+    private static final double GAP = sunBlocks((INNER_KM + OUTER_KM) / 2) - sunBlocks(INNER_KM);
+
+    private static double moonKm(double blocks) {
+        return 384_400 * Math.pow(blocks / 4_800, 2);
+    }
+
+    private static double radiusKm(double blocks) {
+        return 3_475.0 / 2 * Math.pow(blocks / 64, 1 / 0.7);
     }
 
     @Test
-    void aLaneIsDroppedWhenAPlanetRadiusReachesTheMidpoint() {
-        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, null, 1000.0);
-        assertThat(space.lanes()).isEmpty();
+    void aLaneIsDroppedWhenAMoonWithItsSizeAndTheStationMarginReachesIt() {
+        // A moon with no known radius is 8 blocks.
+        double edge = GAP - 8 - OpenSpace.STATION;
+        assertThat(spaceWithPlanets(moonKm(edge + 1), 0, null).lanes()).isEmpty();
+        assertThat(spaceWithPlanets(moonKm(edge - 1), 0, null).lanes()).hasSize(1);
+        // An oval moon comes farther out than half its path.
+        assertThat(spaceWithPlanets(moonKm(edge - 1), 0.1, null).lanes()).isEmpty();
     }
 
     @Test
-    void aLaneJustShortOfAMoonOrbitAndRadiusIsKept() {
-        OpenSpace space = spaceWithPlanets(1000.0, 3000.0, 999.0, 999.0);
-        assertThat(space.lanes()).extracting(OpenSpace.Lane::distanceKm).containsExactly(2000.0);
+    void aLaneIsDroppedWhenAPlanetWithTheStationMarginReachesIt() {
+        double edge = GAP - OpenSpace.STATION;
+        assertThat(spaceWithPlanets(null, 0, radiusKm(edge + 1)).lanes()).isEmpty();
+        assertThat(spaceWithPlanets(null, 0, radiusKm(edge - 1)).lanes()).hasSize(1);
     }
 
-    /** Two planets round the Sun at innerKm and outerKm; optionally a moon orbiting the inner one and/or a radius. */
-    private static OpenSpace spaceWithPlanets(
-            double innerKm, double outerKm, Double moonOrbitKm, Double innerRadiusKm) {
-        Fact<Double> unknown = new Fact.Unknown<>("<>");
-        Orbit innerOrbit = new Orbit(Positions.SUN, known(innerKm), known(100.0), known(0.0), false);
-        Orbit outerOrbit = new Orbit(Positions.SUN, known(outerKm), known(200.0), known(0.0), false);
+    @Test
+    void theShippedSheetsOfferEightLanesAndNoBodyEverComesNearOne() throws Exception {
+        areas();
+        List<OpenSpace.Lane> lanes = space.lanes();
+        assertThat(lanes)
+                .extracting(lane -> lane.id().replace("multiversaltale:", ""))
+                .containsExactly(
+                        "mercury-venus",
+                        "venus-earth",
+                        "earth-mars",
+                        "mars-ceres",
+                        "ceres-jupiter",
+                        "jupiter-saturn",
+                        "saturn-uranus",
+                        "uranus-neptune");
+        double venusEarth = lanes.get(1).distanceKm();
+        double spare = sunBlocks(149_598_000 * (1 - 0.0167))
+                - sunBlocks(venusEarth)
+                - (4_800 * Math.sqrt(384_400 * 1.0549 / 384_400)
+                        + space.radius("multiversaltale:moon")
+                        + OpenSpace.STATION);
+        System.out.println("venus-earth spare blocks: " + spare);
+        List<String> bodies = new ArrayList<>(space.areas());
+        bodies.add("multiversaltale:moon");
+        for (OpenSpace.Lane lane : lanes) {
+            for (int day = 0; day < 40_000; day += 3) {
+                Vec at = space.lanePosition(lane.distanceKm(), day).orElseThrow();
+                for (String body : bodies) {
+                    Vec other = space.at(body, day).orElseThrow();
+                    assertThat(at.minus(other).length())
+                            .as("%s near %s on day %d", lane.id(), body, day)
+                            .isGreaterThan(space.radius(body) + OpenSpace.STATION);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theDeckKeepsItsSavedDistanceOverARestartWhateverTheSheetsSay() throws Exception {
+        SpaceAreas areas = areas();
+        areas.build(Optional.of(TURNING));
+        OpenSpace.Lane lane = areas.space().orElseThrow().lanes().get(0);
+        double saved = lane.distanceKm() * 1.1;
+        Station micro = new Station(
+                "m",
+                0,
+                "Micro",
+                PlayerId.of(UUID.randomUUID()),
+                Set.of(),
+                Station.State.OPEN,
+                "c",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of(lane.id()),
+                OptionalDouble.of(saved));
+        Spot deck = new Spot(openSpace, StationGrid.x(0), 64, StationGrid.z(0));
+        areas.stationsAt(feet -> Optional.of(micro));
+        Vec before = areas.real(deck).orElseThrow().km();
+
+        assertThat(before.length())
+                .isCloseTo(saved, within(saved * 0.001))
+                .isNotCloseTo(lane.distanceKm(), within(saved * 0.01));
+        assertThat(new JsonStationStore(folder, new RecordingLog()).save(micro)).isTrue();
+        Station reloaded =
+                new JsonStationStore(folder, new RecordingLog()).all().getFirst();
+        areas.stationsAt(feet -> Optional.of(reloaded));
+        assertThat(areas.real(deck).orElseThrow().km()).isEqualTo(before);
+    }
+
+    private static OpenSpace spaceWithPlanets(Double moonOrbitKm, double moonOval, Double innerRadiusKm) {
+        Orbit inner = new Orbit(Positions.SUN, known(INNER_KM), known(100.0), known(0.0), false);
+        Orbit outer = new Orbit(Positions.SUN, known(OUTER_KM), known(200.0), known(0.0), false);
         List<SkyBody> bodies = new ArrayList<>(List.of(
                 body(Positions.SUN, Optional.empty(), Optional.empty()),
                 body(
                         "test:inner",
-                        Optional.of(innerOrbit),
-                        innerRadiusKm == null ? Optional.empty() : Optional.of(known(innerRadiusKm))),
-                body("test:outer", Optional.of(outerOrbit), Optional.empty())));
+                        Optional.of(inner),
+                        Optional.ofNullable(innerRadiusKm).map(SpaceAreasTest::known)),
+                body("test:outer", Optional.of(outer), Optional.empty())));
         if (moonOrbitKm != null) {
-            bodies.add(body(
-                    "test:moon",
-                    Optional.of(new Orbit("test:inner", known(moonOrbitKm), known(10.0), known(0.0), false)),
-                    Optional.empty()));
+            Orbit moon = new Orbit(
+                    "test:inner", known(moonOrbitKm), known(10.0), known(0.0), false, known(moonOval), known(0.0));
+            bodies.add(body("test:moon", Optional.of(moon), Optional.empty()));
         }
         return OpenSpace.of(bodies, Set.of(), TURNING);
     }

@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -229,27 +230,32 @@ class StationMicroPlanetTest {
         return areas;
     }
 
-    private static final SpaceLayouts FAKE_LAYOUTS = (world, space) -> new SpaceLayout() {
-        @Override
-        public Optional<SpaceLayout.Block> block(String area, Vec local) {
-            return Optional.empty();
-        }
+    private static final SpaceLayouts FAKE_LAYOUTS = layouts(0);
 
-        @Override
-        public Optional<SpaceLayout.Local> local(SpaceLayout.Block block) {
-            return Optional.empty();
-        }
+    /** @param room for each area; with none, no planet has an area a station could go with */
+    private static SpaceLayouts layouts(double room) {
+        return (world, space) -> new SpaceLayout() {
+            @Override
+            public Optional<SpaceLayout.Block> block(String area, Vec local) {
+                return Optional.empty();
+            }
 
-        @Override
-        public double room(String area) {
-            return 0;
-        }
+            @Override
+            public Optional<SpaceLayout.Local> local(SpaceLayout.Block block) {
+                return Optional.empty();
+            }
 
-        @Override
-        public boolean free(double x, double z, double radius) {
-            return true;
-        }
-    };
+            @Override
+            public double room(String area) {
+                return room;
+            }
+
+            @Override
+            public boolean free(double x, double z, double radius) {
+                return true;
+            }
+        };
+    }
 
     private String refused(Result<Station> result) {
         assertThat(result.isFailure()).isTrue();
@@ -588,21 +594,23 @@ class StationMicroPlanetTest {
         knownAir();
         JsonStationStore store = new JsonStationStore(folder, log);
         store.save(station());
+        store.save(other());
+        knownAirAt(new Spot(OPEN, StationGrid.x(1), 120, StationGrid.z(1)));
         Stations s = stations(store, null);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         List<Result<Station>> results = Collections.synchronizedList(new ArrayList<>());
         try {
             CountDownLatch latch = new CountDownLatch(2);
-            Runnable call = () -> {
+            java.util.function.BiConsumer<PlayerId, String> call = (who, id) -> pool.execute(() -> {
                 try {
-                    results.add(s.make(ana, "s", LANE_MERCURY_VENUS));
+                    results.add(s.make(who, id, LANE_MERCURY_VENUS));
                 } finally {
                     latch.countDown();
                 }
-            };
-            pool.execute(call);
-            pool.execute(call);
+            });
+            call.accept(ana, "s");
+            call.accept(bo, "o");
             assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
         } finally {
             pool.shutdownNow();
@@ -613,8 +621,8 @@ class StationMicroPlanetTest {
         assertThat(successes).isEqualTo(1);
         assertThat(results)
                 .noneMatch(
-                        result -> result.isFailure() && !result.error().code().equals("Station.Already"));
-        assertThat(store.all()).extracting(Station::microPlanet).containsExactly(true);
+                        result -> result.isFailure() && !result.error().code().equals("Station.LaneTaken"));
+        assertThat(store.all()).filteredOn(Station::microPlanet).hasSize(1);
     }
 
     @Test
@@ -756,38 +764,94 @@ class StationMicroPlanetTest {
                 .isGreaterThan(space.sunlight(OpenSpace.DEEP, outer, now));
     }
 
-    @Test
-    void aSavedLaneIsKeptWhenItsPlanetSheetIsRemoved() throws IOException {
+    /** Makes "s" a micro-planet, changes the sheets, then checks undo leaves it where its saved distance puts it. */
+    private void undoneAtTheSavedDistanceAfter(String lane, double km, List<SkyBody> changed) {
         settings.microPlanetAir = 27;
         knownAir();
         JsonStationStore store = new JsonStationStore(folder, log);
         store.save(station());
-        Stations s = stations(store, null);
-        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
+        assertThat(stations(store, null).make(ana, "s", lane).isSuccess()).isTrue();
 
+        places = Places.withoutOwners(() -> new PlaceCatalog(List.of(space()), changed, List.of()));
+        SpaceAreas areas = areas();
+        assertThat(areas.space().orElseThrow().laneDistance(lane)).isEmpty();
         JsonStationStore again = new JsonStationStore(folder, log);
-        Station reloaded = again.all().getFirst();
-        assertThat(reloaded.microPlanet()).isTrue();
-        assertThat(reloaded.lane()).hasValue(LANE_MERCURY_VENUS);
+        assertThat(stations(again, null, areas).undo(ana, "s").isSuccess()).isTrue();
+        assertThat(again.all().getFirst().still())
+                .isEqualTo(areas.space().orElseThrow().lanePosition(km, now()));
+        assertThat(again.all().getFirst().laneKm()).isEmpty();
     }
 
     @Test
-    void aRestartKeepsTheLaneAndThePositionAtTheSameClockTime() throws IOException {
+    void aSavedLaneIsKeptWhenItsPlanetSheetIsRemoved() {
+        List<SkyBody> noVenus = sky().stream()
+                .filter(body -> !body.id().equals("multiversaltale:venus"))
+                .toList();
+        undoneAtTheSavedDistanceAfter(LANE_MERCURY_VENUS, LANE_MERCURY_VENUS_KM, noVenus);
+    }
+
+    @Test
+    void aSavedLaneIsKeptWhenAPlanetIsAddedBetweenItsTwo() {
+        List<SkyBody> more = new ArrayList<>(sky());
+        Fact<Double> unknown = new Fact.Unknown<>("");
+        more.add(body("test:new", unknown, unknown, Optional.of(orbit(Positions.SUN, 1.7e8, 400))));
+        undoneAtTheSavedDistanceAfter(LANE_EARTH_MARS, LANE_EARTH_MARS_KM, more);
+    }
+
+    @Test
+    void aLaneOnTopOfAMicroPlanetIsTakenUnderAnyName() {
         settings.microPlanetAir = 27;
         knownAir();
         JsonStationStore store = new JsonStationStore(folder, log);
         store.save(station());
+        store.save(new Station(
+                "o",
+                1,
+                "Other",
+                bo,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.empty(),
+                true,
+                Optional.of("test:old-name"),
+                OptionalDouble.of(LANE_MERCURY_VENUS_KM)));
         Stations s = stations(store, null);
-        assertThat(s.make(ana, "s", LANE_MERCURY_VENUS).isSuccess()).isTrue();
 
-        JsonStationStore again = new JsonStationStore(folder, log);
-        assertThat(again.all().getFirst().lane()).hasValue(LANE_MERCURY_VENUS);
+        assertThat(refused(s.make(ana, "s", LANE_MERCURY_VENUS))).isEqualTo("Station.LaneTaken");
+        assertThat(s.make(ana, "s", LANE_VENUS_EARTH).isSuccess()).isTrue();
+    }
 
-        SpaceAreas areas = areas();
-        OpenSpace space = areas.space().orElseThrow();
-        double now = SkyModel.days(START);
-        assertThat(space.lanePosition(LANE_MERCURY_VENUS_KM, now))
-                .hasValue(space.lanePosition(LANE_MERCURY_VENUS_KM, now).orElseThrow());
+    @Test
+    void theSavedDistanceSurvivesEveryOtherChange() {
+        Station micro = station().withLane("lane", OptionalDouble.of(5));
+        for (Station changed : List.of(
+                micro.following("", Optional.empty()),
+                micro.withMicroPlanet(true),
+                micro.named("x"),
+                micro.withState(Station.State.CLOSED),
+                micro.claimed("c"),
+                micro.with(bo),
+                micro.without(bo),
+                micro.handedTo(bo))) {
+            assertThat(changed.laneKm()).hasValue(5);
+        }
+    }
+
+    private Station other() {
+        return new Station(
+                "o",
+                1,
+                "Other",
+                bo,
+                Set.of(),
+                Station.State.OPEN,
+                "claim",
+                "",
+                Optional.empty(),
+                false,
+                Optional.empty());
     }
 
     @Test
@@ -911,7 +975,7 @@ class StationMicroPlanetTest {
                 return CompletableFuture.completedFuture(null);
             }
         };
-        SpaceAreas areas = new SpaceAreas(places, movers, FAKE_LAYOUTS, clocks, log);
+        SpaceAreas areas = new SpaceAreas(places, movers, layouts(1e9), clocks, log);
         areas.build(Optional.of(new SkyRules(Month.REAL, true, OptionalInt.empty(), EclipseRate.REAL)));
         Permissions permissions = (player, node) -> node.equals(ADMIN) ? player.equals(admin) : allowed;
         Combat combat = player -> false;
@@ -919,10 +983,20 @@ class StationMicroPlanetTest {
         s.use(combat, settings, claims, null);
 
         PlayerId visitor = PlayerId.of(UUID.randomUUID());
+        // A day on which a planet, not the Sun, is nearest to the lane.
+        OpenSpace space = areas.space().orElseThrow();
+        String nearest = Positions.SUN;
+        for (int day = 0; day < 2000 && nearest.equals(Positions.SUN); day++) {
+            clocks.main = START.plusDays(day);
+            nearest = space.nearest(
+                            space.lanePosition(LANE_MERCURY_VENUS_KM, now()).orElseThrow(), now())
+                    .orElseThrow();
+        }
+        assertThat(nearest).isNotIn(Positions.SUN, OpenSpace.HOME);
         Result<Station> created = s.create(visitor, "New").join();
         assertThat(created.isSuccess()).isTrue();
         // The new station goes with the body nearest the micro-planet's lane, not with the Moon.
-        assertThat(created.value().link()).isNotEqualTo(OpenSpace.HOME);
+        assertThat(created.value().link()).isEqualTo(nearest);
     }
 
     private double now() {

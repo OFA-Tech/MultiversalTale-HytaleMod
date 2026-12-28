@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -181,7 +182,8 @@ public final class JsonStationStore implements StationStore {
                 // Stations from before micro-planets are not one.
                 saved.has("microPlanet") && saved.get("microPlanet").getAsBoolean(),
                 // Stations from before lanes have no lane.
-                saved.has("lane") ? Optional.of(saved.get("lane").getAsString()) : Optional.empty());
+                saved.has("lane") ? Optional.of(saved.get("lane").getAsString()) : Optional.empty(),
+                saved.has("laneKm") ? OptionalDouble.of(saved.get("laneKm").getAsDouble()) : OptionalDouble.empty());
     }
 
     private static Optional<Vec> still(JsonObject saved) {
@@ -329,6 +331,7 @@ public final class JsonStationStore implements StationStore {
             record.addProperty("link", station.link());
             record.addProperty("microPlanet", station.microPlanet());
             station.lane().ifPresent(lane -> record.addProperty("lane", lane));
+            station.laneKm().ifPresent(km -> record.addProperty("laneKm", km));
             station.still().ifPresent(spot -> record.add("still", array(spot)));
             records.add(record);
         }

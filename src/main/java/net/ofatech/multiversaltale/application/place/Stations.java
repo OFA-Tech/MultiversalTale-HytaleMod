@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -293,8 +294,7 @@ public final class Stations {
             if (deckOf.microPlanet() && deckOf.lane().isPresent()) {
                 return areas.day()
                         .flatMap(day -> areas.space()
-                                .flatMap(osp -> osp.laneDistance(deckOf.lane().get())
-                                        .flatMap(distance -> osp.lanePosition(distance, day))
+                                .flatMap(osp -> osp.laneSpot(deckOf.lane(), deckOf.laneKm(), day)
                                         .flatMap(laneSpot -> osp.nearest(laneSpot, day))));
             }
             Optional<String> stillLink = deckOf.still()
@@ -551,11 +551,12 @@ public final class Stations {
             if (lane.isEmpty()) {
                 return no("NoSuchLane", "That lane is not offered");
             }
-            if (taken(lane.get())) {
+            if (taken(space.get(), lane.get())) {
                 return no("LaneTaken", "That lane is already taken");
             }
-            return Result.success(
-                    station.following("", Optional.empty()).withLane(laneId).withMicroPlanet(true));
+            return Result.success(station.following("", Optional.empty())
+                    .withLane(laneId, OptionalDouble.of(lane.get().distanceKm()))
+                    .withMicroPlanet(true));
         });
     }
 
@@ -570,16 +571,22 @@ public final class Stations {
                 return no("Unavailable", "Nobody knows where the lanes are");
             }
             // Back to "none" at where it is at that moment, then it stays still there.
-            return Result.success(station.following("", at).withLane(null).withMicroPlanet(false));
+            return Result.success(station.following("", at)
+                    .withLane(null, OptionalDouble.empty())
+                    .withMicroPlanet(false));
         });
     }
 
     /** Whether another open micro-planet already takes this lane. A closed one keeps no lane. */
-    private boolean taken(OpenSpace.Lane lane) {
+    private boolean taken(OpenSpace space, OpenSpace.Lane lane) {
         return store.all().stream()
                 .filter(station -> station.state() == Station.State.OPEN)
                 .filter(Station::microPlanet)
-                .anyMatch(station -> station.lane().map(lane.id()::equals).orElse(false));
+                .anyMatch(station -> station.lane().map(lane.id()::equals).orElse(false)
+                        // Its sheets may have changed under that name since it was made.
+                        || station.laneKm().isPresent()
+                                && space.sameLane(
+                                        lane.distanceKm(), station.laneKm().getAsDouble()));
     }
 
     /** Where this micro-planet is at the current moment: its lane position at the clock's day. */
@@ -592,9 +599,7 @@ public final class Stations {
         if (day.isEmpty() || space.isEmpty()) {
             return Optional.empty();
         }
-        return space.get()
-                .laneDistance(station.lane().get())
-                .flatMap(distance -> space.get().lanePosition(distance, day.get()));
+        return space.get().laneSpot(station.lane(), station.laneKm(), day.get());
     }
 
     private interface Change {

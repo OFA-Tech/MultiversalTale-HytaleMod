@@ -340,7 +340,7 @@ public final class SpaceAreas {
             scale = OpenSpace.DEEP;
         } else if (station.microPlanet() && station.lane().isPresent()) {
             // A micro-planet moves in its lane: its logical spot follows the lane by the clock.
-            logical = now.laneDistance(station.lane().get()).flatMap(distance -> now.lanePosition(distance, day));
+            logical = now.laneSpot(station.lane(), station.laneKm(), day);
             body = Positions.SUN;
             scale = OpenSpace.DEEP;
         } else {

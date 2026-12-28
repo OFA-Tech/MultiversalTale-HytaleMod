@@ -245,30 +245,22 @@ public final class OpenSpace {
 
     /**
      * The lanes offered to micro-planets: one orbit round the Sun midway between each pair of neighbouring planets,
-     * left out when it does not clear a planet's moons or hit margin.
+     * left out when any planet, with its moons, comes within the station margin of it.
      */
     public List<Lane> lanes() {
-        return lanes(orbits, radiiKm);
-    }
-
-    /** Lanes worked out from the orbits and radii. */
-    private static List<Lane> lanes(Map<String, Orbit> orbits, Map<String, Double> radiiKm) {
         List<Map.Entry<String, Double>> planets = new ArrayList<>();
         orbits.forEach((id, orbit) -> {
-            if (id.equals(Positions.SUN) || !orbit.around().equals(Positions.SUN)) {
-                return;
-            }
-            if (orbit.distance() instanceof Fact.Known<Double> distance) {
+            if (!id.equals(Positions.SUN)
+                    && orbit.around().equals(Positions.SUN)
+                    && orbit.distance() instanceof Fact.Known<Double> distance) {
                 planets.add(Map.entry(id, distance.value()));
             }
         });
         planets.sort(Comparator.comparingDouble(Map.Entry::getValue));
         List<Lane> lanes = new ArrayList<>();
         for (int i = 0; i < planets.size() - 1; i++) {
-            double inner = planets.get(i).getValue();
-            double outer = planets.get(i + 1).getValue();
-            double mid = (inner + outer) / 2;
-            if (clears(planets, orbits, radiiKm, mid)) {
+            double mid = (planets.get(i).getValue() + planets.get(i + 1).getValue()) / 2;
+            if (clears(planets, mid)) {
                 lanes.add(new Lane(
                         planets.get(i).getKey() + "-" + planets.get(i + 1).getKey(), mid));
             }
@@ -276,31 +268,46 @@ public final class OpenSpace {
         return lanes;
     }
 
-    private static boolean clears(
-            List<Map.Entry<String, Double>> planets,
-            Map<String, Orbit> orbits,
-            Map<String, Double> radiiKm,
-            double mid) {
+    /** Compared in blocks, as the bodies are placed: open space is squeezed. */
+    private boolean clears(List<Map.Entry<String, Double>> planets, double laneKm) {
+        double lane = blocksFrom(Positions.SUN, laneKm);
         for (var planet : planets) {
-            String p = planet.getKey();
-            double d = planet.getValue();
-            Double radius = radiiKm.get(p);
-            if (radius != null && Math.abs(mid - d) <= radius) {
-                return false; // inside the planet's own hit margin
-            }
-            Orbit orbit = orbits.get(p);
-            if (orbit != null) {
-                for (var moon : orbits.entrySet()) {
-                    if (!moon.getValue().around().equals(p)) {
-                        continue;
-                    }
-                    if (moon.getValue().distance() instanceof Fact.Known<Double> m && Math.abs(mid - d) <= m.value()) {
-                        return false; // inside a moon's orbit
-                    }
+            String id = planet.getKey();
+            double[] path = extremes(orbits.get(id), planet.getValue());
+            double gap = Math.max(blocksFrom(Positions.SUN, path[0]) - lane, lane - blocksFrom(Positions.SUN, path[1]));
+            double reach = radius(id);
+            for (var moon : orbits.entrySet()) {
+                if (moon.getValue().around().equals(id)
+                        && moon.getValue().distance() instanceof Fact.Known<Double> km) {
+                    reach = Math.max(
+                            reach, blocksFrom(id, extremes(moon.getValue(), km.value())[1]) + radius(moon.getKey()));
                 }
+            }
+            if (gap <= reach + STATION) {
+                return false;
             }
         }
         return true;
+    }
+
+    /** The nearest and farthest a body on this path comes to what it goes round, km. */
+    private static double[] extremes(Orbit orbit, double halfKm) {
+        return new double[] {halfKm * (1 - orbit.oval()), halfKm * (1 + orbit.oval())};
+    }
+
+    /** Whether two distances from the Sun are so close that stations on them would meet. */
+    public boolean sameLane(double km, double otherKm) {
+        return Math.abs(blocksFrom(Positions.SUN, km) - blocksFrom(Positions.SUN, otherKm)) <= 2 * STATION;
+    }
+
+    /**
+     * Where a micro-planet stands on this day. The distance saved when it was made always wins; the lane id only
+     * stands in for a station saved without one.
+     */
+    public Optional<Vec> laneSpot(Optional<String> lane, OptionalDouble savedKm, double day) {
+        Optional<Double> km =
+                savedKm.isPresent() ? Optional.of(savedKm.getAsDouble()) : lane.flatMap(this::laneDistance);
+        return km.flatMap(distance -> lanePosition(distance, day));
     }
 
     /** The distance from the Sun of an offered lane, empty when the lane id is not offered. */

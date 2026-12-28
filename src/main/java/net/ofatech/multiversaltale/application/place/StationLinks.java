@@ -63,8 +63,7 @@ public final class StationLinks {
         Optional<Vec> spot;
         if (st.microPlanet() && st.lane().isPresent()) {
             // A micro-planet's spot is its lane position at the clock's day.
-            spot = space.flatMap(found -> day.flatMap(
-                    now -> found.laneDistance(st.lane().get()).flatMap(distance -> found.lanePosition(distance, now))));
+            spot = space.flatMap(found -> day.flatMap(now -> found.laneSpot(st.lane(), st.laneKm(), now)));
         } else {
             spot = st.still().or(() -> space.flatMap(found -> day.flatMap(now -> found.stationSpot(st.link(), now))));
         }

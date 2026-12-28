@@ -2,6 +2,7 @@ package net.ofatech.multiversaltale.domain.model.station;
 
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
@@ -20,7 +21,8 @@ import net.ofatech.multiversaltale.domain.model.place.Vec;
  * @param still where a station that stays still is in the solar system, in blocks
  * @param microPlanet whether the station is a micro-planet: its name stays the station's name, and undoing it
  *                    returns it to "none" at its current spot
- * @param lane the lane it orbits in while it is a micro-planet, empty when it is not one
+ * @param lane the lane it orbits in while it is a micro-planet, empty when it is not one; only says which lane it is
+ * @param laneKm how far from the Sun it orbits, saved when it was made, whatever the sheets say later
  */
 public record Station(
         String id,
@@ -33,7 +35,24 @@ public record Station(
         String link,
         Optional<Vec> still,
         boolean microPlanet,
-        Optional<String> lane) {
+        Optional<String> lane,
+        OptionalDouble laneKm) {
+
+    /** A station with no saved lane distance. */
+    public Station(
+            String id,
+            int spot,
+            String name,
+            PlayerId owner,
+            Set<PlayerId> members,
+            State state,
+            String claim,
+            String link,
+            Optional<Vec> still,
+            boolean microPlanet,
+            Optional<String> lane) {
+        this(id, spot, name, owner, members, state, claim, link, still, microPlanet, lane, OptionalDouble.empty());
+    }
 
     /** A station that goes with a body. */
     public Station(
@@ -69,40 +88,51 @@ public record Station(
 
     /** @param where its spot when it follows nothing, else empty */
     public Station following(String body, Optional<Vec> where) {
-        return new Station(id, spot, name, owner, members, state, claim, body, where, microPlanet, lane);
+        return new Station(id, spot, name, owner, members, state, claim, body, where, microPlanet, lane, laneKm);
     }
 
     public Station withMicroPlanet(boolean microPlanet) {
-        return new Station(id, spot, name, owner, members, state, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, name, owner, members, state, claim, link, still, microPlanet, lane, laneKm);
     }
 
-    public Station withLane(String lane) {
+    public Station withLane(String lane, OptionalDouble laneKm) {
         return new Station(
-                id, spot, name, owner, members, state, claim, link, still, microPlanet, Optional.ofNullable(lane));
+                id,
+                spot,
+                name,
+                owner,
+                members,
+                state,
+                claim,
+                link,
+                still,
+                microPlanet,
+                Optional.ofNullable(lane),
+                laneKm);
     }
 
     public Station named(String newName) {
-        return new Station(id, spot, newName, owner, members, state, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, newName, owner, members, state, claim, link, still, microPlanet, lane, laneKm);
     }
 
     public Station withState(State newState) {
-        return new Station(id, spot, name, owner, members, newState, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, name, owner, members, newState, claim, link, still, microPlanet, lane, laneKm);
     }
 
     public Station claimed(String claimId) {
-        return new Station(id, spot, name, owner, members, state, claimId, link, still, microPlanet, lane);
+        return new Station(id, spot, name, owner, members, state, claimId, link, still, microPlanet, lane, laneKm);
     }
 
     public Station with(PlayerId player) {
         Set<PlayerId> more = new HashSet<>(members);
         more.add(player);
-        return new Station(id, spot, name, owner, more, state, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, name, owner, more, state, claim, link, still, microPlanet, lane, laneKm);
     }
 
     public Station without(PlayerId player) {
         Set<PlayerId> fewer = new HashSet<>(members);
         fewer.remove(player);
-        return new Station(id, spot, name, owner, fewer, state, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, name, owner, fewer, state, claim, link, still, microPlanet, lane, laneKm);
     }
 
     /** The new owner leaves the members, and the old one joins them. */
@@ -110,6 +140,6 @@ public record Station(
         Set<PlayerId> others = new HashSet<>(members);
         others.remove(newOwner);
         others.add(owner);
-        return new Station(id, spot, name, newOwner, others, state, claim, link, still, microPlanet, lane);
+        return new Station(id, spot, name, newOwner, others, state, claim, link, still, microPlanet, lane, laneKm);
     }
 }
