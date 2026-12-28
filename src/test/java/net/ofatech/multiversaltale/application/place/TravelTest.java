@@ -129,6 +129,7 @@ class TravelTest {
     private Travel travel;
     private SpaceAreas areas;
     private GhostModule ghosts;
+    private RealmsApiService realmsApi;
     private RealmModule realms;
     private ModuleContext context;
     private final Map<String, Predicate<PlayerId>> acts = new HashMap<>();
@@ -433,6 +434,7 @@ class TravelTest {
                 new FakeRealmViews(),
                 new FakeRealmPortals(),
                 ghosts);
+        realmsApi = new RealmsApiService(realms);
         List.of(dangers, drifting, givingUp, points, ghosts, travel).forEach(module -> {
             module.setup(context);
             module.start(context);
@@ -529,12 +531,12 @@ class TravelTest {
         assertThat(dies.test(new GhostBodies.Death(player, HOME, false, null))).isTrue();
         online = false;
         assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_ONLINE);
-        assertThat(ghosts.isGhost(player)).isTrue();
+        assertThat(api.isGhost(player)).isTrue();
         assertThat(told).isEmpty();
         online = true;
         assertThat(api.revive(player).join()).isEqualTo(Revived.REVIVED);
         assertThat(api.revive(player).join()).isEqualTo(Revived.NOT_A_GHOST);
-        assertThat(ghosts.isGhost(player)).isFalse();
+        assertThat(api.isGhost(player)).isFalse();
         assertThat(respawns).hasValue(1);
         assertThat(told).containsExactly(new GhostLeft(player));
     }
@@ -613,6 +615,25 @@ class TravelTest {
 
         assertThat(command.execute(context).value().text()).contains("multiversaltale.ghost.back");
         assertThat(ghosts.isGhost(player)).isFalse();
+    }
+
+    @Test
+    void theGhostCommandWithNoActionShowsUsage() {
+        settings.ghosts = true;
+        GhostCommand command = new GhostCommand(ghosts, (who, key) -> key);
+        CommandContext context = new CommandContext() {
+            @Override
+            public CommandSender sender() {
+                return CommandSender.of(new PlayerInfo(player, "Ana"));
+            }
+
+            @Override
+            public Optional<Object> arg(String name) {
+                return Optional.of("");
+            }
+        };
+
+        assertThat(command.execute(context).value().text()).contains("multiversaltale.ghost.usage");
     }
 
     @Test
@@ -2484,6 +2505,23 @@ class TravelTest {
         assertThat(ana.head).isEqualTo(SPAWN);
         assertThat(ghosts.deathRealm(player)).isEmpty();
         assertThat(store.saved).containsEntry(player, HOME);
+    }
+
+    @Test
+    void otherModsWatchEnterAndLeaveARealmThroughTheApi(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        wireRealms();
+        deathRealm(folder);
+        hiddenLayer();
+
+        assertThat(realmsApi.watch(player, "test:veil")).isEqualTo(Entered.OK);
+        assertThat(realmsApi.watching(player)).contains("test:veil");
+        assertThat(realmsApi.unwatch(player)).isTrue();
+        assertThat(realms.watching(player)).isEmpty();
+
+        assertThat(realmsApi.enter(player, "test:veil")).isEqualTo(Entered.OK);
+        assertThat(realmsApi.of(player)).contains("test:veil");
+        assertThat(realmsApi.leave(player)).isTrue();
+        assertThat(realms.of(player)).isEmpty();
     }
 
     @Test

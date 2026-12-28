@@ -230,6 +230,10 @@ class StationFollowCommandTest {
         return links;
     }
 
+    private StationService api() {
+        return new StationService(stations, links(), null);
+    }
+
     private void withAStar() {
         fromMods.add("""
                 { "id": "test:star", "name": "test.star", "place": false,
@@ -264,6 +268,27 @@ class StationFollowCommandTest {
         StationCommand command = command();
         say(command, "follow none confirm");
         assertThat(saved.getFirst().link()).isEqualTo("");
+    }
+
+    @Test
+    void otherModsMakeAStationFollowABodyThroughTheApi() throws Exception {
+        start(moonLinked());
+        assertThat(api().follow(ana(), "a", "multiversaltale:earth").isSuccess())
+                .isTrue();
+        assertThat(saved.getFirst().link()).isEqualTo("multiversaltale:earth");
+    }
+
+    @Test
+    void theStationOwnerSeesTheBodiesToFollow() throws Exception {
+        start(moonLinked());
+        assertThat(api().linkChoices(ana(), "a").isSuccess()).isTrue();
+        assertThat(api().linkChoices(ana(), "a").value()).isNotEmpty();
+    }
+
+    @Test
+    void aStationCanPreviewFollowingAMoonThroughTheLinks() throws Exception {
+        start(moonLinked());
+        assertThat(api().previewLink(ana(), "a", MOON).join().value()).isNotNull();
     }
 
     @Test

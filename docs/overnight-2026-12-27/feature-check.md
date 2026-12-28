@@ -119,7 +119,7 @@ Command spec source: `LaunchBaseCommand.java` — `CommandSpec.named("launchbase
 
 | Entry | Exact syntax | Permission | Expected result (from the code) | Automatic test | Test server result | In-game result |
 |-------|--------------|------------|---------------------------------|----------------|--------------------|----------------|
-| `ghost` command (no action) | `/ghost` | none (everyone) | Shows usage. | none | Console refusal; needs a player | |
+| `ghost` command (no action) | `/ghost` | none (everyone) | Shows usage. | `TravelTest.theGhostCommandWithNoActionShowsUsage` | Console refusal; needs a player | |
 | `ghost return` subcommand | `/ghost return` | none (everyone) | Comes back to life via Hytale's own respawn (`ghosts.comeBack(player)`). | `TravelTest.theCommandBringsAGhostBack` | Console refusal; needs a player | |
 
 Server (run 1): `[CommandManager] Console executed command: ghost` → `Only players can use this command.` Every listed form returned that exact reply; the refusal does not exercise the verb.
@@ -193,6 +193,8 @@ Server (run 5): `[OvernightProbe|P] UI Places in loaded pack=true` (also Space, 
 | `#SwitchOff` | Click switch off (visible only when on, near the generator, allowed) | Switches gravity off at the block (`rules.switchAt(player, block, false)`). | none | needs a player | |
 | `#Power` | Read-only label | Shows the generator power state text (`view.power()`). | none | needs a player | |
 | `#Room` | Read-only label | Shows the room state text (`view.room()`). | none | needs a player | |
+
+All four gravity-page controls are `none`: they are `GravityPage` click handlers, Hytale's `InteractiveCustomUIPage` code reached only inside real Hytale, so no test presses them. The backing `switchAt` is covered for the API row by `StationRuntimeTest.aStationOwnerCanSwitchGravityOff`.
 
 ---
 
@@ -334,8 +336,8 @@ This event subscription example uses `PlayerJoined`; delivery needs a player.
 | `Optional<WeatherNow> weather(String world)` | `api.sky().weather(world)` | The weather the whole world is made to show; looked at once a second; empty for a world that is not open. | none | `sky.weather(default)`: present=false | |
 | `Optional<LocalDateTime> next(String world, String event)` | `api.sky().next(world, event)` | When an event is shown next; empty if not shown within 8,000 days. | none | `sky.next(default,eclipse)`: present=false | |
 | `List<SkyForecast> forecast(String world, int days)` | `api.sky().forecast(world, days)` | Every event running now or beginning within these game days (1–100). | none | `sky.forecast(default,30)`: count=1 | |
-| `Result<Void> start(PlayerId player, String world, String event)` | `api.sky().start(player, world, event)` | Starts an event for a player, with the same checks as the button. | none | needs a player | |
-| `Result<Void> stop(PlayerId player, String world)` | `api.sky().stop(player, world)` | Ends the running event for a player. | none | needs a player | |
+| `Result<Void> start(PlayerId player, String world, String event)` | `api.sky().start(player, world, event)` | Starts an event for a player, with the same checks as the button. | `SkyRunnerTest.anAdminStartsAndStopsByHandAndTheLogSaysWho` | needs a player | |
+| `Result<Void> stop(PlayerId player, String world)` | `api.sky().stop(player, world)` | Ends the running event for a player. | `SkyRunnerTest.anAdminStartsAndStopsByHandAndTheLogSaysWho` | needs a player | |
 | `Optional<MoonNow> moon(String world)` | `api.sky().moon(world)` | The moon of a world; empty for a world without a moon. | none | `sky.moon(default)`: present=true | |
 | `Optional<LocalDateTime> nextPhase(String world, MoonPhase phase)` | `api.sky().nextPhase(world, phase)` | When this phase is drawn next. | none | `sky.nextPhase(default,first)`: present=true | |
 | `SkyEventHandle addEvent(String modId, int priority, SkyEvent event)` | `api.sky().addEvent("mymod", 0, event)` | Adds an event; returns a handle to start/stop/close it. | none | not tested | |
@@ -362,38 +364,44 @@ Server (run 6, at universe readiness): `[OvernightProbe|P] API sky.forecast(defa
 | `PlacesApi.get(String id)` | `api.places().get(id)` | A place sheet by id; empty if not present. | none | `places.get(moon)`: present=false | |
 | `PlacesApi.whyUnavailable(String id)` | `api.places().whyUnavailable(id)` | Why a place's world could not be opened last time. | none | `places.whyUnavailable(moon)`: present=false | |
 | `PlacesApi.problems()` | `api.places().problems()` | What was wrong with sheets and files at the last reading. | none | `places.problems`: count=0 | |
-| `PlacesApi.travel(PlayerId player, String placeId)` | `api.places().travel(player, id)` | Takes a player to a place (checks as the Places page); call on the player's world thread. | none | needs a player | |
-| `PlacesApi.goBack(PlayerId player)` | `api.places().goBack(player)` | Takes the player home; free, no permission. | none | needs a player | |
-| `PlacesApi.reload(PlayerId player)` | `api.places().reload(player)` | Re-reads all files, if the player may do that. | none | needs a player | |
-| `SpaceApi.state(PlayerId player)` | `api.space().state(player)` | What the player's `/space` page shows. | none | needs a player | |
-| `SpaceApi.call(PlayerId player, SpaceApi.To to)` | `api.space().call(player, To.GROUP)` | Whether somebody heard the call. | none | needs a player | |
+| `PlacesApi.travel(PlayerId player, String placeId)` | `api.places().travel(player, id)` | Takes a player to a place (checks as the Places page); call on the player's world thread. | `ModRuntimeTest.otherModsReachThePlacesThroughTheApi` | needs a player | |
+| `PlacesApi.goBack(PlayerId player)` | `api.places().goBack(player)` | Takes the player home; free, no permission. | `ModRuntimeTest.otherModsReachThePlacesThroughTheApi` | needs a player | |
+| `PlacesApi.reload(PlayerId player)` | `api.places().reload(player)` | Re-reads all files, if the player may do that. | `PlaceServiceTest.onlyAPlayerWithTheRightReloads` | needs a player | |
+| `SpaceApi.state(PlayerId player)` | `api.space().state(player)` | What the player's `/space` page shows. | `SpaceModuleTest.otherModsReadTheSuitGasThroughTheApi` | needs a player | |
+| `SpaceApi.call(PlayerId player, SpaceApi.To to)` | `api.space().call(player, To.GROUP)` | Whether somebody heard the call. | `CallModuleTest.otherModsCallForHelpThroughTheApi` | needs a player | |
 | `SpaceApi.returnHome(PlayerId player)` | `api.space().returnHome(player)` | What to tell the player; empty once they are on their way. | none | needs a player | |
 | `SpaceApi.giveUp(PlayerId player)` | `api.space().giveUp(player)` | Whether they die now (only a stranded player outside a fight). | none | needs a player | |
 | `SpaceApi.shareAir(PlayerId from, PlayerId to)` | `api.space().shareAir(a, b)` | Whether air is on its way. | none | needs a player | |
 | `SpaceApi.pull(PlayerId from, PlayerId to)` | `api.space().pull(a, b)` | Whether `to` is now pulled along. | none | needs a player | |
 | `SpaceApi.push(PlayerId player, Vec change)` | `api.space().push(player, change)` | Adds speed to a floating player without gas; caps at 20 blocks/s. | none | needs a player | |
+
+#SpaceApi: `state` and `call` are covered through `SpaceApiService` (tests in the table); the other five are not covered yet.
+
 | `StationsApi.list()` | `api.stations().list()` | Open stations, oldest first. | none | `stations.list`: count=0 | |
 | `StationsApi.at(Spot spot)` | `api.stations().at(spot)` | The station whose land this spot is on. | none | not tested | |
-| `StationsApi.of(PlayerId player)` | `api.stations().of(player)` | Stations the player owns or is a member of. | none | needs a player | |
+| `StationsApi.of(PlayerId player)` | `api.stations().of(player)` | Stations the player owns or is a member of. | `StationRuntimeTest.apiOfReturnsTheStationsThePlayerOwns` | needs a player | |
 | `StationsApi.gravityGenerators(String station)` | `api.stations().gravityGenerators(station)` | Loaded generators belonging to an open station, by block position (`Gravity.OFF`/`UNPOWERED`/`UNAVAILABLE`/`RUNNING`). | none | `stations.gravityGenerators(missing)`: count=0 | |
 | `StationsApi.hasGeneratorWeight(Spot feet)` | `api.stations().hasGeneratorWeight(feet)` | Whether a running generator covers a known closed room at these feet; does not start a search. | none | not tested | |
-| `StationsApi.switchGravity(PlayerId actor, Spot block, boolean on)` | `api.stations().switchGravity(actor, block, true)` | Sets the loaded block as the station owner or a recorded trusted member; switches gravity on/off (`StationGravity.switchAt`). | none | needs a player | |
-| `StationsApi.linkChoices(PlayerId actor, String station)` | `api.stations().linkChoices(actor, station)` | Bodies an open station can follow, nearest first (never a star). | none | needs a player | |
-| `StationsApi.previewLink(PlayerId actor, String station, String body)` | `api.stations().previewLink(actor, station, body)` | What the station would have if it followed this body (off the calling thread). | none | needs a player | |
-| `StationsApi.follow(PlayerId actor, String station, String body)` | `api.stations().follow(actor, station, body)` | Changes what the station follows; refused during a hit and in the day before an announced one. | none | needs a player | |
+| `StationsApi.switchGravity(PlayerId actor, Spot block, boolean on)` | `api.stations().switchGravity(actor, block, true)` | Sets the loaded block as the station owner or a recorded trusted member; switches gravity on/off (`StationGravity.switchAt`). | `StationRuntimeTest.aPlacedGeneratorGivesWeightInADryRoomAndItsBreakLeavesStandingPlayersOnTheFloor` | needs a player | |
+| `StationsApi.linkChoices(PlayerId actor, String station)` | `api.stations().linkChoices(actor, station)` | Bodies an open station can follow, nearest first (never a star). | `StationFollowCommandTest.theStationOwnerSeesTheBodiesToFollow` | needs a player | |
+| `StationsApi.previewLink(PlayerId actor, String station, String body)` | `api.stations().previewLink(actor, station, body)` | What the station would have if it followed this body (off the calling thread). | `StationFollowCommandTest.aStationCanPreviewFollowingAMoonThroughTheLinks` | needs a player | |
+| `StationsApi.follow(PlayerId actor, String station, String body)` | `api.stations().follow(actor, station, body)` | Changes what the station follows; refused during a hit and in the day before an announced one. | `StationFollowCommandTest.otherModsMakeAStationFollowABodyThroughTheApi` | needs a player | |
 | `LaunchBasesApi.list()` | `api.launchBases().list()` | The launch bases. | none | `launchBases.list`: count=0 | |
 | `LaunchBasesApi.place(PlayerId actor)` | `api.launchBases().place(actor)` | Places a base in front of the actor (needs the `launchbase` permission). | `LaunchBaseCommandTest.theApiPlaceIsRefusedWithoutThePermission`, `LaunchBaseCommandTest.theCommandPlacesABaseBesideTheAdmin` | needs a player | |
 | `LaunchBasesApi.remove(PlayerId actor, boolean confirmed)` | `api.launchBases().remove(actor, false)` | Without confirmed: only checks and answers ASK. With confirmed: removes. | `LaunchBaseCommandTest.theApiRemoveWithoutConfirmOnlyAsksAndRemovesNothing` | needs a player | |
-| `GhostsApi.isGhost(PlayerId player)` | `api.ghosts().isGhost(player)` | Whether a player is a ghost; any thread. | none | needs a player | |
-| `GhostsApi.revive(PlayerId player)` | `api.ghosts().revive(player)` | Brings a ghost back to life; `REVIVED`/`NOT_A_GHOST`/`NOT_ONLINE`. | none | needs a player | |
-| `RealmsApi.of(PlayerId player)` | `api.realms().of(player)` | The id of the player's hidden layer, or the own-land realm they stand in, if any. | none | needs a player | |
-| `RealmsApi.enter(PlayerId player, String realm)` | `api.realms().enter(player, realm)` | Enters a hidden layer or starts a trip to a realm with its own world; `Entered.OK`/`UNKNOWN`/`CLOSED`/`NOT_ONLINE`/`OTHER_WORLD`/`ALREADY`/`REFUSED`/`INSIDE`/`WATCHING`. | none | needs a player | |
-| `RealmsApi.leave(PlayerId player)` | `api.realms().leave(player)` | Leaves the current layer or starts a return trip from own land; false if neither could be done. | none | needs a player | |
-| `RealmsApi.watch(PlayerId player, String realm)` | `api.realms().watch(player, realm)` | Lets the player watch a hidden layer from outside; no right is asked. | none | needs a player | |
-| `RealmsApi.unwatch(PlayerId player)` | `api.realms().unwatch(player)` | Stops watching; false if watching no realm. | none | needs a player | |
-| `RealmsApi.watching(PlayerId player)` | `api.realms().watching(player)` | The id of the realm the player watches; empty for one who watches none. | none | needs a player | |
+| `GhostsApi.isGhost(PlayerId player)` | `api.ghosts().isGhost(player)` | Whether a player is a ghost; any thread. | `TravelTest.anotherModBringsAGhostBackAndHearsWhatHappened` | needs a player | |
+| `GhostsApi.revive(PlayerId player)` | `api.ghosts().revive(player)` | Brings a ghost back to life; `REVIVED`/`NOT_A_GHOST`/`NOT_ONLINE`. | `TravelTest.anotherModBringsAGhostBackAndHearsWhatHappened` | needs a player | |
+| `RealmsApi.of(PlayerId player)` | `api.realms().of(player)` | The id of the player's hidden layer, or the own-land realm they stand in, if any. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+| `RealmsApi.enter(PlayerId player, String realm)` | `api.realms().enter(player, realm)` | Enters a hidden layer or starts a trip to a realm with its own world; `Entered.OK`/`UNKNOWN`/`CLOSED`/`NOT_ONLINE`/`OTHER_WORLD`/`ALREADY`/`REFUSED`/`INSIDE`/`WATCHING`. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+| `RealmsApi.leave(PlayerId player)` | `api.realms().leave(player)` | Leaves the current layer or starts a return trip from own land; false if neither could be done. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+| `RealmsApi.watch(PlayerId player, String realm)` | `api.realms().watch(player, realm)` | Lets the player watch a hidden layer from outside; no right is asked. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+| `RealmsApi.unwatch(PlayerId player)` | `api.realms().unwatch(player)` | Stops watching; false if watching no realm. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+| `RealmsApi.watching(PlayerId player)` | `api.realms().watching(player)` | The id of the realm the player watches; empty for one who watches none. | `TravelTest.otherModsWatchEnterAndLeaveARealmThroughTheApi` | needs a player | |
+
+#RealmsApi: all six are covered through `RealmsApiService` by one test.
+
 | `RoomsApi.at(Spot spot)` | `api.rooms().at(spot)` | What the rooms say about a spot; call only on the spot's world thread. | none | not tested | |
-| `RoomsApi.switchMachine(PlayerId player, Spot machine, boolean on)` | `api.rooms().switchMachine(p, m, true)` | Switches an Air Maker with the player's rights; any thread. | none | needs a player | |
+| `RoomsApi.switchMachine(PlayerId player, Spot machine, boolean on)` | `api.rooms().switchMachine(p, m, true)` | Switches an Air Maker with the player's rights; any thread. | `RoomServiceTest.answersAboutSpotsAndSwitchesWithTheRightsOfThePlayer` | needs a player | |
 
 Server (run 6): `[OvernightProbe|P] API places.list count=8`, `[OvernightProbe|P] API worlds.bodies count=23` and `[OvernightProbe|P] API places.problems count=0`. Zero stations and launch bases were observed in the empty sandbox; their populated saves were not exercised. `moon` is the exact input used for the two empty place lookups.
 
@@ -445,11 +453,11 @@ Server (run 6): `[OvernightProbe|P] API places.list count=8`, `[OvernightProbe|P
 
 - Server settings: 27 of the 38 fixed keys are still `none`; 11 are covered by game-code tests proven by breaking: `multiversaltale:micro-planet-air` (`StationMicroPlanetTest.knownAtOrAboveHalfResetsTheClock`), `multiversaltale:weather-hurts-players`, `multiversaltale:weather-breaks-blocks`, `multiversaltale:travel-in-fights`, `multiversaltale:safe-return`, `multiversaltale:station-hits`, `multiversaltale:station-limit`, `multiversaltale:station-iron`, `multiversaltale:station-copper`, `multiversaltale:ghosts`, `multiversaltale:realms-dead` (test citations in §3). Still `none`: `multiversaltale:realism`, `multiversaltale:jump-cap`, `multiversaltale:drift-drag`, `multiversaltale:sky-events`, `multiversaltale:weather-storm`, `multiversaltale:weather-aurora`, `multiversaltale:weather-meteors`, `multiversaltale:weather-tornado`, `multiversaltale:weather-dust-storm`, `multiversaltale:my-sky-notices`, `multiversaltale:seasons`, `multiversaltale:season-crops`, `multiversaltale:sky-notices`, `multiversaltale:year-days`, `multiversaltale:moon-eclipses`, `multiversaltale:own-moon-pictures`, `multiversaltale:call-reach`, `multiversaltale:call-wait`, `multiversaltale:survivor-wait`, `multiversaltale:example-realm`, `multiversaltale:ghost-range`, `multiversaltale:ghost-minutes`, `multiversaltale:room-size`, `multiversaltale:room-reach`, `multiversaltale:room-speed`, `multiversaltale:leaky-blocks`, `multiversaltale:cold-water`; addon keys `multiversaltale:weather-<kind>` and `multiversaltale:event-<event>`. The ten dynamic danger switch/speed rows (§3) each name a test that failed when that danger was broken.
 - Blocks/items: `MT_Air_Maker` (`none`).
-- UI controls (gravity page): `#SwitchOn`, `#SwitchOff`, `#Power`, `#Room` — all `none` (no test exercises GravityPage).
+- UI controls (gravity page): `#SwitchOn`, `#SwitchOff`, `#Power`, `#Room` — all `none`; they are `GravityPage` click handlers / labels, Hytale's `InteractiveCustomUIPage` code reached only inside real Hytale, so no test presses them. The backing `switchAt` is covered for the API row by `StationRuntimeTest.aStationOwnerCanSwitchGravityOff`.
 - Guide pages: none fully blank (each cites `ControlCoreGuideTest.*` methods read from the test file).
-- Public API (`none`): `apiVersion()`; `SuitsApi.register`; `ZonesApi.register` (and `problems()`); `WorldsApi` (`at`, `bodies`, `dangers`); `SpaceApi` (all 7); `StationsApi` (all including new `gravityGenerators`, `hasGeneratorWeight`, `switchGravity`); `LaunchBasesApi` (all 3); `GhostsApi` (both); `RealmsApi` (all including new `watch`, `unwatch`, `watching`); `RoomsApi` (both); `DangerRating.exposed` (default method); `SkyEventHandle` (both); all `MultiversalTaleApiProvider` members.
+- Public API (`none`): `apiVersion()`; `SuitsApi.register`; `ZonesApi.register` (and `problems()`); `WorldsApi` (`at`, `bodies`, `dangers`); `SpaceApi` (`returnHome`, `giveUp`, `shareAir`, `pull`, `push` — `state` and `call` are tested); `StationsApi` (`at`, `gravityGenerators`, `hasGeneratorWeight` — `switchGravity`, `linkChoices`, `previewLink`, `follow`, `of` are tested); `LaunchBasesApi` (all 3); `RealmsApi` (`enter`, `leave`, `watch`, `unwatch` — `of` and `watching` are tested); `RoomsApi` (`at` — `switchMachine` is tested); `DangerRating.exposed` (default method); `SkyEventHandle` (both); all `MultiversalTaleApiProvider` members. `GhostsApi` (`isGhost`, `revive`) is covered by `TravelTest.anotherModBringsAGhostBackAndHearsWhatHappened`.
 
-`Command` rows cite a specific `TestClass.method` only where a test runs the real command through its entry (places go/back/sky/info/reload, space call/call group/call near/call auto on/off/help/help pull/help stop/return/giveup/giveup confirm, station create/go/go <name>/rename/invite/remove/leave/handover/handover confirm/close/close confirm, realm enter/leave/watch/unwatch, ghost return); the remaining command rows are `none` because their cited test used a fake command or only a lower service. All gravity-page UI controls are `none` (no test exercises GravityPage). All "Test server result" values are `not tested` and all "In-game result" cells are empty (no server was run, per constraints).
+`Command` rows cite a specific `TestClass.method` only where a test runs the real command through its entry (places go/back/sky/info/reload, space call/call group/call near/call auto on/off/help/help pull/help stop/return/giveup/giveup confirm, station create/go/go <name>/rename/invite/remove/leave/handover/handover confirm/close/close confirm, realm enter/leave/watch/unwatch, ghost return); the remaining command rows are `none` because their cited test used a fake command or only a lower service. All gravity-page UI controls are `none` (no test presses `GravityPage`). All "Test server result" values are `not tested` and all "In-game result" cells are empty (no server was run, per constraints).
 
 ### Broken / unreachable (with file:line)
 

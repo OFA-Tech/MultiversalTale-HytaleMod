@@ -142,6 +142,21 @@ class StationRuntimeTest {
     }
 
     @Test
+    void aStationOwnerCanSwitchGravityOff() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+        String stationId = store.all().getFirst().id();
+        var api = MultiversalTaleApi.get().stations();
+        String world = StationsTest.space().worldName();
+        var generator = new Spot(world, 1025, 121, 0);
+        platform.gravity.place(generator);
+        assertThat(api.switchGravity(ana, generator, true).join().isSuccess()).isTrue();
+        assertThat(api.gravityGenerators(stationId).get(generator).name()).isEqualTo("RUNNING"); // really on
+        assertThat(api.switchGravity(ana, generator, false).join().isSuccess()).isTrue();
+        assertThat(api.gravityGenerators(stationId).get(generator).name()).isEqualTo("OFF"); // really off
+    }
+
+    @Test
     void aPlacedGeneratorGivesWeightInADryRoomAndItsBreakLeavesStandingPlayersOnTheFloor() {
         PlayerId ana = start();
         station(ana, "create Home");
@@ -226,6 +241,15 @@ class StationRuntimeTest {
         String text = station(ana, "");
 
         assertThat(text).isEqualTo("multiversaltale.station.none multiversaltale.station.cost");
+    }
+
+    @Test
+    void apiOfReturnsTheStationsThePlayerOwns() {
+        PlayerId ana = start();
+        station(ana, "create Home");
+
+        var api = MultiversalTaleApi.get().stations();
+        assertThat(api.of(ana)).containsExactly(store.all().getFirst());
     }
 
     @Test

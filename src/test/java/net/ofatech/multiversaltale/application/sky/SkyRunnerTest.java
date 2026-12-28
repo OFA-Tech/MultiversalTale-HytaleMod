@@ -430,6 +430,7 @@ class SkyRunnerTest {
 
     @Test
     void anAdminStartsAndStopsByHandAndTheLogSaysWho() {
+        SkyService api = new SkyService(entries, runner);
         entries.events()
                 .add(
                         "test",
@@ -440,11 +441,11 @@ class SkyRunnerTest {
                                 .build());
         at(2.5);
 
-        assertThat(runner.start(admin, MAIN, "test:hand").isSuccess()).isTrue();
+        assertThat(api.start(admin, MAIN, "test:hand").isSuccess()).isTrue();
         at(2.51);
         assertThat(worlds.forced).containsEntry(MAIN, WEATHER);
 
-        assertThat(runner.stop(admin, MAIN).isSuccess()).isTrue();
+        assertThat(api.stop(admin, MAIN).isSuccess()).isTrue();
         at(2.52);
 
         assertThat(worlds.forced).doesNotContainKey(MAIN);

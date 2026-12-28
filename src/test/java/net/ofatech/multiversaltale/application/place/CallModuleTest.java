@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import net.ofatech.multiversaltale.api.SpaceApi;
 import net.ofatech.multiversaltale.application.component.ModuleContext;
 import net.ofatech.multiversaltale.application.event.DomainEventBus;
 import net.ofatech.multiversaltale.application.place.CallModule.Answer;
@@ -110,6 +111,14 @@ class CallModuleTest {
         floater.ownSpeed = new Vec(3, 0, 4);
         drift();
         seconds(1);
+    }
+
+    @Test
+    void otherModsCallForHelpThroughTheApi() {
+        SpaceApiService api = new SpaceApiService(null, null, calls, null, null, null);
+
+        assertThat(api.call(ana.player(), SpaceApi.To.GROUP)).isTrue();
+        assertThat(display.receivers()).containsExactly(friend.player());
     }
 
     @Test

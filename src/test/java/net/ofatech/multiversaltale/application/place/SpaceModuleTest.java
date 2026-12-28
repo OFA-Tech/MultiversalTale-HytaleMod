@@ -93,6 +93,15 @@ class SpaceModuleTest {
     }
 
     @Test
+    void otherModsReadTheSuitGasThroughTheApi() {
+        ana.suit = Optional.of(Suit.basic(Suit.BASIC_GAS / 2));
+        second();
+
+        SpaceApiService api = new SpaceApiService(space, null, null, null, null, null);
+        assertThat(api.state(ana.player()).gasPercent()).hasValue(50);
+    }
+
+    @Test
     void aClosedScreenOrAGonePlayerIsNoLongerFollowed() {
         second();
         space.open(ana.player());
