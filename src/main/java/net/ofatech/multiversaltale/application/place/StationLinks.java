@@ -2,11 +2,15 @@ package net.ofatech.multiversaltale.application.place;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
+import java.util.stream.Stream;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.place.PlaceSheet;
 import net.ofatech.multiversaltale.domain.model.place.Starlight;
@@ -61,9 +65,8 @@ public final class StationLinks {
         Optional<Double> day = areas.day();
         Station st = station.value();
         Optional<Vec> spot;
-        if (st.microPlanet() && st.lane().isPresent()) {
-            // A micro-planet's spot is its lane position at the clock's day.
-            spot = space.flatMap(found -> day.flatMap(now -> found.laneSpot(st.lane(), st.laneKm(), now)));
+        if (st.lane().isPresent()) {
+            spot = space.flatMap(found -> day.flatMap(now -> SpaceAreas.inLane(found, st, now)));
         } else {
             spot = st.still().or(() -> space.flatMap(found -> day.flatMap(now -> found.stationSpot(st.link(), now))));
         }
@@ -81,9 +84,37 @@ public final class StationLinks {
         return Result.success(choices(found.value()));
     }
 
+    /** The other micro-planets and where each is in its lane: anyone's may be followed. */
+    private Map<String, Vec> planets(Asked asked) {
+        Map<String, Vec> found = new HashMap<>();
+        for (Station station : stations.all()) {
+            if (!station.id().equals(asked.station().id())) {
+                stations.microPlanet(station.id())
+                        .flatMap(planet -> SpaceAreas.inLane(asked.space(), planet, asked.day()))
+                        .ifPresent(spot -> found.put(station.id(), spot));
+            }
+        }
+        return found;
+    }
+
+    /** Blocks from the station to a body's surface, or to a micro-planet. */
+    private static double away(Asked asked, Map<String, Vec> planets, String body) {
+        Vec planet = planets.get(body);
+        return planet != null
+                ? asked.spot().minus(planet).length()
+                : asked.spot()
+                                .minus(asked.space().at(body, asked.day()).orElseThrow())
+                                .length()
+                        - asked.space().radius(body);
+    }
+
     private List<LinkChoice> choices(Asked asked) {
-        List<String> bodies = new ArrayList<>(asked.space().nearestFirst(asked.spot(), asked.day()).stream()
-                .filter(body -> !asked.space().isStar(body))
+        Map<String, Vec> planets = planets(asked);
+        List<String> bodies = new ArrayList<>(Stream.concat(
+                        asked.space().nearestFirst(asked.spot(), asked.day()).stream()
+                                .filter(body -> !asked.space().isStar(body)),
+                        planets.keySet().stream())
+                .sorted(Comparator.comparingDouble(body -> away(asked, planets, body)))
                 .limit(LISTED)
                 .toList());
         String link = asked.station().link();
@@ -94,10 +125,21 @@ public final class StationLinks {
                 ? OpenSpace.DEEP
                 : asked.space().scaleAround(link);
         return bodies.stream()
-                .flatMap(body -> asked.space().kmTo(area, asked.spot(), body, asked.day()).stream()
-                        .map(km -> new LinkChoice(body, km)))
+                .flatMap(body -> km(asked, area, planets, body).stream().map(km -> new LinkChoice(body, km)))
                 .sorted(Comparator.comparingDouble(LinkChoice::km))
                 .toList();
+    }
+
+    private static Optional<Double> km(Asked asked, String area, Map<String, Vec> planets, String body) {
+        Vec planet = planets.get(body);
+        if (planet == null) {
+            return asked.space().kmTo(area, asked.spot(), body, asked.day());
+        }
+        return asked.space()
+                .km(area, asked.spot(), asked.day())
+                .flatMap(from -> asked.space()
+                        .km(OpenSpace.DEEP, planet, asked.day())
+                        .map(to -> to.minus(from).length()));
     }
 
     /** Where the station would count as being; a failure for a body that is not offered. */
@@ -110,7 +152,10 @@ public final class StationLinks {
         }
         Optional<Vec> spot =
                 choices(asked).stream().anyMatch(choice -> choice.body().equals(body))
-                        ? asked.space().stationSpot(body, asked.day())
+                        ? stations.microPlanet(body)
+                                .map(planet -> SpaceAreas.inLane(asked.space(), planet, asked.day())
+                                        .map(at -> at.plus(new Vec(OpenSpace.STATION, 0, 0))))
+                                .orElseGet(() -> asked.space().stationSpot(body, asked.day()))
                         : Optional.empty();
         return spot.map(Result::success).orElseGet(() -> no("NotOffered", "That body is not offered"));
     }
@@ -187,7 +232,12 @@ public final class StationLinks {
         if (spot.isFailure()) {
             return Result.failure(spot.error());
         }
+        boolean planet = stations.microPlanet(body).isPresent();
         return stations.follow(actor, station, now -> {
+            Optional<Station> target = stations.microPlanet(body);
+            if (planet && target.isEmpty()) {
+                return no("NotOffered", "That body is not offered");
+            }
             // What was asked about is what is changed: not if somebody else changed it meanwhile.
             if (!now.link().equals(asked.station().link())
                     || !now.still().equals(asked.station().still())) {
@@ -202,7 +252,11 @@ public final class StationLinks {
             if (hits.held(now)) {
                 return no("Locked", "Not during a hit or in the day before one");
             }
-            return Result.success(now.following(body, body.isEmpty() ? Optional.of(asked.spot()) : Optional.empty()));
+            Station next = now.following(body, body.isEmpty() ? Optional.of(asked.spot()) : Optional.empty());
+            // A follower keeps its micro-planet's lane, so it moves with it.
+            return Result.success(next.withLane(
+                    target.flatMap(Station::lane).orElse(null),
+                    target.map(Station::laneKm).orElse(OptionalDouble.empty())));
         });
     }
 

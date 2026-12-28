@@ -263,15 +263,18 @@ public final class JsonStationStore implements StationStore {
 
     @Override
     public synchronized boolean save(Station station) {
-        Station before = stations.put(station.id(), station);
+        return saveAll(List.of(station));
+    }
+
+    @Override
+    public synchronized boolean saveAll(List<Station> changed) {
+        var before = new LinkedHashMap<>(stations);
+        changed.forEach(station -> stations.put(station.id(), station));
         if (write()) {
             return true;
         }
-        if (before == null) {
-            stations.remove(station.id());
-        } else {
-            stations.put(station.id(), before);
-        }
+        stations.clear();
+        stations.putAll(before);
         return false;
     }
 

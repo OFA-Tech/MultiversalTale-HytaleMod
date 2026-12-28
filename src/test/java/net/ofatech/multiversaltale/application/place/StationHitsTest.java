@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.IntPredicate;
@@ -280,6 +281,12 @@ class StationHitsTest {
                     @Override
                     public boolean save(Station changed) {
                         saved.replaceAll(old -> old.id().equals(changed.id()) ? changed : old);
+                        return true;
+                    }
+
+                    @Override
+                    public boolean saveAll(List<Station> changed) {
+                        changed.forEach(this::save);
                         return true;
                     }
 
@@ -636,6 +643,42 @@ class StationHitsTest {
         assertThat(saved.getFirst().link()).isEqualTo(EARTH);
         say(command, "follow none confirm");
         assertThat(saved.getFirst().link()).isEmpty();
+    }
+
+    @Test
+    void aMicroPlanetIsListedShownAndTypedByItsName() throws Exception {
+        start(moonLinked());
+        saved.add(new Station(
+                        "0f9c",
+                        1,
+                        "Far Rock",
+                        PlayerId.of(java.util.UUID.randomUUID()),
+                        Set.of(),
+                        Station.State.OPEN,
+                        "c",
+                        "")
+                .withLane("lane", OptionalDouble.of(1.2e8))
+                .withMicroPlanet(true));
+        StationModule module = new StationModule(
+                stations,
+                null,
+                null,
+                places(),
+                null,
+                null,
+                (player, key) -> key.endsWith("preview") ? key + " {body}" : key,
+                turn -> {},
+                messenger,
+                StationsTest.ghost(false),
+                areas,
+                hits,
+                links());
+        StationCommand command = new StationCommand(module, players);
+
+        assertThat(say(command, "follow")).contains("Far Rock (Far Rock, ").doesNotContain("0f9c");
+        assertThat(say(command, "follow far rock")).contains("follow.preview", "Far Rock");
+        say(command, "follow Far Rock confirm");
+        assertThat(saved.getFirst().link()).isEqualTo("0f9c");
     }
 
     @Test

@@ -309,6 +309,12 @@ public final class StationModule implements FeatureModule, StationMenu {
     }
 
     private String bodyName(PlayerId viewer, String body) {
+        Optional<Station> planet = stations.all().stream()
+                .filter(station -> station.id().equals(body))
+                .findFirst();
+        if (planet.isPresent()) {
+            return planet.get().name();
+        }
         return body.isEmpty()
                 ? text(viewer, "follow.nothing")
                 : sheets.get(body)

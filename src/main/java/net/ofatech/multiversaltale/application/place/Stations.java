@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.application.place;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -291,10 +292,10 @@ public final class Stations {
                 return Optional.empty();
             }
             Station deckOf = deck.get();
-            if (deckOf.microPlanet() && deckOf.lane().isPresent()) {
+            if (deckOf.lane().isPresent()) {
                 return areas.day()
                         .flatMap(day -> areas.space()
-                                .flatMap(osp -> osp.laneSpot(deckOf.lane(), deckOf.laneKm(), day)
+                                .flatMap(osp -> SpaceAreas.inLane(osp, deckOf, day)
                                         .flatMap(laneSpot -> osp.nearest(laneSpot, day))));
             }
             Optional<String> stillLink = deckOf.still()
@@ -506,7 +507,13 @@ public final class Stations {
 
     /** No block and no item is touched, and the land stays claimed. */
     synchronized Result<Station> close(PlayerId actor, String id) {
-        Result<Station> closed = change(actor, id, station -> Result.success(station.withState(Station.State.CLOSED)));
+        List<Station> left = new ArrayList<>();
+        Result<Station> closed = change(actor, id, false, left, station -> {
+            if (station.microPlanet() && !leave(station, left)) {
+                return no("Unavailable", "Nobody knows where the lanes are");
+            }
+            return Result.success(station.withState(Station.State.CLOSED));
+        });
         if (closed.isSuccess()) {
             events.announce(new StationClosed(id, closed.value().owner()));
         }
@@ -562,12 +569,13 @@ public final class Stations {
 
     /** Returns the station to an ordinary station at its current spot. Only tests call this yet. */
     synchronized Result<Station> undo(PlayerId actor, String id) {
-        return change(actor, id, false, station -> {
+        List<Station> left = new ArrayList<>();
+        return change(actor, id, false, left, station -> {
             if (!station.microPlanet()) {
                 return no("None", "It is not a micro-planet");
             }
             Optional<Vec> at = currentSpot(station);
-            if (at.isEmpty()) {
+            if (at.isEmpty() || !leave(station, left)) {
                 return no("Unavailable", "Nobody knows where the lanes are");
             }
             // Back to "none" at where it is at that moment, then it stays still there.
@@ -575,6 +583,32 @@ public final class Stations {
                     .withLane(null, OptionalDouble.empty())
                     .withMicroPlanet(false));
         });
+    }
+
+    /** The open micro-planet with this id, which others may follow. */
+    Optional<Station> microPlanet(String id) {
+        return store.all().stream()
+                .filter(station -> station.id().equals(id) && station.state() == Station.State.OPEN)
+                .filter(station -> station.microPlanet() && station.lane().isPresent())
+                .findFirst();
+    }
+
+    /**
+     * Every station following this micro-planet, stopped where it is now. False if nobody knows where one is, so that
+     * nothing may change.
+     */
+    private boolean leave(Station planet, List<Station> left) {
+        for (Station follower : store.all()) {
+            if (!follower.link().equals(planet.id())) {
+                continue;
+            }
+            Optional<Vec> at = currentSpot(follower);
+            if (at.isEmpty()) {
+                return false;
+            }
+            left.add(follower.following("", at).withLane(null, OptionalDouble.empty()));
+        }
+        return true;
     }
 
     /** Whether another open micro-planet already takes this lane. A closed one keeps no lane. */
@@ -589,9 +623,9 @@ public final class Stations {
                                         lane.distanceKm(), station.laneKm().getAsDouble()));
     }
 
-    /** Where this micro-planet is at the current moment: its lane position at the clock's day. */
+    /** Where a station in a lane is at the current moment. */
     private Optional<Vec> currentSpot(Station station) {
-        if (areas == null || !station.microPlanet() || station.lane().isEmpty()) {
+        if (areas == null || station.lane().isEmpty()) {
             return Optional.empty();
         }
         Optional<Double> day = areas.day();
@@ -599,7 +633,7 @@ public final class Stations {
         if (day.isEmpty() || space.isEmpty()) {
             return Optional.empty();
         }
-        return space.get().laneSpot(station.lane(), station.laneKm(), day.get());
+        return SpaceAreas.inLane(space.get(), station, day.get());
     }
 
     private interface Change {
@@ -615,6 +649,11 @@ public final class Stations {
      * stays, so that a member can still be removed, and the claim catches up later.
      */
     private Result<Station> change(PlayerId actor, String id, boolean grants, Change change) {
+        return change(actor, id, grants, List.of(), change);
+    }
+
+    /** @param also other stations the change touches, saved in the same write; the change may fill it */
+    private Result<Station> change(PlayerId actor, String id, boolean grants, List<Station> also, Change change) {
         if (!store.readable()) {
             return no("Unreadable", "The stations file cannot be read");
         }
@@ -635,7 +674,9 @@ public final class Stations {
         if (next.isFailure()) {
             return next;
         }
-        if (!store.save(next.value())) {
+        List<Station> saved = new ArrayList<>(also);
+        saved.add(next.value());
+        if (!store.saveAll(saved)) {
             return no("NotSaved", "The station could not be saved");
         }
         if (!follow(next.value())) {

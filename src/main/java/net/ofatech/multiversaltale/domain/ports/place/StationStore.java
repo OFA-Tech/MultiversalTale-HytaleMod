@@ -34,6 +34,9 @@ public interface StationStore {
     /** Adds the station or replaces the one with its id. False if it could not be saved. */
     boolean save(Station station);
 
+    /** Saves them all in one write: all or none. */
+    boolean saveAll(List<Station> changed);
+
     boolean remove(String id);
 
     default Optional<HitNotes> hitNotes(String station) {

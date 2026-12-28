@@ -338,9 +338,8 @@ public final class SpaceAreas {
             logical = station.still();
             body = OpenSpace.DEEP;
             scale = OpenSpace.DEEP;
-        } else if (station.microPlanet() && station.lane().isPresent()) {
-            // A micro-planet moves in its lane: its logical spot follows the lane by the clock.
-            logical = now.laneSpot(station.lane(), station.laneKm(), day);
+        } else if (station.lane().isPresent()) {
+            logical = inLane(now, station, day);
             body = Positions.SUN;
             scale = OpenSpace.DEEP;
         } else {
@@ -351,6 +350,12 @@ public final class SpaceAreas {
             scale = now.scaleAround(link);
         }
         return logical.map(spot -> new Where(scale, body, 0, new OpenSpace.Frame(spot, 0), Vec.ZERO, spot, day));
+    }
+
+    /** Where a station with a lane is: a micro-planet in it, or the station following one, beside it. */
+    static Optional<Vec> inLane(OpenSpace now, Station station, double day) {
+        Vec apart = station.microPlanet() ? Vec.ZERO : new Vec(OpenSpace.STATION, 0, 0);
+        return now.laneSpot(station.lane(), station.laneKm(), day).map(spot -> spot.plus(apart));
     }
 
     /** The day bodies are moved by; empty while the sky is left to Hytale, when nobody knows where they are. */

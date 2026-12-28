@@ -1037,6 +1037,16 @@ class StationsTest {
         }
 
         @Override
+        public boolean saveAll(List<Station> changed) {
+            if (savesLeft == 0) {
+                return false;
+            }
+            savesLeft--;
+            changed.forEach(station -> stations.put(station.id(), station));
+            return true;
+        }
+
+        @Override
         public boolean remove(String id) {
             stations.remove(id);
             return true;

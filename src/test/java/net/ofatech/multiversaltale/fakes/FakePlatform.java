@@ -192,6 +192,11 @@ public final class FakePlatform implements Platform {
         }
 
         @Override
+        public boolean saveAll(List<Station> changed) {
+            return false;
+        }
+
+        @Override
         public boolean remove(String id) {
             return false;
         }

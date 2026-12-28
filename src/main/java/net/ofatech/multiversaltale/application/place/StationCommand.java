@@ -1,6 +1,7 @@
 package net.ofatech.multiversaltale.application.place;
 
 import com.google.auto.service.AutoService;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -168,14 +169,17 @@ public final class StationCommand implements ModCommand {
             }
             if (wanted.isEmpty()) {
                 return choices.entrySet().stream()
-                        .map(choice -> word(choice.getKey())
+                        .map(choice -> word(choice)
                                 + (choice.getKey().equals(station.link()) ? " *" : "")
                                 + " (" + choice.getValue() + ")")
                         .collect(Collectors.joining(", "));
             }
-            Optional<String> body = choices.keySet().stream()
-                    .filter(id -> word(id).equalsIgnoreCase(wanted)
-                            || choices.get(id).split(",")[0].equalsIgnoreCase(wanted))
+            // Bodies first: a micro-planet's owner may have named it like one.
+            Optional<String> body = choices.entrySet().stream()
+                    .sorted(Comparator.comparing(choice -> station(choice.getKey())))
+                    .filter(choice -> word(choice).equalsIgnoreCase(wanted)
+                            || name(choice.getValue()).equalsIgnoreCase(wanted))
+                    .map(Map.Entry::getKey)
                     .findFirst();
             if (body.isEmpty()) {
                 return stations.text(player, "notoffered");
@@ -186,8 +190,23 @@ public final class StationCommand implements ModCommand {
         });
     }
 
-    private static String word(String body) {
-        return body.isEmpty() ? "none" : body.substring(body.indexOf(':') + 1);
+    /** A micro-planet's choice has its station's id, which says nothing: its name is the word. */
+    private static boolean station(String id) {
+        return !id.isEmpty() && id.indexOf(':') < 0;
+    }
+
+    private static String word(Map.Entry<String, String> choice) {
+        String id = choice.getKey();
+        if (station(id)) {
+            return name(choice.getValue());
+        }
+        return id.isEmpty() ? "none" : id.substring(id.indexOf(':') + 1);
+    }
+
+    /** The label without the distance after its last comma. */
+    private static String name(String label) {
+        int far = label.lastIndexOf(',');
+        return far < 0 ? label : label.substring(0, far);
     }
 
     private String close(PlayerId player, String rest) {
