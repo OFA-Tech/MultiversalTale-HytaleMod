@@ -87,6 +87,8 @@ dependencies {
     // Shipped by the Hytale server, so it is not bundled.
     compileOnly("com.google.code.gson:gson:2.14.0")
     testImplementation("com.google.code.gson:gson:2.14.0")
+    // Only for PageSelectorsTest: it has to intercept a final page.
+    testImplementation("org.mockito:mockito-core:5.20.0")
 
     // ControlCore is its own mod on the server, so it is not bundled.
     compileOnly("net.ofatech:controlcore:${prop("controlcore_version")}")

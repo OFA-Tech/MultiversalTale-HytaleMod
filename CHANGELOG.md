@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Places page no longer disconnects you when a place is listed four or more levels deep, such as a realm inside
+  other realms. Not seen in game.
 - The ground of "Mars, always night" should be lit like a clear night, under the same black starry sky. A world made
   before this keeps its old night. Not seen in game.
 - Addons can read which universe a place is in and which place repeats which (`PlacesApi.universeOf`,

@@ -19,6 +19,21 @@ Group {
     Visible: false;
   }
 
+  Group #Indent4 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
+  Group #Indent5 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
+  Group #Indent6 {
+    Anchor: (Width: 14);
+    Visible: false;
+  }
+
   Group {
     Anchor: (Width: 4, Right: 8);
 
