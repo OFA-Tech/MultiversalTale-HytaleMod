@@ -710,7 +710,7 @@ class ClockModuleTest {
     }
 
     @Test
-    void enteringOpenSpaceShowsNoonOnce() {
+    void enteringOpenSpaceShowsNightOnce() {
         floating = true;
         clocks.times.put(FOG, LocalDateTime.of(2001, 3, 4, 3, 30));
         settings.realism = Realism.OFF;
@@ -721,7 +721,8 @@ class ClockModuleTest {
         runEverySecond(body);
 
         assertThat(playerTime.shown).hasSize(1);
-        assertThat(playerTime.shown.getFirst().dayProgress()).isEqualTo(0.5);
+        // By night, or no stars are drawn.
+        assertThat(playerTime.shown.getFirst().dayProgress()).isZero();
         assertThat(playerTime.cleared).isEmpty();
 
         // A second tick in the same world sends nothing.
@@ -884,8 +885,8 @@ class ClockModuleTest {
 
         places = Places.withoutOwners(() -> new PlaceCatalog(
                 List.of(
-                        place("test:fog", UNKNOWN, true, Optional.of(FixedSky.DAY)),
-                        place("test:cloud", UNKNOWN, true, Optional.of(FixedSky.NIGHT))),
+                        place("test:fog", UNKNOWN, false, Optional.of(FixedSky.DAY)),
+                        place("test:cloud", UNKNOWN, false, Optional.of(FixedSky.NIGHT))),
                 List.of(),
                 List.of(),
                 Optional.empty(),
@@ -1152,7 +1153,7 @@ class ClockModuleTest {
     @Test
     void reloadChangesFixedSkyReSendsWithinASecond() {
         PlaceCatalog[] catalog = {
-            new PlaceCatalog(List.of(place("test:fog", UNKNOWN, true, Optional.of(FixedSky.DAY))), List.of())
+            new PlaceCatalog(List.of(place("test:fog", UNKNOWN, false, Optional.of(FixedSky.DAY))), List.of())
         };
         Places reloadablePlaces = Places.withoutOwners(() -> catalog[0]);
 
@@ -1197,7 +1198,7 @@ class ClockModuleTest {
 
         // Reload swaps the same place to eternal night.
         catalog[0] =
-                new PlaceCatalog(List.of(place("test:fog", UNKNOWN, true, Optional.of(FixedSky.NIGHT))), List.of());
+                new PlaceCatalog(List.of(place("test:fog", UNKNOWN, false, Optional.of(FixedSky.NIGHT))), List.of());
         reloadablePlaces.reload();
 
         myTurns.forEach(turn -> turn.accept(body));

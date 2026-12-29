@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open space now looks like night, with a see-through top of the sky so that stars show. Sunlight, heat and solar power there are counted as before. Not seen in game.
 - The message a stranded player gets for a refused command now names the ways out (`/space call`, `/space return`, `/space giveup`) instead of pointing at `/space`, which does not list them. Seen in game in English on 2026-12-29 with one player, before the closing full stop was added.
 - The Places page opens on the place you are in. In a world that is no place, such as the main world, it opens on the Earth, and on the first entry of the list when there is no Earth. Not seen in game.
 - Open space: floating is now sent to the player's game as their whole speed, because the old way left a player falling for ever. A player who travels in also starts at rest. Seen in game on 2026-12-29 with one player, no suit, at about 200 to 1000 frames a second: a traveller arrived without falling, drift speeds of about 3 blocks a second were kept east, south, up and down, and a stop held at once sideways. At rest the player still sinks slowly, about 0.036 blocks a second. Low frame rates have not been tried.

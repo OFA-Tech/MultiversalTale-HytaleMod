@@ -25,7 +25,7 @@
   "SkyTopColors": [
     {
       "Hour": 0,
-      "Color": "#000000ff"
+      "Color": "#00000000"
     }
   ],
   "SkySunsetColors": [
@@ -49,13 +49,13 @@
   "SunGlowColors": [
     {
       "Hour": 0,
-      "Color": "#ffffff30"
+      "Color": "#00000000"
     }
   ],
   "SunScales": [
     {
       "Hour": 0,
-      "Value": 1.0
+      "Value": 0
     }
   ],
   "MoonColors": [

@@ -548,6 +548,8 @@ class PlaceFilesTest {
 
         PlaceSheet space = shipped(loaded, "multiversaltale:open_space");
         assertThat(space.floating()).isTrue();
+        // Players see a night; sunlight, heat and solar power count the day.
+        assertThat(space.sky()).contains(net.ofatech.multiversaltale.domain.model.place.FixedSky.DAY);
         assertThat(space.starlight()).isEqualTo(new Starlight(4000, 9000, 18_000));
         assertThat(space.bodies()).containsExactly(new Body("multiversaltale:moon", new Vec(0, 0, 0), 64));
         assertThat(facts(space))

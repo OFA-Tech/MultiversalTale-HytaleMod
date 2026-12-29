@@ -234,7 +234,7 @@ public final class ClockModule implements FeatureModule {
         }
     }
 
-    /** Once a second, on the player's world thread: hold a player in open space to the fixed noon sky,
+    /** Once a second, on the player's world thread: hold a player to the fixed sky of their place,
      *  and let it go when they leave. Sends only when the player's world changes or the fixed value changes
      *  (a reload that swaps day for night re-sends within a second). */
     private void trackSky(LivingBody body) {
@@ -245,7 +245,9 @@ public final class ClockModule implements FeatureModule {
                 : Optional.empty();
         FixedSkyShown before = overridden.get(player);
         if (sky.isPresent()) {
-            double progress = sky.map(FixedSky::progress).orElse(NOON_DAY_PROGRESS);
+            // Open space is looked at by night, or no stars are drawn; what the sun gives there stays with the sheet.
+            boolean floating = places.in(world).map(PlaceSheet::floating).orElse(false);
+            double progress = floating ? FixedSky.NIGHT.progress() : sky.get().progress();
             if (before == null || !world.equals(before.world()) || progress != before.progress()) {
                 playerTime.show(player, progress);
                 overridden.put(player, new FixedSkyShown(world, progress));

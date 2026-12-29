@@ -40,7 +40,7 @@ class SkyWeatherFilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"moon, MT_Moon_Sky", "open_space, MT_Open_Space_Sky"})
+    @CsvSource({"moon, MT_Moon_Sky"})
     void thePlacesWithoutAirHaveABlackSkyWithStars(String sheet, String id) throws IOException {
         var world = json("/sheets/" + sheet + ".json").getAsJsonObject("world");
 
@@ -49,6 +49,25 @@ class SkyWeatherFilesTest {
         for (var color : weather(id).getAsJsonArray("SkyTopColors")) {
             assertThat(color.getAsJsonObject().get("Color").getAsString()).isEqualTo("#000000ff");
         }
+    }
+
+    /** A solid top hides the stars, and our Sun is drawn as a body, so Hytale's must not be a second one. */
+    @Test
+    void openSpaceShowsItsStarsAndNoSkySun() throws IOException {
+        var sky = weather("MT_Open_Space_Sky");
+
+        assertThat(color(sky, "SkyTopColors")).isEqualTo("#00000000");
+        assertThat(color(sky, "SunGlowColors")).isEqualTo("#00000000");
+        assertThat(sky.getAsJsonArray("SunScales")
+                        .get(0)
+                        .getAsJsonObject()
+                        .get("Value")
+                        .getAsDouble())
+                .isZero();
+    }
+
+    private static String color(JsonObject sky, String field) {
+        return sky.getAsJsonArray(field).get(0).getAsJsonObject().get("Color").getAsString();
     }
 
     /** Hytale picks the picture by the night, so only five of the same give a full moon in any night. */
