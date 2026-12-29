@@ -48,8 +48,8 @@ class SkyModelFilesTest {
 
     /** Our art is grey and coloured while the game runs; only pure grey takes the colour. */
     @Test
-    void everyPictureOfABodyIsPureGrey() throws Exception {
-        for (String folder : List.of("VFX/MultiversalTale/Bodies", "Resources/MultiversalTale")) {
+    void everyPictureOfABodyOrAMoonNightIsPureGrey() throws Exception {
+        for (String folder : List.of("VFX/MultiversalTale/Bodies", "Resources/MultiversalTale", "Sky/MoonCycle")) {
             try (var files = Files.list(Path.of("src/main/resources/Common", folder))) {
                 for (Path file :
                         files.filter(f -> f.toString().endsWith(".png")).toList()) {

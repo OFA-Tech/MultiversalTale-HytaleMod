@@ -1,4 +1,5 @@
 """Draws our eight moons, in the order of MoonPhase. Nothing is copied from Hytale's pictures.
+They are pure grey, as Hytale's are: the weather's moon colour tints them all.
 
 Run from the repository root: py tools/moon_pictures.py (needs Pillow).
 """
@@ -48,7 +49,7 @@ for index, name in enumerate(NAMES):
             shade = 0.78 + 0.22 * z
             lit = [v * shade for v in face.getpixel((px, py))]
             if index == 0:
-                picture.putpixel((px, py), (36, 38, 46, round(255 * edge)))
+                picture.putpixel((px, py), (38, 38, 38, round(255 * edge)))
             else:
-                picture.putpixel((px, py), (*[round(v) for v in lit], round(255 * edge * light)))
+                picture.putpixel((px, py), (*[round(0.21 * lit[0] + 0.72 * lit[1] + 0.07 * lit[2])] * 3, round(255 * edge * light)))
     picture.save(OUT / f"MT_Moon_{name}.png", optimize=True)
