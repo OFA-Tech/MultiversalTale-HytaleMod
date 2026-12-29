@@ -3,8 +3,11 @@
 A Hytale framework for worlds, planets and space. Built on
 [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) and following its architecture.
 
+**New, mostly not seen in game yet:** open space drawn as a night sky with round or blocky planets and a Sun, ways out
+on the Space page while stranded, and, off by default and for admins, a first place of another universe.
+
 **Status: early development.** The Moon, Mars, Titan, Europa, Callisto, Mercury, Io, open space, travel, the space suit and rooms that hold air are built and covered by
-unit tests, but nothing has been seen in game yet. What is there is in the [changelog](CHANGELOG.md), and what still has to
+unit tests, but little of it has been seen in game. What is there is in the [changelog](CHANGELOG.md), and what still has to
 be looked at is in the [in-game checks](docs/in-game-checks.md).
 
 Nobody has to type a command: **Ctrl + F** (ControlCore's key), Mod Hub, **MultiversalTale** ([every control](docs/screens.md)).

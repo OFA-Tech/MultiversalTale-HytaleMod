@@ -26,7 +26,7 @@ server's own day length and realism setting. Venus says it too, though nobody ca
 
 ## Open space
 
-The time stands at noon: there is no day or night. Sunlight follows where you are: 1,361 W/m² as far from the Sun as
+The time is counted as noon: there is no day or night, although the sky is drawn as night so that stars show. Sunlight follows where you are: 1,361 W/m² as far from the Sun as
 the Earth is, more nearer, less farther out. Your shade is a wall or a planet between you and the Sun's true direction,
 which is level with you, while the sky's sun is drawn overhead. The Places page there shows distances from where you are,
 without day or night. With ControlCore 0.28.0 its commands cannot change the time there.
@@ -34,7 +34,8 @@ without day or night. With ControlCore 0.28.0 its commands cannot change the tim
 A place sheet can set `eternal: "day"` or `eternal: "night"`: the clock keeps running, but each player there sees a
 fixed sky at noon or midnight, cleared when they leave. `sunUp` answers from the fixed sky — day never ends for eternal
 day, night never ends for eternal night — and solar panels follow it (full power at any hour for eternal day, none at
-any hour for eternal night). No shipped place uses the field. Not seen in game yet.
+any hour for eternal night). Only "Mars, always night" of another universe uses
+the field.
 
 ### Your space stations
 
@@ -90,6 +91,13 @@ or **Leave realm**, or return automatically after respawning. Logging out keeps 
 
 The realm's `temperatureMax` and `temperatureMin` burn and freeze even where the air is breathable, with the same cold
 and heat danger, suits and race protections as anywhere else.
+
+## Another universe
+
+Off by default. When an admin turns on the server setting "Other universes", admins see "Another universe" on the
+Places page. Its one place, "Mars, always night", repeats our Mars in a world of its own: the same kind of land and
+the same values, but not the same map, and nothing built on one is on the other. It is not drawn in open space.
+Turning the setting off keeps the worlds and the way back. Its ground light at night is not seen in game yet.
 
 ## Sources
 

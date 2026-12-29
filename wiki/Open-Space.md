@@ -5,8 +5,15 @@ In open space nothing stops you. You keep your speed and direction.
 You arrive beside the body you come from: from the main world beside the Earth, from the Moon beside the Moon. From a
 place that is near no body you arrive beside the Moon.
 
-The planets and moons hang where they really are, and each looks as large as it would from where you are, spinning on its axis. No Sun is
-drawn yet.
+The planets and moons hang where they really are, and each looks as large as it would from where you are, spinning on its axis.
+
+**How it looks** (not all seen in game yet):
+
+- Open space looks like night, so that stars show. Sunlight, heat and solar power are still counted as day.
+- Small stars are drawn below you too. Each player can switch them off ("Stars below in open space").
+- Planets and moons are lit by themselves, so they can be read on any side.
+- Our Sun is a ball where its light and heat come from, in the colour its heat gives. Hytale's own sun is hidden.
+- Each player picks "round" (default) or "blocky" bodies ("Open-space body style").
 
 The map and compass show other players where they really are.
 
@@ -20,6 +27,9 @@ The map and compass show other players where they really are.
 - **Survivor's return.** Stay alive for 10 minutes and you can go back without losing anything.
 - **While stranded** you cannot use claims by trust, travel with ControlCore, send private messages or type commands other than `/space`.
 - **Give up.** If you cannot move for 10 seconds you may choose a normal death.
+- **Ways out on the Space page.** While stranded, the page has buttons to call your group or everyone nearby, to go
+  back (with the minutes left) and a give up slider you hold for 3 seconds. The answer to a press is shown on the page.
+  Dying in open space sends you straight home. The last two points are not all seen in game.
 
 Planets and moons move while you are away. If one is where you logged out in deep space, you come back beside it.
 
