@@ -73,6 +73,12 @@ public final class DriftModule implements FeatureModule {
     /** Percent of a drifter's speed lost each second; a game choice, as space has no air to slow anyone. */
     private volatile IntSupplier drag = () -> 0;
 
+    private volatile Predicate<PlayerId> lowerStars = player -> true;
+
+    /** Stars all round the viewer's lower half, which the sky itself leaves black in open space. */
+    private static final OpenSpace.Seen STARS_BELOW =
+            new OpenSpace.Seen("multiversaltale:lower_stars", new Vec(0, 1.6, 0), 20, 0);
+
     /** Seconds since a player was put back and has not stood yet. */
     private final Map<PlayerId, Double> settling = new ConcurrentHashMap<>();
 
@@ -212,6 +218,7 @@ public final class DriftModule implements FeatureModule {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             returnWhen(found::safeReturn);
             slowedBy(found::driftDrag);
+            lowerStars = found::lowerStarsFor;
         });
         context.capabilities().find(PlayerMovement.class).ifPresent(found -> heldBy(found::frozen));
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
@@ -262,7 +269,12 @@ public final class DriftModule implements FeatureModule {
 
     private void turn(FloatingBody body, double seconds) {
         Spot feet = body.feet();
-        body.show(areas.view(feet));
+        List<OpenSpace.Seen> seen = areas.view(feet);
+        if (!seen.isEmpty() && lowerStars.test(body.player())) {
+            seen = java.util.stream.Stream.concat(seen.stream(), java.util.stream.Stream.of(STARS_BELOW))
+                    .toList();
+        }
+        body.show(seen);
         Optional<SpaceAreas.Step> step = areas.step(body.player(), feet, seconds);
         if (step.isPresent()) {
             switch (step.get().kind()) {

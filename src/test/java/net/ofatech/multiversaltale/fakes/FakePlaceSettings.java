@@ -208,6 +208,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     }
 
     @Override
+    public boolean lowerStarsFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return true;
+    }
+
+    @Override
     public boolean skyNoticesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
         return !muted.contains(player);
     }

@@ -1,0 +1,16 @@
+{
+  "Model": "VFX/MultiversalTale/Bodies/LowerStars.blockymodel",
+  "Texture": "VFX/MultiversalTale/Bodies/lower_stars.png",
+  "HitBox": {
+    "Min": {
+      "X": -2,
+      "Y": -2,
+      "Z": -2
+    },
+    "Max": {
+      "X": 2,
+      "Y": 2,
+      "Z": 2
+    }
+  }
+}

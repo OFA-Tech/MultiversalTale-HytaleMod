@@ -148,9 +148,11 @@ final class HytaleSky {
         holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createUnitScaleModel(asset)));
         holder.addComponent(EntityScaleComponent.getComponentType(), new EntityScaleComponent(scale));
         // The spin loops in the model; this is what starts it for whoever comes to see it.
-        ActiveAnimationComponent spin = new ActiveAnimationComponent();
-        spin.setPlayingAnimation(AnimationSlot.Status, "Spin");
-        holder.addComponent(ActiveAnimationComponent.getComponentType(), spin);
+        if (asset.getAnimationSetMap().containsKey("Spin")) {
+            ActiveAnimationComponent spin = new ActiveAnimationComponent();
+            spin.setPlayingAnimation(AnimationSlot.Status, "Spin");
+            holder.addComponent(ActiveAnimationComponent.getComponentType(), spin);
+        }
         holder.addComponent(drawn, owner);
         return commands.addEntity(holder, AddReason.SPAWN);
     }

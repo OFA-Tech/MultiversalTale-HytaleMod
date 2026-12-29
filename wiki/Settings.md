@@ -21,6 +21,7 @@ each gets its own switch there.
 | Sky events | `multiversaltale:sky-events` | on | Eclipses and other events show in the sky |
 | Sky events: notice | `multiversaltale:sky-notices` | on | Players are told one game hour before |
 | Sky and season notices | `multiversaltale:my-sky-notices` | on | Each player's own switch |
+| Stars below in open space | `multiversaltale:lower-stars` | on | Show me stars below me too (each player). |
 | Seasons | `multiversaltale:seasons` | on | The year has seasons |
 | Seasons: crops | `multiversaltale:season-crops` | on | Crops follow the seasons |
 | Length of the year | `multiversaltale:year-days` | 0 | 0 is 365 days, else 8 to 364. On balanced |

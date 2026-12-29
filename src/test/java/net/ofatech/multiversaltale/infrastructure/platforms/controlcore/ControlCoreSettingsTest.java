@@ -83,6 +83,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:weather-breaks-blocks",
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
+                        "multiversaltale:lower-stars",
                         "multiversaltale:seasons",
                         "multiversaltale:season-crops",
                         "multiversaltale:year-days",

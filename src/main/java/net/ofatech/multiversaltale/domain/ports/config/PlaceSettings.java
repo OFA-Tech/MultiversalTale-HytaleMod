@@ -70,6 +70,9 @@ public interface PlaceSettings {
     /** The player's own choice. */
     boolean skyNoticesFor(PlayerId player);
 
+    /** The player's own choice. */
+    boolean lowerStarsFor(PlayerId player);
+
     boolean seasons();
 
     boolean seasonCrops();

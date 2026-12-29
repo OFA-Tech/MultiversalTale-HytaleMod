@@ -47,6 +47,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> weatherBreaks;
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
+    private final Setting<Boolean> ownStars;
     private final Setting<Boolean> seasonCrops;
     private final Setting<Integer> yearDays;
     private final Setting<String> moonAndEclipses;
@@ -138,6 +139,11 @@ public final class ControlCoreSettings implements PlaceSettings {
         ownNotices = settings.register(SettingDefinition.player(MOD, "my-sky-notices", SettingType.bool(), true)
                         .named(text("settings.my_sky_notices", "Sky and season notices"))
                         .describedAs(text("settings.my_sky_notices.desc", "Tell me of sky events and new seasons."))
+                        .inCategory(category))
+                .value();
+        ownStars = settings.register(SettingDefinition.player(MOD, "lower-stars", SettingType.bool(), true)
+                        .named(text("settings.lower_stars", "Stars below in open space"))
+                        .describedAs(text("settings.lower_stars.desc", "Show me stars below me too."))
                         .inCategory(category))
                 .value();
         seasons = settings.register(SettingDefinition.server(MOD, "seasons", SettingType.bool(), true)
@@ -505,6 +511,11 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean skyNoticesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
         return ownNotices.get(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()));
+    }
+
+    @Override
+    public boolean lowerStarsFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return ownStars.get(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()));
     }
 
     @Override

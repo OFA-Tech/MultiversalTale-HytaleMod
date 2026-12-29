@@ -94,6 +94,51 @@ class DriftModuleTest {
         assertThat(body.moving.x()).isEqualTo(4);
     }
 
+    @Test
+    void theStarsBelowFollowTheViewerUnlessTheyAreSwitchedOff() {
+        RealPlaceSettings mine = new RealPlaceSettings();
+        DriftModule drift = driftWith(mine.settings);
+        drift.crossWith(seeing(new OpenSpace.Seen("a:b", Vec.ZERO, 1, 0)));
+
+        ticks(1);
+        assertThat(body.drawn).extracting(OpenSpace.Seen::body).containsExactly("a:b", "multiversaltale:lower_stars");
+
+        mine.stored.put(
+                "multiversaltale:lower-stars@"
+                        + net.ofatech.controlcore.domain.model.PlayerId.of(
+                                body.player().value()),
+                false);
+        ticks(1);
+        assertThat(body.drawn).extracting(OpenSpace.Seen::body).containsExactly("a:b");
+
+        // Nothing is drawn outside open space, so neither are the stars.
+        drift.crossWith(seeing());
+        mine.stored.clear();
+        ticks(1);
+        assertThat(body.drawn).isEmpty();
+    }
+
+    private static DriftModule.Areas seeing(OpenSpace.Seen... bodies) {
+        return new DriftModule.Areas() {
+            @Override
+            public java.util.Optional<net.ofatech.multiversaltale.application.place.SpaceAreas.Step> step(
+                    PlayerId player, Spot feet, double seconds) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public void forget(PlayerId player) {}
+
+            @Override
+            public void stuck(PlayerId player) {}
+
+            @Override
+            public List<OpenSpace.Seen> view(Spot feet) {
+                return List.of(bodies);
+            }
+        };
+    }
+
     private DriftModule driftWith(PlaceSettings settings) {
         DriftModule drift = new DriftModule(
                 places,
