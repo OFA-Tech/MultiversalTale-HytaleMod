@@ -397,6 +397,8 @@ Set `multiversaltale:survivor-wait` to 1 minute. One player in open space, with 
 
 Seen on 2026-12-28: after the 10-minute wait the page offered **Go back now**, and one click moved the player from open space to the main world where they had joined (850.5 121 246.5). Items, health and suit gas were not reported.
 
+Seen on 2026-12-29 (build c7390f8, one player): from the main world, the Places page opens on the Earth.
+
 After a crash the wait can be up to 5 minutes behind, because our player file is written that often.
 
 ### Seasons and crops
