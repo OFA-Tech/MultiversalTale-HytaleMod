@@ -77,7 +77,7 @@ class ShippedValuesTest {
     @ParameterizedTest
     @CsvSource({
         "MT_Moon_Sky, #000000ff, #ffffff, 1.0",
-        "MT_Open_Space_Sky, #00000000, #ffffff, 0.0",
+        "MT_Open_Space_Sky, #00000000, #00000000, 0.0",
         "MT_Mars_Sky, #b98a5cff, #fff1dc, 0.66",
         "MT_Titan_Sky, #b8782cff, #e0a050, 0.66"
     })
