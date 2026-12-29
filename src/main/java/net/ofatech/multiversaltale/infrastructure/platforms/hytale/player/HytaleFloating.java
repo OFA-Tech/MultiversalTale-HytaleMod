@@ -37,7 +37,6 @@ import com.hypixel.hytale.server.core.modules.entity.player.PlayerInput;
 import com.hypixel.hytale.server.core.modules.entity.player.PlayerSystems;
 import com.hypixel.hytale.server.core.modules.entity.teleport.Teleport;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
-import com.hypixel.hytale.server.core.modules.splitvelocity.VelocityConfig;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.system.PlayerVelocityInstructionSystem;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -65,14 +64,6 @@ public final class HytaleFloating implements Floating {
     /** Hytale's pull on players, in blocks/s2. */
     private static final double PULL = 32;
 
-    /** Hytale's air slows a push down; this keeps all of it. */
-    private static final VelocityConfig KEEP = new VelocityConfig();
-
-    static {
-        KEEP.setAirResistance(1);
-        KEEP.setAirResistanceMax(1);
-    }
-
     private final ComponentRegistryProxy<EntityStore> registry;
     private final Map<Ref<EntityStore>, GravityLanding> landings = new ConcurrentHashMap<>();
 
@@ -88,6 +79,21 @@ public final class HytaleFloating implements Floating {
         registry.registerSystem(new Landed());
         registry.registerSystem(new Left());
         registry.registerSystem(new Teleported());
+    }
+
+    /**
+     * Sends the speed that keeps a player moving like this until the next tick. Without a config the player's game
+     * takes it as their whole speed; with one it kept falling. In game it takes two steps in a server tick, pulling
+     * between them, so a quarter of the tick's pull is made up for.
+     */
+    static void send(Velocity velocity, Vec speed, double seconds) {
+        set(velocity, speed.plus(new Vec(0, PULL * seconds / 4, 0)));
+    }
+
+    /** Replaces the changes of this tick, which {@link FloatingBody#withHits} has already counted. */
+    private static void set(Velocity velocity, Vec speed) {
+        velocity.getInstructions().clear();
+        velocity.addInstruction(new Vector3d(speed.x(), speed.y(), speed.z()), null, ChangeVelocityType.Set);
     }
 
     private final class FirstLanding extends DamageEventSystem {
@@ -357,13 +363,12 @@ public final class HytaleFloating implements Floating {
             if (movement().getSettings().airDragMin != 1) {
                 air(1, 1, 0, 0, 0, 0, 0);
             }
-            // Until the next tick the pull goes on, so on average half a tick of it has to be made up for.
-            set(speed.plus(new Vec(0, PULL * seconds / 2, 0)), KEEP);
+            send(velocity, speed, seconds);
         }
 
         @Override
         public void moveTo(Spot spot) {
-            set(Vec.ZERO, null);
+            set(velocity, Vec.ZERO);
             var rotation = chunk.getComponent(index, TransformComponent.getComponentType())
                     .getRotation();
             commands.addComponent(
@@ -431,7 +436,7 @@ public final class HytaleFloating implements Floating {
                     normal.airControlMaxMultiplier,
                     normal.variableJumpFallForce);
             // The last push would otherwise never slow down.
-            set(ownSpeed(), null);
+            set(velocity, ownSpeed());
         }
 
         private MovementManager movement() {
@@ -456,12 +461,6 @@ public final class HytaleFloating implements Floating {
             settings.airControlMaxMultiplier = controlMax;
             settings.variableJumpFallForce = fallForce;
             movement().update(player.getPacketHandler());
-        }
-
-        /** Replaces the changes of this tick, which {@link #withHits} has already counted. */
-        private void set(Vec speed, VelocityConfig config) {
-            velocity.getInstructions().clear();
-            velocity.addInstruction(new Vector3d(speed.x(), speed.y(), speed.z()), config, ChangeVelocityType.Set);
         }
     }
 }
