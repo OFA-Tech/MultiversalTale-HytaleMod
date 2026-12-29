@@ -23,9 +23,19 @@ final class HytaleSkyModels {
         return new String(out);
     }
 
+    static final String OTHER_BLOCKY = "MT_Blocky_Other";
+
     static String of(String body) {
-        String key =
-                body.startsWith("multiversaltale:") ? "MT_Body_" + body.substring("multiversaltale:".length()) : OTHER;
-        return toHytaleKey(key);
+        return of(body, false);
+    }
+
+    /** The stars below are no body, so both styles show the same ones. */
+    static String of(String body, boolean blocky) {
+        boolean cube = blocky && !body.equals("multiversaltale:lower_stars");
+        if (!body.startsWith("multiversaltale:")) {
+            return cube ? OTHER_BLOCKY : OTHER;
+        }
+        String style = cube ? "MT_Blocky_" : "MT_Body_";
+        return toHytaleKey(style + body.substring("multiversaltale:".length()));
     }
 }

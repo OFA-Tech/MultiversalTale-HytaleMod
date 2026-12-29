@@ -64,6 +64,40 @@ class SkyModelFilesTest {
         }
     }
 
+    /** The blocky style has its own grey art for every body of ours, coloured while the game runs. */
+    @Test
+    void everyBodyHasAGreyCubeThatTakesAColour() throws Exception {
+        var catalog = new PlaceFiles(PlaceFiles.shipped(), folder, new RecordingLog()).load();
+        List<String> ids = new java.util.ArrayList<>(Places.withoutOwners(() -> catalog).bodies().stream()
+                .map(SkyBody::id)
+                .filter(id -> !id.equals("multiversaltale:open_space"))
+                .toList());
+        ids.add("other:body");
+
+        for (String id : ids) {
+            String model = HytaleSkyModels.of(id, true);
+            assertThat(model).startsWith("MT_Blocky_");
+            picture(model);
+            JsonObject asset;
+            try (var in = new InputStreamReader(
+                    getClass().getResourceAsStream("/Server/Models/MultiversalTale/" + model + ".json"),
+                    StandardCharsets.UTF_8)) {
+                asset = JsonParser.parseReader(in).getAsJsonObject();
+            }
+            assertThat(asset.get("GradientSet").getAsString()).as(model).isEqualTo("Colored_Cotton");
+            assertThat(asset.has("GradientId")).as(model).isTrue();
+            var picture = javax.imageio.ImageIO.read(
+                    getClass().getResource("/Common/" + asset.get("Texture").getAsString()));
+            for (int rgb : picture.getRGB(0, 0, picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())) {
+                assertThat((rgb >> 16) & 255)
+                        .as(model)
+                        .isEqualTo((rgb >> 8) & 255)
+                        .isEqualTo(rgb & 255);
+            }
+        }
+        assertThat(HytaleSkyModels.of("multiversaltale:lower_stars", true)).isEqualTo("MT_Body_Lower_Stars");
+    }
+
     /** Every file name under the model folder follows Hytale's rule: uppercase the first letter and the first letter
      *  after each "_", so MT_Body_Uranus.json is fine but MT_Body_uranus.json is not. */
     @Test

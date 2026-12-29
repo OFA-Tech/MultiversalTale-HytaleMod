@@ -1,0 +1,28 @@
+{
+  "Model": "VFX/MultiversalTale/Bodies/Cube.blockymodel",
+  "Texture": "VFX/MultiversalTale/Bodies/blocky_uranus.png",
+  "HitBox": {
+    "Min": {
+      "X": -1,
+      "Y": -1,
+      "Z": -1
+    },
+    "Max": {
+      "X": 1,
+      "Y": 1,
+      "Z": 1
+    }
+  },
+  "AnimationSets": {
+    "Spin": {
+      "Animations": [
+        {
+          "Animation": "VFX/MultiversalTale/Bodies/blocky_uranus.blockyanim",
+          "Looping": true
+        }
+      ]
+    }
+  },
+  "GradientSet": "Colored_Cotton",
+  "GradientId": "Turquoise"
+}
