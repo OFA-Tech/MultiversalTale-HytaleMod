@@ -93,6 +93,32 @@ class SkyModelFilesTest {
         assertThat(checked).isEqualTo(22);
     }
 
+    /** Open space is looked at by night, when a ball lit by the sky would be nearly black. */
+    @Test
+    void theBallOfAPlanetIsLitByItself() throws Exception {
+        try (var in = new InputStreamReader(
+                getClass().getResourceAsStream("/Common/VFX/MultiversalTale/Bodies/Ball.blockymodel"),
+                StandardCharsets.UTF_8)) {
+            assertThat(shading(JsonParser.parseReader(in))).isNotEmpty().containsOnly("fullbright");
+        }
+    }
+
+    private static List<String> shading(com.google.gson.JsonElement part) {
+        List<String> found = new java.util.ArrayList<>();
+        if (part.isJsonArray()) {
+            part.getAsJsonArray().forEach(child -> found.addAll(shading(child)));
+        } else if (part.isJsonObject()) {
+            part.getAsJsonObject().entrySet().forEach(entry -> {
+                if (entry.getKey().equals("shadingMode")) {
+                    found.add(entry.getValue().getAsString());
+                } else {
+                    found.addAll(shading(entry.getValue()));
+                }
+            });
+        }
+        return found;
+    }
+
     @org.junit.jupiter.api.io.TempDir
     java.nio.file.Path folder;
 
