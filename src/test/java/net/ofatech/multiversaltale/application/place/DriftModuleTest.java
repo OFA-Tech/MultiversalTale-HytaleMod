@@ -102,6 +102,8 @@ class DriftModuleTest {
 
         ticks(1);
         assertThat(body.drawn).extracting(OpenSpace.Seen::body).containsExactly("a:b", "multiversaltale:lower_stars");
+        // Two blocks of shell for each, and planets are drawn up to 150 blocks away.
+        assertThat(2 * body.drawn.getLast().radius()).isGreaterThan(150);
 
         mine.stored.put(
                 "multiversaltale:lower-stars@"

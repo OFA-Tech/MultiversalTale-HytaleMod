@@ -50,6 +50,17 @@ class HytaleSkyTest {
         assertThat(HytaleSky.near(384, 100)).isEqualTo(1);
     }
 
+    @Test
+    void theStarShellCountsAsFarAsItReaches() {
+        var at = new net.ofatech.multiversaltale.domain.model.place.Vec(0, 3, 0);
+        assertThat(HytaleSky.extent(new net.ofatech.multiversaltale.domain.model.space.OpenSpace.Seen(
+                        "multiversaltale:lower_stars", at, 96, 0)))
+                .isEqualTo(195);
+        assertThat(HytaleSky.extent(new net.ofatech.multiversaltale.domain.model.space.OpenSpace.Seen(
+                        "multiversaltale:moon", at, 96, 0)))
+                .isEqualTo(3);
+    }
+
     @SuppressWarnings("unchecked")
     private Ref<EntityStore> body(UUID player, Ref<EntityStore> viewer) throws Exception {
         var type = (ComponentType<EntityStore, Component<EntityStore>>)

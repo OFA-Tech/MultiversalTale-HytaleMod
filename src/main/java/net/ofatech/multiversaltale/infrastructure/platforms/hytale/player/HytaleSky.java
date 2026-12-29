@@ -93,10 +93,7 @@ final class HytaleSky {
         var position =
                 chunk.getComponent(index, TransformComponent.getComponentType()).getPosition();
         var eyes = chunk.getComponent(index, EntityTrackerSystems.EntityViewer.getComponentType());
-        double farthest = bodies.stream()
-                .mapToDouble(body -> body.offset().length())
-                .max()
-                .orElse(0);
+        double farthest = bodies.stream().mapToDouble(HytaleSky::extent).max().orElse(0);
         // All drawn nearer and as much smaller for somebody who does not see so far: they look and sort the same.
         double near = near(eyes == null ? Integer.MAX_VALUE : eyes.viewRadiusBlocks, farthest);
         for (OpenSpace.Seen body : bodies) {
@@ -128,6 +125,11 @@ final class HytaleSky {
         if (mine.isEmpty()) {
             entities.remove(player);
         }
+    }
+
+    /** How far from the viewer this is drawn: the star shell reaches two blocks times its number around them. */
+    static double extent(OpenSpace.Seen body) {
+        return body.offset().length() + (body.body().endsWith(":lower_stars") ? 2 * body.radius() : 0);
     }
 
     /** Also never past the sections that tick: Hytale parks a body out there and it is not seen. */

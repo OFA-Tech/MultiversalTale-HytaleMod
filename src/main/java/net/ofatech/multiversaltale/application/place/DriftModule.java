@@ -77,9 +77,12 @@ public final class DriftModule implements FeatureModule {
 
     private volatile Predicate<PlayerId> blocky = player -> false;
 
-    /** Stars all round the viewer's lower half, which the sky itself leaves black in open space. */
+    /**
+     * Stars all round the viewer's lower half, which the sky itself leaves black in open space. The shell is two blocks
+     * times this number across its radius, so that it stands behind the planets, drawn up to 150 blocks away.
+     */
     private static final OpenSpace.Seen STARS_BELOW =
-            new OpenSpace.Seen("multiversaltale:lower_stars", new Vec(0, 1.6, 0), 20, 0);
+            new OpenSpace.Seen("multiversaltale:lower_stars", new Vec(0, 1.6, 0), 96, 0);
 
     /** Seconds since a player was put back and has not stood yet. */
     private final Map<PlayerId, Double> settling = new ConcurrentHashMap<>();
