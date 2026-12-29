@@ -75,7 +75,9 @@ class ShippedFilesTest {
     @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
     void theStrandedRefusalNamesEveryWayOut(String language) {
         assertThat(Lang.read(language).get("multiversaltale.space.held"))
-                .contains("/space call", "/space return", "/space giveup");
+                .contains("/space call", "/space return", "/space giveup")
+                // ControlCore appends "You can use: /space" after a single space.
+                .endsWith(".");
     }
 
     /** SOURCE-TERMS asks for NASA's name, and for the authors of the Mars radiation number. */
