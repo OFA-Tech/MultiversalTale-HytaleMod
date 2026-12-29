@@ -62,13 +62,15 @@ public final class OpenSpace {
     private final Map<String, Double> tilts;
     /** W, of each body whose sheet has the field; empty where it says the value is unknown. */
     private final Map<String, Optional<Double>> stars;
+    /** Gradient of each star whose sheet knows how hot it is. */
+    private final Map<String, String> tints;
 
     /**
      * @param radiiKm of the bodies whose sheet knows it
      * @param worlds bodies that have a surface to go to
      */
     public OpenSpace(Map<String, Orbit> orbits, Map<String, Double> radiiKm, Set<String> worlds, Positions positions) {
-        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE, Map.of(), Map.of());
+        this(orbits, radiiKm, worlds, positions, body -> Double.MAX_VALUE, Map.of(), Map.of(), Map.of());
     }
 
     private OpenSpace(
@@ -78,7 +80,9 @@ public final class OpenSpace {
             Positions positions,
             ToDoubleFunction<String> room,
             Map<String, Double> tilts,
-            Map<String, Optional<Double>> stars) {
+            Map<String, Optional<Double>> stars,
+            Map<String, String> tints) {
+        this.tints = tints;
         this.stars = stars;
         this.room = room;
         this.tilts = tilts;
@@ -94,11 +98,16 @@ public final class OpenSpace {
         Map<String, Double> radii = new HashMap<>();
         Map<String, Double> tilts = new HashMap<>();
         Map<String, Optional<Double>> stars = new TreeMap<>();
+        Map<String, String> tints = new HashMap<>();
         for (SkyBody body : sky) {
             body.luminosity()
                     .ifPresent(watts -> stars.put(
                             body.id(),
                             watts instanceof Fact.Known<Double> known ? Optional.of(known.value()) : Optional.empty()));
+            if (body.luminosity().isPresent()
+                    && body.physics().meanTemperature() instanceof Fact.Known<Double> kelvin) {
+                tints.put(body.id(), StarColours.gradient(kelvin.value()));
+            }
             body.orbit().ifPresent(orbit -> orbits.put(body.id(), orbit));
             if (body.radius() instanceof Fact.Known<Double> km) {
                 radii.put(body.id(), km.value());
@@ -108,12 +117,12 @@ public final class OpenSpace {
             }
         }
         Positions positions = new Positions(new SkyModel(rules, Optional.empty()), orbits);
-        return new OpenSpace(orbits, radii, worlds, positions, body -> Double.MAX_VALUE, tilts, stars);
+        return new OpenSpace(orbits, radii, worlds, positions, body -> Double.MAX_VALUE, tilts, stars, tints);
     }
 
     /** The same space with no area wider than the layout has room for. */
     public OpenSpace within(ToDoubleFunction<String> room) {
-        return new OpenSpace(orbits, radiiKm, worlds, positions, room, tilts, stars);
+        return new OpenSpace(orbits, radiiKm, worlds, positions, room, tilts, stars, tints);
     }
 
     /**
@@ -539,7 +548,8 @@ public final class OpenSpace {
                     look.body(),
                     look.way().times(scale),
                     Math.min(look.radius() * scale, Math.max(reach, drawn)),
-                    tilts.getOrDefault(look.body(), 0.0)));
+                    tilts.getOrDefault(look.body(), 0.0),
+                    tints.getOrDefault(look.body(), "")));
         }
         return List.copyOf(seen);
     }
@@ -591,8 +601,15 @@ public final class OpenSpace {
      * @param offset blocks from the viewer
      * @param radius blocks
      * @param tilt of its axis, in degrees
+     * @param tint gradient of a star's colour; empty for the model's own
      */
-    public record Seen(String body, Vec offset, double radius, double tilt) {}
+    public record Seen(String body, Vec offset, double radius, double tilt, String tint) {
+
+        /** Drawn in the colour its model has. */
+        public Seen(String body, Vec offset, double radius, double tilt) {
+            this(body, offset, radius, tilt, "");
+        }
+    }
 
     /** The area's middle and how it is turned: the parent is always toward negative x. */
     public Frame frame(String area, double day) {

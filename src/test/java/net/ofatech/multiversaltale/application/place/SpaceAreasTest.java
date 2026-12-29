@@ -483,6 +483,8 @@ class SpaceAreasTest {
         assertThat(earth.tilt()).isEqualTo(23.44);
         // Drawn where its light comes from, the logical middle, and as big as it looks from the Moon.
         OpenSpace.Seen sun = one(seen, "multiversaltale:sun");
+        assertThat(sun.tint()).isEqualTo("Cream");
+        assertThat(earth.tint()).isEmpty();
         Vec light = areas.light(new Spot(openSpace, 640, 0, 0)).orElseThrow().toSun();
         assertThat(sun.offset().times(1 / sun.offset().length()).minus(light).length())
                 .isLessThan(1e-6);

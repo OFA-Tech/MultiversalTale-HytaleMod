@@ -48,7 +48,7 @@ class SkyModelFilesTest {
 
     /** Our art is grey and coloured while the game runs; only pure grey takes the colour. */
     @Test
-    void theSunIsGreyArtTintedYellow() throws Exception {
+    void theSunIsGreyArtThatTakesAColour() throws Exception {
         JsonObject sun;
         try (var in = new InputStreamReader(
                 getClass().getResourceAsStream("/Server/Models/MultiversalTale/MT_Body_Sun.json"),
@@ -56,7 +56,7 @@ class SkyModelFilesTest {
             sun = JsonParser.parseReader(in).getAsJsonObject();
         }
         assertThat(sun.get("GradientSet").getAsString()).isEqualTo("Colored_Cotton");
-        assertThat(sun.get("GradientId").getAsString()).isEqualTo("Yellow");
+        assertThat(sun.get("GradientId").getAsString()).isEqualTo("White");
         var picture = javax.imageio.ImageIO.read(
                 getClass().getResource("/Common/" + sun.get("Texture").getAsString()));
         for (int rgb : picture.getRGB(0, 0, picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())) {

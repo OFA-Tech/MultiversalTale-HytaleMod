@@ -27,7 +27,7 @@ if (controlCore != null) {
     }
 }
 
-// ScienceCore the same way. The -mt folder is this mod's fixed copy, at v0.3.1; it exists only on the owner's PC.
+// ScienceCore the same way. The -mt folder is this mod's fixed copy, at 0.4.0 (6ad0aa3, not tagged yet); it exists only on the owner's PC.
 listOf("../ScienceCore-HytaleMod-mt029", "../ScienceCore-HytaleMod").map(::file).firstOrNull { it.isDirectory }?.let {
     includeBuild(it) {
         dependencySubstitution { substitute(module("net.ofatech:sciencecore")).using(project(":")) }

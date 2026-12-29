@@ -184,6 +184,6 @@ class ShippedFilesTest {
         JsonObject needed = json("/manifest.json").getAsJsonObject("Dependencies");
 
         assertThat(needed.get("OFATech:ControlCore").getAsString()).isEqualTo(">=0.29.0");
-        assertThat(needed.get("OFATech:ScienceCore").getAsString()).isEqualTo(">=0.3.1");
+        assertThat(needed.get("OFATech:ScienceCore").getAsString()).isEqualTo(">=0.4.0");
     }
 }

@@ -1,7 +1,7 @@
 # Installing
 
 1. Use a Hytale server **0.8.3** (any 0.8.x) with Java 25.
-2. Put **ControlCore 0.29.0** or newer and **ScienceCore 0.3.1** or newer in the mods folder. ScienceCore 0.3.1 is a GitHub pre-release.
+2. Put **ControlCore 0.29.0** or newer and **ScienceCore 0.4.0** or newer in the mods folder. ScienceCore 0.4.0 is not published yet.
 3. Put the MultiversalTale jar in the mods folder. There is no release yet, so you build it from the source with
    `./gradlew clean build`.
 4. Start the server.

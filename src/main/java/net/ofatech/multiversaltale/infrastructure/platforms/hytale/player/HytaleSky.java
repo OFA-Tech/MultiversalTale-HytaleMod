@@ -145,7 +145,7 @@ final class HytaleSky {
         holder.addComponent(
                 TransformComponent.getComponentType(),
                 new TransformComponent(at, new Rotation3f(0, 0, (float) Math.toRadians(body.tilt()))));
-        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createUnitScaleModel(asset)));
+        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(model(asset, body.tint())));
         holder.addComponent(EntityScaleComponent.getComponentType(), new EntityScaleComponent(scale));
         // The spin loops in the model; this is what starts it for whoever comes to see it.
         if (asset.getAnimationSetMap().containsKey("Spin")) {
@@ -155,6 +155,37 @@ final class HytaleSky {
         }
         holder.addComponent(drawn, owner);
         return commands.addEntity(holder, AddReason.SPAWN);
+    }
+
+    private static Model model(ModelAsset asset, String tint) {
+        Model plain = Model.createUnitScaleModel(asset);
+        if (tint.isEmpty()) {
+            return plain;
+        }
+        return new Model(
+                plain.getModelAssetId(),
+                plain.getScale(),
+                plain.getRandomAttachmentIds(),
+                plain.getAttachments(),
+                plain.getBoundingBox(),
+                plain.getModel(),
+                plain.getTexture(),
+                plain.getGradientSet(),
+                tint,
+                plain.getEyeHeight(),
+                plain.getCrouchOffset(),
+                plain.getSittingOffset(),
+                plain.getSleepingOffset(),
+                plain.getAnimationSetMap(),
+                plain.getCamera(),
+                plain.getLight(),
+                plain.getParticles(),
+                plain.getTrails(),
+                plain.getBlockCollisionEffects(),
+                plain.getPhysicsValues(),
+                plain.getDetailBoxes(),
+                plain.getPhobia(),
+                plain.getPhobiaModelAssetId());
     }
 
     private final class OnlyTheirs extends EntityVisibilityFilter {

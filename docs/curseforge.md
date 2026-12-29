@@ -37,7 +37,7 @@ Ships are planned and not built.
 
 - Hytale server 0.8.3 (any 0.8.x)
 - [ControlCore](https://www.curseforge.com/hytale/mods/control-core) 0.29.0 or newer
-- ScienceCore 0.3.1 or newer
+- ScienceCore 0.4.0 or newer
 
 ## Credits
 
