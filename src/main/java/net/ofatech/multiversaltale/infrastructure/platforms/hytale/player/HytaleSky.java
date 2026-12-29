@@ -143,7 +143,7 @@ final class HytaleSky {
         return model != null && asset.getId().equals(model.getModel().getModelAssetId());
     }
 
-    /** A body another mod added has no picture of ours. */
+    /** A body another mod added has no picture of ours. ControlCore's recolouring would plug in on what this gives. */
     private static ModelAsset asset(String body, boolean blocky) {
         ModelAsset asset = ModelAsset.getAssetMap().getAsset(HytaleSkyModels.of(body, blocky));
         return asset != null

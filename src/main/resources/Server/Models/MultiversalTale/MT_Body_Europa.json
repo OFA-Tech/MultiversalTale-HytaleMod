@@ -22,5 +22,15 @@
         }
       ]
     }
-  }
+  },
+  "GradientSet": "Fantasy_Cotton",
+  "GradientId": "White",
+  "DefaultAttachments": [
+    {
+      "Model": "Resources/MultiversalTale/BallLand.blockymodel",
+      "Texture": "Resources/MultiversalTale/europa_land.png",
+      "GradientSet": "Fantasy_Cotton",
+      "GradientId": "Brown"
+    }
+  ]
 }

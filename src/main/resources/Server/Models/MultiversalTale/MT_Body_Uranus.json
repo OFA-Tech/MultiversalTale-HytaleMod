@@ -22,5 +22,7 @@
         }
       ]
     }
-  }
+  },
+  "GradientSet": "Eyes_Gradient",
+  "GradientId": "BlueLight"
 }

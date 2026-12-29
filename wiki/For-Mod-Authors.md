@@ -78,3 +78,10 @@ shows only to admins, while the server setting "Other universes" is on.
   the source of another.
 - When its world is first made, the values are saved in the `frozen` folder next to the server's place files, and they
   no longer follow the source. Delete that file to take today's values. The server's own file still applies on top.
+
+## Colours of planets and moons
+
+Their pictures are pure grey (red, green and blue equal), and the model says which of Hytale's colour ramps paints them.
+To change one, put a file of the same name in your pack's `Server/Models/MultiversalTale/`, a copy of ours (for Mars:
+`MT_Body_Mars.json`, and `MT_Blocky_Mars.json` for the blocky style), with another `GradientSet` and `GradientId`.
+A second colour, such as the Earth's land, is under `DefaultAttachments`. Not tried in game.

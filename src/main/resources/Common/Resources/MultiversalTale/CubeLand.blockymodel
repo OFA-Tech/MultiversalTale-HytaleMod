@@ -37,8 +37,8 @@
       },
       "children": [
         {
-          "id": "land",
-          "name": "land",
+          "id": "land1",
+          "name": "land1",
           "position": {
             "x": 0,
             "y": 0,

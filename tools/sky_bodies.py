@@ -1,12 +1,19 @@
-"""Draws the balls that stand for planets and moons in open space: one model, one picture each. All our own.
+"""Draws the balls and cubes that stand for planets and moons in open space. All our own, all grey.
 
-Run from the repository root: py tools/sky_bodies.py (needs Pillow).
+The colour comes from a Hytale gradient: each body gets the one nearest its colours below, and each grey is the one that
+gradient turns closest to the colour. Run from the repository root: py tools/sky_bodies.py (needs Pillow and an
+installed game, whose Assets.zip holds the gradients). Prints how far each body ends up from its colours.
 """
+import copy
+import io
 import json
 import math
+import os
 import pathlib
 import random
-from PIL import Image, ImageDraw
+import re
+import zipfile
+from PIL import Image, ImageChops, ImageDraw
 
 MODELS = pathlib.Path("src/main/resources/Common/VFX/MultiversalTale/Bodies")
 ASSETS = pathlib.Path("src/main/resources/Server/Models/MultiversalTale")
@@ -141,52 +148,62 @@ def picture(name, base, second, kind):
     return image
 
 
-MODELS.mkdir(parents=True, exist_ok=True)
-ASSETS.mkdir(parents=True, exist_ok=True)
-(MODELS / "Ball.blockymodel").write_text(json.dumps(ball(), indent=2) + "\n")
-for name, (base, second, kind) in BODIES.items():
-    picture(name, base, second, kind).save(MODELS / f"{name}.png")
-    asset = {
-        "Model": "VFX/MultiversalTale/Bodies/Ball.blockymodel",
-        "Texture": f"VFX/MultiversalTale/Bodies/{name}.png",
-        "HitBox": {"Min": {"X": -1, "Y": -1, "Z": -1}, "Max": {"X": 1, "Y": 1, "Z": 1}},
-        "AnimationSets": {
-            "Spin": {"Animations": [{"Animation": f"VFX/MultiversalTale/Bodies/{name}.blockyanim", "Looping": True}]}
-        },
-    }
-    nodes = [node["name"] for node in ball()["nodes"]]
-    (MODELS / f"{name}.blockyanim").write_text(json.dumps(spin(spin_days(name), nodes), indent=2) + "\n")
-    model = hytale_key(name)
-    (ASSETS / f"MT_Body_{model}.json").write_text(json.dumps(asset, indent=2) + "\n")
+def ramps():
+    """Every gradient that Hytale's own models use, as the colour it gives each grey from 0 to 255."""
+    game = pathlib.Path(os.environ["APPDATA"]) / "Hytale/install/release/package/game/latest/Assets.zip"
+    with zipfile.ZipFile(game) as assets:
+        used = set()
+        for entry in assets.namelist():
+            if entry.startswith("Server/Models/") and entry.endswith(".json"):
+                used.update(re.findall(r'"GradientSet"\s*:\s*"(\w+)"', assets.read(entry).decode("utf-8", "ignore")))
+        found = {}
+        for group in json.loads(assets.read("Cosmetics/CharacterCreator/GradientSets.json")):
+            if group["Id"] not in used:
+                continue
+            for name, gradient in group["Gradients"].items():
+                if "Texture" in gradient:
+                    image = Image.open(io.BytesIO(assets.read("Common/" + gradient["Texture"]))).convert("RGB")
+                    found[group["Id"], name] = [image.getpixel((x * image.width // 256, 0)) for x in range(256)]
+    return found
 
-# The blocky style: one cube with its corners on the round ball's radius, grey art that the game colours.
+
+def grey(ramp, colour):
+    return min(range(256), key=lambda i: sum((a - b) ** 2 for a, b in zip(ramp[i], colour)))
+
+
+def off(ramp, colour):
+    """The most one channel of the colour is missed by."""
+    return max(abs(a - b) for a, b in zip(ramp[grey(ramp, colour)], colour))
+
+
+# A difference this small is not worth leaving the set whose tint has been seen in game.
+NEAR = 6
+
+
+def nearest(pool, colours):
+    def score(key):
+        worst = max(off(pool[key], c) for c in colours)
+        return (worst > NEAR or key[0] != "Colored_Cotton", worst, sum(off(pool[key], c) for c in colours))
+
+    return min(sorted(pool), key=score)
+
+
+def fit(pool, base, second):
+    """One gradient for both colours, or a second part with its own where one gradient misses by much."""
+    both = nearest(pool, (base, second))
+    worst = max(off(pool[both], base), off(pool[both], second))
+    apart = nearest(pool, (base,)), nearest(pool, (second,))
+    if worst > 8 and max(off(pool[apart[0]], base), off(pool[apart[1]], second)) <= worst - 4:
+        return apart
+    return both, both
+
+
+RAMPS = ramps()
+
+
+# The blocky style: one cube with its corners on the round ball's radius.
 SIDE, TILE, BAR = 74, 74, 12
-GRADIENTS = {
-    "sun": "White", "mercury": "Grey", "venus": "Cream", "earth": "Blue", "moon": "Grey", "mars": "Red",
-    "phobos": "Brown", "deimos": "Brown", "ceres": "Grey", "jupiter": "Cream", "io": "Yellow", "europa": "Cream",
-    "ganymede": "Grey", "callisto": "Brown", "saturn": "Cream", "enceladus": "White", "titan": "Orange",
-    "uranus": "Turquoise", "titania": "Grey", "neptune": "Blue", "triton": "Cream", "pluto": "Brown",
-    "other": "Grey",
-}
 RINGED = ("saturn",)
-# What Hytale 0.8.3's Colored_Cotton gradients make of a grey, read from the game's gradient pictures.
-STOPS = (0, 50, 90, 120, 140, 170, 210, 255)
-RAMPS = {
-    "White": "394168 606c91 a3aab7 c7cdd6 dcdee4 f2f3f5 ffffff ffffff",
-    "Grey": "1d181b 494550 716e80 8e8ba1 a09cb5 bcb8d2 d7d2ee e6e1fe",
-    "Cream": "431f06 73532d a68c58 c9b277 dcc789 f1e0a2 fdf3c2 fefce4",
-    "Blue": "0e222e 123660 1e57a2 2d79d1 3b96e4 54b9ef 64d2f9 67d6fb",
-    "Red": "320203 5c0c0e 8d1c1d b02c2d c33839 d64f51 ef787a ffb4b6",
-    "Brown": "391116 501e1d 6c3125 83432d 975434 b37043 d18d58 e29d63",
-    "Yellow": "601604 8c490d ba7d1a d59c27 dda72f e6b63f ecc35c f1d68c",
-    "Orange": "5f181e 7e2c1e a34a24 bf622a cf7533 e19244 eeb157 f4c564",
-    "Turquoise": "082532 0f4550 1a6b74 248a91 2d9ca1 3fb5b5 5fd4cd 8ffdea",
-    "Green": "072016 183a19 2f5b1f 457726 55892c 70a339 9dcb4f d5fc6b",
-}
-# Brighter than this a planet or a moon glows like a star.
-GLOW = 175
-# Blue turns to a pale cyan well before that, so it stops sooner.
-CEILING = {"Blue": 135}
 FACES = ("front", "back", "left", "right", "top", "bottom")
 
 
@@ -209,123 +226,180 @@ def cube(ringed):
     return {"nodes": nodes, "format": "character", "lod": "off"}
 
 
-def land():
-    """The cube's faces once more, a hair larger, hung on the cube so that it turns with it."""
-    skin = cube(False)["nodes"][0]
-    skin["id"] = skin["name"] = "land"
-    skin["shape"]["stretch"] = {"x": 1.015, "y": 1.015, "z": 1.015}
-    hook = box("1", 0, 1, 1, 1)
-    hook["shape"] = {
-        "type": "none", "offset": {"x": 0, "y": 0, "z": 0}, "stretch": {"x": 1, "y": 1, "z": 1},
-        "settings": {"isPiece": True}, "textureLayout": {}, "unwrapMode": "custom", "visible": True,
-        "doubleSided": False, "shadingMode": "fullbright",
-    }
-    hook["children"] = [skin]
-    return {"nodes": [hook], "format": "character", "lod": "off"}
+def skin(parts):
+    """Each part's faces once more, a hair larger, hung on the part so that it turns with it."""
+    hooks = []
+    for part in parts:
+        over = copy.deepcopy(part)
+        over["id"] = over["name"] = "land" + part["name"]
+        over["position"] = {"x": 0, "y": 0, "z": 0}
+        over["shape"]["stretch"] = {k: round(v * 1.015, 4) for k, v in part["shape"]["stretch"].items()}
+        hook = box(part["name"], 0, 1, 1, 1)
+        hook["shape"] = {
+            "type": "none", "offset": {"x": 0, "y": 0, "z": 0}, "stretch": {"x": 1, "y": 1, "z": 1},
+            "settings": {"isPiece": True}, "textureLayout": {}, "unwrapMode": "custom", "visible": True,
+            "doubleSided": False, "shadingMode": "fullbright",
+        }
+        hook["children"] = [over]
+        hooks.append(hook)
+    return {"nodes": hooks, "format": "character", "lod": "off"}
 
 
-def light(colour):
-    return 0.3 * colour[0] + 0.59 * colour[1] + 0.11 * colour[2]
+def plain(value):
+    return (value, value, value)
 
 
-def grey_for(gradient, wanted):
-    """The grey that the gradient colours about as light as wanted."""
-    shown = [light(bytes.fromhex(colour)) for colour in RAMPS[gradient].split()]
-
-    def lightness(grey):
-        i = next(i for i in range(1, len(STOPS)) if grey <= STOPS[i])
-        part = (grey - STOPS[i - 1]) / (STOPS[i] - STOPS[i - 1])
-        return shown[i - 1] + part * (shown[i] - shown[i - 1])
-
-    return min(range(CEILING.get(gradient, 255) + 1), key=lambda grey: abs(lightness(grey) - min(wanted, GLOW)))
-
-
-def greys(name, base, second):
-    if name == "sun":
-        return 170, 85  # a star glows
-    # As light as the round ball of the same body; the marks stay 30 greys away to be seen.
-    gradient = GRADIENTS[name]
-    ground, mark = grey_for(gradient, light(base)), grey_for(gradient, light(second))
-    if abs(mark - ground) < 30:
-        mark = ground - 30 if light(second) < light(base) or ground + 30 > grey_for(gradient, GLOW) else ground + 30
-    return ground, mark
-
-
-def land_tiles():
-    """The Earth's land: a second part over the sea, clear where the sea shows."""
-    grey = grey_for("Green", light(BODIES["earth"][1]))
-    image = Image.new("RGBA", (256, 160), (0, 0, 0, 0))
-    for i in range(6):
-        rng = random.Random(f"land{i}")
-        tile = Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(tile)
-        for _ in range(4):
-            x, y = rng.randrange(12, TILE - 12), rng.randrange(12, TILE - 12)
-            for _ in range(5):
-                cx, cy, r = x + rng.randint(-9, 9), y + rng.randint(-9, 9), rng.randint(4, 9)
-                draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(grey, grey, grey, 255))
-        image.paste(tile, (TILE * (i % 3), TILE * (i // 3)))
-    return image
-
-
-def grey_tiles(name, base, second, kind):
-    ground, mark = greys(name, base, second)
+def tiles(name, ground, mark, kind):
+    """The cube's six faces in one picture; a ground of None leaves it clear, for the second part."""
     ringed = name in RINGED
-    image = Image.new("RGBA", (256, 256 if ringed else 160), (ground, ground, ground, 255))
+    back = (0, 0, 0, 0) if ground is None else (ground,) * 3 + (255,)
+    fill = (mark,) * 3 + (255,)
+    image = Image.new("RGBA", (256, 256 if ringed else 160), back)
     for i in range(6):
         rng = random.Random(f"{name}{i}")
-        tile = Image.new("RGBA", (TILE, TILE), (ground, ground, ground, 255))
+        tile = Image.new("RGBA", (TILE, TILE), back)
         draw = ImageDraw.Draw(tile)
-        if kind == "bands" and i < 4:
+        if name == "earth":
+            rng = random.Random(f"land{i}")
+            for _ in range(4):
+                x, y = rng.randrange(12, TILE - 12), rng.randrange(12, TILE - 12)
+                for _ in range(5):
+                    cx, cy, r = x + rng.randint(-9, 9), y + rng.randint(-9, 9), rng.randint(4, 9)
+                    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill)
+        elif kind == "bands" and i < 4:
             # The sides share one set of bands, so that they go round the cube.
             rng, y = random.Random(name), 0
             while y < TILE:
                 high = rng.randint(3, 9)
                 if rng.random() < 0.5:
-                    draw.rectangle([0, y, TILE, y + high], fill=(mark, mark, mark, 255))
+                    draw.rectangle([0, y, TILE, y + high], fill=fill)
                 y += high
-        elif name != "earth":  # its marks are the land
+        else:
             for _ in range(14):
                 x, y, r = rng.randrange(TILE), rng.randrange(TILE), rng.randint(2, 8)
-                draw.ellipse([x - r, y - r, x + r, y + r], fill=(mark, mark, mark, 255))
+                draw.ellipse([x - r, y - r, x + r, y + r], fill=fill)
         image.paste(tile, (TILE * (i % 3), TILE * (i // 3)))
     if ringed:
         draw = ImageDraw.Draw(image)
         for y in range(160, 256, 4):
-            draw.line([0, y, 255, y], fill=(mark, mark, mark, 255))
+            draw.line([0, y, 255, y], fill=fill)
     return image
 
 
-def asset_of(model, name, clip, gradient=None):
+def asset_of(model, name, clip, gradient):
     asset = {
         "Model": f"VFX/MultiversalTale/Bodies/{model}.blockymodel",
         "Texture": f"VFX/MultiversalTale/Bodies/{name}.png",
         "HitBox": {"Min": {"X": -1, "Y": -1, "Z": -1}, "Max": {"X": 1, "Y": 1, "Z": 1}},
         "AnimationSets": {"Spin": {"Animations": [{"Animation": f"VFX/MultiversalTale/Bodies/{clip}.blockyanim", "Looping": True}]}},
     }
-    if gradient:
-        asset["GradientSet"], asset["GradientId"] = "Colored_Cotton", gradient
+    asset["GradientSet"], asset["GradientId"] = gradient
     return asset
 
 
-for name, (base, second, kind) in {**BODIES, "sun": ((255, 255, 255), (170, 170, 170), "spots")}.items():
+def second_part(asset, model, texture, image, gradient):
+    # Hytale takes an attached part only from a few folders; Resources is one.
+    ATTACHED.mkdir(parents=True, exist_ok=True)
+    image.save(ATTACHED / f"{texture}.png")
+    asset["DefaultAttachments"] = [{
+        "Model": f"Resources/MultiversalTale/{model}.blockymodel",
+        "Texture": f"Resources/MultiversalTale/{texture}.png",
+        "GradientSet": gradient[0],
+        "GradientId": gradient[1],
+    }]
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+# The cubes are darker than the balls, so that they do not glow.
+CUBES = {
+    "mercury": ((134, 130, 151), (88, 84, 99)),
+    "venus": ((198, 175, 117), (163, 136, 85)),
+    "earth": ((30, 90, 169), (79, 131, 42)),
+    "moon": ((175, 171, 197), (112, 109, 126)),
+    "mars": ((208, 70, 71), (164, 37, 38)),
+    "phobos": ((152, 86, 54), (116, 54, 38)),
+    "deimos": ((171, 104, 62), (139, 73, 47)),
+    "ceres": ((118, 115, 134), (170, 166, 191)),
+    "jupiter": ((198, 175, 117), (149, 121, 74)),
+    "io": ((226, 173, 52), (164, 99, 19)),
+    "europa": ((198, 175, 117), (143, 114, 68)),
+    "ganymede": ((141, 137, 160), (175, 171, 197)),
+    "callisto": ((128, 64, 44), (221, 152, 96)),
+    "saturn": ((198, 175, 117), (163, 136, 85)),
+    "enceladus": ((172, 179, 191), (112, 123, 153)),
+    "titan": ((221, 139, 63), (201, 107, 46)),
+    "uranus": ((94, 211, 204), (70, 188, 187)),
+    "titania": ((140, 137, 159), (105, 102, 118)),
+    "neptune": ((39, 108, 197), (24, 75, 142)),
+    "triton": ((198, 175, 117), (163, 136, 85)),
+    "pluto": ((226, 157, 99), (151, 85, 53)),
+    "other": ((150, 147, 170), (110, 106, 123)),
+}
+
+MODELS.mkdir(parents=True, exist_ok=True)
+ASSETS.mkdir(parents=True, exist_ok=True)
+ATTACHED.mkdir(parents=True, exist_ok=True)
+write(MODELS / "Ball.blockymodel", ball())
+for name, (base, second, kind) in BODIES.items():
     ringed = name in RINGED
-    model, art = "CubeRing" if ringed else "Cube", f"blocky_{name}"
-    shape_file = cube(ringed)
-    (MODELS / f"{model}.blockymodel").write_text(json.dumps(shape_file, indent=2) + "\n")
-    grey_tiles(name, base, second, kind).save(MODELS / f"{art}.png")
-    turn = spin(spin_days(name), [node["name"] for node in shape_file["nodes"]])
-    (MODELS / f"{art}.blockyanim").write_text(json.dumps(turn, indent=2) + "\n")
-    asset = asset_of(model, art, art, GRADIENTS[name])
-    if name == "earth":
-        # Hytale takes an attached part only from a few folders; Resources is one.
-        ATTACHED.mkdir(parents=True, exist_ok=True)
-        land_tiles().save(ATTACHED / "blocky_earth_land.png")
-        (ATTACHED / "CubeLand.blockymodel").write_text(json.dumps(land(), indent=2) + "\n")
-        asset["DefaultAttachments"] = [{
-            "Model": "Resources/MultiversalTale/CubeLand.blockymodel",
-            "Texture": "Resources/MultiversalTale/blocky_earth_land.png",
-            "GradientSet": "Colored_Cotton",
-            "GradientId": "Green",
-        }]
-    (ASSETS / f"MT_Blocky_{hytale_key(name)}.json").write_text(json.dumps(asset, indent=2) + "\n")
+    model = hytale_key(name)
+    for style, shape_file, clip, art in (
+        ("Body", ball(), name, name),
+        ("Blocky", cube(ringed), f"blocky_{name}", f"blocky_{name}"),
+    ):
+        round_one = style == "Body"
+        shape_name = "Ball" if round_one else "CubeRing" if ringed else "Cube"
+        if not round_one:
+            write(MODELS / f"{shape_name}.blockymodel", shape_file)
+        write(MODELS / f"{clip}.blockyanim", spin(spin_days(name), [node["name"] for node in shape_file["nodes"]]))
+        colour, other = (base, second) if round_one else CUBES[name]
+        main, over = fit(RAMPS, colour, other)
+        ground, mark = grey(RAMPS[main], colour), grey(RAMPS[over], other)
+        if main == over and ground == mark:
+            mark = ground + 1
+        two = main != over
+        under = ground if two else mark
+        asset = asset_of(shape_name, art, clip, main)
+        if round_one:
+            picture(name, plain(ground), plain(under), kind).save(MODELS / f"{art}.png")
+        else:
+            tiles(name, ground, under, kind).save(MODELS / f"{art}.png")
+        if two:
+            land_name = "BallLand" if round_one else "CubeLand"
+            write(ATTACHED / f"{land_name}.blockymodel", skin(shape_file["nodes"][: None if round_one else 1]))
+            if round_one:
+                marks = picture(name, (0, 0, 0), (255, 255, 255), kind).convert("L")
+                image = Image.new("RGBA", (SIZE, SIZE), (mark,) * 3 + (0,))
+                image.putalpha(marks)
+                image = Image.composite(image, Image.new("RGBA", (SIZE, SIZE)), marks)
+            else:
+                image = tiles(name, None, mark, kind)
+            second_part(asset, land_name, f"{art}_land", image, over)
+        write(ASSETS / f"MT_{style}_{model}.json", asset)
+
+        shown = picture(name, (0, 0, 0), (255, 255, 255), kind).convert("L").tobytes()
+        marked = sum(1 for x in shown if x) / len(shown)
+        misses = off(RAMPS[main], colour), off(RAMPS[over], other)
+        names = "/".join(main) + (f" + {'/'.join(over)}" if two else "")
+        average = (1 - marked) * misses[0] + marked * misses[1]
+        print(f"{style} {name}: {names}; off on average {average:.1f}, at worst {max(misses)} of 255")
+
+# The Sun takes its colour from its temperature. Its cube has the greys of the round sun.png, so that it glows as much.
+sun_shape = cube(False)
+write(MODELS / "Cube.blockymodel", sun_shape)
+tiles("sun", 236, 214, "spots").save(MODELS / "blocky_sun.png")
+write(MODELS / "blocky_sun.blockyanim", spin(spin_days("sun"), ["1"]))
+write(ASSETS / "MT_Blocky_Sun.json", asset_of("Cube", "blocky_sun", "blocky_sun", ("Colored_Cotton", "White")))
+
+# The small stars below the player: one colour, on a model of their own.
+stars = (165, 168, 176)
+key = nearest(RAMPS, (stars,))
+value = grey(RAMPS[key], stars)
+Image.new("RGBA", (SIZE, SIZE), (value,) * 3 + (255,)).save(MODELS / "lower_stars.png")
+lower = json.loads((ASSETS / "MT_Body_Lower_Stars.json").read_text(encoding="utf-8"))
+lower["GradientSet"], lower["GradientId"] = key
+write(ASSETS / "MT_Body_Lower_Stars.json", lower)
+print(f"lower_stars: {'/'.join(key)}; off {off(RAMPS[key], stars)} of 255")

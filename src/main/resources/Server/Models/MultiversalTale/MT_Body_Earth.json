@@ -22,5 +22,15 @@
         }
       ]
     }
-  }
+  },
+  "GradientSet": "Flashy_Synthetic",
+  "GradientId": "Blue",
+  "DefaultAttachments": [
+    {
+      "Model": "Resources/MultiversalTale/BallLand.blockymodel",
+      "Texture": "Resources/MultiversalTale/earth_land.png",
+      "GradientSet": "Fantasy_Cotton",
+      "GradientId": "Green"
+    }
+  ]
 }
