@@ -133,6 +133,7 @@ call.no_suit = No suit
 call.for_you = You passed out. Your group was called
 space.call.sent = Your call was sent
 space.call.nobody = Nobody got your call. Try /space call group or /space call near
+space.call.nobody_page = Nobody got your call
 space.call.too_soon = Wait a moment before you call again
 space.call.not_floating = You can only call for help while you float in space
 space.call.auto_on = Your group is called when you pass out

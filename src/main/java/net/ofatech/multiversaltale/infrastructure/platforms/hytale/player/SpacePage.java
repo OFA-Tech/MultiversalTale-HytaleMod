@@ -76,7 +76,7 @@ final class SpacePage extends InteractiveCustomUIPage<PlacesPage.Event> {
             screen.act(event.action);
         }
         SpaceView now = screen.view();
-        show(new SpaceView(now.lines(), now.ways(), released));
+        show(new SpaceView(now.lines(), now.ways(), released, now.note()));
     }
 
     @Override
@@ -115,8 +115,11 @@ final class SpacePage extends InteractiveCustomUIPage<PlacesPage.Event> {
         }
         Anchor size = new Anchor();
         size.setWidth(Value.of(420));
-        size.setHeight(Value.of(view.ways().isPresent() ? 540 : 380));
+        int noteHeight = view.note().isEmpty() ? 0 : 40;
+        size.setHeight(Value.of((view.ways().isPresent() ? 540 : 380) + noteHeight));
         commands.setObject("#Panel.Anchor", size);
+        commands.set("#Note.Visible", !view.note().isEmpty());
+        commands.set("#Note.Text", view.note());
         commands.set("#Ways.Visible", view.ways().isPresent());
         view.ways().ifPresent(ways -> {
             commands.set("#CallGroup.Visible", ways.group().isPresent());

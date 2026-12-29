@@ -154,6 +154,7 @@ public final class SpaceModule implements FeatureModule {
         private final PlayerId player;
         private final GiveUpHold held;
         private SpaceView shown;
+        private String note = "";
         private Consumer<SpaceView> listener = view -> {};
 
         private Screen(PlayerId player) {
@@ -163,7 +164,7 @@ public final class SpaceModule implements FeatureModule {
 
         @Override
         public synchronized SpaceView view() {
-            shown = new SpaceView(lines(player), ways(player), false);
+            shown = new SpaceView(lines(player), ways(player), false, note);
             return shown;
         }
 
@@ -200,15 +201,22 @@ public final class SpaceModule implements FeatureModule {
         }
 
         private void call(CallModule.To to) {
-            sayKey("space.call." + calls.call(player, Optional.of(to)).name().toLowerCase(Locale.ROOT));
+            String key =
+                    "space.call." + calls.call(player, Optional.of(to)).name().toLowerCase(Locale.ROOT);
+            sayKey(key);
+            // The chat answer names commands; on the page their buttons are right there.
+            if (key.equals("space.call.nobody")) {
+                note = translations.text(player, "multiversaltale." + key + "_page");
+            }
         }
 
         private void sayKey(String key) {
             say(translations.text(player, "multiversaltale." + key));
         }
 
-        /** The page has no line for answers, so they go where the commands' answers go. */
+        /** Chat is hidden while a page is open, so the page shows it too. */
         private void say(String text) {
+            note = text;
             if (!text.isEmpty()) {
                 messenger.send(player, text);
             }
@@ -231,7 +239,7 @@ public final class SpaceModule implements FeatureModule {
             SpaceView before = shown;
             SpaceView now = view();
             if (lost || !now.equals(before)) {
-                listener.accept(new SpaceView(now.lines(), now.ways(), lost));
+                listener.accept(new SpaceView(now.lines(), now.ways(), lost, now.note()));
             }
         }
     }

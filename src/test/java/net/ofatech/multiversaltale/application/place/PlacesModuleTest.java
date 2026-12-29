@@ -3407,6 +3407,28 @@ class PlacesModuleTest {
     }
 
     @Test
+    void theSpacePageShowsTheLastAnswerOnItsOwnLine() {
+        points.put(player, HOME);
+        strand();
+        var page = spacePage();
+        messenger.sent.clear();
+        assertThat(page.view().note()).isEmpty();
+
+        // Chat keeps the commands to try; the page has them as buttons.
+        page.act("call:near");
+        assertThat(page.view().note()).isEqualTo("Nobody got your call");
+        assertThat(messenger.sent.toString()).contains("/space call group");
+
+        page.act("return");
+        assertThat(page.view().note()).contains("10 min");
+
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(1);
+        page.release();
+        assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.places.hold.too_short"));
+    }
+
+    @Test
     void aClosedSpacePageDoesNothing() {
         points.put(player, HOME);
         strand();

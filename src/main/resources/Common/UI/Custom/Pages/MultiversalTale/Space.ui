@@ -25,6 +25,12 @@ $C.@PageOverlay {
         FlexWeight: 1;
       }
 
+      Label #Note {
+        Anchor: (Top: 8);
+        Style: (...@TextStyle, FontSize: 15, TextColor: #f2efe6);
+        Visible: false;
+      }
+
       Group #Ways {
         LayoutMode: Top;
         Visible: false;

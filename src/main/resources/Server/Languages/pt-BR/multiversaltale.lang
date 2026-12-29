@@ -133,6 +133,7 @@ call.no_suit = Sem traje
 call.for_you = Você desmaiou. Seu grupo foi chamado
 space.call.sent = Seu chamado foi enviado
 space.call.nobody = Ninguém recebeu seu chamado. Tente /space call group ou /space call near
+space.call.nobody_page = Ninguém recebeu seu chamado
 space.call.too_soon = Espere um pouco antes de chamar de novo
 space.call.not_floating = Você só pode pedir ajuda enquanto flutua no espaço
 space.call.auto_on = Seu grupo será chamado quando você desmaiar
