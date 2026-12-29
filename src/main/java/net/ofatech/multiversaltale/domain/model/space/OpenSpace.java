@@ -513,17 +513,19 @@ public final class OpenSpace {
 
     /**
      * The planets and moons as they are drawn for somebody: where they are no farther than the reach, smaller the
-     * farther they really are, so that each looks its size. The Sun has no path of its own here and is not one of them.
+     * farther they really are, so that each looks its size. Our Sun has no path: it stands in the logical middle,
+     * where its light comes from.
      *
      * @param eye logical
      * @param turn of the area the viewer is in
      */
     public List<Seen> seen(Vec eye, double turn, double day, double reach) {
         Frame blocks = new Frame(Vec.ZERO, turn);
-        List<Look> looks = orbits.keySet().stream()
+        Stream<String> sun = radiiKm.containsKey(Positions.SUN) ? Stream.of(Positions.SUN) : Stream.empty();
+        List<Look> looks = Stream.concat(sun, orbits.keySet().stream())
                 .sorted()
-                .flatMap(body -> at(body, day).stream()
-                        .map(middle -> new Look(body, blocks.local(middle.minus(eye)), radius(body))))
+                .flatMap(body -> (body.equals(Positions.SUN) ? Optional.of(Vec.ZERO) : at(body, day))
+                        .stream().map(middle -> new Look(body, blocks.local(middle.minus(eye)), radius(body))))
                 // Smaller than this is a dot that would not be sent.
                 .filter(look -> look.radius() * Math.min(1, reach / look.distance()) >= 0.5)
                 .sorted(Comparator.comparingDouble(Look::distance))

@@ -459,7 +459,7 @@ class SpaceAreasTest {
     }
 
     @Test
-    void thePlanetsAndMoonsAreSeenButNotTheSun() throws Exception {
+    void thePlanetsMoonsAndOurSunAreSeen() throws Exception {
         SpaceAreas areas = areas();
         areas.build(Optional.of(TURNING));
 
@@ -467,8 +467,8 @@ class SpaceAreasTest {
 
         assertThat(seen)
                 .extracting(OpenSpace.Seen::body)
-                .contains("multiversaltale:moon", "multiversaltale:earth")
-                .doesNotContain("multiversaltale:sun", "multiversaltale:open_space");
+                .contains("multiversaltale:moon", "multiversaltale:earth", "multiversaltale:sun")
+                .doesNotContain("multiversaltale:open_space");
         // By the Moon, which is near enough to be drawn where and as big as it is.
         OpenSpace.Seen moon = seen.stream()
                 .filter(body -> body.body().equals("multiversaltale:moon"))
@@ -481,6 +481,13 @@ class SpaceAreasTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(earth.tilt()).isEqualTo(23.44);
+        // Drawn where its light comes from, the logical middle, and as big as it looks from the Moon.
+        OpenSpace.Seen sun = one(seen, "multiversaltale:sun");
+        Vec light = areas.light(new Spot(openSpace, 640, 0, 0)).orElseThrow().toSun();
+        assertThat(sun.offset().times(1 / sun.offset().length()).minus(light).length())
+                .isLessThan(1e-6);
+        assertThat(Math.toDegrees(2 * Math.asin(sun.radius() / sun.offset().length())))
+                .isBetween(6.0, 7.0);
         // The farther ones are drawn about the reach and as small as they look from here.
         assertThat(seen).allSatisfy(body -> assertThat(body.offset().length()).isBetween(0.0, 200.0));
     }

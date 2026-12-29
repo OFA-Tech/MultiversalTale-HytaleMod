@@ -29,9 +29,7 @@ class SkyModelFilesTest {
         var places = Places.withoutOwners(() -> catalog);
         List<String> names = places.bodies().stream()
                 .map(SkyBody::id)
-                .filter(id -> id.startsWith("multiversaltale:")
-                        && !id.equals("multiversaltale:sun")
-                        && !id.equals("multiversaltale:open_space"))
+                .filter(id -> id.startsWith("multiversaltale:") && !id.equals("multiversaltale:open_space"))
                 .map(id -> id.substring("multiversaltale:".length()))
                 .toList();
 
@@ -46,6 +44,24 @@ class SkyModelFilesTest {
             }
         }
         picture(HytaleSkyModels.OTHER);
+    }
+
+    /** Our art is grey and coloured while the game runs; only pure grey takes the colour. */
+    @Test
+    void theSunIsGreyArtTintedYellow() throws Exception {
+        JsonObject sun;
+        try (var in = new InputStreamReader(
+                getClass().getResourceAsStream("/Server/Models/MultiversalTale/MT_Body_Sun.json"),
+                StandardCharsets.UTF_8)) {
+            sun = JsonParser.parseReader(in).getAsJsonObject();
+        }
+        assertThat(sun.get("GradientSet").getAsString()).isEqualTo("Colored_Cotton");
+        assertThat(sun.get("GradientId").getAsString()).isEqualTo("Yellow");
+        var picture = javax.imageio.ImageIO.read(
+                getClass().getResource("/Common/" + sun.get("Texture").getAsString()));
+        for (int rgb : picture.getRGB(0, 0, picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())) {
+            assertThat((rgb >> 16) & 255).isEqualTo((rgb >> 8) & 255).isEqualTo(rgb & 255);
+        }
     }
 
     /** Every file name under the model folder follows Hytale's rule: uppercase the first letter and the first letter
