@@ -2540,6 +2540,19 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aPlayerWithNoRecordedPlaceInARemovedWorldIsSentToTheMainWorld() {
+        ownLand(true);
+        realm("enter test:land");
+        points.clear();
+
+        catalog = new PlaceCatalog(List.of(), List.of());
+        page().act("reload");
+
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
     void realmUsageListsEvenAClosedLayer() {
         veil(false, false);
 
