@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open space, blocky style: planets and moons are darker so that they do not glow like stars, and the blocky Earth has green land on a blue sea. Not seen in game.
 - Another universe, first step: a server setting, off by default, lets admins visit a Mars where it is always night, in its own world. Not seen in game.
 - Giving up: a slider held too long is now answered as too long, not too short, and counts again only after it is moved off the end. Not seen in game.
 - Open space: each player can choose "blocky" instead of "round" for how planets, moons and stars look ("Open-space body style" in the settings). Round stays the default. Not seen in game.

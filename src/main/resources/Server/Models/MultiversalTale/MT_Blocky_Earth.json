@@ -24,5 +24,13 @@
     }
   },
   "GradientSet": "Colored_Cotton",
-  "GradientId": "Blue"
+  "GradientId": "Blue",
+  "DefaultAttachments": [
+    {
+      "Model": "Resources/MultiversalTale/CubeLand.blockymodel",
+      "Texture": "Resources/MultiversalTale/blocky_earth_land.png",
+      "GradientSet": "Colored_Cotton",
+      "GradientId": "Green"
+    }
+  ]
 }

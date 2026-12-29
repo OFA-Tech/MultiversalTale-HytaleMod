@@ -98,6 +98,103 @@ class SkyModelFilesTest {
         assertThat(HytaleSkyModels.of("multiversaltale:lower_stars", true)).isEqualTo("MT_Body_Lower_Stars");
     }
 
+    /**
+     * The brightest grey each gradient may be given on a planet or moon: above it the colour gets so light that the
+     * body glows like a star. Read off Hytale 0.8.3's gradient pictures.
+     */
+    private static final java.util.Map<String, Integer> BRIGHTEST = java.util.Map.of(
+            "White",
+            96,
+            "Grey",
+            158,
+            "Cream",
+            118,
+            "Blue",
+            135,
+            "Red",
+            230,
+            "Brown",
+            255,
+            "Yellow",
+            155,
+            "Orange",
+            196,
+            "Turquoise",
+            210,
+            "Green",
+            211);
+
+    @Test
+    void noCubeOfAPlanetOrMoonIsBrightEnoughToGlow() throws Exception {
+        for (Path file : blockyModels()) {
+            if (file.getFileName().toString().equals("MT_Blocky_Sun.json")) {
+                continue; // stars glow
+            }
+            JsonObject asset = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            List<JsonObject> parts = new java.util.ArrayList<>(List.of(asset));
+            if (asset.has("DefaultAttachments")) {
+                asset.getAsJsonArray("DefaultAttachments").forEach(part -> parts.add(part.getAsJsonObject()));
+            }
+            for (JsonObject part : parts) {
+                assertThat(brightest(part))
+                        .as(file.getFileName() + " " + part.get("GradientId").getAsString())
+                        .isLessThanOrEqualTo(
+                                BRIGHTEST.get(part.get("GradientId").getAsString()));
+            }
+        }
+    }
+
+    /** One gradient colours one part, so blue sea and green land take two. */
+    @Test
+    void theEarthCubeHasBlueSeaAndGreenLand() throws Exception {
+        JsonObject asset = JsonParser.parseString(Files.readString(
+                        Path.of("src/main/resources/Server/Models/MultiversalTale/MT_Blocky_Earth.json")))
+                .getAsJsonObject();
+        assertThat(asset.get("GradientId").getAsString()).isEqualTo("Blue");
+        JsonObject land = asset.getAsJsonArray("DefaultAttachments").get(0).getAsJsonObject();
+        assertThat(land.get("GradientId").getAsString()).isEqualTo("Green");
+        assertThat(land.get("GradientSet").getAsString()).isEqualTo("Colored_Cotton");
+        // Hytale fails the whole asset pack for an attached part outside these folders.
+        assertThat(land.get("Model").getAsString()).startsWith("Resources/");
+        assertThat(land.get("Texture").getAsString()).startsWith("Resources/");
+        assertThat(getClass().getResource("/Common/" + land.get("Model").getAsString()))
+                .isNotNull();
+        var picture = javax.imageio.ImageIO.read(
+                getClass().getResource("/Common/" + land.get("Texture").getAsString()));
+        int clear = 0;
+        int ground = 0;
+        for (int argb : picture.getRGB(0, 0, picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())) {
+            assertThat((argb >> 16) & 255).isEqualTo((argb >> 8) & 255).isEqualTo(argb & 255);
+            if ((argb >>> 24) == 0) {
+                clear++;
+            } else {
+                ground++;
+            }
+        }
+        // Both show: the sea through the clear part, and enough land to read as land.
+        assertThat(clear).isGreaterThan(ground);
+        assertThat(ground).isGreaterThan((clear + ground) / 8);
+    }
+
+    private static List<Path> blockyModels() throws Exception {
+        try (var files = Files.list(Path.of("src/main/resources/Server/Models/MultiversalTale"))) {
+            return files.filter(p -> p.getFileName().toString().startsWith("MT_Blocky_"))
+                    .toList();
+        }
+    }
+
+    private int brightest(JsonObject part) throws Exception {
+        var picture = javax.imageio.ImageIO.read(
+                getClass().getResource("/Common/" + part.get("Texture").getAsString()));
+        int most = 0;
+        for (int argb : picture.getRGB(0, 0, picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())) {
+            if ((argb >>> 24) != 0) {
+                most = Math.max(most, argb & 255);
+            }
+        }
+        return most;
+    }
+
     /** Every file name under the model folder follows Hytale's rule: uppercase the first letter and the first letter
      *  after each "_", so MT_Body_Uranus.json is fine but MT_Body_uranus.json is not. */
     @Test
