@@ -103,6 +103,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:ghosts",
                         "multiversaltale:realms-dead",
                         "multiversaltale:example-realm",
+                        "multiversaltale:other-universes",
                         "multiversaltale:ghost-range",
                         "multiversaltale:ghost-minutes",
                         "multiversaltale:room-size",
@@ -129,6 +130,7 @@ class ControlCoreSettingsTest {
         assertThat(settings.ghosts()).isFalse();
         assertThat(settings.realmsDead()).isFalse();
         assertThat(settings.exampleRealm()).isFalse();
+        assertThat(settings.otherUniverses()).isFalse();
         assertThat(settings.ghostRange()).isEqualTo(32);
         assertThat(settings.ghostMinutes()).isEqualTo(10);
         assertThat(registered)

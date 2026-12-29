@@ -107,6 +107,8 @@ class PlacesModuleTest {
     private static final String SPACE = "multiversaltale:open_space";
     private static final String QUIET_HOLLOW = "multiversaltale:quiet_hollow";
     private static final String QUIET_HOLLOW_WORLD = "multiversaltale_quiet_hollow";
+    private static final String OTHER_MARS = "multiversaltale:other_mars";
+    private static final String OTHER_MARS_WORLD = "multiversaltale_other_mars";
     private static final Spot HOME = new Spot("default", 1, 64, 2);
     private static final String TRAVEL = "ofatech.multiversaltale.travel";
     private static final String RELOAD = "ofatech.multiversaltale.reload";
@@ -2212,6 +2214,53 @@ class PlacesModuleTest {
         module.start(context);
         assertThat(placeRegistry.in(QUIET_HOLLOW_WORLD)).isPresent();
         assertThat(placeRegistry.get(QUIET_HOLLOW)).isPresent();
+    }
+
+    @Test
+    void theOtherUniverseIsOffByDefaultAndListsNothing() {
+        withQuietHollow();
+
+        assertThat(placeRegistry.get(OTHER_MARS)).isEmpty();
+        assertThat(placeRegistry.bodies()).noneMatch(body -> body.id().startsWith("multiversaltale:other_"));
+        assertThat(page().view().places()).noneMatch(row -> row.id().startsWith("multiversaltale:other_"));
+        places("go other_mars");
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void onlyAnAdminSeesAndReachesTheOtherUniverse() {
+        withQuietHollow();
+        settings.otherUniverses(true);
+        rights.remove(RELOAD);
+
+        assertThat(page().view().places()).noneMatch(row -> row.id().startsWith("multiversaltale:other_"));
+        places("go other_mars");
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+
+        rights.add(RELOAD);
+        assertThat(page().view().places())
+                .extracting(PlacesView.Row::id)
+                .containsSubsequence("multiversaltale:other_universe", OTHER_MARS);
+        assertThat(placeRegistry.get(OTHER_MARS).orElseThrow().fixedSky())
+                .contains(net.ofatech.multiversaltale.domain.model.place.FixedSky.NIGHT);
+    }
+
+    @Test
+    void turningTheOtherUniverseOffKeepsTheWayBack() {
+        withQuietHollow();
+        settings.otherUniverses(true);
+        places("go other_mars");
+        seconds(1);
+        assertThat(ana.head.world()).isEqualTo(OTHER_MARS_WORLD);
+
+        settings.otherUniverses(false);
+        clock.now = clock.now.plusSeconds(60);
+        places("back");
+        seconds(1);
+
+        assertThat(ana.head).isEqualTo(HOME);
     }
 
     private void withQuietHollow() {

@@ -199,6 +199,8 @@ public final class PlacesModule implements FeatureModule {
         context.capabilities().find(PlaceSettings.class).ifPresent(found -> {
             settings = found;
             places.setExampleRealm(found.exampleRealm());
+            places.setOtherUniverses(found.otherUniverses());
+            found.onOtherUniversesChange(() -> places.setOtherUniverses(found.otherUniverses()));
             // A change takes effect at once: the Places page, /realm and /places go read it through Places.
             found.onExampleRealmChange(() -> places.setExampleRealm(found.exampleRealm()));
         });
@@ -1263,6 +1265,7 @@ public final class PlacesModule implements FeatureModule {
             return Stream.concat(
                             StarMap.order(labels.keySet(), within, orbits, byName).stream(),
                             off.keySet().stream().sorted(byName).map(id -> new StarMap.Entry(id, 0)))
+                    .filter(entry -> !Places.otherUniverse(entry.id()) || permissions.has(player, RELOAD))
                     .map(entry -> new PlacesView.Row(
                             entry.id(),
                             labels.getOrDefault(entry.id(), shortName(entry.id())),

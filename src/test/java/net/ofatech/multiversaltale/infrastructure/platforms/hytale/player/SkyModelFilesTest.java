@@ -120,7 +120,7 @@ class SkyModelFilesTest {
         for (var sheet : PlaceFiles.shipped().entrySet()) {
             JsonObject facts = JsonParser.parseString(sheet.getValue()).getAsJsonObject();
             String name = facts.get("id").getAsString().substring("multiversaltale:".length());
-            if (name.equals("open_space")) {
+            if (name.equals("open_space") || name.startsWith("other_")) { // another universe has no ball
                 continue;
             }
             assertThat(facts.has("rotationPeriod")).as(name).isTrue();

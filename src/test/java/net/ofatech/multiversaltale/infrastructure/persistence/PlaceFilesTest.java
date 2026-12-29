@@ -1112,6 +1112,7 @@ class PlaceFilesTest {
                 .containsExactlyInAnyOrder(
                         "multiversaltale:moon",
                         "multiversaltale:mars",
+                        "multiversaltale:other_mars",
                         "multiversaltale:mercury",
                         "multiversaltale:io",
                         "multiversaltale:europa",

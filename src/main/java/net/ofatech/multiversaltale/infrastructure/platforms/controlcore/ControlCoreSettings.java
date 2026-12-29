@@ -69,6 +69,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Integer> ghostMinutes;
     private final Setting<Boolean> realmsDead;
     private final Setting<Boolean> exampleRealm;
+    private final Setting<Boolean> otherUniverses;
     private final Setting<Integer> survivorWait;
     private final Setting<Integer> roomSize;
     private final Setting<Integer> roomReach;
@@ -289,6 +290,14 @@ public final class ControlCoreSettings implements PlaceSettings {
                                 text(
                                         "settings.example_realm.desc",
                                         "A calm pocket dimension players may enter with /realm enter and leave with /realm leave. Off: it does not show on the Places page or in /realm, and no world is made for it."))
+                        .inCategory(category))
+                .value();
+        otherUniverses = settings.register(SettingDefinition.server(MOD, "other-universes", SettingType.bool(), false)
+                        .named(text("settings.other_universes", "Other universes"))
+                        .describedAs(
+                                text(
+                                        "settings.other_universes.desc",
+                                        "Admins may visit a Mars of another universe, where it is always night. Off: it is not listed and no world is made for it; whoever is there can still go back."))
                         .inCategory(category))
                 .value();
         ghostRange = settings.register(SettingDefinition.server(MOD, "ghost-range", SettingType.integer(8, 128), 32)
@@ -613,6 +622,16 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public Subscription onExampleRealmChange(Runnable listener) {
         return exampleRealm.onChange(change -> listener.run())::close;
+    }
+
+    @Override
+    public boolean otherUniverses() {
+        return otherUniverses.get();
+    }
+
+    @Override
+    public Subscription onOtherUniversesChange(Runnable listener) {
+        return otherUniverses.onChange(change -> listener.run())::close;
     }
 
     @Override

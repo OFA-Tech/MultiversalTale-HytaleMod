@@ -42,6 +42,12 @@ public interface PlaceSettings {
     /** Told when {@link #exampleRealm} changes; a change takes effect without a restart. */
     Subscription onExampleRealmChange(Runnable listener);
 
+    /** Whether admins may see and visit the counterpart places of another universe; off by default. */
+    boolean otherUniverses();
+
+    /** Told when {@link #otherUniverses} changes. */
+    Subscription onOtherUniversesChange(Runnable listener);
+
     /** Blocks a ghost may go from where it died. */
     int ghostRange();
 

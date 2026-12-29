@@ -162,6 +162,25 @@ public final class FakePlaceSettings implements PlaceSettings {
         exampleRealmListeners.forEach(Runnable::run);
     }
 
+    private boolean otherUniverses;
+    private final List<Runnable> otherUniversesListeners = new ArrayList<>();
+
+    @Override
+    public boolean otherUniverses() {
+        return otherUniverses;
+    }
+
+    @Override
+    public Subscription onOtherUniversesChange(Runnable listener) {
+        otherUniversesListeners.add(listener);
+        return () -> otherUniversesListeners.remove(listener);
+    }
+
+    public void otherUniverses(boolean on) {
+        otherUniverses = on;
+        otherUniversesListeners.forEach(Runnable::run);
+    }
+
     public final List<String> offeredKinds = new ArrayList<>();
 
     @Override

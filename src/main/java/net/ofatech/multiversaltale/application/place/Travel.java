@@ -505,6 +505,9 @@ public final class Travel implements FeatureModule {
     }
 
     static boolean mayTravel(Permissions permissions, PlayerId player, String placeId) {
+        if (Places.otherUniverse(placeId) && !permissions.has(player, PlacesModule.RELOAD)) {
+            return false;
+        }
         return permissions.has(player, PERMISSION) || permissions.has(player, permissionFor(placeId));
     }
 

@@ -33,6 +33,12 @@ public final class Places {
 
     private volatile boolean exampleRealm = false;
 
+    /** The counterpart places of another universe, and their heading: for admins, while the setting is on. */
+    private static final Set<String> OTHER_UNIVERSE =
+            Set.of("multiversaltale:other_universe", "multiversaltale:other_mars");
+
+    private volatile boolean otherUniverses = false;
+
     private final PlaceSource source;
     private final WorldOwners owners;
     private final List<Claim> claims = new ArrayList<>();
@@ -108,8 +114,20 @@ public final class Places {
         exampleRealm = on;
     }
 
+    public void setOtherUniverses(boolean on) {
+        otherUniverses = on;
+    }
+
+    static boolean otherUniverse(String id) {
+        return OTHER_UNIVERSE.contains(id);
+    }
+
     private boolean shown(PlaceSheet place) {
-        return exampleRealm || !QUIET_HOLLOW.equals(place.id());
+        return shown(place.id());
+    }
+
+    private boolean shown(String id) {
+        return (exampleRealm || !QUIET_HOLLOW.equals(id)) && (otherUniverses || !otherUniverse(id));
     }
 
     /** Reads all sheets again. Worlds that are already open keep their ground and sky. */
@@ -309,12 +327,15 @@ public final class Places {
     }
 
     public Collection<SkyBody> bodies() {
-        return bodies.values();
+        return bodies.values().stream().filter(body -> shown(body.id())).toList();
     }
 
-    /** Empty in worlds that are not a place of ours, and empty for the example realm while its setting is off. */
+    /**
+     * Empty in worlds that are not a place of ours, and empty for the example realm while its setting is off. Another
+     * universe stays known while it is off, so that whoever is there can still go back.
+     */
     public Optional<PlaceSheet> in(String world) {
-        return Optional.ofNullable(byWorld.get(world)).filter(this::shown);
+        return Optional.ofNullable(byWorld.get(world)).filter(place -> otherUniverse(place.id()) || shown(place));
     }
 
     /** Not a record: the same sheet added twice must be two. */
