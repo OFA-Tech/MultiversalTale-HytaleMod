@@ -1285,3 +1285,23 @@ The worlds were set up by writing each one's `config.json` and owner file as the
 | 3 | worlds folder, bytes | 630653 | 1259530 | 2521068 | 5592104 |
 
 "none" still has the mod installed and Hytale's own default world.
+
+### Other universe
+
+Where and who: the Places page; admin (`ofatech.multiversaltale.reload`), the setting "Other universes" on.
+
+Seen by the lead on 2026-12-29, one player, jar of commit `17735f3`. The owner has not tested this.
+
+- Passed: the setting switched on with `/cc-set`; "Another universe" and "Mars, always night" showed on the Places
+  page; trips to both Mars worlds and back; ours had daylight, the other stayed dark with stars; after a restart each
+  world kept its own placed blocks; the radiation warning asked for the command twice within 30 seconds.
+- Limits: the two landings were at different heights (y 91 and y 108), so the land is not the same; the worlds share
+  terrain settings only, and no text may promise the same map. The ground of the other Mars was too dark to see a block
+  two steps away (changed afterwards, see below).
+- Not checked: the grey new moon, a refused trip, a player who is not an admin, rejoining while on the other Mars, a
+  second player.
+
+To check:
+
+- [ ] On a newly made other Mars the ground can be read at night, about as on a clear night of Hytale's own, under a
+      black sky full of stars, with no moon drawn.

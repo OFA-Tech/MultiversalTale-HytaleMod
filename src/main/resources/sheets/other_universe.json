@@ -9,7 +9,8 @@
       "id": "multiversaltale:other_mars",
       "name": "multiversaltale.places.other_mars.name",
       "in": "multiversaltale:other_universe",
-      "eternal": "night"
+      "eternal": "night",
+      "world": { "weather": "MT_Other_Mars_Sky" }
     }
   ],
   "sources": {}

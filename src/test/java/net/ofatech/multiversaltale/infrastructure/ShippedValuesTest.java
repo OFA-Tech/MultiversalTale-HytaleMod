@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -89,6 +90,33 @@ class ShippedValuesTest {
         assertThat(atNoon(json, "SunScales").get("Value").getAsDouble()).isEqualTo(width);
         assertThat(atNoon(json, "MoonColors").get("Color").getAsString()).isEqualTo("#00000000");
         assertThat(json.get("Stars").getAsString()).isEqualTo("Sky/Stars.png");
+    }
+
+    /** A guess not proven in game: the moon colour lights the ground at night. No size draws no Moon in the sky. */
+    @Test
+    void theOtherMarsHasMoonlightOnTheGroundUnderABlackStarrySky() throws IOException {
+        JsonObject json = json("/Server/Weathers/MultiversalTale/MT_Other_Mars_Sky.json");
+
+        assertThat(json("/sheets/other_universe.json")
+                        .getAsJsonArray("counterparts")
+                        .get(0)
+                        .getAsJsonObject()
+                        .getAsJsonObject("world")
+                        .get("weather")
+                        .getAsString())
+                .isEqualTo("MT_Other_Mars_Sky");
+        assertThat(atMidnight(json, "MoonColors").get("Color").getAsString()).isEqualTo("#98aff2ff");
+        assertThat(atMidnight(json, "MoonScales").get("Value").getAsDouble()).isZero();
+        assertThat(atMidnight(json, "SkyTopColors").get("Color").getAsString()).isEqualTo("#05040aff");
+        assertThat(json.get("Stars").getAsString()).isEqualTo("Sky/Stars.png");
+    }
+
+    private static JsonObject atMidnight(JsonObject weather, String list) {
+        return weather.getAsJsonArray(list).asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .filter(each -> each.get("Hour").getAsInt() == 0)
+                .findFirst()
+                .orElseThrow();
     }
 
     @ParameterizedTest

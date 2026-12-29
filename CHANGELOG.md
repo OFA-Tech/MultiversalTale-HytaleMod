@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The ground of "Mars, always night" should be lit like a clear night, under the same black starry sky. A world made
+  before this keeps its old night. Not seen in game.
 - Addons can read which universe a place is in and which place repeats which (`PlacesApi.universeOf`,
   `counterpart`, `sourceOf`), and send a player to a counterpart with `travel`, through the usual checks.
 - Our moon pictures are now pure grey and have lost their slight tints. Not seen in game.
