@@ -18,6 +18,8 @@ final class GiveUpHold {
     private final Clock clock;
     private final GiveUpModule givingUp;
     private volatile Instant since;
+    /** The hold ran too long and the slider has not left its end: no new hold starts from there. */
+    private volatile boolean overran;
 
     GiveUpHold(Clock clock, GiveUpModule givingUp) {
         this.clock = clock;
@@ -26,14 +28,15 @@ final class GiveUpHold {
 
     void hold(boolean on) {
         if (!on) {
-            since = null;
-        } else if (since == null || tooLong()) {
+            forget();
+        } else if (!lost() && !overran && since == null) {
             since = clock.now();
         }
     }
 
     void forget() {
         since = null;
+        overran = false;
     }
 
     boolean holding() {
@@ -45,14 +48,19 @@ final class GiveUpHold {
         boolean lost = tooLong();
         if (lost) {
             since = null;
+            overran = true;
         }
         return lost;
     }
 
     /** @return the key, after "multiversaltale.", of what to tell the player; empty when nothing was held */
     Optional<String> release(PlayerId player) {
-        Instant held = tooLong() ? null : since;
-        since = null;
+        boolean late = lost() || overran;
+        Instant held = since;
+        forget();
+        if (late) {
+            return Optional.of("places.hold.too_long");
+        }
         if (held == null) {
             return Optional.empty();
         }

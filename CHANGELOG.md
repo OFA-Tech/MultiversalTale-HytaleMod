@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Giving up: a slider held too long is now answered as too long, not too short, and counts again only after it is moved off the end. Not seen in game.
 - Open space: each player can choose "blocky" instead of "round" for how planets, moons and stars look ("Open-space body style" in the settings). Round stays the default. Not seen in game.
 - While you are stranded, the Space page now has your ways out: call your group or everyone nearby, go back
   (with the minutes left), and give up by holding the slider. The answer to a press is also shown on the page, because chat is hidden while a page is open. Not seen in game.

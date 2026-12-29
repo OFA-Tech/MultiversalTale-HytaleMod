@@ -3208,6 +3208,30 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aHoldThatRanTooLongIsNeverCalledTooShort() {
+        strand();
+        PlacesScreen page = page();
+        for (boolean toldFirst : new boolean[] {false, true}) {
+            page.hold(true);
+            clock.now = clock.now.plusSeconds(7);
+            if (toldFirst) {
+                seconds(1);
+            }
+            page.hold(true);
+            page.release();
+
+            assertThat(page.view().note()).isEqualTo(ENGLISH.get("multiversaltale.places.hold.too_long"));
+        }
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(7);
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(4);
+        page.release();
+        seconds(1);
+        assertThat(ana.deaths).isZero();
+    }
+
+    @Test
     void aHoldWhoseEndNeverCameIsForgotten() {
         strand();
         PlacesScreen page = page();
@@ -3266,6 +3290,7 @@ class PlacesModuleTest {
         page.hold(true);
         clock.now = clock.now.plusSeconds(7);
 
+        page.hold(false);
         page.hold(true);
         clock.now = clock.now.plusSeconds(3);
         page.release();
