@@ -260,6 +260,10 @@ one danger is in one area. Meters, warnings, suits, ratings and switches are the
   kept: a push never takes away more than its own 0.5. Whether the world loads fast enough above 20 is **[test]**.
 - Leaving the place always ends floating, by any route: travel, death, another mod's teleport, disconnect.
 
+**Landing fast hurts** **[owner, 2026-12-28]**. A drifting player who lands on a deck takes Hytale's normal fall damage,
+which starts above a downward speed of 21 blocks/s (read in the server's code, not seen in game). The one exception is the
+first landing after weight starts for a drifting player (station gravity, table row 6).
+
 **Pull of a body.** Surface gravity from its sheet, weaker with the square of the distance, as in real life. Sizes are game
 sizes: the Moon is a ball with a radius of 64 blocks **[call]**. Beyond 8 radii there is no pull, so there are safe places
 to wait. A body whose gravity is unknown does not pull.

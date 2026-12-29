@@ -395,6 +395,8 @@ Set `multiversaltale:survivor-wait` to 1 minute. One player in open space, with 
 | R2 | Log out after 30 s, wait 2 minutes, join, and press the return button on the Places page | Refused: 1 minute more. It works about 30 s later, also while stranded |
 | R5 | Open the Places page on the Moon and in the main world, without having given up or passed out | No return button is shown |
 
+Seen on 2026-12-28: after the 10-minute wait the page offered **Go back now**, and one click moved the player from open space to the main world where they had joined (850.5 121 246.5). Items, health and suit gas were not reported.
+
 After a crash the wait can be up to 5 minutes behind, because our player file is written that often.
 
 ### Seasons and crops
