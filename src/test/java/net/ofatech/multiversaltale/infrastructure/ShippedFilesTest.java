@@ -70,6 +70,14 @@ class ShippedFilesTest {
         });
     }
 
+    /** ControlCore refuses every other command to a stranded player, and the /space page has no buttons. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})
+    void theStrandedRefusalNamesEveryWayOut(String language) {
+        assertThat(Lang.read(language).get("multiversaltale.space.held"))
+                .contains("/space call", "/space return", "/space giveup");
+    }
+
     /** SOURCE-TERMS asks for NASA's name, and for the authors of the Mars radiation number. */
     @ParameterizedTest
     @ValueSource(strings = {"en-US", "es-ES", "pt-BR"})

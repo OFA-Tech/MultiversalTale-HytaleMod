@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The message a stranded player gets for a refused command now names the ways out (`/space call`, `/space return`, `/space giveup`) instead of pointing at `/space`, which does not list them. Not seen in game.
 - The Places page opens on the place you are in. In a world that is no place, such as the main world, it opens on the Earth, and on the first entry of the list when there is no Earth. Not seen in game.
 - Open space: floating is now sent to the player's game as their whole speed, because the old way left a player falling for ever. A player who travels in also starts at rest. Seen in game on 2026-12-29 with one player, no suit, at about 200 to 1000 frames a second: a traveller arrived without falling, drift speeds of about 3 blocks a second were kept east, south, up and down, and a stop held at once sideways. At rest the player still sinks slowly, about 0.036 blocks a second. Low frame rates have not been tried.
 - The Moon's clock no longer stands at noon, jumping back about once a minute, during a new world's first day with the five-day month. The Moon also moves along its orbit that day instead of standing at full.
