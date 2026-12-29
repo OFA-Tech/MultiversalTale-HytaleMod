@@ -84,6 +84,7 @@ class ControlCoreSettingsTest {
                         "multiversaltale:sky-notices",
                         "multiversaltale:my-sky-notices",
                         "multiversaltale:lower-stars",
+                        "multiversaltale:my-body-style",
                         "multiversaltale:seasons",
                         "multiversaltale:season-crops",
                         "multiversaltale:year-days",

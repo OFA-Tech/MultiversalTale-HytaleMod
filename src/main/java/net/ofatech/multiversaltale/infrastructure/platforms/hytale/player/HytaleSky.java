@@ -71,7 +71,8 @@ final class HytaleSky {
             int index,
             Store<EntityStore> store,
             CommandBuffer<EntityStore> commands,
-            List<OpenSpace.Seen> bodies) {
+            List<OpenSpace.Seen> bodies,
+            boolean blocky) {
         Map<String, Ref<EntityStore>> mine = entities.get(player);
         if (mine == null) {
             if (bodies.isEmpty()) {
@@ -103,7 +104,14 @@ final class HytaleSky {
                     position.z() + body.offset().z() * near);
             float scale = (float) (body.radius() * near);
             Ref<EntityStore> entity = mine.get(body.body());
-            if (entity != null && entity.isValid() && entity.getStore() == store) {
+            ModelAsset asset = asset(body.body(), blocky);
+            boolean there = entity != null && entity.isValid() && entity.getStore() == store;
+            // The other style: a new entity, as the model is set when it is made.
+            if (there && !drawnAs(commands, entity, asset)) {
+                commands.removeEntity(entity, RemoveReason.REMOVE);
+                there = false;
+            }
+            if (there) {
                 commands.getComponent(entity, TransformComponent.getComponentType())
                         .setPosition(at);
                 EntityScaleComponent size = commands.getComponent(entity, EntityScaleComponent.getComponentType());
@@ -112,12 +120,25 @@ final class HytaleSky {
                     size.setScale(scale);
                 }
             } else {
-                mine.put(body.body(), spawn(player, viewer, store, commands, body, at, scale));
+                mine.put(body.body(), spawn(player, viewer, store, commands, body, asset, at, scale));
             }
         }
         if (mine.isEmpty()) {
             entities.remove(player);
         }
+    }
+
+    private static boolean drawnAs(CommandBuffer<EntityStore> commands, Ref<EntityStore> entity, ModelAsset asset) {
+        ModelComponent model = commands.getComponent(entity, ModelComponent.getComponentType());
+        return model != null && asset.getId().equals(model.getModel().getModelAssetId());
+    }
+
+    /** A body another mod added has no picture of ours. */
+    private static ModelAsset asset(String body, boolean blocky) {
+        ModelAsset asset = ModelAsset.getAssetMap().getAsset(HytaleSkyModels.of(body, blocky));
+        return asset != null
+                ? asset
+                : ModelAsset.getAssetMap().getAsset(blocky ? HytaleSkyModels.OTHER_BLOCKY : HytaleSkyModels.OTHER);
     }
 
     private Ref<EntityStore> spawn(
@@ -126,13 +147,9 @@ final class HytaleSky {
             Store<EntityStore> store,
             CommandBuffer<EntityStore> commands,
             OpenSpace.Seen body,
+            ModelAsset asset,
             Vector3d at,
             float scale) {
-        // A body another mod added has no picture of ours.
-        ModelAsset asset = ModelAsset.getAssetMap().getAsset(HytaleSkyModels.of(body.body()));
-        if (asset == null) {
-            asset = ModelAsset.getAssetMap().getAsset(HytaleSkyModels.OTHER);
-        }
         Drawn owner = new Drawn();
         owner.player = player;
         owner.viewer = viewer;

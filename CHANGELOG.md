@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open space: each player can choose "blocky" instead of "round" for how planets, moons and stars look ("Open-space body style" in the settings). Round stays the default. Not seen in game.
 - While you are stranded, the Space page now has your ways out: call your group or everyone nearby, go back
   (with the minutes left), and give up by holding the slider. Not seen in game.
 - Open space now looks like night, with a see-through top of the sky so that stars show. Sunlight, heat and solar power there are counted as before. Planets and moons there are lit by themselves, so they can be read at night. Small stars are also drawn below you there, which each player can switch off. Our Sun is drawn there as a ball, in the colour its heat gives, where its light and heat come from, and Hytale's own sky sun is hidden. Not seen in game.

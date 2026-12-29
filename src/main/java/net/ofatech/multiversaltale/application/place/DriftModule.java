@@ -75,6 +75,8 @@ public final class DriftModule implements FeatureModule {
 
     private volatile Predicate<PlayerId> lowerStars = player -> true;
 
+    private volatile Predicate<PlayerId> blocky = player -> false;
+
     /** Stars all round the viewer's lower half, which the sky itself leaves black in open space. */
     private static final OpenSpace.Seen STARS_BELOW =
             new OpenSpace.Seen("multiversaltale:lower_stars", new Vec(0, 1.6, 0), 20, 0);
@@ -219,6 +221,7 @@ public final class DriftModule implements FeatureModule {
             returnWhen(found::safeReturn);
             slowedBy(found::driftDrag);
             lowerStars = found::lowerStarsFor;
+            blocky = found::blockyBodiesFor;
         });
         context.capabilities().find(PlayerMovement.class).ifPresent(found -> heldBy(found::frozen));
         leaving = context.events().subscribe(PlayerLeft.class, event -> {
@@ -274,7 +277,7 @@ public final class DriftModule implements FeatureModule {
             seen = java.util.stream.Stream.concat(seen.stream(), java.util.stream.Stream.of(STARS_BELOW))
                     .toList();
         }
-        body.show(seen);
+        body.show(seen, blocky.test(body.player()));
         Optional<SpaceAreas.Step> step = areas.step(body.player(), feet, seconds);
         if (step.isPresent()) {
             switch (step.get().kind()) {

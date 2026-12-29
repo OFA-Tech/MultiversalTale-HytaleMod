@@ -213,6 +213,11 @@ public final class FakePlaceSettings implements PlaceSettings {
     }
 
     @Override
+    public boolean blockyBodiesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return false;
+    }
+
+    @Override
     public boolean skyNoticesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
         return !muted.contains(player);
     }

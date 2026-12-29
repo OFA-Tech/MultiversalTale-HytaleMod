@@ -73,6 +73,9 @@ public interface PlaceSettings {
     /** The player's own choice. */
     boolean lowerStarsFor(PlayerId player);
 
+    /** The player's own choice: planets, moons and stars as cubes, not balls. */
+    boolean blockyBodiesFor(PlayerId player);
+
     boolean seasons();
 
     boolean seasonCrops();

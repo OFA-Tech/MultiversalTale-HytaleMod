@@ -14,7 +14,7 @@ public interface FloatingBody {
     Spot feet();
 
     /** Draws these planets and moons for this player alone, and takes away any drawn before that are not among them. */
-    void show(List<OpenSpace.Seen> bodies);
+    void show(List<OpenSpace.Seen> bodies, boolean blocky);
 
     /** No while something else carries or holds the player: ground, water, a seat, flight, or death. */
     boolean canFloat();

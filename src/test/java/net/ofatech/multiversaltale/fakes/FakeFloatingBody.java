@@ -10,6 +10,8 @@ import net.ofatech.multiversaltale.domain.ports.game.FloatingBody;
 
 public final class FakeFloatingBody implements FloatingBody {
 
+    public boolean drawnBlocky;
+
     public String world = "test_space";
     public Vec position = Vec.ZERO;
     public Vec ownSpeed = Vec.ZERO;
@@ -35,7 +37,8 @@ public final class FakeFloatingBody implements FloatingBody {
     public List<OpenSpace.Seen> drawn = List.of();
 
     @Override
-    public void show(List<OpenSpace.Seen> bodies) {
+    public void show(List<OpenSpace.Seen> bodies, boolean blocky) {
+        drawnBlocky = blocky;
         drawn = bodies;
     }
 

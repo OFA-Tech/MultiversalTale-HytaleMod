@@ -48,6 +48,7 @@ public final class ControlCoreSettings implements PlaceSettings {
     private final Setting<Boolean> seasons;
     private final Setting<Boolean> ownNotices;
     private final Setting<Boolean> ownStars;
+    private final Setting<String> ownBodyStyle;
     private final Setting<Boolean> seasonCrops;
     private final Setting<Integer> yearDays;
     private final Setting<String> moonAndEclipses;
@@ -144,6 +145,13 @@ public final class ControlCoreSettings implements PlaceSettings {
         ownStars = settings.register(SettingDefinition.player(MOD, "lower-stars", SettingType.bool(), true)
                         .named(text("settings.lower_stars", "Stars below in open space"))
                         .describedAs(text("settings.lower_stars.desc", "Show me stars below me too."))
+                        .inCategory(category))
+                .value();
+        ownBodyStyle = settings.register(SettingDefinition.player(
+                                MOD, "my-body-style", SettingType.choice("round", "blocky"), "round")
+                        .named(text("settings.body_style", "Open-space body style"))
+                        .describedAs(text(
+                                "settings.body_style.desc", "How planets, moons and stars look to me in open space."))
                         .inCategory(category))
                 .value();
         seasons = settings.register(SettingDefinition.server(MOD, "seasons", SettingType.bool(), true)
@@ -516,6 +524,13 @@ public final class ControlCoreSettings implements PlaceSettings {
     @Override
     public boolean lowerStarsFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
         return ownStars.get(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()));
+    }
+
+    @Override
+    public boolean blockyBodiesFor(net.ofatech.multiversaltale.domain.model.PlayerId player) {
+        return ownBodyStyle
+                .get(net.ofatech.controlcore.domain.model.PlayerId.of(player.value()))
+                .equals("blocky");
     }
 
     @Override

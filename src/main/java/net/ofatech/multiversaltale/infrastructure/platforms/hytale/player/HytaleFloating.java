@@ -301,8 +301,8 @@ public final class HytaleFloating implements Floating {
         }
 
         @Override
-        public void show(List<OpenSpace.Seen> bodies) {
-            sky.show(player.getUuid(), chunk.getReferenceTo(index), chunk, index, store, commands, bodies);
+        public void show(List<OpenSpace.Seen> bodies, boolean blocky) {
+            sky.show(player.getUuid(), chunk.getReferenceTo(index), chunk, index, store, commands, bodies, blocky);
         }
 
         @Override

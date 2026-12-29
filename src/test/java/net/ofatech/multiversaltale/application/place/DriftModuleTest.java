@@ -118,6 +118,26 @@ class DriftModuleTest {
         assertThat(body.drawn).isEmpty();
     }
 
+    @Test
+    void eachPlayersBodyStyleIsTheirOwnAndRoundToStart() {
+        RealPlaceSettings mine = new RealPlaceSettings();
+        DriftModule drift = driftWith(mine.settings);
+        drift.crossWith(seeing(new OpenSpace.Seen("a:b", Vec.ZERO, 1, 0)));
+        String key = "multiversaltale:my-body-style@";
+
+        mine.stored.put(key + net.ofatech.controlcore.domain.model.PlayerId.of(java.util.UUID.randomUUID()), "blocky");
+        ticks(1);
+        assertThat(body.drawnBlocky).isFalse();
+
+        mine.stored.put(
+                key
+                        + net.ofatech.controlcore.domain.model.PlayerId.of(
+                                body.player().value()),
+                "blocky");
+        ticks(1);
+        assertThat(body.drawnBlocky).isTrue();
+    }
+
     private static DriftModule.Areas seeing(OpenSpace.Seen... bodies) {
         return new DriftModule.Areas() {
             @Override
