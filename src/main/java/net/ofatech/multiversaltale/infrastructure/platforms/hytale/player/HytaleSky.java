@@ -13,6 +13,7 @@ import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
+import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.AnimationSlot;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
@@ -22,6 +23,7 @@ import com.hypixel.hytale.server.core.modules.entity.component.EntityScaleCompon
 import com.hypixel.hytale.server.core.modules.entity.component.Intangible;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
+import com.hypixel.hytale.server.core.modules.entity.player.ChunkTracker;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems;
 import com.hypixel.hytale.server.core.modules.entity.tracker.EntityVisibilityFilter;
 import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
@@ -96,7 +98,7 @@ final class HytaleSky {
                 .max()
                 .orElse(0);
         // All drawn nearer and as much smaller for somebody who does not see so far: they look and sort the same.
-        double near = eyes == null ? 1 : Math.min(1, eyes.viewRadiusBlocks / Math.max(1, farthest + 8));
+        double near = near(eyes == null ? Integer.MAX_VALUE : eyes.viewRadiusBlocks, farthest);
         for (OpenSpace.Seen body : bodies) {
             Vector3d at = new Vector3d(
                     position.x() + body.offset().x() * near,
@@ -126,6 +128,12 @@ final class HytaleSky {
         if (mine.isEmpty()) {
             entities.remove(player);
         }
+    }
+
+    /** Also never past the sections that tick: Hytale parks a body out there and it is not seen. */
+    static double near(int viewRadiusBlocks, double farthest) {
+        int ticking = (ChunkTracker.MAX_HOT_LOADED_RADIUS - 1) * ChunkUtil.SIZE;
+        return Math.min(1, Math.min(viewRadiusBlocks, ticking) / Math.max(1, farthest + 8));
     }
 
     private static boolean drawnAs(CommandBuffer<EntityStore> commands, Ref<EntityStore> entity, ModelAsset asset) {
@@ -230,7 +238,10 @@ final class HytaleSky {
         }
     }
 
-    /** Takes away the entities of somebody who left the world or the server. */
+    /**
+     * Takes away the entities of somebody who left the world or the server, and old bodies that come back: Hytale parks
+     * one whose section does not tick yet, a new one is made for its place, and the parked one returns later.
+     */
     private final class Orphans extends EntityTickingSystem<EntityStore> {
 
         @Nonnull
@@ -252,10 +263,14 @@ final class HytaleSky {
                 @Nonnull Store<EntityStore> store,
                 @Nonnull CommandBuffer<EntityStore> commands) {
             Drawn owner = chunk.getComponent(index, drawn);
-            if (owner.viewer.isValid() && owner.viewer.getStore() == store) {
+            Ref<EntityStore> entity = chunk.getReferenceTo(index);
+            var current = entities.get(owner.player);
+            if (owner.viewer.isValid()
+                    && owner.viewer.getStore() == store
+                    && current != null
+                    && current.containsValue(entity)) {
                 return;
             }
-            Ref<EntityStore> entity = chunk.getReferenceTo(index);
             commands.removeEntity(entity, RemoveReason.REMOVE);
             entities.computeIfPresent(owner.player, (who, mine) -> {
                 mine.values().remove(entity);
