@@ -1,0 +1,74 @@
+package net.ofatech.multiversaltale.application.place;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+import net.ofatech.multiversaltale.domain.model.PlayerId;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
+
+/** The give up slider of a page: giving up is that control held at its end for long enough. */
+final class GiveUpHold {
+
+    private static final Duration HOLD = Duration.ofSeconds(3);
+
+    /** After this the control was let go outside the page, which the game may not tell us. */
+    private static final Duration LIMIT = Duration.ofSeconds(6);
+
+    private final Clock clock;
+    private final GiveUpModule givingUp;
+    private volatile Instant since;
+
+    GiveUpHold(Clock clock, GiveUpModule givingUp) {
+        this.clock = clock;
+        this.givingUp = givingUp;
+    }
+
+    void hold(boolean on) {
+        if (!on) {
+            since = null;
+        } else if (since == null || tooLong()) {
+            since = clock.now();
+        }
+    }
+
+    void forget() {
+        since = null;
+    }
+
+    boolean holding() {
+        return since != null;
+    }
+
+    /** True once, for a hold whose end never came. */
+    boolean lost() {
+        boolean lost = tooLong();
+        if (lost) {
+            since = null;
+        }
+        return lost;
+    }
+
+    /** @return the key, after "multiversaltale.", of what to tell the player; empty when nothing was held */
+    Optional<String> release(PlayerId player) {
+        Instant held = tooLong() ? null : since;
+        since = null;
+        if (held == null) {
+            return Optional.empty();
+        }
+        if (clock.now().isBefore(held.plus(HOLD))) {
+            return Optional.of("places.hold.too_short");
+        }
+        GiveUpModule.Answer answer = givingUp.ask(player);
+        if (answer == GiveUpModule.Answer.OK) {
+            answer = givingUp.confirm(player);
+        }
+        return Optional.of("space.giveup."
+                + (answer == GiveUpModule.Answer.OK ? "done" : answer.name().toLowerCase(Locale.ROOT)));
+    }
+
+    private boolean tooLong() {
+        Instant held = since;
+        return held != null && !clock.now().isBefore(held.plus(LIMIT));
+    }
+}

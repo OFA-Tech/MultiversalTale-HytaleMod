@@ -1,9 +1,12 @@
 $C = "../../Common.ui";
 
+@TextStyle = (FontSize: 14, TextColor: #cbd3de, Wrap: true);
+@HeadStyle = (FontSize: 15, TextColor: #3fd0d4, RenderBold: true);
+
 $C.@PageOverlay {
   LayoutMode: Middle;
 
-  $C.@DecoratedContainer {
+  $C.@DecoratedContainer #Panel {
     Anchor: (Width: 420, Height: 380);
 
     #Title {
@@ -20,6 +23,79 @@ $C.@PageOverlay {
         LayoutMode: TopScrolling;
         ScrollbarStyle: $C.@DefaultScrollbarStyle;
         FlexWeight: 1;
+      }
+
+      Group #Ways {
+        LayoutMode: Top;
+        Visible: false;
+
+        Group {
+          LayoutMode: Top;
+          Anchor: (Top: 8);
+          Background: #0f2236;
+          Padding: (Full: 12);
+
+          Label {
+            Text: %multiversaltale.space.stranded.call;
+            Style: @HeadStyle;
+          }
+
+          $C.@SmallSecondaryTextButton #CallGroup {
+            Anchor: (Height: 32, Top: 4);
+            Text: %multiversaltale.places.call.group;
+          }
+
+          $C.@SmallSecondaryTextButton #CallNear {
+            Anchor: (Height: 32, Top: 4);
+            Text: %multiversaltale.places.call.near;
+          }
+        }
+
+        Group #Return {
+          LayoutMode: Top;
+          Anchor: (Top: 8);
+          Background: #0f2236;
+          Padding: (Full: 12);
+
+          Label {
+            Text: %multiversaltale.places.return.about;
+            Style: @TextStyle;
+          }
+
+          $C.@SmallSecondaryTextButton #ReturnNow {
+            Anchor: (Height: 32, Top: 4);
+          }
+        }
+
+        Group {
+          LayoutMode: Top;
+          Anchor: (Top: 8);
+          Background: #0f2236;
+          Padding: (Full: 12);
+
+          Label {
+            Text: %multiversaltale.places.hold;
+            Style: (...@TextStyle, TextColor: #d98a5a);
+          }
+
+          Group {
+            LayoutMode: Middle;
+            Anchor: (Height: 34);
+
+            Group {
+              LayoutMode: Middle;
+              Anchor: (Width: 260, Height: 34);
+
+              $C.@Slider #GiveUpSlider {
+                @Anchor = (Height: 5);
+                Min: 0;
+                Max: 100;
+                Step: 1;
+                Value: 0;
+              }
+            }
+          }
+        }
       }
     }
   }

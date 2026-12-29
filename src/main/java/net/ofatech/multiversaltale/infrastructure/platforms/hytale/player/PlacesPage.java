@@ -162,7 +162,7 @@ final class PlacesPage extends InteractiveCustomUIPage<PlacesPage.Event> {
                 .add()
                 .build();
 
-        private String action;
-        private Float value;
+        String action;
+        Float value;
     }
 }

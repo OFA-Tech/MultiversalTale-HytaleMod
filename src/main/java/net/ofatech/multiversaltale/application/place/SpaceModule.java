@@ -4,6 +4,7 @@ import com.google.auto.service.AutoService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -15,13 +16,17 @@ import net.ofatech.multiversaltale.domain.event.PlayerLeft;
 import net.ofatech.multiversaltale.domain.event.Subscription;
 import net.ofatech.multiversaltale.domain.model.PlayerId;
 import net.ofatech.multiversaltale.domain.model.danger.Danger;
+import net.ofatech.multiversaltale.domain.model.place.PlacesView;
 import net.ofatech.multiversaltale.domain.model.place.Vec;
 import net.ofatech.multiversaltale.domain.model.space.Drift;
 import net.ofatech.multiversaltale.domain.model.space.SpaceState;
+import net.ofatech.multiversaltale.domain.model.space.SpaceView;
 import net.ofatech.multiversaltale.domain.ports.game.Bodies;
+import net.ofatech.multiversaltale.domain.ports.game.Messenger;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceDisplay;
 import net.ofatech.multiversaltale.domain.ports.game.SpaceScreen;
 import net.ofatech.multiversaltale.domain.ports.game.Translations;
+import net.ofatech.multiversaltale.domain.ports.system.Clock;
 
 /** A player's own state out there, on a page that follows it. */
 @AutoService(FeatureModule.class)
@@ -34,6 +39,10 @@ public final class SpaceModule implements FeatureModule {
     private final CallModule calls;
     private final SpaceDisplay display;
     private final Translations translations;
+    private final PlacesModule places;
+    private final GiveUpModule givingUp;
+    private final Messenger messenger;
+    private final Clock clock;
     private final Map<PlayerId, Screen> open = new ConcurrentHashMap<>();
     private Subscription leaving = () -> {};
 
@@ -44,7 +53,15 @@ public final class SpaceModule implements FeatureModule {
             Dangers registry,
             CallModule calls,
             SpaceDisplay display,
-            Translations translations) {
+            Translations translations,
+            PlacesModule places,
+            GiveUpModule givingUp,
+            Messenger messenger,
+            Clock clock) {
+        this.places = places;
+        this.givingUp = givingUp;
+        this.messenger = messenger;
+        this.clock = clock;
         this.bodies = bodies;
         this.drifting = drifting;
         this.dangers = dangers;
@@ -116,25 +133,85 @@ public final class SpaceModule implements FeatureModule {
         return translations.text(player, "multiversaltale." + key).replace("{n}", String.valueOf(number));
     }
 
+    private Optional<SpaceView.Ways> ways(PlayerId player) {
+        if (!givingUp.stranded(player)) {
+            return Optional.empty();
+        }
+        return Optional.of(new SpaceView.Ways(
+                calls.hasGroup(player)
+                        ? Optional.of(button(player, "call:group", "places.call.group"))
+                        : Optional.empty(),
+                button(player, "call:near", "places.call.near"),
+                places.survivorReturn(player)));
+    }
+
+    private PlacesView.Button button(PlayerId player, String action, String key) {
+        return new PlacesView.Button(action, translations.text(player, "multiversaltale." + key), true);
+    }
+
     private final class Screen implements SpaceScreen {
 
         private final PlayerId player;
-        private List<String> shown = List.of();
-        private Consumer<List<String>> listener = lines -> {};
+        private final GiveUpHold held;
+        private SpaceView shown;
+        private Consumer<SpaceView> listener = view -> {};
 
         private Screen(PlayerId player) {
             this.player = player;
+            this.held = new GiveUpHold(clock, givingUp);
         }
 
         @Override
-        public synchronized List<String> view() {
-            shown = lines(player);
+        public synchronized SpaceView view() {
+            shown = new SpaceView(lines(player), ways(player), false);
             return shown;
         }
 
         @Override
-        public synchronized void onChange(Consumer<List<String>> told) {
+        public synchronized void onChange(Consumer<SpaceView> told) {
             listener = told;
+        }
+
+        /** Each does what its /space command does, which checks everything again. */
+        @Override
+        public synchronized void act(String action) {
+            if (open.get(player) != this) {
+                return;
+            }
+            held.forget();
+            switch (action) {
+                case "call:group" -> call(CallModule.To.GROUP);
+                case "call:near" -> call(CallModule.To.NEAR);
+                case "return" -> say(places.backAsSurvivor(player));
+                default -> {}
+            }
+        }
+
+        @Override
+        public synchronized void hold(boolean on) {
+            held.hold(on);
+        }
+
+        @Override
+        public synchronized void release() {
+            if (open.get(player) == this) {
+                held.release(player).ifPresent(this::sayKey);
+            }
+        }
+
+        private void call(CallModule.To to) {
+            sayKey("space.call." + calls.call(player, Optional.of(to)).name().toLowerCase(Locale.ROOT));
+        }
+
+        private void sayKey(String key) {
+            say(translations.text(player, "multiversaltale." + key));
+        }
+
+        /** The page has no line for answers, so they go where the commands' answers go. */
+        private void say(String text) {
+            if (!text.isEmpty()) {
+                messenger.send(player, text);
+            }
         }
 
         @Override
@@ -143,10 +220,18 @@ public final class SpaceModule implements FeatureModule {
         }
 
         private synchronized void refresh() {
-            List<String> next = lines(player);
-            if (!next.equals(shown)) {
-                shown = next;
-                listener.accept(next);
+            boolean lost = held.lost();
+            if (lost) {
+                sayKey("places.hold.too_long");
+            }
+            // Redrawing would take the control out of the player's hand.
+            if (held.holding()) {
+                return;
+            }
+            SpaceView before = shown;
+            SpaceView now = view();
+            if (lost || !now.equals(before)) {
+                listener.accept(new SpaceView(now.lines(), now.ways(), lost));
             }
         }
     }

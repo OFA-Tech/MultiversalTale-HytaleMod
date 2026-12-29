@@ -104,6 +104,7 @@ menu.air = Dar ar
 menu.pull = Puxar
 menu.stop = Parar de puxar
 space.title = Espaço
+space.stranded.call = Pedir ajuda
 space.nothing = Nada a relatar
 space.usage = Digite /space call, /space help <jogador>, /space return ou /space giveup
 ghost.back = Você voltou à vida.

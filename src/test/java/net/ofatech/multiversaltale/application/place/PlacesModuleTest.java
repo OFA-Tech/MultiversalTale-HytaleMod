@@ -124,6 +124,7 @@ class PlacesModuleTest {
     private final List<PlayerId> called = new ArrayList<>();
     private final List<PlacesScreen> opened = new ArrayList<>();
     private final List<PlayerId> spaceOpened = new ArrayList<>();
+    private final List<net.ofatech.multiversaltale.domain.ports.game.SpaceScreen> spaceScreens = new ArrayList<>();
     private final FakePlayerData data = new FakePlayerData();
     private final FakeSkyFiles skyFiles = new FakeSkyFiles();
     private final FakeWorldClocks skyClocks = new FakeWorldClocks();
@@ -777,14 +778,6 @@ class PlacesModuleTest {
                 openCalls -> {},
                 new net.ofatech.multiversaltale.application.event.DomainEventBus(
                         new net.ofatech.multiversaltale.fakes.RecordingLog()));
-        SpaceModule spaceModule = new SpaceModule(
-                turns::add,
-                drifting,
-                dangers,
-                registry,
-                calls,
-                (who, screen) -> spaceOpened.add(who),
-                (who, key) -> ENGLISH.getOrDefault(key, key));
         ReturnPoints returnPoints = new ReturnPoints(
                 places, turns::add, world -> world.startsWith("test_land") || world.equals(QUIET_HOLLOW_WORLD));
         Hands hands = new Hands();
@@ -880,6 +873,21 @@ class PlacesModuleTest {
                 areas);
         module.stations(stations);
         command = new PlacesCommand(module);
+        SpaceModule spaceModule = new SpaceModule(
+                turns::add,
+                drifting,
+                dangers,
+                registry,
+                calls,
+                (who, screen) -> {
+                    spaceOpened.add(who);
+                    spaceScreens.add(screen);
+                },
+                (who, key) -> ENGLISH.getOrDefault(key, key),
+                module,
+                givingUp,
+                messenger,
+                clock);
         layers = () -> new RealmModule(
                 places,
                 module,
@@ -946,7 +954,7 @@ class PlacesModuleTest {
             teleports.add(rule);
             return () -> teleports.remove(rule);
         });
-        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module, realms)
+        List.of(dangers, drifting, givingUp, calls, returnPoints, travel, survivors, module, realms, spaceModule)
                 .forEach(each -> {
                     starting[0] = false;
                     each.setup(context);
@@ -3306,6 +3314,116 @@ class PlacesModuleTest {
         page.release();
         seconds(1);
 
+        assertThat(ana.deaths).isZero();
+    }
+
+    private net.ofatech.multiversaltale.domain.ports.game.SpaceScreen spacePage() {
+        space("");
+        return spaceScreens.getLast();
+    }
+
+    @Test
+    void theSpacePageShowsTheWaysOutOnlyWhileStranded() {
+        points.put(player, HOME);
+        var page = spacePage();
+        assertThat(page.view().ways()).isEmpty();
+
+        strand();
+        var ways = page.view().ways().orElseThrow();
+        assertThat(ways.group()).isEmpty();
+        assertThat(ways.near().label()).isEqualTo(ENGLISH.get("multiversaltale.places.call.near"));
+        assertThat(ways.goBack().orElseThrow().enabled()).isFalse();
+
+        group = Set.of(new PlayerId(java.util.UUID.randomUUID()));
+        seconds(600);
+        ways = page.view().ways().orElseThrow();
+        assertThat(ways.group()).isPresent();
+        assertThat(ways.goBack().orElseThrow().enabled()).isTrue();
+    }
+
+    @Test
+    void theSpacePageCallsAsTheCommandDoes() {
+        group = Set.of(player, friend.player());
+        strand();
+        var page = spacePage();
+        messenger.sent.clear();
+
+        // The friend is in the group and not near: only the group call reaches them.
+        page.act("call:near");
+        assertThat(called).isEmpty();
+        page.act("call:group");
+
+        assertThat(called).containsExactly(friend.player());
+        assertThat(messenger.sent).hasSize(2);
+    }
+
+    @Test
+    void theSpacePageReturnWaitsAndThenTakesThemBack() {
+        points.put(player, HOME);
+        strand();
+        var page = spacePage();
+        messenger.sent.clear();
+
+        page.act("return");
+        assertThat(messenger.sent.toString()).contains("10 min");
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
+
+        seconds(600);
+        page.act("return");
+        assertThat(ana.head.world()).isEqualTo(HOME.world());
+    }
+
+    @Test
+    void theSpacePageSliderGivesUpOnlyWhenHeldThreeSeconds() {
+        strand();
+        var page = spacePage();
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(2);
+        page.release();
+        seconds(1);
+        assertThat(ana.deaths).isZero();
+
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(3);
+        page.release();
+        seconds(1);
+        assertThat(ana.deaths).isEqualTo(1);
+    }
+
+    @Test
+    void aLostHoldOnTheSpacePagePutsTheSliderBack() {
+        strand();
+        var page = spacePage();
+        List<net.ofatech.multiversaltale.domain.model.space.SpaceView> drawn = new ArrayList<>();
+        page.onChange(drawn::add);
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(5);
+        seconds(1);
+        assertThat(drawn).isEmpty();
+
+        clock.now = clock.now.plusSeconds(1);
+        seconds(1);
+        assertThat(drawn).singleElement().matches(view -> view.letGo());
+    }
+
+    @Test
+    void aClosedSpacePageDoesNothing() {
+        points.put(player, HOME);
+        strand();
+        var page = spacePage();
+        seconds(600);
+        page.closed();
+        messenger.sent.clear();
+
+        page.act("call:near");
+        page.act("return");
+        page.hold(true);
+        clock.now = clock.now.plusSeconds(3);
+        page.release();
+        seconds(1);
+
+        assertThat(messenger.sent).isEmpty();
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
         assertThat(ana.deaths).isZero();
     }
 

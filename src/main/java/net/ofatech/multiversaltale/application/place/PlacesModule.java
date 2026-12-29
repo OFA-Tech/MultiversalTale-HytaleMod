@@ -84,11 +84,6 @@ public final class PlacesModule implements FeatureModule {
 
     private static final Duration SAME_TEXT = Duration.ofSeconds(5);
 
-    private static final Duration HOLD = Duration.ofSeconds(3);
-
-    /** After this the control was let go outside the page, which the game may not tell us. */
-    private static final Duration HOLD_LIMIT = Duration.ofSeconds(6);
-
     private static final double ZERO_CELSIUS = Unit.CELSIUS.toSi(0);
 
     private final Places places;
@@ -499,6 +494,19 @@ public final class PlacesModule implements FeatureModule {
 
     String back(PlayerId player) {
         return back(player, end -> tell(player, end));
+    }
+
+    /** The free way back and how long it still waits; empty for somebody who has none. */
+    Optional<PlacesView.Button> survivorReturn(PlayerId player) {
+        OptionalInt left = survivors.minutesLeft(player);
+        if (left.isEmpty()) {
+            return Optional.empty();
+        }
+        int minutes = left.getAsInt();
+        String label = minutes == 0
+                ? text(player, "places.return")
+                : text(player, "places.return.wait").replace("{n}", String.valueOf(minutes));
+        return Optional.of(new PlacesView.Button("return", label, minutes == 0));
     }
 
     String backAsSurvivor(PlayerId player) {
@@ -977,11 +985,12 @@ public final class PlacesModule implements FeatureModule {
         private volatile String note = "";
         private volatile boolean done;
         private volatile boolean closed;
-        private volatile Instant heldSince;
+        private final GiveUpHold held;
         private volatile PlacesView shown;
         private volatile Consumer<PlacesView> listener = view -> {};
 
         private Screen(PlayerId player) {
+            this.held = new GiveUpHold(clock, givingUp);
             this.player = player;
         }
 
@@ -994,7 +1003,7 @@ public final class PlacesModule implements FeatureModule {
 
         @Override
         public void act(String action) {
-            heldSince = null;
+            held.forget();
             switch (action) {
                 // Only the place that was shown: a page that lags behind never takes anyone somewhere else.
                 case "go" -> {
@@ -1057,34 +1066,12 @@ public final class PlacesModule implements FeatureModule {
 
         @Override
         public void hold(boolean on) {
-            if (!on) {
-                heldSince = null;
-            } else if (heldSince == null || heldTooLong()) {
-                heldSince = clock.now();
-            }
+            held.hold(on);
         }
 
         @Override
         public void release() {
-            Instant since = heldTooLong() ? null : heldSince;
-            heldSince = null;
-            if (since == null) {
-                return;
-            }
-            if (clock.now().isBefore(since.plus(HOLD))) {
-                note = text(player, "places.hold.too_short");
-                return;
-            }
-            GiveUpModule.Answer answer = givingUp.ask(player);
-            if (answer == GiveUpModule.Answer.OK) {
-                answer = givingUp.confirm(player);
-            }
-            note = text(
-                    player,
-                    "space.giveup."
-                            + (answer == GiveUpModule.Answer.OK
-                                    ? "done"
-                                    : answer.name().toLowerCase(Locale.ROOT)));
+            held.release(player).ifPresent(key -> note = text(player, key));
         }
 
         @Override
@@ -1101,11 +1088,10 @@ public final class PlacesModule implements FeatureModule {
 
         private void refresh() {
             // Redrawing would take the control out of the player's hand.
-            if (heldTooLong()) {
-                heldSince = null;
+            if (held.lost()) {
                 note = text(player, "places.hold.too_long");
             }
-            if (heldSince != null) {
+            if (held.holding()) {
                 return;
             }
             PlacesView before = shown;
@@ -1113,11 +1099,6 @@ public final class PlacesModule implements FeatureModule {
             if (!now.equals(before)) {
                 listener.accept(now);
             }
-        }
-
-        private boolean heldTooLong() {
-            Instant since = heldSince;
-            return since != null && !clock.now().isBefore(since.plus(HOLD_LIMIT));
         }
 
         /** The page showed a place that is not there any more. */
@@ -1220,7 +1201,7 @@ public final class PlacesModule implements FeatureModule {
                             .toList(),
                     said,
                     text(player, "places.credit"),
-                    survivorReturn(),
+                    survivorReturn(player),
                     givingUp.stranded(player),
                     done);
         }
@@ -1374,18 +1355,6 @@ public final class PlacesModule implements FeatureModule {
                     .filter(each -> realms.mayEnter(player, each) && !realms.isWatching(player))
                     .ifPresent(each -> buttons.add(button("realm:enter", "realm.button.enter", true)));
             return buttons;
-        }
-
-        private Optional<PlacesView.Button> survivorReturn() {
-            OptionalInt left = survivors.minutesLeft(player);
-            if (left.isEmpty()) {
-                return Optional.empty();
-            }
-            int minutes = left.getAsInt();
-            String label = minutes == 0
-                    ? text(player, "places.return")
-                    : text(player, "places.return.wait").replace("{n}", String.valueOf(minutes));
-            return Optional.of(new PlacesView.Button("return", label, minutes == 0));
         }
 
         private PlacesView.Button button(String action, String key, boolean enabled) {

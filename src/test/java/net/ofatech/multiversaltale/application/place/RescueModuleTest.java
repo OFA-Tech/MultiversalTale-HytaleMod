@@ -440,7 +440,17 @@ class RescueModuleTest {
     @Test
     void otherModsCanAskPushAndRescueThroughTheApi() {
         SpaceModule screens = new SpaceModule(
-                turns::add, drifting, dangers, registry, calls, (player, screen) -> {}, (player, key) -> key);
+                turns::add,
+                drifting,
+                dangers,
+                registry,
+                calls,
+                (player, screen) -> {},
+                (player, key) -> key,
+                null,
+                null,
+                null,
+                null);
         SpaceApi api = new SpaceApiService(screens, drifting, calls, rescue, null, null);
 
         SpaceState state = api.state(ana.id());

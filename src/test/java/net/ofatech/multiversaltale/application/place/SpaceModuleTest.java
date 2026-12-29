@@ -62,7 +62,11 @@ class SpaceModuleTest {
                 registry,
                 calls,
                 (player, screen) -> opened.add(screen),
-                (player, key) -> key);
+                (player, key) -> key,
+                null,
+                new GiveUpModule(turns::add, drifting, dangers, new FakeClock(), events),
+                null,
+                new FakeClock());
         Capabilities none = new Capabilities() {
             @Override
             public <T> Optional<T> find(Class<T> capability) {
@@ -81,9 +85,9 @@ class SpaceModuleTest {
         space.open(ana.player());
         assertThat(opened).hasSize(1);
         SpaceScreen screen = opened.getFirst();
-        screen.onChange(pushed::add);
+        screen.onChange(view -> pushed.add(view.lines()));
 
-        assertThat(screen.view()).containsExactly("multiversaltale.suit.gas");
+        assertThat(screen.view().lines()).containsExactly("multiversaltale.suit.gas");
 
         ana.suit = Optional.empty();
         second();
@@ -105,10 +109,10 @@ class SpaceModuleTest {
     void aClosedScreenOrAGonePlayerIsNoLongerFollowed() {
         second();
         space.open(ana.player());
-        opened.getFirst().onChange(pushed::add);
+        opened.getFirst().onChange(view -> pushed.add(view.lines()));
         opened.getFirst().closed();
         space.open(ana.player());
-        opened.getLast().onChange(pushed::add);
+        opened.getLast().onChange(view -> pushed.add(view.lines()));
         events.publish(new PlayerLeft(new PlayerInfo(ana.player(), "Ana")));
 
         ana.suit = Optional.of(Suit.basic(100));
