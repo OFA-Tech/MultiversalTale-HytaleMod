@@ -12,5 +12,4 @@ Not tested in game yet.
 - With HelixCore, a kill by a creature that a player or a group answers for (a summon, named or not, an adopted creature or a group's creature) counts as a kill by a player. Without HelixCore, or with a version too old to say who answers, such a kill leaves a ghost like any other creature's. HelixCore forgets an unnamed summon after a restart or when its world is removed.
 - No new ghost while ControlCore cannot read its claims, and a ghost stays where it last was allowed to be.
 
-**Other mods' commands still work for a ghost**, for example a teleport home, a shop or a private message. Think of
-that before you turn ghosts on.
+A ghost's typed commands are refused, other mods' too, except `/ghost` and the commands the server's ControlCore settings leave open to held players. Admins are never stopped. **What another mod does through its own screens, items or characters can still work for a ghost** unless that mod asks ControlCore. Think of that before you turn ghosts on. Not seen in game.

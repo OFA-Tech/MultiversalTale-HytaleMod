@@ -270,9 +270,10 @@ public final class ControlCoreSettings implements PlaceSettings {
                 .value();
         ghosts = settings.register(SettingDefinition.server(MOD, "ghosts", SettingType.bool(), false)
                         .named(text("settings.ghosts", "Ghosts"))
-                        .describedAs(text(
-                                "settings.ghosts.desc",
-                                "A player who dies watches as a ghost. Other mods' commands still work for a ghost."))
+                        .describedAs(
+                                text(
+                                        "settings.ghosts.desc",
+                                        "A player who dies watches as a ghost. A ghost's typed commands are refused; other mods' screens and items may still work."))
                         .inCategory(category))
                 .value();
         realmsDead = settings.register(SettingDefinition.server(MOD, "realms-dead", SettingType.bool(), false)
