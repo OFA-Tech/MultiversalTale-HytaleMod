@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Addons can read which universe a place is in and which place repeats which (`PlacesApi.universeOf`,
+  `counterpart`, `sourceOf`), and send a player to a counterpart with `travel`, through the usual checks.
 - Our moon pictures are now pure grey and have lost their slight tints. Not seen in game.
 - Planets and moons are now grey art, coloured by the game, so that a server pack can give them other colours. They should look about as before. The blocky Sun now glows like the round one. Not seen in game.
 - Server packs can describe another universe on a sheet: which places it repeats and what differs there. A repeated place keeps the values its world was made with. Not seen in game.

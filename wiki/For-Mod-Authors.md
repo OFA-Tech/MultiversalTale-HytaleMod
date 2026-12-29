@@ -60,6 +60,10 @@ message. The full rules are in [docs/api.md](../docs/api.md) under Realm portals
 A sheet with `"place": false` and `"universe": true` is another universe. Its `counterparts` repeat places of ours. It
 shows only to admins, while the server setting "Other universes" is on.
 
+`PlacesApi` reads the pairs: `universeOf(place)`, `counterpart(place, universe)` and `sourceOf(counterpart)` are empty
+while the setting is off. To send a player there, pass the counterpart's id to `travel(player, id)`; it runs the same
+checks as the Places page.
+
 ```json
 {
   "id": "mypack:else", "name": "mypack.else", "place": false, "universe": true,

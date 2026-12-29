@@ -30,6 +30,21 @@ public interface PlacesApi {
 
     Optional<PlaceSheet> get(String id);
 
+    /**
+     * The other universe this place, group or universe is in. Empty for a place of ours, for an unknown id, and while
+     * the server setting "Other universes" is off.
+     */
+    Optional<String> universeOf(String placeId);
+
+    /**
+     * The place of {@code universeId} that repeats {@code placeId}, the first by id if there are several. To go there,
+     * give its id to {@link #travel}. Empty if there is none or the server does not show it.
+     */
+    Optional<String> counterpart(String placeId, String universeId);
+
+    /** The place this counterpart repeats; empty for every other place. */
+    Optional<String> sourceOf(String placeId);
+
     /** Why this place's world could not be opened the last time it was tried. */
     Optional<String> whyUnavailable(String id);
 

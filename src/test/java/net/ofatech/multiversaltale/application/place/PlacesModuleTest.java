@@ -109,6 +109,8 @@ class PlacesModuleTest {
     private static final String QUIET_HOLLOW_WORLD = "multiversaltale_quiet_hollow";
     private static final String OTHER_MARS = "multiversaltale:other_mars";
     private static final String OTHER_MARS_WORLD = "multiversaltale_other_mars";
+    private static final String OTHER_UNIVERSE = "multiversaltale:other_universe";
+    private static final String MARS = "multiversaltale:mars";
     private static final Spot HOME = new Spot("default", 1, 64, 2);
     private static final String TRAVEL = "ofatech.multiversaltale.travel";
     private static final String RELOAD = "ofatech.multiversaltale.reload";
@@ -2261,6 +2263,42 @@ class PlacesModuleTest {
         seconds(1);
 
         assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
+    void anAddonFindsTheCounterpartOnlyWhileTheServerShowsIt() {
+        withQuietHollow();
+        PlaceService api = new PlaceService(placeRegistry, null, null, null, null);
+
+        assertThat(api.counterpart(MARS, OTHER_UNIVERSE)).isEmpty();
+        assertThat(api.universeOf(OTHER_MARS)).isEmpty();
+        assertThat(api.sourceOf(OTHER_MARS)).isEmpty();
+
+        settings.otherUniverses(true);
+        assertThat(api.counterpart(MARS, OTHER_UNIVERSE)).contains(OTHER_MARS);
+        assertThat(api.counterpart(MARS, "test:none")).isEmpty();
+        assertThat(api.counterpart(OTHER_MARS, OTHER_UNIVERSE)).isEmpty();
+        assertThat(api.universeOf(OTHER_MARS)).contains(OTHER_UNIVERSE);
+        assertThat(api.universeOf(MARS)).isEmpty();
+        assertThat(api.sourceOf(OTHER_MARS)).contains(MARS);
+        assertThat(api.sourceOf(MARS)).isEmpty();
+    }
+
+    @Test
+    void anAddonsTripToACounterpartPassesTheSameChecks() {
+        withQuietHollow();
+        assertThat(module.travelFor(player, OTHER_MARS).join()).isEqualTo(TripEnd.UNKNOWN_PLACE);
+
+        settings.otherUniverses(true);
+        rights.remove(RELOAD);
+        assertThat(module.travelFor(player, OTHER_MARS).join()).isEqualTo(TripEnd.NOT_ALLOWED);
+        assertThat(ana.head).isEqualTo(HOME);
+
+        rights.add(RELOAD);
+        var trip = module.travelFor(player, OTHER_MARS);
+        seconds(1);
+        assertThat(trip).isCompletedWithValue(TripEnd.ARRIVED);
+        assertThat(ana.head.world()).isEqualTo(OTHER_MARS_WORLD);
     }
 
     private void withQuietHollow() {

@@ -9,7 +9,7 @@ API survives Hytale updates.
 |---|---|
 | `MultiversalTaleApi` | entry point: `get()`, `find()`, `apiVersion()`, `events()`, `rooms()`, `sky()`, `dangers()`, `places()`, `worlds()`, `zones()`, `suits()`, `space()`, `stations()`, `launchBases()`, `ghosts()`, `realms()` |
 | `MultiversalTaleEvents` | `subscribe(eventType, listener)` returning a closable `Subscription` |
-| `PlacesApi` | `register(modId, priority, sheet)` brings a place; `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read them; `travel`, `goBack` and `reload` act ([Places](#places)) |
+| `PlacesApi` | `register(modId, priority, sheet)` brings a place; `list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read them; `universeOf`, `counterpart` and `sourceOf` read other universes; `travel`, `goBack` and `reload` act ([Places](#places)) |
 | `DangersApi` | `register(modId, priority, danger)` brings a danger of your mod ([Dangers](#dangers)) |
 | `WorldsApi` | `at(world)` tells what a world is like, `bodies()` lists the sky bodies, `dangers(player)` says what threatens a player now ([Worlds](#worlds)) |
 | `ZonesApi` | `register(modId, priority, zone)` brings a zone; `problems()` lists the ones refused ([Zones](#zones)) |
@@ -483,7 +483,9 @@ place out, sends the players there back and leaves the world's files. A world th
 whose it is goes to no mod: your place is off, the world loads as it always did, and `places().problems()` says why.
 
 A problem that switched a place off names its id in `place()`; the Places page shows that place as unavailable, and only those who may reload read why.
-`list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows. `reload(player)` needs the
+`list()`, `get(id)`, `whyUnavailable(id)` and `problems()` read what the Places page shows.
+`universeOf(place)`, `counterpart(place, universe)` and `sourceOf(counterpart)` read the pairs of another universe;
+they are empty while "Other universes" is off. A counterpart's id goes to `travel` as any other. `reload(player)` needs the
 same right as `/places reload`.
 
 `PlaceEntering` lets your mod keep a player out. It is asked before anything is opened, saved or moved, by every way to

@@ -54,6 +54,21 @@ public final class PlaceService implements PlacesApi {
     }
 
     @Override
+    public Optional<String> universeOf(String placeId) {
+        return places.universeOf(placeId);
+    }
+
+    @Override
+    public Optional<String> counterpart(String placeId, String universeId) {
+        return places.counterpart(placeId, universeId);
+    }
+
+    @Override
+    public Optional<String> sourceOf(String placeId) {
+        return places.sourceOf(placeId);
+    }
+
+    @Override
     public Optional<String> whyUnavailable(String id) {
         return places.get(id).flatMap(worlds::whyUnavailable);
     }

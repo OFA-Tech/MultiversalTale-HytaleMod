@@ -1124,7 +1124,9 @@ class PlaceFilesTest {
         assertThat(twin.temperatureMin()).isEqualTo(rock.temperatureMin());
         assertThat(twin.fixedSky()).isNotEqualTo(rock.fixedSky());
         assertThat(body(loaded, "test:twin").extras()).isEmpty();
-        assertThat(loaded.otherUniverses()).containsExactlyInAnyOrder("test:else", "test:twin");
+        assertThat(loaded.universeOf())
+                .containsOnly(Map.entry("test:else", "test:else"), Map.entry("test:twin", "test:else"));
+        assertThat(loaded.sourceOf()).containsOnly(Map.entry("test:twin", "test:rock"));
         assertThat(loaded.problems()).extracting(PlaceCatalog.Problem::file).containsExactly("rock.json");
     }
 

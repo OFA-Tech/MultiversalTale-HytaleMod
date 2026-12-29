@@ -34,7 +34,9 @@ public final class Places {
     private volatile boolean exampleRealm = false;
 
     /** Other universes and everything in them: for admins, while the setting is on. */
-    private volatile Set<String> inOtherUniverses = Set.of();
+    private volatile Map<String, String> universeOf = Map.of();
+
+    private volatile Map<String, String> sourceOf = Map.of();
 
     private volatile boolean otherUniverses = false;
 
@@ -118,7 +120,25 @@ public final class Places {
     }
 
     boolean otherUniverse(String id) {
-        return inOtherUniverses.contains(id);
+        return universeOf.containsKey(id);
+    }
+
+    Optional<String> universeOf(String id) {
+        return Optional.ofNullable(universeOf.get(id)).filter(universe -> shown(id));
+    }
+
+    Optional<String> counterpart(String id, String universeId) {
+        return sourceOf.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(id))
+                .map(Map.Entry::getKey)
+                .filter(found -> universeOf(found).filter(universeId::equals).isPresent())
+                .sorted()
+                .findFirst();
+    }
+
+    Optional<String> sourceOf(String id) {
+        return Optional.ofNullable(sourceOf.get(id))
+                .filter(source -> get(id).isPresent() && get(source).isPresent());
     }
 
     private boolean shown(PlaceSheet place) {
@@ -190,8 +210,10 @@ public final class Places {
                 List.copyOf(all),
                 loaded.main(),
                 loaded.realms(),
-                loaded.otherUniverses());
-        inOtherUniverses = now.otherUniverses();
+                loaded.universeOf(),
+                loaded.sourceOf());
+        universeOf = now.universeOf();
+        sourceOf = now.sourceOf();
         main = now.main();
         mods = byMod;
         byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));

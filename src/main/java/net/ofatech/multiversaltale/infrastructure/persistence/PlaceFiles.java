@@ -146,7 +146,7 @@ public final class PlaceFiles implements PlaceSource {
                 universes.put(entry.body().id(), entry.sheet());
             }
         });
-        addCounterparts(problems, entries, universes);
+        Map<String, String> sourceOf = addCounterparts(problems, entries, universes);
         entries.forEach((name, entry) -> {
             entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
             entry.place()
@@ -175,7 +175,8 @@ public final class PlaceFiles implements PlaceSource {
                         .flatMap(entry -> entry.main().stream())
                         .findFirst(),
                 realms,
-                inOtherUniverses(entries, universes.keySet()));
+                inOtherUniverses(entries),
+                sourceOf);
     }
 
     private Entry withServerFile(List<PlaceCatalog.Problem> problems, String name, JsonObject original, Entry entry) {
@@ -193,7 +194,7 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** One hop only: a counterpart is never itself the source of another, so nothing can lead in a circle. */
-    private void addCounterparts(
+    private Map<String, String> addCounterparts(
             List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, Map<String, JsonObject> universes) {
         Map<String, Entry> written = new HashMap<>();
         entries.values().forEach(entry -> written.put(entry.body().id(), entry));
@@ -202,6 +203,7 @@ public final class PlaceFiles implements PlaceSource {
                 .values()
                 .forEach(universe -> listed(universe).forEach(one -> idIn(one).ifPresent(counterparts::add)));
         Map<String, Fresh> made = new LinkedHashMap<>();
+        Map<String, String> sourceOf = new HashMap<>();
         universes.forEach((universeId, universe) -> {
             String file = fileNameOf(universeId);
             for (JsonObject wanted : listed(universe)) {
@@ -233,6 +235,9 @@ public final class PlaceFiles implements PlaceSource {
                     Entry entry = read(fresh.sheet(), fresh.setByAdmin());
                     made.put(name, fresh);
                     entries.put(name, withServerFile(problems, name, fresh.sheet(), entry));
+                    if (wanted.has("of")) {
+                        sourceOf.put(id, wanted.get("of").getAsString());
+                    }
                 } catch (IllegalArgumentException e) {
                     report(problems, file, "the counterpart " + id + " is off: " + e.getMessage());
                 }
@@ -241,6 +246,7 @@ public final class PlaceFiles implements PlaceSource {
         resolved = made.values().stream()
                 .collect(Collectors.toUnmodifiableMap(
                         fresh -> fresh.sheet().get("id").getAsString(), fresh -> fresh));
+        return sourceOf;
     }
 
     private static Fresh resolve(
@@ -291,12 +297,12 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** Every universe, and whatever says it is inside one. */
-    private static Set<String> inOtherUniverses(Map<String, Entry> entries, Set<String> universes) {
+    private static Map<String, String> inOtherUniverses(Map<String, Entry> entries) {
         Map<String, Entry> byId = new HashMap<>();
         entries.values().forEach(entry -> byId.put(entry.body().id(), entry));
-        return byId.keySet().stream()
-                .filter(id -> universeOf(id, byId).isPresent())
-                .collect(Collectors.toUnmodifiableSet());
+        Map<String, String> found = new HashMap<>();
+        byId.keySet().forEach(id -> universeOf(id, byId).ifPresent(universe -> found.put(id, universe)));
+        return Map.copyOf(found);
     }
 
     private static List<JsonObject> listed(JsonObject universe) {

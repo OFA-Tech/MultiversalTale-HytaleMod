@@ -1,15 +1,16 @@
 package net.ofatech.multiversaltale.domain.model.place;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.ofatech.multiversaltale.domain.model.sky.SkyBody;
 
 /**
  * The places that loaded, and what was wrong with the files that did not.
  *
  * @param sky every sun, planet and moon, also those nobody can go to
- * @param otherUniverses ids of other universes and of everything inside one
+ * @param universeOf every other universe and whatever is inside one, each with its universe's id
+ * @param sourceOf every counterpart with the id of the place it repeats
  */
 public record PlaceCatalog(
         List<PlaceSheet> places,
@@ -17,7 +18,8 @@ public record PlaceCatalog(
         List<Problem> problems,
         Optional<PlaceSheet> main,
         List<Realm> realms,
-        Set<String> otherUniverses) {
+        Map<String, String> universeOf,
+        Map<String, String> sourceOf) {
 
     public PlaceCatalog(
             List<PlaceSheet> places,
@@ -25,7 +27,7 @@ public record PlaceCatalog(
             List<Problem> problems,
             Optional<PlaceSheet> main,
             List<Realm> realms) {
-        this(places, sky, problems, main, realms, Set.of());
+        this(places, sky, problems, main, realms, Map.of(), Map.of());
     }
 
     public PlaceCatalog(List<PlaceSheet> places, List<SkyBody> sky, List<Problem> problems, Optional<PlaceSheet> main) {
