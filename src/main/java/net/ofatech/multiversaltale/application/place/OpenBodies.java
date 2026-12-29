@@ -37,7 +37,7 @@ public final class OpenBodies {
         if (place.isEmpty()) {
             return Way.UNAVAILABLE;
         }
-        if (!Travel.mayTravel(permissions, player, placeId)) {
+        if (!Travel.mayTravel(places, permissions, player, placeId)) {
             return Way.NOT_ALLOWED;
         }
         return worlds.whyUnavailable(place.get()).isEmpty() ? Way.OPEN : Way.UNAVAILABLE;

@@ -1,5 +1,6 @@
 package net.ofatech.multiversaltale.infrastructure.persistence;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -10,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -70,12 +72,16 @@ public final class PlaceFiles implements PlaceSource {
             "deimos.json",
             "open_space.json",
             "quiet_hollow.json",
-            "other_universe.json",
-            "other_mars.json");
+            "other_universe.json");
 
     private final Map<String, String> shipped;
     private final Path folder;
     private final Log log;
+
+    private static final String FROZEN = "frozen";
+
+    /** The counterparts of the last load, by id. */
+    private volatile Map<String, Fresh> resolved = Map.of();
 
     /** @param shipped text of each sheet by file name */
     public PlaceFiles(Map<String, String> shipped, Path folder, Log log) {
@@ -120,6 +126,7 @@ public final class PlaceFiles implements PlaceSource {
         Map<String, String> originals = new LinkedHashMap<>(shipped);
         fromMods.forEach(sheet -> originals.put(fileOf(idOf(sheet)), sheet));
         Map<String, Entry> entries = new LinkedHashMap<>();
+        Map<String, JsonObject> universes = new LinkedHashMap<>();
         List<PlaceCatalog.Problem> problems = new ArrayList<>();
         originals.forEach((name, text) -> {
             JsonObject original = null;
@@ -133,17 +140,14 @@ public final class PlaceFiles implements PlaceSource {
                 log.warn("Place file " + name + ": " + reason);
                 return;
             }
-            Path changes = folder.resolve(name);
-            if (Files.exists(changes)) {
-                try {
-                    entry = change(original, parse(Files.readString(changes)));
-                } catch (IOException e) {
-                    report(problems, name, "the server's own file is ignored: it cannot be opened (" + e + ")");
-                } catch (IllegalArgumentException e) {
-                    report(problems, name, "the server's own file is ignored: " + e.getMessage());
-                }
-            }
+            entry = withServerFile(problems, name, original, entry);
             entries.put(name, entry);
+            if (entry.sheet().has("universe")) {
+                universes.put(entry.body().id(), entry.sheet());
+            }
+        });
+        addCounterparts(problems, entries, universes);
+        entries.forEach((name, entry) -> {
             entry.body().extras().keySet().forEach(field -> report(problems, name, field + whatHappensTo(field)));
             entry.place()
                     .ifPresent(place -> place.planetWeather().stream()
@@ -154,6 +158,7 @@ public final class PlaceFiles implements PlaceSource {
         });
         if (allModsStarted) {
             Set<String> known = new HashSet<>(originals.keySet());
+            known.addAll(entries.keySet());
             off.forEach(id -> known.add(fileOf(id)));
             reportUnknownFiles(problems, known);
         }
@@ -169,8 +174,183 @@ public final class PlaceFiles implements PlaceSource {
                 entries.values().stream()
                         .flatMap(entry -> entry.main().stream())
                         .findFirst(),
-                realms);
+                realms,
+                inOtherUniverses(entries, universes.keySet()));
     }
+
+    private Entry withServerFile(List<PlaceCatalog.Problem> problems, String name, JsonObject original, Entry entry) {
+        Path changes = folder.resolve(name);
+        if (Files.exists(changes)) {
+            try {
+                return change(original, parse(Files.readString(changes)), entry.setByAdmin());
+            } catch (IOException e) {
+                report(problems, name, "the server's own file is ignored: it cannot be opened (" + e + ")");
+            } catch (IllegalArgumentException e) {
+                report(problems, name, "the server's own file is ignored: " + e.getMessage());
+            }
+        }
+        return entry;
+    }
+
+    /** One hop only: a counterpart is never itself the source of another, so nothing can lead in a circle. */
+    private void addCounterparts(
+            List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, Map<String, JsonObject> universes) {
+        Map<String, Entry> written = new HashMap<>();
+        entries.values().forEach(entry -> written.put(entry.body().id(), entry));
+        Set<String> counterparts = new HashSet<>();
+        universes
+                .values()
+                .forEach(universe -> listed(universe).forEach(one -> idIn(one).ifPresent(counterparts::add)));
+        Map<String, Fresh> made = new LinkedHashMap<>();
+        universes.forEach((universeId, universe) -> {
+            String file = fileNameOf(universeId);
+            for (JsonObject wanted : listed(universe)) {
+                String id = idIn(wanted).orElse("(no id)");
+                try {
+                    String name = fileNameOf(id);
+                    PlaceSheetReader.check(
+                            !written.containsKey(id) && !entries.containsKey(name) && !made.containsKey(name),
+                            "there is already a place or body with this id");
+                    Path kept = folder.resolve(FROZEN).resolve(name);
+                    Fresh fresh;
+                    try {
+                        fresh = resolve(universeId, universe, wanted, written, counterparts);
+                    } catch (IllegalArgumentException e) {
+                        if (!Files.exists(kept)) {
+                            throw e;
+                        }
+                        report(problems, file, id + " keeps its saved copy: " + e.getMessage());
+                        fresh = null;
+                    }
+                    if (Files.exists(kept)) {
+                        Fresh saved = saved(kept);
+                        if (fresh != null && !fresh.sheet().equals(saved.sheet())) {
+                            log.warn(id + " keeps the sheet its world was made with, which differs from today's "
+                                    + "source. Delete " + kept + " to take the new one");
+                        }
+                        fresh = saved;
+                    }
+                    Entry entry = read(fresh.sheet(), fresh.setByAdmin());
+                    made.put(name, fresh);
+                    entries.put(name, withServerFile(problems, name, fresh.sheet(), entry));
+                } catch (IllegalArgumentException e) {
+                    report(problems, file, "the counterpart " + id + " is off: " + e.getMessage());
+                }
+            }
+        });
+        resolved = made.values().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        fresh -> fresh.sheet().get("id").getAsString(), fresh -> fresh));
+    }
+
+    private static Fresh resolve(
+            String universeId,
+            JsonObject universe,
+            JsonObject wanted,
+            Map<String, Entry> written,
+            Set<String> counterparts) {
+        String of = wanted.has("of") ? PlaceSheetReader.idIn(wanted, "of", "of") : "";
+        PlaceSheetReader.check(!counterparts.contains(of), of + " is itself a counterpart; name its source");
+        Entry source = written.get(of);
+        PlaceSheetReader.check(
+                of.isEmpty() || source != null && source.place().isPresent() && !source.isRealm(),
+                "of names " + of + ", which is no world sheet");
+        JsonObject sheet = Counterparts.sheet(source == null ? new JsonObject() : source.sheet(), wanted);
+        Optional<String> from = Optional.ofNullable(universe.get("sourceUniverse"))
+                .map(found -> PlaceSheetReader.idIn(universe, "sourceUniverse", "sourceUniverse"));
+        from.ifPresent(named -> {
+            Entry other = written.get(named);
+            PlaceSheetReader.check(
+                    !named.equals(universeId) && other != null && other.sheet().has("universe"),
+                    "sourceUniverse names " + named + ", which is no other universe");
+        });
+        PlaceSheetReader.check(universeOf(of, written).equals(from), of + " is not a place of the source universe");
+        PlaceSheetReader.check(
+                leadsTo(PlaceSheetReader.idIn(wanted, "in", "in"), universeId, written),
+                "in must lead up to " + universeId);
+        Set<String> setByAdmin = new HashSet<>(source.setByAdmin());
+        setByAdmin.retainAll(sheet.keySet());
+        return new Fresh(sheet, setByAdmin);
+    }
+
+    private static Optional<String> universeOf(String id, Map<String, Entry> written) {
+        Set<String> seen = new HashSet<>();
+        Optional<String> up = Optional.of(id);
+        while (up.isPresent() && seen.add(up.get())) {
+            Entry entry = written.get(up.get());
+            if (entry != null && entry.sheet().has("universe")) {
+                return up;
+            }
+            up = Optional.ofNullable(entry).flatMap(found -> found.body().parent());
+        }
+        return Optional.empty();
+    }
+
+    private static boolean leadsTo(String from, String universeId, Map<String, Entry> written) {
+        return universeOf(from, written).filter(universeId::equals).isPresent();
+    }
+
+    /** Every universe, and whatever says it is inside one. */
+    private static Set<String> inOtherUniverses(Map<String, Entry> entries, Set<String> universes) {
+        Map<String, Entry> byId = new HashMap<>();
+        entries.values().forEach(entry -> byId.put(entry.body().id(), entry));
+        return byId.keySet().stream()
+                .filter(id -> universeOf(id, byId).isPresent())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static List<JsonObject> listed(JsonObject universe) {
+        JsonElement list = universe.get("counterparts");
+        if (list == null) {
+            return List.of();
+        }
+        return list.getAsJsonArray().asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .toList();
+    }
+
+    private static String fileNameOf(String id) {
+        return id.startsWith("multiversaltale:") ? id.substring(id.indexOf(':') + 1) + ".json" : fileOf(id);
+    }
+
+    /** Keeps the sheet a counterpart's world is made with. Throws rather than let a world be made without it. */
+    @Override
+    public void freeze(String id) {
+        Fresh fresh = resolved.get(id);
+        if (fresh == null) {
+            return;
+        }
+        Path kept = folder.resolve(FROZEN).resolve(fileNameOf(id));
+        if (Files.exists(kept)) {
+            return;
+        }
+        JsonObject saved = new JsonObject();
+        saved.add("sheet", fresh.sheet());
+        JsonArray set = new JsonArray();
+        fresh.setByAdmin().stream().sorted().forEach(set::add);
+        saved.add("setByAdmin", set);
+        try {
+            Files.createDirectories(kept.getParent());
+            Path next = kept.resolveSibling(kept.getFileName() + ".new");
+            Files.writeString(next, saved.toString());
+            Files.move(next, kept, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            throw new IllegalStateException("the sheet of " + id + " could not be saved to " + kept, e);
+        }
+    }
+
+    private static Fresh saved(Path file) {
+        try {
+            JsonObject saved = parse(Files.readString(file));
+            Set<String> set = new HashSet<>();
+            saved.getAsJsonArray("setByAdmin").forEach(field -> set.add(field.getAsString()));
+            return new Fresh(saved.getAsJsonObject("sheet"), set);
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalArgumentException("its saved copy " + file + " cannot be read: " + e.getMessage(), e);
+        }
+    }
+
+    private record Fresh(JsonObject sheet, Set<String> setByAdmin) {}
 
     private List<Realm> checkRealms(
             List<PlaceCatalog.Problem> problems, Map<String, Entry> entries, List<PlaceSheet> places) {
@@ -211,7 +391,7 @@ public final class PlaceFiles implements PlaceSource {
                 !sheet.has("orbit")
                         || place.flatMap(PlaceSheet::realmPlayersMayEnter).isEmpty(),
                 "orbit does not belong in a realm with its own land");
-        return new Entry(place, reader.main(), reader.body(), reader.realm());
+        return new Entry(place, reader.main(), reader.body(), reader.realm(), sheet, setByAdmin);
     }
 
     private Entry readWithoutBrokenOrbit(List<PlaceCatalog.Problem> problems, String name, JsonObject original) {
@@ -338,12 +518,12 @@ public final class PlaceFiles implements PlaceSource {
         }
     }
 
-    private static Entry change(JsonObject original, JsonObject changes) {
+    private static Entry change(JsonObject original, JsonObject changes, Set<String> alreadySet) {
         JsonObject merged = original.deepCopy();
         JsonObject sources =
                 original.has("sources") ? original.getAsJsonObject("sources").deepCopy() : new JsonObject();
         Set<String> originalSources = Set.copyOf(sources.keySet());
-        Set<String> setByAdmin = new HashSet<>();
+        Set<String> setByAdmin = new HashSet<>(alreadySet);
         for (Map.Entry<String, JsonElement> change : changes.entrySet()) {
             String field = change.getKey();
             JsonElement value = change.getValue();
@@ -433,7 +613,13 @@ public final class PlaceFiles implements PlaceSource {
     }
 
     /** What one file gives. */
-    private record Entry(Optional<PlaceSheet> place, Optional<PlaceSheet> main, SkyBody body, Optional<Realm> realm) {
+    private record Entry(
+            Optional<PlaceSheet> place,
+            Optional<PlaceSheet> main,
+            SkyBody body,
+            Optional<Realm> realm,
+            JsonObject sheet,
+            Set<String> setByAdmin) {
         boolean isRealm() {
             return realm.isPresent()
                     || place.flatMap(PlaceSheet::realmPlayersMayEnter).isPresent();

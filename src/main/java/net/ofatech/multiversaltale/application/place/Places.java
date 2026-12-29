@@ -33,9 +33,8 @@ public final class Places {
 
     private volatile boolean exampleRealm = false;
 
-    /** The counterpart places of another universe, and their heading: for admins, while the setting is on. */
-    private static final Set<String> OTHER_UNIVERSE =
-            Set.of("multiversaltale:other_universe", "multiversaltale:other_mars");
+    /** Other universes and everything in them: for admins, while the setting is on. */
+    private volatile Set<String> inOtherUniverses = Set.of();
 
     private volatile boolean otherUniverses = false;
 
@@ -118,8 +117,8 @@ public final class Places {
         otherUniverses = on;
     }
 
-    static boolean otherUniverse(String id) {
-        return OTHER_UNIVERSE.contains(id);
+    boolean otherUniverse(String id) {
+        return inOtherUniverses.contains(id);
     }
 
     private boolean shown(PlaceSheet place) {
@@ -185,8 +184,14 @@ public final class Places {
                 missingFiles.apply(place).forEach(reason -> all.add(new PlaceCatalog.Problem(file, reason)));
             }
         }
-        PlaceCatalog now =
-                new PlaceCatalog(loaded.places(), loaded.sky(), List.copyOf(all), loaded.main(), loaded.realms());
+        PlaceCatalog now = new PlaceCatalog(
+                loaded.places(),
+                loaded.sky(),
+                List.copyOf(all),
+                loaded.main(),
+                loaded.realms(),
+                loaded.otherUniverses());
+        inOtherUniverses = now.otherUniverses();
         main = now.main();
         mods = byMod;
         byWorld = now.places().stream().collect(Collectors.toUnmodifiableMap(PlaceSheet::worldName, place -> place));
@@ -259,6 +264,7 @@ public final class Places {
             throw new IllegalStateException("the world " + place.worldName() + " was not made for " + place.id()
                     + ", see the file " + WorldOwners.FILE + " in its folder");
         }
+        source.freeze(place.id());
         owners.claim(place.worldName(), mine);
     }
 

@@ -501,11 +501,11 @@ public final class Travel implements FeatureModule {
 
     /** Travel to every place, or only to this one. */
     boolean mayTravel(PlayerId player, String placeId) {
-        return mayTravel(permissions, player, placeId);
+        return mayTravel(places, permissions, player, placeId);
     }
 
-    static boolean mayTravel(Permissions permissions, PlayerId player, String placeId) {
-        if (Places.otherUniverse(placeId) && !permissions.has(player, PlacesModule.RELOAD)) {
+    static boolean mayTravel(Places places, Permissions permissions, PlayerId player, String placeId) {
+        if (places.otherUniverse(placeId) && !permissions.has(player, PlacesModule.RELOAD)) {
             return false;
         }
         return permissions.has(player, PERMISSION) || permissions.has(player, permissionFor(placeId));

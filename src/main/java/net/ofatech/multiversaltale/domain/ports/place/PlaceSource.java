@@ -19,6 +19,13 @@ public interface PlaceSource {
         return load();
     }
 
+    /**
+     * The world of this place is about to be made or loaded.
+     *
+     * @throws IllegalStateException if the world must not be opened now
+     */
+    default void freeze(String id) {}
+
     /** @throws IllegalArgumentException with the wrong field and the reason */
     default String idOf(String sheet) {
         throw new UnsupportedOperationException("sheets of other mods are not read here");

@@ -54,3 +54,27 @@ and `MT_LeaveRealm` on its own block or item to leave it and go home exactly as 
 The realm's sheet must say `"realm": { "portal": true }`. The portal replaces the travel permission and does not require
 `playersMayEnter`. Unknown realms, realms without their own land, and sheets without `portal: true` are refused with a
 message. The full rules are in [docs/api.md](../docs/api.md) under Realm portals and leave blocks.
+
+## Another universe
+
+A sheet with `"place": false` and `"universe": true` is another universe. Its `counterparts` repeat places of ours. It
+shows only to admins, while the server setting "Other universes" is on.
+
+```json
+{
+  "id": "mypack:else", "name": "mypack.else", "place": false, "universe": true,
+  "counterparts": [
+    { "of": "multiversaltale:mars", "id": "mypack:red", "name": "mypack.red", "in": "mypack:else",
+      "eternal": "night" }
+  ]
+}
+```
+
+- A counterpart needs `of`, `id`, `name` and `in`. `in` must lead up to the universe.
+- It copies the source's terrain, sky, weather and numbers, with their sources. It does not copy the orbit, arrival
+  spot, rights, realm rules, other mods' fields or anything built there.
+- It may set `eternal`, `planetWeather`, `world.terrain` and `world.weather`. A list replaces the whole list.
+- `sourceUniverse` names the universe the sources are in. Without it they are in the usual one. A counterpart cannot be
+  the source of another.
+- When its world is first made, the values are saved in the `frozen` folder next to the server's place files, and they
+  no longer follow the source. Delete that file to take today's values. The server's own file still applies on top.

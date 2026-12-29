@@ -67,7 +67,10 @@ final class PlaceSheetReader {
             "seasons",
             "sources",
             "eternal",
-            "realm");
+            "realm",
+            "universe",
+            "sourceUniverse",
+            "counterparts");
 
     /** All that a realm, a layer of another world, may have. */
     private static final Set<String> REALM_SHEET_FIELDS = Set.of("id", "name", "in", "place", "sources", "realm");
@@ -107,7 +110,10 @@ final class PlaceSheetReader {
             "temperatureMin",
             "temperatureMax",
             "dayLength",
-            "realm");
+            "realm",
+            "universe",
+            "sourceUniverse",
+            "counterparts");
 
     /** What the main world may say about itself, although it is not one of the places. */
     private static final Set<String> MAIN_FIELDS = Set.of(
@@ -149,6 +155,7 @@ final class PlaceSheetReader {
     Optional<PlaceSheet> place() {
         keepUnknown(sheet, FIELDS, "");
         boolean isPlace = flag(sheet, "place", "place", true);
+        checkUniverse(isPlace);
         if (sheet.has("realm")) {
             if (isPlace) {
                 check(sheet.has("world"), "realm needs \"place\": false or a world");
@@ -169,6 +176,20 @@ final class PlaceSheetReader {
             return Optional.empty();
         }
         return Optional.of(readPlace());
+    }
+
+    private void checkUniverse(boolean isPlace) {
+        boolean universe = flag(sheet, "universe", "universe", false);
+        check(
+                universe || Counterparts.UNIVERSE_FIELDS.stream().noneMatch(sheet::has),
+                "sourceUniverse and counterparts need \"universe\": true");
+        check(!universe || !isPlace, "a universe needs \"place\": false");
+        JsonElement list = sheet.get("counterparts");
+        check(
+                list == null
+                        || list.isJsonArray()
+                                && list.getAsJsonArray().asList().stream().allMatch(JsonElement::isJsonObject),
+                "counterparts must be a list of objects");
     }
 
     /** The values of the main world; empty in every other file. */

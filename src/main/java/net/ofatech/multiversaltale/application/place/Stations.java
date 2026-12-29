@@ -261,7 +261,7 @@ public final class Stations {
         if (space.isEmpty()) {
             return done(no("Unavailable", "Open space is not there"));
         }
-        if (!Travel.mayTravel(permissions, player, OPEN_SPACE)) {
+        if (!Travel.mayTravel(places, permissions, player, OPEN_SPACE)) {
             return done(no("NotAllowed", "You may not travel to open space"));
         }
         if (combat.fighting(player) && (chosen == null || !chosen.travelInFights())) {

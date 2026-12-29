@@ -1090,6 +1090,120 @@ class PlaceFilesTest {
         assertThat(known(orbit.distance())).isEqualTo(new Fact.Known<>(2000.0, "", Optional.empty()));
     }
 
+    private static final String WORLD = """
+            {"id": "test:rock", "name": "Rock", "world": {"terrain": "Stone", "weather": "Clear"},
+             "temperatureMin": {"value": 95, "unit": "K", "source": "book"},
+             "temperatureMax": {"value": 390, "unit": "K", "source": "book"},
+             "x:mine": 1,
+             "sources": {"book": {"url": "https://example.org/book", "checked": "2026-12-25"}}}""";
+
+    private static String universe(String entry) {
+        return "{\"id\": \"test:else\", \"name\": \"Else\", \"place\": false, \"universe\": true, "
+                + "\"counterparts\": [" + entry + "]}";
+    }
+
+    private static final String TWIN = "{\"of\": \"test:rock\", \"id\": \"test:twin\", \"name\": \"Twin\", "
+            + "\"in\": \"test:else\", \"eternal\": \"night\", \"world\": {\"weather\": \"Dark\"}}";
+
+    private PlaceFiles universeFiles(String world, String universe) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("rock.json", world);
+        files.put("else.json", universe);
+        return new PlaceFiles(files, folder, log);
+    }
+
+    @Test
+    void aCounterpartCopiesItsSourceAndSaysOnlyWhatDiffers() {
+        PlaceCatalog loaded = universeFiles(WORLD, universe(TWIN)).load();
+
+        PlaceSheet rock = shipped(loaded, "test:rock");
+        PlaceSheet twin = shipped(loaded, "test:twin");
+        assertThat(twin.name()).isEqualTo("Twin");
+        assertThat(twin.terrain()).isEqualTo(rock.terrain());
+        assertThat(twin.weather()).isEqualTo("Dark");
+        assertThat(twin.temperatureMin()).isEqualTo(rock.temperatureMin());
+        assertThat(twin.fixedSky()).isNotEqualTo(rock.fixedSky());
+        assertThat(body(loaded, "test:twin").extras()).isEmpty();
+        assertThat(loaded.otherUniverses()).containsExactlyInAnyOrder("test:else", "test:twin");
+        assertThat(loaded.problems()).extracting(PlaceCatalog.Problem::file).containsExactly("rock.json");
+    }
+
+    @Test
+    void aWrongCounterpartIsOffAndSaysWhy() {
+        Map.of(
+                        TWIN.replace("test:rock", "test:none"),
+                        "no world sheet",
+                        TWIN.replace("test:twin", "test:rock"),
+                        "already",
+                        TWIN.replace("\"in\": \"test:else\"", "\"in\": \"test:rock\""),
+                        "in must lead up to",
+                        TWIN.replace("\"eternal\"", "\"gravity\""),
+                        "gravity cannot be set",
+                        TWIN.replace("\"weather\": \"Dark\"", "\"sky\": \"Dark\""),
+                        "world.sky cannot be set",
+                        TWIN + ", "
+                                + TWIN.replace("test:rock", "test:twin")
+                                        .replace("test:twin\", \"name", "test:third\", \"name"),
+                        "itself a counterpart")
+                .forEach((entry, why) -> {
+                    PlaceCatalog loaded = universeFiles(WORLD, universe(entry)).load();
+
+                    assertThat(loaded.problems())
+                            .extracting(PlaceCatalog.Problem::reason)
+                            .anyMatch(reason -> reason.contains(why));
+                });
+    }
+
+    @Test
+    void aCounterpartWhoseWorldWasMadeKeepsItsSheetUntilTheCopyIsDeleted() throws IOException {
+        PlaceFiles first = universeFiles(WORLD, universe(TWIN));
+        first.load();
+        first.freeze("test:twin");
+        first.freeze("test:rock");
+        String changed = WORLD.replace("95", "96").replace("Stone", "Sand");
+
+        PlaceSheet kept = shipped(universeFiles(changed, universe(TWIN)).load(), "test:twin");
+        assertThat(kept.terrain()).isEqualTo("Stone");
+        assertThat(known(kept.temperatureMin()).value()).isEqualTo(95.0);
+        // The source may even be gone.
+        PlaceSheet alone = shipped(
+                universeFiles(changed.replace("test:rock", "test:moved"), universe(TWIN))
+                        .load(),
+                "test:twin");
+        assertThat(alone.terrain()).isEqualTo("Stone");
+
+        Files.delete(folder.resolve("frozen").resolve("test.twin.json"));
+        assertThat(shipped(universeFiles(changed, universe(TWIN)).load(), "test:twin")
+                        .terrain())
+                .isEqualTo("Sand");
+        assertThat(folder.resolve("frozen")).isEmptyDirectory();
+    }
+
+    @Test
+    void aValueTheAdminChangedOnTheSourceIsCopiedToo() throws IOException {
+        Files.writeString(folder.resolve("rock.json"), "{\"temperatureMin\": {\"value\": 80, \"unit\": \"K\"}}");
+        PlaceFiles files = universeFiles(WORLD, universe(TWIN));
+
+        assertThat(known(shipped(files.load(), "test:twin").temperatureMin()).value())
+                .isEqualTo(80.0);
+        files.freeze("test:twin");
+        assertThat(known(shipped(universeFiles(WORLD, universe(TWIN)).load(), "test:twin")
+                                .temperatureMin())
+                        .value())
+                .isEqualTo(80.0);
+    }
+
+    @Test
+    void claimingTheWorldOfACounterpartSavesItsSheet() {
+        var places = net.ofatech.multiversaltale.application.place.Places.withoutOwners(
+                universeFiles(WORLD, universe(TWIN)));
+        places.setOtherUniverses(true);
+
+        places.claimWorld(places.get("test:twin").orElseThrow());
+
+        assertThat(folder.resolve("frozen").resolve("test.twin.json")).exists();
+    }
+
     @Test
     void theShippedSkyGivesTheLimitsInTheDesign() {
         PlaceCatalog loaded = new PlaceFiles(PlaceFiles.shipped(), folder, log).load();

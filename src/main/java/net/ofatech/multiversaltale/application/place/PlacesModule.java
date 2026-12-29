@@ -1265,7 +1265,7 @@ public final class PlacesModule implements FeatureModule {
             return Stream.concat(
                             StarMap.order(labels.keySet(), within, orbits, byName).stream(),
                             off.keySet().stream().sorted(byName).map(id -> new StarMap.Entry(id, 0)))
-                    .filter(entry -> !Places.otherUniverse(entry.id()) || permissions.has(player, RELOAD))
+                    .filter(entry -> !places.otherUniverse(entry.id()) || permissions.has(player, RELOAD))
                     .map(entry -> new PlacesView.Row(
                             entry.id(),
                             labels.getOrDefault(entry.id(), shortName(entry.id())),

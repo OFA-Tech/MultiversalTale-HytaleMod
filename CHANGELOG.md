@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Server packs can describe another universe on a sheet: which places it repeats and what differs there. A repeated place keeps the values its world was made with. Not seen in game.
 - Dying in open space no longer puts you on the Moon on the way back: you go straight home. Not seen in game.
 - Open space, blocky style: planets and moons are darker so that they do not glow like stars, and the blocky Earth has green land on a blue sea. Not seen in game.
 - Another universe, first step: a server setting, off by default, lets admins visit a Mars where it is always night, in its own world. Not seen in game.
