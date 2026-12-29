@@ -3840,6 +3840,44 @@ class PlacesModuleTest {
     }
 
     @Test
+    void aPlayerRespawnedInsideTheMoonInOpenSpaceGoesStraightHomeAndDoesNotLand() {
+        PlaceSheet bare = space();
+        catalog = new PlaceCatalog(
+                List.of(
+                        moon(),
+                        new PlaceSheet(
+                                bare.id(),
+                                bare.name(),
+                                bare.terrain(),
+                                bare.weather(),
+                                bare.gravity(),
+                                bare.pressure(),
+                                bare.air(),
+                                bare.temperatureMin(),
+                                bare.temperatureMax(),
+                                bare.sunlight(),
+                                bare.dayLength(),
+                                bare.radiation(),
+                                true,
+                                List.of(new Body(MOON, new Vec(0, 0, 0), 64)))),
+                List.of());
+        places("reload");
+        // Open space has no spawn of its own, so Hytale respawns a dead player at its origin.
+        floater.world = "multiversaltale_open_space";
+        floater.position = new Vec(0, 0, 0);
+        ana.head = new Spot(floater.world, 0, 0, 0);
+        revivals.forEach(revived -> revived.accept(player));
+
+        for (int i = 0; i < 90; i++) {
+            tick.take(floater, 1 / 30.0);
+        }
+        assertThat(ana.head.world()).isEqualTo("multiversaltale_open_space");
+
+        seconds(1);
+        assertThat(ana.head).isEqualTo(HOME);
+    }
+
+    @Test
     void aDriftingPlayerThatReachesTheMoonStandsOnItsEntrance() {
         PlaceSheet bare = space();
         catalog = new PlaceCatalog(
