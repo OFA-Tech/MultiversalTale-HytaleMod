@@ -2,8 +2,8 @@
 
 **MultiversalTale** is a Hytale framework mod for worlds, planets and space.
 
-> **In development. Not released. Little tested in game.** The rules are covered by unit tests, but most of it has
-> not been played. Expect faults. Needs Hytale server **0.8.3** (any 0.8.x) and
+> **In development. Not released. Not tested in game yet.** The rules are covered by unit tests, but nobody has played
+> any of it. Expect faults. Needs Hytale server **0.8.3** (any 0.8.x) and
 > [ControlCore](https://github.com/OFA-Tech/ControlCore-HytaleMod) **0.29.0** or newer and ScienceCore **0.4.0** or newer.
 
 ## What is built
