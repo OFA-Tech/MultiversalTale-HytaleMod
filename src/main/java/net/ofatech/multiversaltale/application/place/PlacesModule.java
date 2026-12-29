@@ -245,6 +245,11 @@ public final class PlacesModule implements FeatureModule {
 
     void openPage(PlayerId player) {
         Screen screen = new Screen(player);
+        movers.feet(player)
+                .flatMap(feet -> sorted(player).stream()
+                        .filter(place -> place.worldName().equals(feet.world()))
+                        .findFirst())
+                .ifPresent(place -> screen.chosen = place.id());
         open.put(player, screen);
         display.open(player, screen);
     }

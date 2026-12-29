@@ -3709,6 +3709,54 @@ class PlacesModuleTest {
         assertThat(details(screen).facts()).noneMatch(fact -> fact.contains("very long"));
     }
 
+    @Test
+    void thePageOpensOnThePlaceThePlayerIsInAndAClickStays() {
+        PlaceSheet space = space();
+        PlaceSheet venus = new PlaceSheet(
+                "multiversaltale:venus",
+                "multiversaltale.places.venus.name",
+                space.terrain(),
+                space.weather(),
+                space.gravity(),
+                space.pressure(),
+                space.air(),
+                space.temperatureMin(),
+                space.temperatureMax(),
+                space.sunlight(),
+                space.dayLength(),
+                space.radiation(),
+                false,
+                List.of());
+        catalog = new PlaceCatalog(List.of(moon(), space, venus), List.of(), List.of());
+        places("reload");
+
+        ana.head = new Spot(space.worldName(), 0, 0, 0);
+        assertThat(chosen(page())).isEqualTo(SPACE);
+        ana.head = new Spot(venus.worldName(), 0, 64, 0);
+        PlacesScreen screen = page();
+        assertThat(chosen(screen)).isEqualTo(venus.id());
+
+        screen.act("choose:" + MOON);
+        assertThat(chosen(screen)).isEqualTo(MOON);
+    }
+
+    @Test
+    void thePageOpensOnTheFirstPlaceByNameOutsideEveryPlace() {
+        catalog = new PlaceCatalog(List.of(space(), moon()), List.of(), List.of());
+        places("reload");
+        ana.head = HOME;
+
+        assertThat(chosen(page())).isEqualTo(MOON);
+    }
+
+    private static String chosen(PlacesScreen page) {
+        return page.view().places().stream()
+                .filter(PlacesView.Row::chosen)
+                .findFirst()
+                .orElseThrow()
+                .id();
+    }
+
     private static PlaceSheet moon() {
         return moon(new Fact.Unknown<>("no source"));
     }
