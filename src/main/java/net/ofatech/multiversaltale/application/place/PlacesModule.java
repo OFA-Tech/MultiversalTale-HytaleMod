@@ -245,11 +245,16 @@ public final class PlacesModule implements FeatureModule {
 
     void openPage(PlayerId player) {
         Screen screen = new Screen(player);
-        movers.feet(player)
-                .flatMap(feet -> sorted(player).stream()
-                        .filter(place -> place.worldName().equals(feet.world()))
-                        .findFirst())
-                .ifPresent(place -> screen.chosen = place.id());
+        // As in nowFacts: a world that is no place counts as the Earth.
+        String standing = movers.feet(player)
+                .flatMap(feet -> places.in(feet.world()))
+                .map(PlaceSheet::id)
+                .orElse(Positions.EARTH);
+        List<String> shown = screen.rows(Optional.empty(), off(), "").stream()
+                .map(PlacesView.Row::id)
+                .toList();
+        screen.chosen =
+                shown.contains(standing) ? standing : shown.stream().findFirst().orElse("");
         open.put(player, screen);
         display.open(player, screen);
     }

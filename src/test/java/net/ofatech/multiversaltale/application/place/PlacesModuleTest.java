@@ -3741,12 +3741,27 @@ class PlacesModuleTest {
     }
 
     @Test
-    void thePageOpensOnTheFirstPlaceByNameOutsideEveryPlace() {
-        catalog = new PlaceCatalog(List.of(space(), moon()), List.of(), List.of());
+    void theMainWorldOpensOnTheEarth() {
+        catalog = new PlaceCatalog(
+                List.of(space(), moon()),
+                List.of(body("multiversaltale:sun", null, null), planet("multiversaltale:earth", AU, 365.256)),
+                List.of());
         places("reload");
         ana.head = HOME;
 
-        assertThat(chosen(page())).isEqualTo(MOON);
+        assertThat(chosen(page())).isEqualTo("multiversaltale:earth");
+    }
+
+    @Test
+    void withNoEarthTheMainWorldOpensOnTheFirstRowShown() {
+        catalog = new PlaceCatalog(List.of(space(), moon()), List.of(body("test:AAA", null, null)), List.of());
+        places("reload");
+        ana.head = HOME;
+
+        PlacesScreen screen = page();
+        String first = screen.view().places().getFirst().id();
+        assertThat(first).isNotEqualTo(MOON);
+        assertThat(chosen(screen)).isEqualTo(first);
     }
 
     private static String chosen(PlacesScreen page) {
