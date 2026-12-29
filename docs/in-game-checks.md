@@ -574,7 +574,7 @@ Nothing pulls you in open space: you keep your speed and direction. Players arri
 
 | # | Do | Expected |
 |---|---|---|
-| F1 | In open space, step off a block slowly and let go of the keys. Wait 30 s | The player goes on at the same speed in a straight line: no sinking, no rising, no shaking |
+| F1 | In open space, step off a block slowly and let go of the keys. Wait 30 s | The player goes on at the same speed in a straight line: a slow sink of about 0.036 blocks a second (about 1 block in 30 s), no rising, no shaking |
 | F2 | Jump off a block | The player keeps rising at the speed they left with |
 | F2b | Set "Drifting: drag" to 50, drift and watch for 5 seconds; then set it back to 0 | The speed halves about every second, with no jerking; at 0 it is kept again |
 | F3 | Hold each movement key and jump for 3 s while floating | Nothing changes |
